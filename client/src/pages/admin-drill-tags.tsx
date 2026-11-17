@@ -4,7 +4,7 @@ import {
   Check, ChevronLeft, ChevronRight, CircleHelp, ClipboardList, Info, Loader2,
   RotateCw, Trash2, Upload, X,
 } from "lucide-react";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest, getObjectUrl, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -41,6 +41,20 @@ const stages: { id: StationStage; number: string; title: string; subtitle: strin
 ];
 const inputClass = "h-11 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100 outline-none transition focus:border-orange-400 focus:ring-1 focus:ring-orange-400 placeholder:text-zinc-600";
 const labelClass = "mb-2 block text-[11px] font-bold uppercase tracking-[0.15em] text-zinc-400";
+
+function getYouTubeEmbedUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    if (host === "youtu.be") return `https://www.youtube.com/embed/${parsed.pathname.slice(1)}`;
+    if (host !== "youtube.com" && host !== "m.youtube.com" && host !== "youtube-nocookie.com") return null;
+    const id = parsed.searchParams.get("v")
+      ?? parsed.pathname.match(/^\/(?:embed|shorts)\/([^/?]+)/)?.[1];
+    return id ? `https://www.youtube.com/embed/${id}` : null;
+  } catch {
+    return null;
+  }
+}
 
 export default function AdminDrillTagsPage() {
   const { toast } = useToast();
@@ -314,13 +328,25 @@ export default function AdminDrillTagsPage() {
         </>}
         {activeStage === "description" && <>
           <label className="block"><span className={labelClass}>Player instructions</span><textarea className={`${inputClass} h-48 resize-y py-3 leading-relaxed`} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Explain the setup, sequence, and what a good rep feels like." /></label>
-          <p className="text-xs leading-relaxed text-zinc-500">Keep it direct: setup, action, and one useful coaching cue.</p>
+          <p className="text-xs leading-relaxed text-zinc-500">{selectedDrill.description ? "The saved description is loaded for review. This drill stays in its current station until you save and continue." : "Keep it direct: setup, action, and one useful coaching cue."}</p>
           <Button onClick={() => saveAndAdvance({ description: description.trim() || null }, "video", "Description saved")} disabled={saveReview.isPending || !description.trim()} className="h-12 w-full bg-orange-500 font-black uppercase tracking-wide text-black hover:bg-orange-400">{saveReview.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ChevronRight className="mr-2 h-4 w-4" />}Save and continue</Button>
         </>}
         {activeStage === "video" && <>
           <label className="block"><span className={labelClass}>Video URL</span><input className={inputClass} value={videoUrl} onChange={(event) => setVideoUrl(event.target.value)} placeholder="https://… or /objects/…" /></label>
-          <div className="rounded-lg border border-white/10 bg-white/[0.025] px-3.5 py-3 text-xs leading-relaxed text-zinc-400">A video is required to finish this station. Once completed, this drill moves into the player catalog.</div>
-          <Button onClick={() => saveAndAdvance({ videoUrl: videoUrl.trim() || null }, "complete", "Drill review complete")} disabled={saveReview.isPending || !videoUrl.trim() || !(/^(https?:\/\/|\/objects\/)/i.test(videoUrl.trim()))} className="h-12 w-full bg-orange-500 font-black uppercase tracking-wide text-black hover:bg-orange-400">{saveReview.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}Save and complete</Button>
+          {videoUrl.trim() ? (() => {
+            const youtubeEmbedUrl = getYouTubeEmbedUrl(videoUrl.trim());
+            const playableUrl = videoUrl.trim().startsWith("/objects/")
+              ? getObjectUrl(videoUrl.trim())
+              : videoUrl.trim();
+            return <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.025] p-3">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-zinc-400">Review attached video</p>
+              {youtubeEmbedUrl
+                ? <iframe src={youtubeEmbedUrl} title={`${selectedDrill.title} video`} className="aspect-video w-full rounded-lg bg-black" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen />
+                : <video src={playableUrl} controls playsInline preload="metadata" className="aspect-video w-full rounded-lg bg-black" aria-label={`${selectedDrill.title} video`} />}
+              <p className="text-xs text-zinc-500">Watching or loading this video does not change the drill’s station.</p>
+            </div>;
+          })() : <div className="rounded-lg border border-white/10 bg-white/[0.025] px-3.5 py-3 text-xs leading-relaxed text-zinc-400">No video is attached yet. Add a video URL to review it here.</div>}
+          <Button onClick={() => saveAndAdvance({ videoUrl: videoUrl.trim() || null }, "complete", "Drill review complete")} disabled={saveReview.isPending || !videoUrl.trim() || !(/^(https?:\/\/|\/objects\/)/i.test(videoUrl.trim()))} className="h-12 w-full bg-orange-500 font-black uppercase tracking-wide text-black hover:bg-orange-400">{saveReview.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}Save and continue</Button>
         </>}
       </CardContent>
     </Card>;
