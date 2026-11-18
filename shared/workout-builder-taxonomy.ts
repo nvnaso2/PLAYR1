@@ -7,6 +7,7 @@ export const WORKOUT_SKILL_OPTIONS = [
 ] as const;
 
 export const WORKOUT_FORMAT_OPTIONS = [
+  { value: "balance-form", label: "Balance & Form", skills: ["shooting"] },
   { value: "volume", label: "Volume", skills: ["shooting", "finishing"] },
   { value: "live", label: "Live", skills: ["shooting", "finishing"] },
   { value: "on-the-move", label: "On the Move", skills: ["shooting"] },
@@ -19,7 +20,7 @@ export const WORKOUT_FORMAT_OPTIONS = [
   { value: "tennis-ball", label: "Tennis Ball", skills: ["ball-handling"] },
   { value: "two-ball", label: "Two Ball", skills: ["ball-handling"] },
   { value: "one-ball", label: "One Ball", skills: ["ball-handling"] },
-  { value: "conditioning", label: "Conditioning", skills: ["defense"] },
+  { value: "conditioning", label: "Conditioning", skills: ["defense", "shooting"] },
   { value: "speed-agility", label: "Speed & Agility", skills: ["defense"] },
 ] as const;
 
@@ -27,6 +28,7 @@ export type WorkoutSkillTag = typeof WORKOUT_SKILL_OPTIONS[number]["value"];
 export type WorkoutFormatTag = typeof WORKOUT_FORMAT_OPTIONS[number]["value"];
 
 const FORMAT_PATTERNS: Partial<Record<WorkoutFormatTag, RegExp>> = {
+  "balance-form": /\bbalance\b|\bform\b|mechanic|fundamental/i,
   volume: /volume|reps|makes|shots|form|routine/i,
   live: /live|game|defender|closeout|contact|1v1|pressure/i,
   "on-the-move": /moving|move|curl|transition|cut|run|on the move/i,
