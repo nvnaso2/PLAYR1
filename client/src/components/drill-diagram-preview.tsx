@@ -3,6 +3,7 @@ import courtAsset from "@/assets/drill-diagram/court.png";
 import startAsset from "@/assets/drill-diagram/start-marker.png";
 import screenAsset from "@/assets/drill-diagram/screen-marker.png";
 import coneAsset from "@/assets/drill-diagram/cone-marker.png";
+import { BallHandlingPlayerSilhouette } from "@/components/ball-handling-diagram-builder";
 
 const COURT_WIDTH = 388;
 const COURT_HEIGHT = 334;
@@ -59,7 +60,52 @@ function DiagramMarker({ element }: { element: DrillDiagramElement }) {
   );
 }
 
+function BallHandlingDiagramMarker({ element }: { element: DrillDiagramElement }) {
+  const y = element.y * 0.75;
+  if (element.type === "arrow") {
+    const startX = element.startX ?? element.x - 8;
+    const startY = (element.startY ?? element.y - 9) * 0.75;
+    const controlX = element.controlX ?? element.x;
+    const controlY = (element.controlY ?? element.y + 2) * 0.75;
+    const endX = element.endX ?? element.x + 8;
+    const endY = (element.endY ?? element.y - 7) * 0.75;
+    const angle = Math.atan2(endY - controlY, endX - controlX);
+    const size = 2;
+    const left = angle + Math.PI * 0.8;
+    const right = angle - Math.PI * 0.8;
+    const head = `M${endX + Math.cos(left) * size} ${endY + Math.sin(left) * size} L${endX} ${endY} L${endX + Math.cos(right) * size} ${endY + Math.sin(right) * size}`;
+    return (
+      <>
+        <path d={`M${startX} ${startY} Q${controlX} ${controlY} ${endX} ${endY}`} fill="none" stroke="#f47721" strokeWidth=".75" strokeDasharray="2 1.5" strokeLinecap="round" />
+        <path d={head} fill="none" stroke="#f47721" strokeWidth=".75" strokeLinecap="round" strokeLinejoin="round" />
+      </>
+    );
+  }
+  if (element.type === "height") {
+    const x1 = element.startX ?? element.x;
+    const y1 = (element.startY ?? element.y - 12) * 0.75;
+    const x2 = element.endX ?? element.x;
+    const y2 = (element.endY ?? element.y + 12) * 0.75;
+    return <path d={`M${x1} ${y1}h-2 M${x1} ${y1}h4 M${x1} ${y1}L${x2} ${y2} M${x2} ${y2}h-2 M${x2} ${y2}h4`} fill="none" stroke="#f47721" strokeWidth=".65" strokeLinecap="round" />;
+  }
+  return (
+    <g transform={`translate(${element.x} ${y})`}>
+      <circle r="2.15" fill="#f47721" stroke="#30251f" strokeWidth=".35" />
+      <path d="M-1.9-.9C-.5-.6.6.7 1.1 2M1.7-1.2C1.2.2-.4 1.6-1.8 1.8M-2 0h4M0-2c-.4 1.4.2 2.9 1.2 3.9" fill="none" stroke="#30251f" strokeWidth=".28" />
+    </g>
+  );
+}
+
 export function DrillDiagramPreview({ diagramData, className = "" }: { diagramData?: DrillDiagramData | null; className?: string }) {
+  if (diagramData?.mode === "ball-handling") {
+    return (
+      <svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Ball-handling drill diagram" className={`block h-full w-full bg-white ${className}`}>
+        <rect width="100" height="75" fill="#fff" />
+        <BallHandlingPlayerSilhouette />
+        {diagramData.elements.map((element) => <BallHandlingDiagramMarker key={element.id} element={element} />)}
+      </svg>
+    );
+  }
   return (
     <svg viewBox={`0 0 ${COURT_VIEW_WIDTH} ${COURT_VIEW_HEIGHT}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Basketball drill court diagram" className={`block h-full w-full ${className}`}>
       <g transform={`translate(${COURT_OFFSET_X} ${COURT_OFFSET_Y})`}>

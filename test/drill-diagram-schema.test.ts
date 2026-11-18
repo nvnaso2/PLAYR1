@@ -42,3 +42,18 @@ test("drill diagram validation fills default movement arrow coordinates", () => 
     endY: 74,
   });
 });
+
+test("drill diagram validation accepts ball-handling markers and preserves its mode", () => {
+  const diagram = drillDiagramSchema.parse({
+    version: 1,
+    mode: "ball-handling",
+    elements: [
+      { id: "ball-1", type: "ball", x: 34, y: 70 },
+      { id: "height-1", type: "height", x: 14, y: 55, startX: 14, startY: 28, endX: 14, endY: 82 },
+      { id: "arrow-1", type: "arrow", x: 56, y: 61, startX: 34, startY: 70, controlX: 45, controlY: 78, endX: 56, endY: 61 },
+    ],
+  });
+
+  assert.equal(diagram.mode, "ball-handling");
+  assert.deepEqual(diagram.elements.map(({ type }) => type), ["ball", "height", "arrow"]);
+});

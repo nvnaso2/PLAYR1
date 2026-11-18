@@ -1,0 +1,280 @@
+import { useRef, useState } from "react";
+import type { KeyboardEvent, PointerEvent } from "react";
+import playerAsset from "@/assets/drill-diagram/ball-handling-player.png";
+
+export type BallHandlingElementType = "ball" | "arrow" | "height";
+
+export interface BallHandlingDiagramElement {
+  id: string;
+  type: BallHandlingElementType;
+  x: number;
+  y: number;
+  startX?: number;
+  startY?: number;
+  controlX?: number;
+  controlY?: number;
+  endX?: number;
+  endY?: number;
+}
+
+export interface BallHandlingDiagramData {
+  version: 1;
+  mode: "ball-handling";
+  elements: BallHandlingDiagramElement[];
+}
+
+export interface BallHandlingDiagramBuilderProps {
+  value: BallHandlingDiagramData | null;
+  onChange: (value: BallHandlingDiagramData) => void;
+}
+
+type PointName = "start" | "control" | "end";
+type CurvePoints = { startX: number; startY: number; controlX: number; controlY: number; endX: number; endY: number };
+
+const clamp = (n: number) => Math.min(96, Math.max(4, n));
+const sy = (n: number) => n * 0.75;
+const getCurve = (element: BallHandlingDiagramElement): CurvePoints => ({
+  startX: element.startX ?? clamp(element.x - 8),
+  startY: element.startY ?? clamp(element.y - 9),
+  controlX: element.controlX ?? element.x,
+  controlY: element.controlY ?? clamp(element.y + 2),
+  endX: element.endX ?? clamp(element.x + 8),
+  endY: element.endY ?? clamp(element.y - 7),
+});
+
+function makeId() {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `ball-handling-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function arrowHead(endX: number, endY: number, controlX: number, controlY: number) {
+  const angle = Math.atan2(endY - controlY, endX - controlX);
+  const size = 2;
+  const left = angle + Math.PI * 0.8;
+  const right = angle - Math.PI * 0.8;
+  return `M ${endX + Math.cos(left) * size} ${endY + Math.sin(left) * size} L ${endX} ${endY} L ${endX + Math.cos(right) * size} ${endY + Math.sin(right) * size}`;
+}
+
+function ToolIcon({ type }: { type: BallHandlingElementType }) {
+  if (type === "ball") {
+    return <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6"><circle cx="12" cy="12" r="8" fill="#f47721" /><path d="M5 8.5c4 1 8 6 9 11M17.7 6.2c-1 4-5.5 8.4-11 9M4 12h16M12 4c-1 5 1 11 5 16" fill="none" stroke="#25211e" strokeWidth="1.3" /></svg>;
+  }
+  if (type === "arrow") {
+    return <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6"><path d="M3 17Q11 3 19 12" fill="none" stroke="#f47721" strokeWidth="2" strokeDasharray="3 2" strokeLinecap="round" /><path d="m16 11 3 1 1-3" fill="none" stroke="#f47721" strokeWidth="2" strokeLinejoin="round" /></svg>;
+  }
+  return <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6"><path d="M12 3v18M8 6h8M8 18h8" fill="none" stroke="#f47721" strokeWidth="1.8" strokeLinecap="round" /></svg>;
+}
+
+export function BallHandlingDiagramBuilder({ value, onChange }: BallHandlingDiagramBuilderProps) {
+  const svgRef = useRef<SVGSVGElement>(null);
+  const dragRef = useRef<{
+    id: string;
+    pointerId: number;
+    mode: "move" | "point";
+    point?: PointName;
+    startX: number;
+    startY: number;
+    initialX: number;
+    initialY: number;
+    initial?: CurvePoints;
+  } | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const diagram: BallHandlingDiagramData = value ?? { version: 1, mode: "ball-handling", elements: [] };
+  const selected = diagram.elements.find((item) => item.id === selectedId) ?? null;
+
+  const publish = (elements: BallHandlingDiagramElement[]) => onChange({ version: 1, mode: "ball-handling", elements });
+  const update = (id: string, patch: Partial<BallHandlingDiagramElement>) => {
+    publish(diagram.elements.map((item) => item.id === id ? { ...item, ...patch } : item));
+  };
+  const position = (clientX: number, clientY: number) => {
+    const bounds = svgRef.current?.getBoundingClientRect();
+    if (!bounds) return { x: 50, y: 50 };
+    return { x: clamp(((clientX - bounds.left) / bounds.width) * 100), y: clamp(((clientY - bounds.top) / bounds.height) * 100) };
+  };
+
+  const add = (type: BallHandlingElementType) => {
+    const element: BallHandlingDiagramElement = type === "ball"
+      ? { id: makeId(), type, x: 27, y: 68 }
+      : type === "arrow"
+        ? { id: makeId(), type, x: 50, y: 58, startX: 27, startY: 68, controlX: 43, controlY: 82, endX: 59, endY: 56 }
+        : { id: makeId(), type, x: 27, y: 69, startX: 27, startY: 53, endX: 27, endY: 85 };
+    publish([...diagram.elements, element]);
+    setSelectedId(element.id);
+  };
+
+  const startDrag = (id: string, mode: "move" | "point", event: PointerEvent<SVGGElement | SVGCircleElement>, point?: PointName) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const item = diagram.elements.find((entry) => entry.id === id);
+    const at = position(event.clientX, event.clientY);
+    setSelectedId(id);
+    dragRef.current = {
+      id, pointerId: event.pointerId, mode, point, startX: at.x, startY: at.y,
+      initialX: item?.x ?? at.x, initialY: item?.y ?? at.y,
+      ...(item?.type === "arrow" ? { initial: getCurve(item) } : {}),
+    };
+    svgRef.current?.setPointerCapture(event.pointerId);
+  };
+
+  const handlePointerMove = (event: PointerEvent<SVGSVGElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const at = position(event.clientX, event.clientY);
+    const item = diagram.elements.find((entry) => entry.id === drag.id);
+    if (!item) return;
+    if (drag.mode === "point" && drag.point) {
+      const prefix = drag.point === "start" ? "start" : drag.point === "control" ? "control" : "end";
+      update(drag.id, { [`${prefix}X`]: at.x, [`${prefix}Y`]: at.y } as Partial<BallHandlingDiagramElement>);
+    } else if (item.type === "arrow" && drag.initial) {
+      const dx = at.x - drag.startX;
+      const dy = at.y - drag.startY;
+      update(drag.id, {
+        startX: clamp(drag.initial.startX + dx), startY: clamp(drag.initial.startY + dy),
+        controlX: clamp(drag.initial.controlX + dx), controlY: clamp(drag.initial.controlY + dy),
+        endX: clamp(drag.initial.endX + dx), endY: clamp(drag.initial.endY + dy),
+        x: clamp(drag.initialX + dx), y: clamp(drag.initialY + dy),
+      });
+    } else {
+      const dx = at.x - drag.startX;
+      const dy = at.y - drag.startY;
+      const patch: Partial<BallHandlingDiagramElement> = { x: clamp(item.x + dx), y: clamp(item.y + dy) };
+      if (item.type === "height") {
+        patch.startX = clamp((item.startX ?? item.x) + dx);
+        patch.endX = clamp((item.endX ?? item.x) + dx);
+        patch.startY = clamp((item.startY ?? item.y - 12) + dy);
+        patch.endY = clamp((item.endY ?? item.y + 12) + dy);
+      }
+      update(drag.id, patch);
+      drag.startX = at.x;
+      drag.startY = at.y;
+    }
+  };
+
+  const endDrag = (event: PointerEvent<SVGSVGElement>) => {
+    if (dragRef.current?.pointerId === event.pointerId) {
+      dragRef.current = null;
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  const handleKeyDown = (id: string, event: KeyboardEvent<SVGGElement>) => {
+    const item = diagram.elements.find((entry) => entry.id === id);
+    if (!item) return;
+    if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      publish(diagram.elements.filter((entry) => entry.id !== id));
+      setSelectedId(null);
+      return;
+    }
+    const step = event.shiftKey ? 3 : 1;
+    const delta = event.key === "ArrowLeft" ? [-step, 0] : event.key === "ArrowRight" ? [step, 0] : event.key === "ArrowUp" ? [0, -step] : event.key === "ArrowDown" ? [0, step] : null;
+    if (!delta) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const patch: Partial<BallHandlingDiagramElement> = { x: clamp(item.x + delta[0]), y: clamp(item.y + delta[1]) };
+    if (item.type === "height") {
+      patch.startX = clamp((item.startX ?? item.x) + delta[0]); patch.endX = clamp((item.endX ?? item.x) + delta[0]);
+      patch.startY = clamp((item.startY ?? item.y - 12) + delta[1]); patch.endY = clamp((item.endY ?? item.y + 12) + delta[1]);
+    }
+    if (item.type === "arrow") {
+      const curve = getCurve(item);
+      patch.startX = clamp(curve.startX + delta[0]); patch.startY = clamp(curve.startY + delta[1]);
+      patch.controlX = clamp(curve.controlX + delta[0]); patch.controlY = clamp(curve.controlY + delta[1]);
+      patch.endX = clamp(curve.endX + delta[0]); patch.endY = clamp(curve.endY + delta[1]);
+    }
+    update(id, patch);
+  };
+
+  return (
+    <section aria-label="Ball handling diagram editor" className="flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-xl border border-stone-200 bg-stone-50 text-stone-900">
+      <header className="flex items-center justify-between gap-3 border-b border-stone-200 px-3 py-3 sm:px-4">
+        <div className="min-w-0">
+          <h3 className="text-xs font-extrabold uppercase tracking-[0.14em]">Ball handling</h3>
+          <p className="mt-1 text-[11px] text-stone-500">Build a dribble path around the player.</p>
+        </div>
+        <button type="button" onClick={() => { publish([]); setSelectedId(null); }} disabled={diagram.elements.length === 0} aria-label="Clear ball handling diagram" className="rounded-md border border-stone-300 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-stone-600 transition hover:border-orange-500 hover:text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 disabled:cursor-not-allowed disabled:opacity-40">Clear</button>
+      </header>
+
+      <div className="grid grid-cols-3 gap-2 border-b border-stone-200 px-3 py-2.5 sm:px-4">
+        {([
+          ["ball", "Ball", "Add ball"],
+          ["arrow", "Dribble path", "Add curved dribble arrow"],
+          ["height", "Height", "Add height line"],
+        ] as const).map(([type, label, hint]) => (
+          <button key={type} type="button" onClick={() => add(type)} aria-label={hint} className="flex min-w-0 items-center justify-center gap-2 rounded-lg border border-stone-200 bg-white px-2 py-2 text-stone-700 transition hover:border-orange-400 hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
+            <ToolIcon type={type} /><span className="truncate text-[10px] font-bold uppercase tracking-wide sm:text-[11px]">{label}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-3 sm:p-5">
+        <div className="relative w-full max-w-[760px] overflow-hidden rounded-lg border border-stone-200 bg-white shadow-[0_4px_18px_rgba(43,34,27,0.06)]" style={{ aspectRatio: "4 / 3" }}>
+          <svg
+            ref={svgRef}
+            viewBox="0 0 100 75"
+            preserveAspectRatio="xMidYMid meet"
+            role="group"
+            aria-label="Ball handling canvas with a fixed player silhouette"
+            className="absolute inset-0 h-full w-full"
+            onPointerMove={handlePointerMove}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            onPointerDown={() => setSelectedId(null)}
+            style={{ touchAction: "none" }}
+          >
+            <rect width="100" height="75" fill="#fff" />
+            <image href={playerAsset} x="8" y="4" width="84" height="67" preserveAspectRatio="xMidYMid meet" aria-hidden="true" />
+            {diagram.elements.map((element) => {
+              const isSelected = selected?.id === element.id;
+              if (element.type === "arrow") {
+                const curve = getCurve(element);
+                return (
+                  <g key={element.id} role="button" tabIndex={0} aria-label="Curved dribble arrow. Drag to move; drag its handles to shape." aria-pressed={isSelected} onPointerDown={(event) => startDrag(element.id, "move", event)} onKeyDown={(event) => handleKeyDown(element.id, event)} className="cursor-grab outline-none active:cursor-grabbing" style={{ touchAction: "none" }}>
+                    <path d={`M${curve.startX} ${sy(curve.startY)} L${curve.controlX} ${sy(curve.controlY)} L${curve.endX} ${sy(curve.endY)}`} fill="none" stroke="transparent" strokeWidth="5" pointerEvents="stroke" />
+                    <path d={arrowHead(curve.endX, sy(curve.endY), curve.controlX, sy(curve.controlY))} fill="none" stroke="transparent" strokeWidth="5" pointerEvents="stroke" />
+                    <path d={`M${curve.startX} ${sy(curve.startY)} L${curve.controlX} ${sy(curve.controlY)} L${curve.endX} ${sy(curve.endY)}`} fill="none" stroke="#f47721" strokeWidth="0.75" strokeDasharray="2 1.5" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
+                    <path d={arrowHead(curve.endX, sy(curve.endY), curve.controlX, sy(curve.controlY))} fill="none" stroke="#f47721" strokeWidth="0.75" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
+                    {isSelected && <>
+                      <circle cx={curve.startX} cy={sy(curve.startY)} r="1.25" fill="white" stroke="#f47721" strokeWidth=".55" onPointerDown={(event) => startDrag(element.id, "point", event, "start")} />
+                      <circle cx={curve.controlX} cy={sy(curve.controlY)} r="1.4" fill="#f47721" stroke="white" strokeWidth=".45" onPointerDown={(event) => startDrag(element.id, "point", event, "control")} />
+                      <circle cx={curve.endX} cy={sy(curve.endY)} r="1.25" fill="white" stroke="#f47721" strokeWidth=".55" onPointerDown={(event) => startDrag(element.id, "point", event, "end")} />
+                    </>}
+                  </g>
+                );
+              }
+              if (element.type === "height") {
+                const x1 = element.startX ?? element.x;
+                const y1 = element.startY ?? clamp(element.y - 12);
+                const x2 = element.endX ?? element.x;
+                const y2 = element.endY ?? clamp(element.y + 12);
+                return (
+                  <g key={element.id} role="button" tabIndex={0} aria-label="Height line. Drag to reposition." aria-pressed={isSelected} onPointerDown={(event) => startDrag(element.id, "move", event)} onKeyDown={(event) => handleKeyDown(element.id, event)} className="cursor-grab outline-none active:cursor-grabbing" style={{ touchAction: "none" }}>
+                    <line x1={x1} y1={sy(y1)} x2={x2} y2={sy(y2)} stroke="transparent" strokeWidth="5" />
+                    <path d={`M${x1} ${sy(y1)}h-2 M${x1} ${sy(y1)}h4 M${x1} ${sy(y1)}L${x2} ${sy(y2)} M${x2} ${sy(y2)}h-2 M${x2} ${sy(y2)}h4`} fill="none" stroke="#f47721" strokeWidth=".65" strokeLinecap="round" />
+                    {isSelected && <>
+                      <circle cx={x1} cy={sy(y1)} r="1.35" fill="white" stroke="#f47721" strokeWidth=".65" className="cursor-ns-resize" onPointerDown={(event) => startDrag(element.id, "point", event, "start")} />
+                      <circle cx={x2} cy={sy(y2)} r="1.35" fill="white" stroke="#f47721" strokeWidth=".65" className="cursor-ns-resize" onPointerDown={(event) => startDrag(element.id, "point", event, "end")} />
+                    </>}
+                  </g>
+                );
+              }
+              return (
+                <g key={element.id} transform={`translate(${element.x} ${sy(element.y)})`} role="button" tabIndex={0} aria-label="Basketball. Drag to reposition." aria-pressed={isSelected} onPointerDown={(event) => startDrag(element.id, "move", event)} onKeyDown={(event) => handleKeyDown(element.id, event)} className="cursor-grab outline-none active:cursor-grabbing" style={{ touchAction: "none" }}>
+                  <circle r="3.1" fill="transparent" />
+                  {isSelected && <circle r="2.8" fill="none" stroke="#f47721" strokeWidth=".45" />}
+                  <circle r="2.15" fill="#f47721" stroke="#30251f" strokeWidth=".35" />
+                  <path d="M-1.9-.9C-.5-.6.6.7 1.1 2M1.7-1.2C1.2.2-.4 1.6-1.8 1.8M-2 0h4M0-2c-.4 1.4.2 2.9 1.2 3.9" fill="none" stroke="#30251f" strokeWidth=".28" />
+                </g>
+              );
+            })}
+          </svg>
+          {diagram.elements.length === 0 && <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-stone-200 bg-white/95 px-3 py-1 text-[9px] font-bold uppercase tracking-[0.12em] text-stone-500">Add a ball or annotation</div>}
+        </div>
+      </div>
+      <footer className="flex min-h-10 items-center justify-center border-t border-stone-200 px-3 py-2 text-center text-[10px] text-stone-500">
+        {selected?.type === "arrow" ? "Drag the middle handle to set the corner. Select it and press Delete to remove." : selected?.type === "height" ? "Drag either endpoint to adjust its length, or drag the line to move it." : selected ? "Drag to reposition. Use arrow keys to nudge; press Delete to remove." : "Select a tool to add it. The player stays fixed on the canvas."}
+      </footer>
+    </section>
+  );
+}

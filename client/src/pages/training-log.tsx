@@ -51,6 +51,9 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest, nativeFetch } from "@/lib/queryClient";
 import { DrillDiagramBuilder } from "@/components/drill-diagram-builder";
+import type { DrillDiagram } from "@/components/drill-diagram-builder";
+import { BallHandlingDiagramBuilder } from "@/components/ball-handling-diagram-builder";
+import type { BallHandlingDiagramData } from "@/components/ball-handling-diagram-builder";
 import { track } from "@/lib/track";
 import { 
   Plus, 
@@ -559,6 +562,12 @@ export default function TrainingLogPage() {
     },
   });
   const createDrillTrackShots = createDrillForm.watch("trackShots");
+  const createDrillCategory = createDrillForm.watch("category");
+  const isBallHandlingDrill = createDrillCategory === "ball-handling";
+  const hasCompatibleDrillDiagram = Boolean(
+    drillDiagramData?.elements.length
+    && (isBallHandlingDrill ? drillDiagramData.mode === "ball-handling" : drillDiagramData.mode !== "ball-handling"),
+  );
 
   // Save workout form
   const saveWorkoutForm = useForm<SaveWorkoutFormData>({
@@ -573,8 +582,8 @@ export default function TrainingLogPage() {
   // Create drill mutation
   const createDrillMutation = useMutation({
     mutationFn: async (data: CreateDrillFormData) => {
-      if (!drillDiagramData?.elements.length) {
-        throw new Error("Add at least one marker to the court diagram.");
+      if (!hasCompatibleDrillDiagram) {
+        throw new Error(`Add at least one marker to the ${isBallHandlingDrill ? "ball-handling" : "court"} diagram.`);
       }
       let videoUrl: string | null = null;
       if (drillVideoFile) {
@@ -1946,11 +1955,18 @@ export default function TrainingLogPage() {
               {isDrillDiagramOpen ? (
                 <>
                   <DialogHeader className="shrink-0 border-b border-zinc-800 px-4 py-3 pr-14 text-left sm:px-6">
-                    <DialogTitle className="font-heading text-lg font-black uppercase tracking-wide text-zinc-50 sm:text-xl">Arrange the court</DialogTitle>
-                    <DialogDescription className="sr-only">Add court markers, then drag the handles to resize, rotate, or bend the diagram.</DialogDescription>
+                    <DialogTitle className="font-heading text-lg font-black uppercase tracking-wide text-zinc-50 sm:text-xl">{isBallHandlingDrill ? "Arrange the ball-handling diagram" : "Arrange the court"}</DialogTitle>
+                    <DialogDescription className="sr-only">{isBallHandlingDrill ? "Add a ball and annotations, then drag them into place." : "Add court markers, then drag the handles to resize, rotate, or bend the diagram."}</DialogDescription>
                   </DialogHeader>
                   <div className="flex min-h-0 flex-1 overflow-hidden">
-                    <DrillDiagramBuilder value={drillDiagramData} onChange={setDrillDiagramData} />
+                    {isBallHandlingDrill ? (
+                      <BallHandlingDiagramBuilder
+                        value={drillDiagramData?.mode === "ball-handling" ? { ...drillDiagramData, mode: "ball-handling", elements: drillDiagramData.elements.filter((element) => element.type === "ball" || element.type === "arrow" || element.type === "height") as BallHandlingDiagramData["elements"] } : null}
+                        onChange={(value) => setDrillDiagramData(value)}
+                      />
+                    ) : (
+                      <DrillDiagramBuilder value={drillDiagramData?.mode === "ball-handling" ? null : drillDiagramData as DrillDiagram | null} onChange={setDrillDiagramData} />
+                    )}
                   </div>
                   <DialogFooter className="shrink-0 border-t border-zinc-800 px-4 py-3 sm:px-6">
                     <Button type="button" onClick={() => setIsDrillDiagramOpen(false)} className="w-full rounded-full bg-orange-500 font-bold text-zinc-950 hover:bg-orange-400 sm:w-auto" data-testid="button-done-drill-diagram">Done</Button>
@@ -1978,11 +1994,11 @@ export default function TrainingLogPage() {
                       <section className="space-y-2.5">
                         <div className="flex items-end justify-between gap-3">
                           <div>
-                            <FormLabel className="text-[11px] font-bold uppercase tracking-[0.16em] text-zinc-300">Court diagram</FormLabel>
-                            <p className="mt-1 text-xs text-zinc-500">Show where the play begins and how it moves.</p>
+                            <FormLabel className="text-[11px] font-bold uppercase tracking-[0.16em] text-zinc-300">{isBallHandlingDrill ? "Ball-handling diagram" : "Court diagram"}</FormLabel>
+                            <p className="mt-1 text-xs text-zinc-500">{isBallHandlingDrill ? "Show the ball path and dribble height." : "Show where the play begins and how it moves."}</p>
                           </div>
                           <span className="shrink-0 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-                            {drillDiagramData?.elements.length ? `${drillDiagramData.elements.length} marks` : "Not set"}
+                            {hasCompatibleDrillDiagram ? `${drillDiagramData?.elements.length} marks` : "Not set"}
                           </span>
                         </div>
                         <Button
@@ -1992,11 +2008,11 @@ export default function TrainingLogPage() {
                           className="h-12 w-full justify-between rounded-full border-orange-500/65 bg-[#0d0d0d] px-5 text-left text-sm font-semibold text-zinc-100 hover:border-orange-400 hover:bg-orange-950/20 hover:text-orange-100"
                           data-testid="button-open-drill-diagram"
                         >
-                          <span>{drillDiagramData?.elements.length ? "Edit court diagram" : "Arrange court diagram"}</span>
+                          <span>{drillDiagramData?.elements.length ? `Edit ${isBallHandlingDrill ? "ball-handling" : "court"} diagram` : `Arrange ${isBallHandlingDrill ? "ball-handling" : "court"} diagram`}</span>
                           <ChevronRight className="h-4 w-4 text-orange-400" />
                         </Button>
-                        {!drillDiagramData?.elements.length && (
-                          <p className="text-xs text-orange-300/90">Add at least one court marker before creating the drill.</p>
+                        {!hasCompatibleDrillDiagram && (
+                          <p className="text-xs text-orange-300/90">Add at least one marker to this diagram before creating the drill.</p>
                         )}
                       </section>
 
@@ -2251,7 +2267,7 @@ export default function TrainingLogPage() {
                     }}>
                       Cancel
                     </Button>
-                    <Button className="w-full rounded-full bg-orange-500 font-bold text-zinc-950 hover:bg-orange-400 sm:w-auto" type="submit" disabled={createDrillMutation.isPending || drillVideoUploading || !drillDiagramData?.elements.length} data-testid="button-save-drill">
+                    <Button className="w-full rounded-full bg-orange-500 font-bold text-zinc-950 hover:bg-orange-400 sm:w-auto" type="submit" disabled={createDrillMutation.isPending || drillVideoUploading || !hasCompatibleDrillDiagram} data-testid="button-save-drill">
                       {drillVideoUploading ? "Uploading..." : createDrillMutation.isPending ? "Creating..." : "Create Drill"}
                     </Button>
                   </DialogFooter>
