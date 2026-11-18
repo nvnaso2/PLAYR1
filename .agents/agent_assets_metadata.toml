@@ -238,3 +238,17 @@ mtime_ms = 1791596928112
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:1c84d0cc-428f-49ee-b59e-eeb7b2f6becf/29525658-e4a1-4c66-b7f9-860d4b11b836/1e9f1150-3a3c-4058-ab58-52af8fe4f4c5"
 storage_version_token = "1791596934146219"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "hYhePAKQmyi57Yt5Tu2ki"
+uri = "file://generated-artifacts/drill-catalog-printout/PLAYR1-Drill-Library-Cutouts.pdf"
+type = "pdf"
+title = "PLAYR1 Drill Library Cutout Cards"
+description = "Printable 42-page letter-size PDF with one preview card for each of the 251 catalog drills, including description and video availability."
+logical_id = "326f32ea-fc0c-43c4-8688-0539fec89d34"
+content_hash = "sha256:37c7c0b3723ddf4fe4c65ce71aef31e01b6b7d8fcc24065fc160037ce185cddd"
+size = 4980814
+mtime_ms = 1795019432816
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:1c84d0cc-428f-49ee-b59e-eeb7b2f6becf/326f32ea-fc0c-43c4-8688-0539fec89d34/4276e538-4e87-4ae1-93d3-0bf54c94eb78"
+storage_version_token = "1795019477283236"
+content_type = "application/pdf"
