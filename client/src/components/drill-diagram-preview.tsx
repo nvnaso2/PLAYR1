@@ -3,7 +3,8 @@ import courtAsset from "@/assets/drill-diagram/court.png";
 import startAsset from "@/assets/drill-diagram/start-marker.png";
 import screenAsset from "@/assets/drill-diagram/screen-marker.png";
 import coneAsset from "@/assets/drill-diagram/cone-marker.png";
-import { BallHandlingPlayerSilhouette } from "@/components/ball-handling-diagram-builder";
+import ballHandlingBallAsset from "@/assets/drill-diagram/ball-handling-ball.png";
+import ballHandlingPlayerAsset from "@/assets/drill-diagram/ball-handling-player.png";
 
 const COURT_WIDTH = 388;
 const COURT_HEIGHT = 334;
@@ -76,7 +77,7 @@ function BallHandlingDiagramMarker({ element }: { element: DrillDiagramElement }
     const head = `M${endX + Math.cos(left) * size} ${endY + Math.sin(left) * size} L${endX} ${endY} L${endX + Math.cos(right) * size} ${endY + Math.sin(right) * size}`;
     return (
       <>
-        <path d={`M${startX} ${startY} Q${controlX} ${controlY} ${endX} ${endY}`} fill="none" stroke="#f47721" strokeWidth=".75" strokeDasharray="2 1.5" strokeLinecap="round" />
+        <path d={`M${startX} ${startY} L${controlX} ${controlY} L${endX} ${endY}`} fill="none" stroke="#f47721" strokeWidth=".75" strokeDasharray="2 1.5" strokeLinecap="round" strokeLinejoin="round" />
         <path d={head} fill="none" stroke="#f47721" strokeWidth=".75" strokeLinecap="round" strokeLinejoin="round" />
       </>
     );
@@ -90,8 +91,7 @@ function BallHandlingDiagramMarker({ element }: { element: DrillDiagramElement }
   }
   return (
     <g transform={`translate(${element.x} ${y})`}>
-      <circle r="2.15" fill="#f47721" stroke="#30251f" strokeWidth=".35" />
-      <path d="M-1.9-.9C-.5-.6.6.7 1.1 2M1.7-1.2C1.2.2-.4 1.6-1.8 1.8M-2 0h4M0-2c-.4 1.4.2 2.9 1.2 3.9" fill="none" stroke="#30251f" strokeWidth=".28" />
+      <image href={ballHandlingBallAsset} x="-4.5" y="-4.3" width="9" height="8.6" preserveAspectRatio="xMidYMid meet" />
     </g>
   );
 }
@@ -101,7 +101,7 @@ export function DrillDiagramPreview({ diagramData, className = "" }: { diagramDa
     return (
       <svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Ball-handling drill diagram" className={`block h-full w-full bg-white ${className}`}>
         <rect width="100" height="75" fill="#fff" />
-        <BallHandlingPlayerSilhouette />
+        <image href={ballHandlingPlayerAsset} x="8" y="4" width="84" height="67" preserveAspectRatio="xMidYMid meet" />
         {diagramData.elements.map((element) => <BallHandlingDiagramMarker key={element.id} element={element} />)}
       </svg>
     );
