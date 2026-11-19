@@ -10,7 +10,7 @@ import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -28,10 +28,12 @@ import {
   Search,
   Link2,
   Users,
+  Map,
 } from "lucide-react";
 import type { Drill } from "@shared/schema";
 import { BasketballRating } from "@/components/basketball-rating";
 import { apiRequest, getObjectUrl } from "@/lib/queryClient";
+import { DrillDiagramPreview } from "@/components/drill-diagram-preview";
 
 const categoryLabels: Record<string, string> = {
   "ball-handling": "Ball Handling",
@@ -341,6 +343,7 @@ export default function DrillPage() {
   const search = useSearch();
   const returnHref = new URLSearchParams(search).get("from") === "admin-drill-tags" ? "/admin/drill-tags" : "/drills";
   const [shareOpen, setShareOpen] = useState(false);
+  const [diagramOpen, setDiagramOpen] = useState(false);
 
   const { data: drill, isLoading, error } = useQuery<Drill>({
     queryKey: ['/api/drills', id],
@@ -482,6 +485,16 @@ export default function DrillPage() {
         <Link href={returnHref} aria-label="Close drill details" className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-zinc-300 bg-white transition hover:bg-zinc-100" data-testid="button-back">
           <X className="h-4 w-4" />
         </Link>
+        <button
+          type="button"
+          aria-label={`Open ${drill.title} drill diagram`}
+          title="View drill diagram"
+          onClick={() => setDiagramOpen(true)}
+          className="absolute right-14 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-zinc-300 bg-white text-zinc-800 transition hover:border-orange-400 hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+          data-testid="button-open-drill-diagram"
+        >
+          <Map className="h-4 w-4" />
+        </button>
         <header className="shrink-0 bg-white px-5 pb-4 pt-6 sm:px-8">
           <p className="font-mono text-[10px] font-black uppercase tracking-[.2em] text-orange-600">
             {categoryLabels[drill.category] || drill.category} <span className="px-1 text-zinc-400">·</span> {drill.difficulty || "beginner"}
@@ -548,6 +561,27 @@ export default function DrillPage() {
       </section>
 
       <ShareDrillDialog drill={drill} open={shareOpen} onOpenChange={setShareOpen} />
+      <Dialog open={diagramOpen} onOpenChange={setDiagramOpen}>
+        <DialogContent className="max-h-[90dvh] w-[min(94vw,760px)] max-w-[760px] overflow-y-auto border-zinc-200 bg-[#fbfaf7] text-zinc-950">
+          <DialogHeader>
+            <DialogTitle className="pr-8 font-heading text-xl font-black uppercase">
+              {drill.title} · Drill Diagram
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              {drill.diagramData ? "View the saved diagram for this drill." : "No diagram has been added to this drill yet."}
+            </DialogDescription>
+          </DialogHeader>
+          {drill.diagramData ? (
+            <div className="aspect-[462/398] w-full overflow-hidden rounded-xl border border-zinc-200 bg-white p-2 sm:p-4">
+              <DrillDiagramPreview diagramData={drill.diagramData} />
+            </div>
+          ) : (
+            <div className="flex min-h-40 items-center justify-center rounded-xl border border-dashed border-zinc-300 bg-white px-6 text-center text-sm text-zinc-500">
+              A diagram has not been added to this drill yet.
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
