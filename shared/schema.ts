@@ -376,7 +376,7 @@ export const playerSetupProfiles = pgTable("player_setup_profiles", {
 });
 
 // Drills table
-export type DrillDiagramElementType = "shot" | "start" | "screen" | "cone" | "arrow" | "ball" | "height";
+export type DrillDiagramElementType = "shot" | "start" | "screen" | "cone" | "arrow" | "tennis-arrow" | "ball" | "tennis-ball" | "height";
 export type DrillDiagramElement = {
   id: string;
   type: DrillDiagramElementType;
@@ -862,7 +862,7 @@ export const drillDiagramSchema = z.object({
   playerView: z.enum(["side"]).optional(),
   elements: z.array(z.object({
     id: z.string().min(1).max(80),
-    type: z.enum(["shot", "start", "screen", "cone", "arrow", "ball", "height"]),
+    type: z.enum(["shot", "start", "screen", "cone", "arrow", "tennis-arrow", "ball", "tennis-ball", "height"]),
     x: diagramPercentSchema,
     y: diagramPercentSchema,
     shots: z.number().int().min(1).max(999).optional(),

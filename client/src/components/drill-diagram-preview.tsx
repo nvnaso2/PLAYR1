@@ -64,7 +64,7 @@ function DiagramMarker({ element }: { element: DrillDiagramElement }) {
 
 function BallHandlingDiagramMarker({ element }: { element: DrillDiagramElement }) {
   const y = element.y * 0.75;
-  if (element.type === "arrow") {
+  if (element.type === "arrow" || element.type === "tennis-arrow") {
     const startX = element.startX ?? element.x - 8;
     const startY = (element.startY ?? element.y - 9) * 0.75;
     const controlX = element.controlX ?? element.x;
@@ -76,12 +76,19 @@ function BallHandlingDiagramMarker({ element }: { element: DrillDiagramElement }
     const left = angle + Math.PI * 0.8;
     const right = angle - Math.PI * 0.8;
     const head = `M${endX + Math.cos(left) * size} ${endY + Math.sin(left) * size} L${endX} ${endY} L${endX + Math.cos(right) * size} ${endY + Math.sin(right) * size}`;
+    const color = element.type === "tennis-arrow" ? "#b8e83f" : "#f47721";
+    const path = element.type === "tennis-arrow"
+      ? `M${startX} ${startY} Q${controlX} ${controlY} ${endX} ${endY}`
+      : `M${startX} ${startY} L${controlX} ${controlY} L${endX} ${endY}`;
     return (
       <>
-        <path d={`M${startX} ${startY} L${controlX} ${controlY} L${endX} ${endY}`} fill="none" stroke="#f47721" strokeWidth=".75" strokeDasharray="2 1.5" strokeLinecap="round" strokeLinejoin="round" />
-        <path d={head} fill="none" stroke="#f47721" strokeWidth=".75" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={path} fill="none" stroke={color} strokeWidth=".75" strokeDasharray={element.type === "tennis-arrow" ? "1.2 1.4" : "2 1.5"} strokeLinecap="round" strokeLinejoin="round" />
+        <path d={head} fill="none" stroke={color} strokeWidth=".75" strokeLinecap="round" strokeLinejoin="round" />
       </>
     );
+  }
+  if (element.type === "tennis-ball") {
+    return <g transform={`translate(${element.x} ${y})`}><circle r="3.5" fill="#c9ee45" stroke="#24251f" strokeWidth=".45" /><path d="M-2.4-2.7C-.4-1.1-.4 1.1-2.4 2.7M2.4-2.7C.4-1.1.4 1.1 2.4 2.7" fill="none" stroke="white" strokeWidth=".55" /></g>;
   }
   if (element.type === "height") {
     const x1 = element.startX ?? element.x;
