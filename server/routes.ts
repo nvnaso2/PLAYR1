@@ -44,7 +44,7 @@ import {
 } from "./push";
 import { ensureOnboardingSchema, getDiagnosticSummary, getFixCategory, validateMicroQuizPayload } from "./onboarding";
 import { getMicroQuiz } from "@shared/micro-quizzes";
-import { insertTrainingLogSchema, insertUserVideoSchema, insertUserProfileSchema, insertDrillSchema, insertDrillMetricSchema, insertVideoLibrarySchema, insertPdfLibrarySchema, insertMetricTemplateSchema, insertCareerProfileSchema, insertChallengeSchema, insertTeamAwardSchema, insertSeasonSchema, insertGameSchema, insertPlayerProfileSchema, PROFILE_DISPLAY_STAT_KEYS, PLAYER_CARD_CAREER_STAT_KEYS, insertTrainerTeamSchema, insertDrillAssignmentSchema, insertTeamClubSchema, insertLeagueSchema, games, seasons, personalRecords, teamAwards, userProfiles, teamClubs, leagues, trainerProfiles, trainerVideos, insertTrainerVideoSchema, trainerPlayerAssignments, insertTrainingLocationSchema, insertTrainerProfileLocationSchema, trainingSessions, trainerPlayers, messages, careerProfiles, playerTrainerConnections, playerProfiles, playerSetupProfiles, drills, trainingLogs, trainingLogMetrics, feedbackComments, insertProgramSchema, insertProgramItemSchema, insertEventSchema, events, insertStatChallengeSchema, programEnrollments, coachPUsage, friendships, userFollows, analyticsEvents, leadMagnetSubmissions, streakChallengeParticipants, FRIEND_ACTIVITY_TYPES, type FriendActivityType, CUSTOM_WORKOUT_REQUEST_STATUSES, DRILL_REVIEW_STAGES, DRILL_CATEGORIES, DIFFICULTY_LEVELS } from "@shared/schema";
+import { insertTrainingLogSchema, insertUserVideoSchema, insertUserProfileSchema, insertDrillSchema, insertDrillMetricSchema, insertVideoLibrarySchema, insertPdfLibrarySchema, insertMetricTemplateSchema, insertCareerProfileSchema, insertChallengeSchema, insertTeamAwardSchema, insertSeasonSchema, insertGameSchema, insertPlayerProfileSchema, PROFILE_DISPLAY_STAT_KEYS, PLAYER_CARD_CAREER_STAT_KEYS, insertTrainerTeamSchema, insertDrillAssignmentSchema, insertTeamClubSchema, insertLeagueSchema, games, seasons, personalRecords, teamAwards, userProfiles, teamClubs, leagues, trainerProfiles, trainerVideos, insertTrainerVideoSchema, trainerPlayerAssignments, insertTrainingLocationSchema, insertTrainerProfileLocationSchema, trainingSessions, trainerPlayers, messages, careerProfiles, playerTrainerConnections, playerProfiles, playerSetupProfiles, drills, trainingLogs, trainingLogMetrics, feedbackComments, insertProgramSchema, insertProgramItemSchema, insertEventSchema, events, insertStatChallengeSchema, programEnrollments, coachPUsage, friendships, userFollows, analyticsEvents, leadMagnetSubmissions, streakChallengeParticipants, FRIEND_ACTIVITY_TYPES, type FriendActivityType, CUSTOM_WORKOUT_REQUEST_STATUSES, DRILL_REVIEW_STAGES, DRILL_TAG_REVIEW_NEEDS, DRILL_CATEGORIES, DIFFICULTY_LEVELS } from "@shared/schema";
 import { getUncachableStripeClient } from "./stripeClient";
 import { WebhookHandlers } from "./webhookHandlers";
 import { JOURNAL_PROMPTS } from "@shared/journalPrompts";
@@ -1489,6 +1489,36 @@ export async function registerRoutes(
       }
       console.error("Error saving drill tags:", error);
       res.status(500).json({ message: "Failed to save drill tags" });
+    }
+  });
+
+  app.patch("/api/admin/finishing-drill-board/:id", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const fieldsSchema = insertDrillSchema.pick({
+        title: true,
+        description: true,
+        difficulty: true,
+        duration: true,
+        videoUrl: true,
+        diagramData: true,
+        skillTags: true,
+        workoutTags: true,
+      }).partial().extend({
+        tagReviewNeeds: z.array(z.enum(DRILL_TAG_REVIEW_NEEDS)).optional(),
+      });
+      const parsed = fieldsSchema.parse(req.body);
+      const current = await storage.getDrillById(req.params.id);
+      if (!current || current.category !== "finishing" || current.userId || current.isAiGenerated) {
+        return res.status(404).json({ message: "Finishing drill not found" });
+      }
+      const updated = await storage.updateDrill(current.id, parsed);
+      if (!updated) return res.status(404).json({ message: "Finishing drill not found" });
+      invalidateCoachPCache("drills");
+      res.json(updated);
+    } catch (error) {
+      if (error instanceof z.ZodError) return res.status(400).json({ message: "Invalid finishing drill update", errors: error.errors });
+      console.error("Error saving finishing drill board item:", error);
+      res.status(500).json({ message: "Failed to save finishing drill" });
     }
   });
 

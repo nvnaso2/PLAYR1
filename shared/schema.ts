@@ -402,6 +402,8 @@ export type DrillDiagramData = {
 
 export const DRILL_REVIEW_STAGES = ["diagram-tags", "name-time", "description", "video", "complete"] as const;
 export type DrillReviewStage = typeof DRILL_REVIEW_STAGES[number];
+export const DRILL_TAG_REVIEW_NEEDS = ["diagram", "tags-time-difficulty", "description", "video"] as const;
+export type DrillTagReviewNeed = typeof DRILL_TAG_REVIEW_NEEDS[number];
 
 export const drills = pgTable("drills", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -413,6 +415,7 @@ export const drills = pgTable("drills", {
   workoutTags: text("builder_format_tags").array().notNull().default(sql`'{}'::text[]`),
   tagsReviewed: boolean("builder_tags_reviewed").notNull().default(false),
   tagReviewStage: varchar("tag_review_stage").$type<DrillReviewStage>().notNull().default("complete"),
+  tagReviewNeeds: jsonb("tag_review_needs").$type<DrillTagReviewNeed[]>().notNull().default(sql`'[]'::jsonb`),
   variationOfDrillId: varchar("variation_of_drill_id"),
   videoLibraryId: varchar("video_library_id"), // Reference to video library
   pdfLibraryId: varchar("pdf_library_id"), // Reference to PDF library

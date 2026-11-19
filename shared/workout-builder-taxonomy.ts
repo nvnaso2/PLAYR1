@@ -7,6 +7,10 @@ export const WORKOUT_SKILL_OPTIONS = [
 ] as const;
 
 export const WORKOUT_FORMAT_OPTIONS = [
+  { value: "finishing-floaters-short-shots", label: "Floaters & Short Shots", skills: ["finishing"] },
+  { value: "finishing-post-touch", label: "Post Shots & Fundamentals / Touch", skills: ["finishing"] },
+  { value: "finishing-live-screens", label: "Live Drills & Ball Screens", skills: ["finishing"] },
+  { value: "finishing-volume-skills", label: "Volume & Building Finishing Skills", skills: ["finishing"] },
   { value: "balance-form", label: "Balance & Form", skills: ["shooting"] },
   { value: "volume", label: "Volume", skills: ["shooting", "finishing"] },
   { value: "live", label: "Live", skills: ["shooting", "finishing"] },

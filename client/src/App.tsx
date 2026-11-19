@@ -52,7 +52,7 @@ const PlayerCardPublic = lazy(pageLoaders.playerCardPublic);
 const PlayerProfile = lazy(() => import("@/pages/player-profile"));
 const TrainerPublic = lazy(pageLoaders.trainerPublic);
 const Admin = lazy(pageLoaders.admin);
-const AdminDrillTags = lazy(() => import("@/pages/admin-drill-tags"));
+const AdminDrillTags = lazy(() => import("@/pages/admin-finishing-drill-tags"));
 const AdminBrandPrinciples = lazy(pageLoaders.adminBrandPrinciples);
 const TrainerDashboard = lazy(pageLoaders.trainerDashboard);
 const TrainerRoster = lazy(pageLoaders.trainerRoster);
