@@ -62,7 +62,11 @@ const fieldClass = "w-full rounded-lg border border-white/10 bg-zinc-950 px-3 py
 
 export default function AdminShootingDrillTagsPage() {
   const { toast } = useToast();
-  const { data: allDrills = [], isLoading, isError } = useQuery<ReviewDrill[]>({ queryKey });
+  const { data: allDrills = [], isLoading, isError } = useQuery<ReviewDrill[]>({
+    queryKey,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+  });
   const [activeTag, setActiveTag] = useState("volume");
   const [editing, setEditing] = useState<ReviewDrill | null>(null);
   const [form, setForm] = useState<Partial<ReviewDrill>>({});
