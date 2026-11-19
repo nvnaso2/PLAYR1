@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, Circle, Loader2, Pencil, X } from "lucide-react";
 import { DrillLibraryCard } from "@/components/drill-library-card";
@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Drill, DrillDiagramData, DrillTagReviewNeed } from "@shared/schema";
 import { WORKOUT_SKILL_OPTIONS } from "@shared/workout-builder-taxonomy";
+import AdminBallHandlingBasicsPage from "@/pages/admin-ball-handling-basics";
 
 type ReviewDrill = Drill & { tagReviewNeeds: DrillTagReviewNeed[] };
 
@@ -57,6 +58,13 @@ function statusNeeds(drill: ReviewDrill, status: DrillTagReviewNeed | "complete"
 }
 
 export default function AdminFinishingDrillTagsPage() {
+  const search = useSearch();
+  return new URLSearchParams(search).get("section") === "finishing"
+    ? <AdminFinishingDrillTagsContent />
+    : <AdminBallHandlingBasicsPage />;
+}
+
+function AdminFinishingDrillTagsContent() {
   const { toast } = useToast();
   const { data: allDrills = [], isLoading, isError } = useQuery<ReviewDrill[]>({ queryKey });
   const [editing, setEditing] = useState<ReviewDrill | null>(null);
