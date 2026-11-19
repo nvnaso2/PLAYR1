@@ -21,6 +21,12 @@ const DRILL_IDS = new Set([
   "ae248998-ecac-4ff5-8ff2-bb563322c127", // Conditioning Free Throws
   "8b5d7f41-6c98-4a41-8a23-ee9ca3a318e7", // 17's w/ Mid Range Pullups
   "8b6cba7f-0c1c-45bc-9468-ad0bcb2f8078", // 17's w/ Free Throws
+  "18094142-943d-4a94-bd52-ea3f9e926734", // Ball Screen Drill #1
+  "971eeab7-0a35-4ea4-9d28-ce7ede0dcad6", // Ball Screen Drill #2
+  "d214c8b2-5d49-4a8b-bd7e-ecabb3b55cff", // Combo Move High Ball Screen Down Hill Attack Pop 3
+  "d8ff2c9b-6686-4588-949e-dfabcd65ee01", // Combo Move High Ball Screen Down Hill Attack 2 Dribble MR
+  "8651749a-3a6d-420e-9d13-85c98adf493a", // Combo Set Up High Ball Screen — 1 Dribble Pull Up
+  "ebcd84b9-c639-4252-a04a-91740412275e", // Combo Set Up High Ball Screen — Pull Up 3
 ]);
 const FORMAT_TAGS = [
   { value: "form", label: "Form" },
@@ -44,7 +50,7 @@ const fieldClass = "w-full rounded-lg border border-white/10 bg-zinc-950 px-3 py
 export default function AdminShootingDrillTagsPage() {
   const { toast } = useToast();
   const { data: allDrills = [], isLoading, isError } = useQuery<ReviewDrill[]>({ queryKey });
-  const [activeTag, setActiveTag] = useState("conditioning");
+  const [activeTag, setActiveTag] = useState("live");
   const [editing, setEditing] = useState<ReviewDrill | null>(null);
   const [form, setForm] = useState<Partial<ReviewDrill>>({});
   const [needs, setNeeds] = useState<DrillTagReviewNeed[]>([]);

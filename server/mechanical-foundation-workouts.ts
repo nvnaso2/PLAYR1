@@ -162,7 +162,7 @@ export const mechanicalFoundationWorkouts: Record<number, CourseWorkoutEntry[]> 
     drill("Mikan Drill", 40, "2 sets × 20 finishes."),
     drill("Explosive Elbow", 30, "6 spots × 5 makes."),
     drill("Combo Set Up High Ball Screen In & Out Attack", undefined, "Combo setup; source lists no shot count."),
-    drill("Combo Set Up High Ball Screen In & Out Attack — Pick Up 3", 5, "1 spot × 5 makes."),
+    drill("Combo Set Up High Ball Screen In & Out Attack — Pull Up 3", 5, "1 spot × 5 makes."),
     drill("Combo Set Up High Ball Screen In & Out Attack — 1 Dribble Pull Up", 5, "1 spot × 5 makes."),
     drill("Combo Set Up High Ball Screen In & Out Attack — 2 Dribble Floater", 5, "1 spot × 5 makes."),
     drill("Combo Set Up High Ball Screen In & Out Attack — Scoop", 5, "1 spot × 5 finishes."),

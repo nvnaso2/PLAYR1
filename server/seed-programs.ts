@@ -903,7 +903,7 @@ export async function seedPrograms() {
             10: {
               4: "Curl 2-Dribble Pull-Ups",
               7: "High Ball Screen — In & Out Attack",
-              8: "Pick-Up 3",
+              8: "Combo Set Up High Ball Screen In & Out Attack — Pick Up 3",
               9: "1-Dribble Pull-Up",
               10: "2-Dribble Floater",
               11: "Scoop Finish",
