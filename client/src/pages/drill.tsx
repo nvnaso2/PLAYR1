@@ -514,6 +514,7 @@ export default function DrillPage() {
           </h1>
           <div className="mt-4 h-1 bg-black" />
           {selectedVariation && variations.length > 1 && <p className="mt-3 font-mono text-xs font-bold uppercase tracking-widest text-orange-700">{selectedVariation.title}</p>}
+          {selectedVariation && (selectedVariation.targetReps || selectedVariation.durationSeconds) && <p className="mt-2 font-mono text-xs font-semibold uppercase tracking-wide text-zinc-500">{[selectedVariation.targetReps ? `${selectedVariation.targetReps} reps` : null, selectedVariation.durationSeconds ? `${Math.round(selectedVariation.durationSeconds / 60)} min` : null].filter(Boolean).join(" · ")}</p>}
           <p className="mt-3 text-sm leading-relaxed text-zinc-700 sm:text-base" data-testid="text-drill-description">
             {selectedVariation?.description || drill.description || "Master this drill to take your skills to the next level."}
           </p>
@@ -545,7 +546,7 @@ export default function DrillPage() {
                 </span>
                 <div>
                   <p className="font-mono text-[10px] font-black uppercase tracking-widest text-zinc-500">Estimated time</p>
-                  <p className="font-heading text-2xl font-black uppercase" data-testid="text-drill-duration">{formatDuration(drill.duration)}</p>
+                  <p className="font-heading text-2xl font-black uppercase" data-testid="text-drill-duration">{formatDuration(selectedVariation?.durationSeconds ?? drill.duration)}</p>
                 </div>
               </div>
               <div className="text-right">

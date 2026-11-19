@@ -406,6 +406,8 @@ export type DrillVariation = {
   videoUrl: string | null;
   description?: string | null;
   difficulty?: DifficultyLevel;
+  targetReps?: number;
+  durationSeconds?: number;
   tips?: string[];
 };
 

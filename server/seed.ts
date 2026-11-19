@@ -333,7 +333,7 @@ const dayTwoRangeWorkoutDrills = [
   },
   {
     key: "catch-shoot-threes",
-    title: "Catch & Shoot 3s",
+    title: "Catch & Shoot 3's",
     description: "Take 5 shots from each of the 5 spots around the court. Use a rebounder for catch-and-shoot reps, or take stationary shots if training alone.",
     category: "shooting" as const,
     difficulty: "intermediate" as const,

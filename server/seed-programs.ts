@@ -807,7 +807,7 @@ export async function seedPrograms() {
           const catalogAliases: Record<string, string> = {
             "Free Throw Routine": "Free Throws",
             "Pull-Up Jumper": "Mid Range Pull-ups",
-            "Catch and Shoot": "Catch & Shoot 3s",
+            "Catch and Shoot": "Catch & Shoot 3's",
             "Behind the Backs": "Behind the Back",
             "Cross Tweens": "Cross Between",
             "Tween Behinds": "Between Behind",
@@ -816,7 +816,7 @@ export async function seedPrograms() {
             "In & Outs": "In & Out Crossover Combo",
             "Find Your Range Drill": "Find Your Range",
             "Warm Up": "The Warmup",
-            "3s": "Catch & Shoot 3s",
+            "3s": "Catch & Shoot 3's",
             "Wing Curls": "Wing Curl 3’s – 20 Makes",
             "Transition 3s — Top of Key": "Transition 3's",
             "Curry Drill — Mid Range": "Curry Drill",

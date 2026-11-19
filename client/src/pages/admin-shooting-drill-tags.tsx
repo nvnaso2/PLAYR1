@@ -27,6 +27,13 @@ const DRILL_IDS = new Set([
   "d8ff2c9b-6686-4588-949e-dfabcd65ee01", // Combo Move High Ball Screen Down Hill Attack 2 Dribble MR
   "8651749a-3a6d-420e-9d13-85c98adf493a", // Combo Set Up High Ball Screen — 1 Dribble Pull Up
   "ebcd84b9-c639-4252-a04a-91740412275e", // Combo Set Up High Ball Screen — Pull Up 3
+  "8a605de9-c4e7-485b-aad3-90c354410f4d", // 5 Minute Shooting
+  "25e83ad1-e32c-4b71-952e-fc60024ad881", // Masterclass Volume Shooting
+  "2c41698b-06b4-428b-a62e-9cf852168138", // Around the World
+  "90c6fb0d-b3ae-4f49-a83f-9ecdfbc70648", // Free Throws variations parent
+  "4995b77f-dbe9-400a-8fcb-941f4a451398", // Catch & Shoot 3's variations parent
+  "9b68fc0a-91de-4ed5-9033-6e6b60a9299e", // Mid Range Pull-ups variations parent
+  "4ff2617f-eead-4c0c-a3df-ac6be4352775", // Catch & Shoot Mid-Range variations parent
 ]);
 const FORMAT_TAGS = [
   { value: "form", label: "Form" },
@@ -37,6 +44,12 @@ const FORMAT_TAGS = [
   { value: "competitions", label: "Competitions" },
   { value: "conditioning", label: "Conditioning" },
 ];
+const VARIATION_TEMPLATES: Record<string, Drill["drillVariations"]> = {
+  "90c6fb0d-b3ae-4f49-a83f-9ecdfbc70648": [2, 5, 10, 20, 50, 100].map((count) => ({ id: `makes-${count}`, title: `${count} Makes`, targetReps: count, durationSeconds: ({ 2: 60, 5: 90, 10: 120, 20: 300, 50: 600, 100: 900 } as Record<number, number>)[count], difficulty: count >= 50 ? "intermediate" as const : "beginner" as const, videoUrl: null })),
+  "4995b77f-dbe9-400a-8fcb-941f4a451398": [25, 50, 100, 200].map((count) => ({ id: `shots-${count}`, title: `${count} Shots`, targetReps: count, durationSeconds: ({ 25: 480, 50: 900, 100: 1200, 200: 2700 } as Record<number, number>)[count], difficulty: count >= 200 ? "advanced" as const : count >= 50 ? "intermediate" as const : "beginner" as const, videoUrl: null })),
+  "9b68fc0a-91de-4ed5-9033-6e6b60a9299e": [25, 40, 50].map((count) => ({ id: `pullups-${count}`, title: `${count} Pull-Ups`, targetReps: count, durationSeconds: ({ 25: 300, 40: 420, 50: 540 } as Record<number, number>)[count], difficulty: count >= 40 ? "intermediate" as const : "beginner" as const, videoUrl: null })),
+  "4ff2617f-eead-4c0c-a3df-ac6be4352775": [25, 50, 100].map((count) => ({ id: `midrange-${count}`, title: `${count} Makes`, targetReps: count, durationSeconds: ({ 25: 300, 50: 600, 100: 1200 } as Record<number, number>)[count], difficulty: count >= 50 ? "intermediate" as const : "beginner" as const, videoUrl: null })),
+};
 const STATUS_ROWS: { id: DrillTagReviewNeed | "complete"; title: string }[] = [
   { id: "diagram", title: "Needs Diagram" },
   { id: "tags-time-difficulty", title: "Needs Tags, Time & Difficulty" },
@@ -50,7 +63,7 @@ const fieldClass = "w-full rounded-lg border border-white/10 bg-zinc-950 px-3 py
 export default function AdminShootingDrillTagsPage() {
   const { toast } = useToast();
   const { data: allDrills = [], isLoading, isError } = useQuery<ReviewDrill[]>({ queryKey });
-  const [activeTag, setActiveTag] = useState("live");
+  const [activeTag, setActiveTag] = useState("volume");
   const [editing, setEditing] = useState<ReviewDrill | null>(null);
   const [form, setForm] = useState<Partial<ReviewDrill>>({});
   const [needs, setNeeds] = useState<DrillTagReviewNeed[]>([]);
@@ -74,7 +87,7 @@ export default function AdminShootingDrillTagsPage() {
   });
   const beginEdit = (drill: ReviewDrill) => {
     setEditing(drill);
-    setForm({ title: drill.title, description: drill.description, duration: drill.duration, difficulty: drill.difficulty, videoUrl: drill.videoUrl, diagramData: drill.diagramData, skillTags: drill.skillTags?.length ? drill.skillTags : ["shooting"], workoutTags: drill.workoutTags ?? [] });
+    setForm({ title: drill.title, description: drill.description, duration: drill.duration, difficulty: drill.difficulty, videoUrl: drill.videoUrl, diagramData: drill.diagramData, skillTags: drill.skillTags?.length ? drill.skillTags : ["shooting"], workoutTags: drill.workoutTags ?? [], drillVariations: drill.drillVariations?.length ? drill.drillVariations : VARIATION_TEMPLATES[drill.id] ?? [] });
     setNeeds([...drill.tagReviewNeeds]);
   };
   const setField = (key: keyof ReviewDrill, value: unknown) => setForm((current) => ({ ...current, [key]: value }));
@@ -83,6 +96,11 @@ export default function AdminShootingDrillTagsPage() {
     setField("workoutTags", current.includes(value) ? current.filter((tag) => tag !== value) : [...current, value]);
   };
   const toggleNeed = (id: DrillTagReviewNeed) => setNeeds((current) => current.includes(id) ? current.filter((need) => need !== id) : [...current, id]);
+  const updateVariation = (index: number, patch: Partial<NonNullable<Drill["drillVariations"]>[number]>) => {
+    const variations = [...(form.drillVariations ?? [])];
+    variations[index] = { ...variations[index], ...patch };
+    setField("drillVariations", variations);
+  };
 
   return <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -112,6 +130,7 @@ export default function AdminShootingDrillTagsPage() {
           <fieldset><legend className="mb-2 text-xs font-bold uppercase text-zinc-400">Shooting Tags</legend><div className="flex flex-wrap gap-2">{FORMAT_TAGS.map((tag) => <button key={tag.value} type="button" aria-pressed={(form.workoutTags ?? []).includes(tag.value)} onClick={() => toggleTag(tag.value)} className={`rounded-full border px-3 py-1.5 text-xs ${(form.workoutTags ?? []).includes(tag.value) ? "border-orange-400 bg-orange-500 text-black" : "border-white/15 text-zinc-300"}`}>{tag.label}</button>)}</div></fieldset>
           <label className="block"><span className="mb-1.5 block text-xs font-bold uppercase text-zinc-400">Description</span><textarea className={`${fieldClass} min-h-32`} value={String(form.description ?? "")} onChange={(e) => setField("description", e.target.value)} /></label>
           <label className="block"><span className="mb-1.5 block text-xs font-bold uppercase text-zinc-400">Video URL</span><input className={fieldClass} value={String(form.videoUrl ?? "")} onChange={(e) => setField("videoUrl", e.target.value || null)} placeholder="https://… or /objects/…" /></label>
+          {VARIATION_TEMPLATES[editing.id] && <fieldset className="space-y-3"><legend className="text-xs font-bold uppercase text-zinc-400">Variation details</legend>{(form.drillVariations ?? []).map((variation, index) => <div key={variation.id} className="grid gap-2 rounded-lg border border-white/10 p-3 sm:grid-cols-4"><label><span className="mb-1 block text-[10px] uppercase text-zinc-500">Variation</span><input className={fieldClass} value={variation.title} onChange={(e) => updateVariation(index, { title: e.target.value })} /></label><label><span className="mb-1 block text-[10px] uppercase text-zinc-500">Reps or makes</span><input className={fieldClass} type="number" min="1" value={variation.targetReps ?? ""} onChange={(e) => updateVariation(index, { targetReps: e.target.value ? Number(e.target.value) : undefined })} /></label><label><span className="mb-1 block text-[10px] uppercase text-zinc-500">Minutes</span><input className={fieldClass} type="number" min="1" value={variation.durationSeconds ? Math.round(variation.durationSeconds / 60) : ""} onChange={(e) => updateVariation(index, { durationSeconds: e.target.value ? Number(e.target.value) * 60 : undefined })} /></label><label><span className="mb-1 block text-[10px] uppercase text-zinc-500">Difficulty</span><select className={fieldClass} value={variation.difficulty ?? "beginner"} onChange={(e) => updateVariation(index, { difficulty: e.target.value as Drill["difficulty"] })}>{["beginner", "intermediate", "advanced", "elite"].map((level) => <option key={level}>{level}</option>)}</select></label></div>)}</fieldset>}
           <div><p className="mb-2 text-xs font-bold uppercase text-zinc-400">Shooting Diagram</p><div className="h-[min(68dvh,620px)] min-h-[400px]"><DrillDiagramBuilder value={(form.diagramData?.mode === "ball-handling" ? null : form.diagramData ?? null) as DrillDiagram | null} onChange={(diagram) => setField("diagramData", diagram as DrillDiagramData)} /></div></div>
           <fieldset><legend className="mb-2 text-xs font-bold uppercase text-zinc-400">Statuses still needed</legend>{STATUS_ROWS.filter((row): row is { id: DrillTagReviewNeed; title: string } => row.id !== "complete").map((row) => <label key={row.id} className="flex cursor-pointer items-center gap-3 rounded-lg border border-white/10 px-3 py-2.5 text-sm"><input type="checkbox" checked={needs.includes(row.id)} onChange={() => toggleNeed(row.id)} />{needs.includes(row.id) ? <Circle className="h-4 w-4 text-orange-400" /> : <Check className="h-4 w-4 text-emerald-400" />}<span>{row.title}</span></label>)}</fieldset>
           <div className="flex gap-2"><Button variant="outline" onClick={() => setEditing(null)} className="flex-1 border-white/15 bg-transparent"><X className="mr-2 h-4 w-4" />Cancel</Button><Button onClick={() => save.mutate()} disabled={save.isPending || !String(form.title ?? "").trim()} className="flex-1 bg-orange-500 font-bold text-black">{save.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}Save changes</Button></div>

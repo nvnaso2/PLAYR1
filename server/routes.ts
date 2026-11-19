@@ -1540,6 +1540,16 @@ export async function registerRoutes(
         workoutTags: true,
       }).partial().extend({
         tagReviewNeeds: z.array(z.enum(DRILL_TAG_REVIEW_NEEDS)).optional(),
+        drillVariations: z.array(z.object({
+          id: z.string().min(1).max(80),
+          title: z.string().min(1).max(120),
+          videoUrl: z.string().nullable(),
+          description: z.string().nullable().optional(),
+          difficulty: z.enum(["beginner", "intermediate", "advanced", "elite"]).optional(),
+          targetReps: z.number().int().positive().optional(),
+          durationSeconds: z.number().int().positive().optional(),
+          tips: z.array(z.string().max(500)).max(12).optional(),
+        })).max(12).optional(),
       });
       const parsed = fieldsSchema.parse(req.body);
       const current = await storage.getDrillById(req.params.id);
