@@ -43,6 +43,18 @@ const DRILL_IDS = new Set([
   "d05870e6-5c34-4fc5-8769-68ab5f7cdd4c", // Make X Mid Range's in a Row
   "4fa73ddc-7b6c-42be-b1da-f11600b47ede", // Pressure Free Throws
   "b6893568-6b5c-4408-8e01-5c79bba8536a", // Make X 3's in a Row
+  "95ba029a-cb76-4864-8e9a-f3fc00f40ed1", // 2nd Hash
+  "74b5b58b-27c3-4292-aea4-0c49a128c2e2", // Form Shots — Penny
+  "700beffa-3bc6-40e4-b3c5-ae3407b5c355", // Free-Throw-Level Side Step — Follow-Through
+  "2c0a2137-060d-47a6-b637-b2c9f1691563", // Form Shots — 1 Handed
+  "dee9676f-64b7-466e-a3f9-915a97aa701b", // Side Step 2nd Hash — Hold Follow-Through
+  "7cc0c2c9-dba6-4553-98d5-d99b4bee2b63", // 3rd Hash
+  "1cb0cff8-114e-4405-8073-e340ee06575e", // Form Shots — Ball Moves First
+  "48856b15-2fce-4414-bdbe-c633b90fd91b", // Form Shots — Hips Load
+  "0c1eb608-3dfd-4d44-a9e1-29c5a8cc1ab4", // Form Shots Balance & Floor
+  "42326ed2-e245-43c8-83d9-a41e429b8b13", // The Warmup
+  "0d0d362f-e7e1-435f-bc6d-58feb29dea1e", // Form Shots — Guide Hand Off
+  "f74eb037-d6be-42e1-a1b3-b31a873807d9", // Form Shots
 ]);
 const FORMAT_TAGS = [
   { value: "form", label: "Form" },
@@ -76,7 +88,7 @@ export default function AdminShootingDrillTagsPage() {
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
   });
-  const [activeTag, setActiveTag] = useState("competitions");
+  const [activeTag, setActiveTag] = useState("form");
   const [editing, setEditing] = useState<ReviewDrill | null>(null);
   const [form, setForm] = useState<Partial<ReviewDrill>>({});
   const [needs, setNeeds] = useState<DrillTagReviewNeed[]>([]);
