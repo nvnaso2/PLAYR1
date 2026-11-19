@@ -77,12 +77,10 @@ function BallHandlingDiagramMarker({ element }: { element: DrillDiagramElement }
     const right = angle - Math.PI * 0.8;
     const head = `M${endX + Math.cos(left) * size} ${endY + Math.sin(left) * size} L${endX} ${endY} L${endX + Math.cos(right) * size} ${endY + Math.sin(right) * size}`;
     const color = element.type === "tennis-arrow" ? "#b8e83f" : "#f47721";
-    const path = element.type === "tennis-arrow"
-      ? `M${startX} ${startY} Q${controlX} ${controlY} ${endX} ${endY}`
-      : `M${startX} ${startY} L${controlX} ${controlY} L${endX} ${endY}`;
+    const path = `M${startX} ${startY} L${controlX} ${controlY} L${endX} ${endY}`;
     return (
       <>
-        <path d={path} fill="none" stroke={color} strokeWidth=".75" strokeDasharray={element.type === "tennis-arrow" ? "1.2 1.4" : "2 1.5"} strokeLinecap="round" strokeLinejoin="round" />
+        <path d={path} fill="none" stroke={color} strokeWidth=".75" strokeDasharray="2 1.5" strokeLinecap="round" strokeLinejoin="round" />
         <path d={head} fill="none" stroke={color} strokeWidth=".75" strokeLinecap="round" strokeLinejoin="round" />
       </>
     );

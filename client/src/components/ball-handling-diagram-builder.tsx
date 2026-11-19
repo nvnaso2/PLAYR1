@@ -70,9 +70,9 @@ function ToolIcon({ type }: { type: BallHandlingElementType }) {
   }
   if (type === "arrow" || type === "tennis-arrow") {
     const color = type === "tennis-arrow" ? "#b8e83f" : "#f47721";
-    const path = type === "tennis-arrow" ? "M3 18 Q12 1 21 14" : "M3 17 11 5 19 12";
-    const head = type === "tennis-arrow" ? "m18 12 3 2-1 3" : "m16 11 3 1 1-3";
-    return <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6"><path d={path} fill="none" stroke={color} strokeWidth="2" strokeDasharray={type === "tennis-arrow" ? "2 2" : "3 2"} strokeLinecap="round" strokeLinejoin="round" /><path d={head} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" /></svg>;
+    const path = "M3 17 11 5 19 12";
+    const head = "m16 11 3 1 1-3";
+    return <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6"><path d={path} fill="none" stroke={color} strokeWidth="2" strokeDasharray="3 2" strokeLinecap="round" strokeLinejoin="round" /><path d={head} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" /></svg>;
   }
   return <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6"><path d="M12 3v18M8 6h8M8 18h8" fill="none" stroke="#f47721" strokeWidth="1.8" strokeLinecap="round" /></svg>;
 }
@@ -247,14 +247,12 @@ export function BallHandlingDiagramBuilder({ value, onChange, sideView = false, 
               if (element.type === "arrow" || element.type === "tennis-arrow") {
                 const curve = getCurve(element);
                 const color = element.type === "tennis-arrow" ? "#b8e83f" : "#f47721";
-                const path = element.type === "tennis-arrow"
-                  ? `M${curve.startX} ${sy(curve.startY)} Q${curve.controlX} ${sy(curve.controlY)} ${curve.endX} ${sy(curve.endY)}`
-                  : `M${curve.startX} ${sy(curve.startY)} L${curve.controlX} ${sy(curve.controlY)} L${curve.endX} ${sy(curve.endY)}`;
+                const path = `M${curve.startX} ${sy(curve.startY)} L${curve.controlX} ${sy(curve.controlY)} L${curve.endX} ${sy(curve.endY)}`;
                 return (
-                    <g key={element.id} role="button" tabIndex={0} aria-label={element.type === "tennis-arrow" ? "Tennis-ball path. Drag the middle handle to shape the arc." : "Dribble arrow. Drag the middle handle to set its corner."} aria-pressed={isSelected} onPointerDown={(event) => startDrag(element.id, "move", event)} onKeyDown={(event) => handleKeyDown(element.id, event)} className="cursor-grab outline-none active:cursor-grabbing" style={{ touchAction: "none" }}>
+                    <g key={element.id} role="button" tabIndex={0} aria-label={element.type === "tennis-arrow" ? "Tennis-ball path. Drag the middle handle to set its corner." : "Dribble arrow. Drag the middle handle to set its corner."} aria-pressed={isSelected} onPointerDown={(event) => startDrag(element.id, "move", event)} onKeyDown={(event) => handleKeyDown(element.id, event)} className="cursor-grab outline-none active:cursor-grabbing" style={{ touchAction: "none" }}>
                     <path d={path} fill="none" stroke="transparent" strokeWidth="5" pointerEvents="stroke" />
                     <path d={arrowHead(curve.endX, sy(curve.endY), curve.controlX, sy(curve.controlY))} fill="none" stroke="transparent" strokeWidth="5" pointerEvents="stroke" />
-                    <path d={path} fill="none" stroke={color} strokeWidth="0.75" strokeDasharray={element.type === "tennis-arrow" ? "1.2 1.4" : "2 1.5"} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
+                    <path d={path} fill="none" stroke={color} strokeWidth="0.75" strokeDasharray="2 1.5" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
                     <path d={arrowHead(curve.endX, sy(curve.endY), curve.controlX, sy(curve.controlY))} fill="none" stroke={color} strokeWidth="0.75" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
                     {isSelected && <>
                       <circle cx={curve.startX} cy={sy(curve.startY)} r="1.25" fill="white" stroke="#f47721" strokeWidth=".55" onPointerDown={(event) => startDrag(element.id, "point", event, "start")} />
@@ -296,7 +294,7 @@ export function BallHandlingDiagramBuilder({ value, onChange, sideView = false, 
         </div>
       </div>
       <footer className="flex min-h-10 items-center justify-center border-t border-stone-200 px-3 py-2 text-center text-[10px] text-stone-500">
-        {selected?.type === "arrow" ? "Drag the middle handle to set a sharp corner. Select it and press Delete to remove." : selected?.type === "tennis-arrow" ? "Drag the middle handle to shape the lime arc. Select it and press Delete to remove." : selected?.type === "height" ? "Drag either endpoint to adjust the height, or drag the line to move it." : selected ? "Drag to reposition. Use arrow keys to nudge; press Delete to remove." : "Select a tool to add it. The player stays fixed on the canvas."}
+        {selected?.type === "arrow" ? "Drag the middle handle to set a sharp corner. Select it and press Delete to remove." : selected?.type === "tennis-arrow" ? "Drag the middle handle to set a sharp corner. Select it and press Delete to remove." : selected?.type === "height" ? "Drag either endpoint to adjust the height, or drag the line to move it." : selected ? "Drag to reposition. Use arrow keys to nudge; press Delete to remove." : "Select a tool to add it. The player stays fixed on the canvas."}
       </footer>
     </section>
   );
