@@ -50,7 +50,16 @@ const TENNIS_BALL_DRILL_IDS = new Set([
   "7fc3d812-4434-4731-823f-6d7be416266f", // Tennis Ball Between the Legs
   "9f42efc6-7f42-402f-90b5-7183abf43e73", // Tennis Ball Crossovers
 ]);
-const ALL_BALL_HANDLING_DRILL_IDS = new Set([...BASIC_DRILL_IDS, ...COMBO_DRILL_IDS, ...MOVING_DRILL_IDS, ...TWO_BALL_DRILL_IDS, ...TENNIS_BALL_DRILL_IDS]);
+const PLAIN_DRIBBLING_DRILL_IDS = new Set([
+  "2c0a858a-005e-48af-b3ae-69a7a3183f13", // Double Hang Cross
+  "f61f5c97-379a-4dbe-a4fc-56e41bc69320", // Jimmy Butler Drill
+  "504b6c9e-d519-4ff3-be43-775155996ee9", // 3 High, 3 Low
+  "73acb812-ea3e-4748-98c5-a4069222d7f2", // 2 High, 2 Low
+  "19c8b173-d360-4bd0-b28e-4663df7e2a59", // 1 High, 1 Low
+  "ebc99100-ad00-45e6-98fa-b87655974580", // Spider Dribble
+  "b8a8549b-3fb1-449a-8469-3f6bbad96c9c", // Wide to Close Dribble Drill
+]);
+const ALL_BALL_HANDLING_DRILL_IDS = new Set([...BASIC_DRILL_IDS, ...COMBO_DRILL_IDS, ...MOVING_DRILL_IDS, ...TWO_BALL_DRILL_IDS, ...TENNIS_BALL_DRILL_IDS, ...PLAIN_DRIBBLING_DRILL_IDS]);
 const TAGS = [
   { value: "basics", label: "Basics" },
   { value: "combo-moves", label: "Combo Moves" },
