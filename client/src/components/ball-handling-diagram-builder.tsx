@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import ballAsset from "@/assets/drill-diagram/ball-handling-ball.png";
 import playerAsset from "@/assets/drill-diagram/ball-handling-player.png";
-import sidePlayerAsset from "@/assets/drill-diagram/ball-handling-player-side.svg";
+import sidePlayerAsset from "@/assets/drill-diagram/ball-handling-player-side.png";
 
 export type BallHandlingElementType = "ball" | "arrow" | "height";
 

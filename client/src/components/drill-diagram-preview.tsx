@@ -5,7 +5,7 @@ import screenAsset from "@/assets/drill-diagram/screen-marker.png";
 import coneAsset from "@/assets/drill-diagram/cone-marker.png";
 import ballHandlingBallAsset from "@/assets/drill-diagram/ball-handling-ball.png";
 import ballHandlingPlayerAsset from "@/assets/drill-diagram/ball-handling-player.png";
-import ballHandlingSidePlayerAsset from "@/assets/drill-diagram/ball-handling-player-side.svg";
+import ballHandlingSidePlayerAsset from "@/assets/drill-diagram/ball-handling-player-side.png";
 
 const COURT_WIDTH = 388;
 const COURT_HEIGHT = 334;
