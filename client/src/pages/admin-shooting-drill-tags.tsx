@@ -55,6 +55,20 @@ const DRILL_IDS = new Set([
   "42326ed2-e245-43c8-83d9-a41e429b8b13", // The Warmup
   "0d0d362f-e7e1-435f-bc6d-58feb29dea1e", // Form Shots — Guide Hand Off
   "f74eb037-d6be-42e1-a1b3-b31a873807d9", // Form Shots
+  "f48c1adf-0d5d-477f-b01a-c7f0a4f9e1ba", // Bounce Set 3s
+  "150eee91-ec47-41b2-853e-373c53d5d728", // Bounce Set Mid Range
+  "fd4b7393-657c-4400-a0eb-b7c10f6610b6", // Spin Shots
+  "e87d1c6b-2f5b-4415-885d-cb338e9be3ed", // Jab Return
+  "52773440-0c12-4ba8-9eb9-2dc39d44ed69", // Turnarounds
+  "b89ccb1d-034c-4a1a-b4f2-5cd972a0b8f0", // 1 Leg 2 Foot Shot Balance Shots
+  "80d4387b-ada7-405b-b644-36e3b60d037b", // 1 Leg 1 Footed Shot Balance Shots
+  "e2a8bba1-aab7-42c0-8007-76717a41585f", // 1 Dribble Step Forwards
+  "9c0c1982-0250-4d7c-b316-c9951d2767c8", // 1-Dribble Set Shot
+  "0ee8d6c4-ba66-4c63-834f-c4fc7cfeca78", // Alternate 1-2 / 2-Foot Step-Ins
+  "d1e98cbb-47df-4569-8e6e-61c8b4e674da", // 2 Foot Catch & Shoot 3's
+  "5c56858c-b0d0-464b-893f-575887769eb2", // 2 Foot Catch and Shoot Mid Ranges
+  "aa9960ba-cf01-47f9-94d2-2129309d5bbd", // 1-2 Mid Range Footwork
+  "bd0b3053-f01d-4f70-9efb-da802a584888", // 1-2 3 Pointer Footwork
 ]);
 const FORMAT_TAGS = [
   { value: "form", label: "Form" },
@@ -88,7 +102,7 @@ export default function AdminShootingDrillTagsPage() {
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
   });
-  const [activeTag, setActiveTag] = useState("form");
+  const [activeTag, setActiveTag] = useState("balance");
   const [editing, setEditing] = useState<ReviewDrill | null>(null);
   const [form, setForm] = useState<Partial<ReviewDrill>>({});
   const [needs, setNeeds] = useState<DrillTagReviewNeed[]>([]);
