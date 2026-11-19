@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, Circle, Loader2, Pencil, X } from "lucide-react";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
 import { DrillLibraryCard } from "@/components/drill-library-card";
 import { BallHandlingDiagramBuilder } from "@/components/ball-handling-diagram-builder";
 import type { BallHandlingDiagramData } from "@/components/ball-handling-diagram-builder";
@@ -26,6 +26,11 @@ const COMBO_DRILL_IDS = new Set([
   "e7d6e9db-a395-40ae-bf1e-1b680ea0b988", // Between Behind
   "018baa12-a54e-40b0-8606-32af359be284", // Cross Between Behind
 ]);
+const BALL_HANDLING_GROUPS = [
+  { title: "Basics", ids: BASIC_DRILL_IDS },
+  { title: "Combo Moves", ids: COMBO_DRILL_IDS },
+];
+const ALL_BALL_HANDLING_DRILL_IDS = new Set([...BASIC_DRILL_IDS, ...COMBO_DRILL_IDS]);
 const TAGS = [
   { value: "basics", label: "Basics" },
   { value: "combo-moves", label: "Combo Moves" },
@@ -54,13 +59,9 @@ const variationTemplate: DrillVariation[] = [
 ];
 
 export default function AdminBallHandlingBasicsPage() {
-  const [location] = useLocation();
-  const isComboMoves = location.endsWith("/combo-moves");
-  const activeDrillIds = isComboMoves ? COMBO_DRILL_IDS : BASIC_DRILL_IDS;
-  const boardTitle = isComboMoves ? "Combo Moves" : "Basics";
   const { toast } = useToast();
   const { data: allDrills = [], isLoading, isError } = useQuery<ReviewDrill[]>({ queryKey });
-  const drills = useMemo(() => allDrills.filter((drill) => activeDrillIds.has(drill.id)).map((drill) => ({ ...drill, tagReviewNeeds: drill.tagReviewNeeds ?? [] })), [allDrills, activeDrillIds]);
+  const drills = useMemo(() => allDrills.filter((drill) => ALL_BALL_HANDLING_DRILL_IDS.has(drill.id)).map((drill) => ({ ...drill, tagReviewNeeds: drill.tagReviewNeeds ?? [] })), [allDrills]);
   const [editing, setEditing] = useState<ReviewDrill | null>(null);
   const [form, setForm] = useState<Partial<ReviewDrill>>({});
   const [needs, setNeeds] = useState<DrillTagReviewNeed[]>([]);
@@ -111,7 +112,7 @@ export default function AdminBallHandlingBasicsPage() {
 
   return <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h1 className="text-xl font-bold sm:text-2xl">Drill Tags · Ball Handling {boardTitle}</h1><div className="flex gap-4 text-sm"><Link href={isComboMoves ? "/admin/drill-tags/ball-handling-basics" : "/admin/drill-tags/ball-handling-combo-moves"} className="text-orange-400 hover:underline">Switch to Ball Handling {isComboMoves ? "Basics" : "Combo Moves"}</Link><Link href="/admin/drill-tags?section=finishing" className="text-orange-400 hover:underline">Switch to Finishing</Link></div></div>
+      <div><h1 className="text-xl font-bold sm:text-2xl">Drill Tags · Ball Handling</h1><div className="flex gap-4 text-sm"><span className="text-muted-foreground">Basics and Combo Moves</span><Link href="/admin/drill-tags?section=finishing" className="text-orange-400 hover:underline">Switch to Finishing</Link></div></div>
       <div className="rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-right"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Completed</p><p className="text-lg font-bold tabular-nums"><span className="text-primary">{completed}</span> / {drills.length}</p></div>
     </div>
     {isLoading && <div className={gridClass}>{Array.from({ length: 5 }, (_, i) => <div key={i} className="h-32 animate-pulse rounded-lg bg-muted/40" />)}</div>}
@@ -119,10 +120,14 @@ export default function AdminBallHandlingBasicsPage() {
     {!isLoading && !isError && <div className="space-y-7">{STATUS_ROWS.map((row) => {
       const rowDrills = drills.filter((drill) => row.id === "complete" ? !drill.tagReviewNeeds.length : drill.tagReviewNeeds.includes(row.id));
       return <section key={row.id}><div className="mb-3 flex justify-between"><h2 className="font-heading text-lg font-black uppercase tracking-wide">{row.title}</h2><span className="text-xs text-muted-foreground">{rowDrills.length}</span></div>
-        {rowDrills.length ? <div className="flex snap-x gap-3 overflow-x-auto pb-3">{rowDrills.map((drill) => <div key={`${row.id}-${drill.id}`} className="relative w-[190px] shrink-0 snap-start sm:w-[220px]">
-          <DrillLibraryCard drill={drill} href={`/drill/${drill.id}?from=${isComboMoves ? "admin-ball-handling-combo-moves" : "admin-ball-handling-basics"}`} />
-          <Button type="button" variant="secondary" size="icon" aria-label={`Edit ${drill.title}`} onClick={() => beginEdit(drill)} className="absolute right-1.5 top-1.5 z-10 h-8 w-8 border border-white/20 bg-zinc-950/85 text-white"><Pencil className="h-4 w-4" /></Button>
-        </div>)}</div> : <p className="text-sm text-muted-foreground">No drills in this status.</p>}
+        {rowDrills.length ? <div className="space-y-5">{BALL_HANDLING_GROUPS.map((group) => {
+          const groupDrills = rowDrills.filter((drill) => group.ids.has(drill.id));
+          if (!groupDrills.length) return null;
+          return <div key={group.title}><h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">{group.title}</h3><div className="flex snap-x gap-3 overflow-x-auto pb-3">{groupDrills.map((drill) => <div key={`${row.id}-${drill.id}`} className="relative w-[190px] shrink-0 snap-start sm:w-[220px]">
+            <DrillLibraryCard drill={drill} href={`/drill/${drill.id}?from=admin-ball-handling-basics`} />
+            <Button type="button" variant="secondary" size="icon" aria-label={`Edit ${drill.title}`} onClick={() => beginEdit(drill)} className="absolute right-1.5 top-1.5 z-10 h-8 w-8 border border-white/20 bg-zinc-950/85 text-white"><Pencil className="h-4 w-4" /></Button>
+          </div>)}</div></div>;
+        })}</div> : <p className="text-sm text-muted-foreground">No drills in this status.</p>}
       </section>;
     })}</div>}
     <Dialog open={!!editing} onOpenChange={(open) => { if (!open && !save.isPending) setEditing(null); }}>
