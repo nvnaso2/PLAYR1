@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, Circle, Loader2, Pencil, X } from "lucide-react";
 import { Link } from "wouter";
@@ -60,7 +60,14 @@ const variationTemplate: DrillVariation[] = [
 
 export default function AdminBallHandlingBasicsPage() {
   const { toast } = useToast();
-  const { data: allDrills = [], isLoading, isError } = useQuery<ReviewDrill[]>({ queryKey });
+  const { data: allDrills = [], isLoading, isError } = useQuery<ReviewDrill[]>({
+    queryKey,
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
+  useEffect(() => {
+    void queryClient.invalidateQueries({ queryKey });
+  }, []);
   const drills = useMemo(() => allDrills.filter((drill) => ALL_BALL_HANDLING_DRILL_IDS.has(drill.id)).map((drill) => ({ ...drill, tagReviewNeeds: drill.tagReviewNeeds ?? [] })), [allDrills]);
   const [editing, setEditing] = useState<ReviewDrill | null>(null);
   const [form, setForm] = useState<Partial<ReviewDrill>>({});
