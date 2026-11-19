@@ -58,6 +58,7 @@ const PLAIN_DRIBBLING_DRILL_IDS = new Set([
   "19c8b173-d360-4bd0-b28e-4663df7e2a59", // 1 High, 1 Low
   "ebc99100-ad00-45e6-98fa-b87655974580", // Spider Dribble
   "b8a8549b-3fb1-449a-8469-3f6bbad96c9c", // Wide to Close Dribble Drill
+  "6c37497f-0328-4abd-aeb4-85b31b305d20", // Pyramid Ball Handling
 ]);
 const ALL_BALL_HANDLING_DRILL_IDS = new Set([...BASIC_DRILL_IDS, ...COMBO_DRILL_IDS, ...MOVING_DRILL_IDS, ...TWO_BALL_DRILL_IDS, ...TENNIS_BALL_DRILL_IDS, ...PLAIN_DRIBBLING_DRILL_IDS]);
 const TAGS = [
