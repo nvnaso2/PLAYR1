@@ -17,6 +17,7 @@ interface DrillCardProps {
   viewMode?: "grid" | "list";
   hubFeatured?: boolean;
   link?: boolean;
+  href?: string;
 }
 
 const categoryIcons = {
@@ -39,6 +40,7 @@ export function DrillCard({
   viewMode = "grid",
   hubFeatured = false,
   link = true,
+  href,
 }: DrillCardProps) {
   const formatDuration = (seconds?: number | null) => {
     if (!seconds) return "N/A";
@@ -160,5 +162,5 @@ export function DrillCard({
 
   if (selectable) return card;
   if (!link) return card;
-  return <Link href={`/drill/${drill.id}`} className={hubFeatured ? "block h-full" : undefined}>{card}</Link>;
+  return <Link href={href ?? `/drill/${drill.id}`} className={hubFeatured ? "block h-full" : undefined}>{card}</Link>;
 }

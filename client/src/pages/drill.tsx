@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, Link } from "wouter";
+import { useParams, Link, useSearch } from "wouter";
 import { track } from "@/lib/track";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
@@ -338,6 +338,8 @@ function ShareDrillDialog({
 
 export default function DrillPage() {
   const { id } = useParams<{ id: string }>();
+  const search = useSearch();
+  const returnHref = new URLSearchParams(search).get("from") === "admin-drill-tags" ? "/admin/drill-tags" : "/drills";
   const [shareOpen, setShareOpen] = useState(false);
 
   const { data: drill, isLoading, error } = useQuery<Drill>({
@@ -380,7 +382,7 @@ export default function DrillPage() {
             <p className="mb-5 max-w-md text-sm text-zinc-400">
               This drill doesn't exist or has been removed.
             </p>
-            <Link href="/drills">
+            <Link href={returnHref}>
               <Button variant="outline" className="gap-1.5 border-white/10 bg-white/[0.03] text-zinc-200 hover:bg-white/[0.08]" data-testid="button-back-to-drills">
                 <ChevronLeft className="h-4 w-4" />
                 Back to Drills
@@ -477,7 +479,7 @@ export default function DrillPage() {
         aria-labelledby="drill-detail-title"
         className="relative flex h-[min(90dvh,920px)] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-1rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-[#fbfaf7] text-zinc-950 shadow-2xl"
       >
-        <Link href="/drills" aria-label="Close drill details" className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-zinc-300 bg-white transition hover:bg-zinc-100" data-testid="button-back">
+        <Link href={returnHref} aria-label="Close drill details" className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-zinc-300 bg-white transition hover:bg-zinc-100" data-testid="button-back">
           <X className="h-4 w-4" />
         </Link>
         <header className="shrink-0 bg-white px-5 pb-4 pt-6 sm:px-8">

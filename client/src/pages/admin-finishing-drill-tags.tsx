@@ -39,7 +39,7 @@ const STATUS_ROWS: { id: DrillTagReviewNeed | "complete"; title: string }[] = [
   { id: "tags-time-difficulty", title: "Needs Tags, Time & Difficulty" },
   { id: "description", title: "Needs Description" },
   { id: "video", title: "Needs Video" },
-  { id: "complete", title: "Completed" },
+  { id: "complete", title: "Completed Drills" },
 ];
 const queryKey = ["/api/admin/drill-tag-review"];
 const fieldClass = "w-full rounded-lg border border-white/10 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 outline-none focus:border-orange-400";
@@ -125,7 +125,7 @@ export default function AdminFinishingDrillTagsPage() {
           </div>
           {rowDrills.length ? <div className="flex snap-x gap-3 overflow-x-auto pb-3">
             {rowDrills.map((drill) => <div key={`${row.id}-${drill.id}`} className="relative w-[190px] shrink-0 snap-start sm:w-[220px]">
-              <DrillLibraryCard drill={drill} />
+              <DrillLibraryCard drill={drill} href={`/drill/${drill.id}?from=admin-drill-tags`} />
               <Button
                 type="button"
                 variant="secondary"
