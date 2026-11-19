@@ -1545,6 +1545,8 @@ export async function registerRoutes(
           title: z.string().min(1).max(120),
           videoUrl: z.string().nullable(),
           description: z.string().nullable().optional(),
+          difficulty: z.enum(["beginner", "intermediate", "advanced", "elite"]).optional(),
+          tips: z.array(z.string().max(500)).max(12).optional(),
         })).max(12).optional(),
       });
       const parsed = fieldsSchema.parse(req.body);

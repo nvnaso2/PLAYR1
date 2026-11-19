@@ -405,6 +405,8 @@ export type DrillVariation = {
   title: string;
   videoUrl: string | null;
   description?: string | null;
+  difficulty?: DifficultyLevel;
+  tips?: string[];
 };
 
 export const DRILL_REVIEW_STAGES = ["diagram-tags", "name-time", "description", "video", "complete"] as const;

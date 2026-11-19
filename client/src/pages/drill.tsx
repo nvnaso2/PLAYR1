@@ -507,7 +507,7 @@ export default function DrillPage() {
         </button>
         <header className="shrink-0 bg-white px-5 pb-4 pt-6 sm:px-8">
           <p className="font-mono text-[10px] font-black uppercase tracking-[.2em] text-orange-600">
-            {categoryLabels[drill.category] || drill.category} <span className="px-1 text-zinc-400">·</span> {drill.difficulty || "beginner"}
+            {categoryLabels[drill.category] || drill.category} <span className="px-1 text-zinc-400">·</span> {selectedVariation?.difficulty || drill.difficulty || "beginner"}
           </p>
           <h1 id="drill-detail-title" className="mt-1 max-w-[85%] font-heading text-3xl font-black uppercase leading-none sm:text-5xl" data-testid="text-drill-title">
             {drill.title}
@@ -517,6 +517,7 @@ export default function DrillPage() {
           <p className="mt-3 text-sm leading-relaxed text-zinc-700 sm:text-base" data-testid="text-drill-description">
             {selectedVariation?.description || drill.description || "Master this drill to take your skills to the next level."}
           </p>
+          {selectedVariation?.tips?.length ? <ul className="mt-3 list-disc space-y-1 pl-5 text-xs leading-relaxed text-zinc-600">{selectedVariation.tips.map((tip, index) => <li key={`${selectedVariation.id}-tip-${index}`}>{tip}</li>)}</ul> : null}
         </header>
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-6">
