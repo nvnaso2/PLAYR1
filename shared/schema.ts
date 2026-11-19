@@ -397,7 +397,7 @@ export type DrillDiagramElement = {
 export type DrillDiagramData = {
   version: 1;
   mode?: "court" | "ball-handling";
-  inverted?: boolean;
+  playerView?: "side";
   elements: DrillDiagramElement[];
 };
 export type DrillVariation = {
@@ -857,7 +857,7 @@ const urlOrObjectPath = z.string().nullish().refine(
 export const drillDiagramSchema = z.object({
   version: z.literal(1),
   mode: z.enum(["court", "ball-handling"]).optional(),
-  inverted: z.boolean().optional(),
+  playerView: z.enum(["side"]).optional(),
   elements: z.array(z.object({
     id: z.string().min(1).max(80),
     type: z.enum(["shot", "start", "screen", "cone", "arrow", "ball", "height"]),

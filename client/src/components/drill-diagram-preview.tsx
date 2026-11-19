@@ -5,6 +5,7 @@ import screenAsset from "@/assets/drill-diagram/screen-marker.png";
 import coneAsset from "@/assets/drill-diagram/cone-marker.png";
 import ballHandlingBallAsset from "@/assets/drill-diagram/ball-handling-ball.png";
 import ballHandlingPlayerAsset from "@/assets/drill-diagram/ball-handling-player.png";
+import ballHandlingSidePlayerAsset from "@/assets/drill-diagram/ball-handling-player-side.svg";
 
 const COURT_WIDTH = 388;
 const COURT_HEIGHT = 334;
@@ -61,7 +62,7 @@ function DiagramMarker({ element }: { element: DrillDiagramElement }) {
   );
 }
 
-function BallHandlingDiagramMarker({ element, inverted }: { element: DrillDiagramElement; inverted?: boolean }) {
+function BallHandlingDiagramMarker({ element }: { element: DrillDiagramElement }) {
   const y = element.y * 0.75;
   if (element.type === "arrow") {
     const startX = element.startX ?? element.x - 8;
@@ -77,8 +78,8 @@ function BallHandlingDiagramMarker({ element, inverted }: { element: DrillDiagra
     const head = `M${endX + Math.cos(left) * size} ${endY + Math.sin(left) * size} L${endX} ${endY} L${endX + Math.cos(right) * size} ${endY + Math.sin(right) * size}`;
     return (
       <>
-        <path d={`M${startX} ${startY} L${controlX} ${controlY} L${endX} ${endY}`} fill="none" stroke={inverted ? "#fff" : "#f47721"} strokeWidth=".75" strokeDasharray="2 1.5" strokeLinecap="round" strokeLinejoin="round" />
-        <path d={head} fill="none" stroke={inverted ? "#fff" : "#f47721"} strokeWidth=".75" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={`M${startX} ${startY} L${controlX} ${controlY} L${endX} ${endY}`} fill="none" stroke="#f47721" strokeWidth=".75" strokeDasharray="2 1.5" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={head} fill="none" stroke="#f47721" strokeWidth=".75" strokeLinecap="round" strokeLinejoin="round" />
       </>
     );
   }
@@ -87,7 +88,7 @@ function BallHandlingDiagramMarker({ element, inverted }: { element: DrillDiagra
     const y1 = (element.startY ?? element.y - 12) * 0.75;
     const x2 = element.endX ?? element.x;
     const y2 = (element.endY ?? element.y + 12) * 0.75;
-    return <path d={`M${x1} ${y1}h-2 M${x1} ${y1}h4 M${x1} ${y1}L${x2} ${y2} M${x2} ${y2}h-2 M${x2} ${y2}h4`} fill="none" stroke={inverted ? "#fff" : "#f47721"} strokeWidth=".65" strokeLinecap="round" />;
+    return <path d={`M${x1} ${y1}h-2 M${x1} ${y1}h4 M${x1} ${y1}L${x2} ${y2} M${x2} ${y2}h-2 M${x2} ${y2}h4`} fill="none" stroke="#f47721" strokeWidth=".65" strokeLinecap="round" />;
   }
   return (
     <g transform={`translate(${element.x} ${y})`}>
@@ -98,12 +99,12 @@ function BallHandlingDiagramMarker({ element, inverted }: { element: DrillDiagra
 
 export function DrillDiagramPreview({ diagramData, className = "" }: { diagramData?: DrillDiagramData | null; className?: string }) {
   if (diagramData?.mode === "ball-handling") {
-    const inverted = diagramData.inverted === true;
+    const sideView = diagramData.playerView === "side";
     return (
-      <svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Ball-handling drill diagram" className={`block h-full w-full ${inverted ? "bg-black" : "bg-white"} ${className}`}>
-        <rect width="100" height="75" fill={inverted ? "#090909" : "#fff"} />
-        <image href={ballHandlingPlayerAsset} x="8" y="4" width="84" height="67" preserveAspectRatio="xMidYMid meet" style={inverted ? { filter: "invert(1)" } : undefined} />
-        {diagramData.elements.map((element) => <BallHandlingDiagramMarker key={element.id} element={element} inverted={inverted} />)}
+      <svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid meet" role="img" aria-label={sideView ? "Side-view ball-handling drill diagram" : "Ball-handling drill diagram"} className={`block h-full w-full bg-white ${className}`}>
+        <rect width="100" height="75" fill="#fff" />
+        <image href={sideView ? ballHandlingSidePlayerAsset : ballHandlingPlayerAsset} x={sideView ? "28" : "8"} y="4" width={sideView ? "44" : "84"} height="67" preserveAspectRatio="xMidYMid meet" />
+        {diagramData.elements.map((element) => <BallHandlingDiagramMarker key={element.id} element={element} />)}
       </svg>
     );
   }

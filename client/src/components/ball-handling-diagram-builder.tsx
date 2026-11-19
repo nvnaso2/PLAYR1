@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import ballAsset from "@/assets/drill-diagram/ball-handling-ball.png";
 import playerAsset from "@/assets/drill-diagram/ball-handling-player.png";
+import sidePlayerAsset from "@/assets/drill-diagram/ball-handling-player-side.svg";
 
 export type BallHandlingElementType = "ball" | "arrow" | "height";
 
@@ -21,14 +22,14 @@ export interface BallHandlingDiagramElement {
 export interface BallHandlingDiagramData {
   version: 1;
   mode: "ball-handling";
-  inverted?: boolean;
+  playerView?: "side";
   elements: BallHandlingDiagramElement[];
 }
 
 export interface BallHandlingDiagramBuilderProps {
   value: BallHandlingDiagramData | null;
   onChange: (value: BallHandlingDiagramData) => void;
-  inverted?: boolean;
+  sideView?: boolean;
 }
 
 type PointName = "start" | "control" | "end";
@@ -69,7 +70,7 @@ function ToolIcon({ type }: { type: BallHandlingElementType }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6"><path d="M12 3v18M8 6h8M8 18h8" fill="none" stroke="#f47721" strokeWidth="1.8" strokeLinecap="round" /></svg>;
 }
 
-export function BallHandlingDiagramBuilder({ value, onChange, inverted = false }: BallHandlingDiagramBuilderProps) {
+export function BallHandlingDiagramBuilder({ value, onChange, sideView = false }: BallHandlingDiagramBuilderProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const dragRef = useRef<{
     id: string;
@@ -83,10 +84,10 @@ export function BallHandlingDiagramBuilder({ value, onChange, inverted = false }
     initial?: CurvePoints;
   } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const diagram: BallHandlingDiagramData = value ?? { version: 1, mode: "ball-handling", elements: [], ...(inverted ? { inverted: true } : {}) };
+  const diagram: BallHandlingDiagramData = value ?? { version: 1, mode: "ball-handling", elements: [], ...(sideView ? { playerView: "side" } : {}) };
   const selected = diagram.elements.find((item) => item.id === selectedId) ?? null;
 
-  const publish = (elements: BallHandlingDiagramElement[]) => onChange({ version: 1, mode: "ball-handling", elements, ...(inverted ? { inverted: true } : {}) });
+  const publish = (elements: BallHandlingDiagramElement[]) => onChange({ version: 1, mode: "ball-handling", elements, ...(sideView ? { playerView: "side" } : {}) });
   const update = (id: string, patch: Partial<BallHandlingDiagramElement>) => {
     publish(diagram.elements.map((item) => item.id === id ? { ...item, ...patch } : item));
   };
@@ -194,7 +195,7 @@ export function BallHandlingDiagramBuilder({ value, onChange, inverted = false }
       <header className="flex items-center justify-between gap-3 border-b border-stone-200 px-3 py-3 sm:px-4">
         <div className="min-w-0">
           <h3 className="text-xs font-extrabold uppercase tracking-[0.14em]">Ball handling</h3>
-          <p className="mt-1 text-[11px] text-stone-500">{inverted ? "Side view. Use arrows to show forward or backward movement." : "Build a dribble path around the player."}</p>
+          <p className="mt-1 text-[11px] text-stone-500">{sideView ? "Side view. Use arrows to show forward or backward movement." : "Build a dribble path around the player."}</p>
         </div>
         <button type="button" onClick={() => { publish([]); setSelectedId(null); }} disabled={diagram.elements.length === 0} aria-label="Clear ball handling diagram" className="rounded-md border border-stone-300 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-stone-600 transition hover:border-orange-500 hover:text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 disabled:cursor-not-allowed disabled:opacity-40">Clear</button>
       </header>
@@ -226,8 +227,8 @@ export function BallHandlingDiagramBuilder({ value, onChange, inverted = false }
             onPointerDown={() => setSelectedId(null)}
             style={{ touchAction: "none" }}
           >
-            <rect width="100" height="75" fill={inverted ? "#090909" : "#fff"} />
-            <image href={playerAsset} x="8" y="4" width="84" height="67" preserveAspectRatio="xMidYMid meet" aria-hidden="true" style={inverted ? { filter: "invert(1)" } : undefined} />
+            <rect width="100" height="75" fill="#fff" />
+            <image href={sideView ? sidePlayerAsset : playerAsset} x={sideView ? "28" : "8"} y="4" width={sideView ? "44" : "84"} height="67" preserveAspectRatio="xMidYMid meet" aria-hidden="true" />
             {diagram.elements.map((element) => {
               const isSelected = selected?.id === element.id;
               if (element.type === "arrow") {
@@ -236,8 +237,8 @@ export function BallHandlingDiagramBuilder({ value, onChange, inverted = false }
                     <g key={element.id} role="button" tabIndex={0} aria-label="Angled dribble arrow. Drag the middle handle to set its corner." aria-pressed={isSelected} onPointerDown={(event) => startDrag(element.id, "move", event)} onKeyDown={(event) => handleKeyDown(element.id, event)} className="cursor-grab outline-none active:cursor-grabbing" style={{ touchAction: "none" }}>
                     <path d={`M${curve.startX} ${sy(curve.startY)} L${curve.controlX} ${sy(curve.controlY)} L${curve.endX} ${sy(curve.endY)}`} fill="none" stroke="transparent" strokeWidth="5" pointerEvents="stroke" />
                     <path d={arrowHead(curve.endX, sy(curve.endY), curve.controlX, sy(curve.controlY))} fill="none" stroke="transparent" strokeWidth="5" pointerEvents="stroke" />
-                    <path d={`M${curve.startX} ${sy(curve.startY)} L${curve.controlX} ${sy(curve.controlY)} L${curve.endX} ${sy(curve.endY)}`} fill="none" stroke={inverted ? "#fff" : "#f47721"} strokeWidth="0.75" strokeDasharray="2 1.5" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
-                    <path d={arrowHead(curve.endX, sy(curve.endY), curve.controlX, sy(curve.controlY))} fill="none" stroke={inverted ? "#fff" : "#f47721"} strokeWidth="0.75" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
+                    <path d={`M${curve.startX} ${sy(curve.startY)} L${curve.controlX} ${sy(curve.controlY)} L${curve.endX} ${sy(curve.endY)}`} fill="none" stroke="#f47721" strokeWidth="0.75" strokeDasharray="2 1.5" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
+                    <path d={arrowHead(curve.endX, sy(curve.endY), curve.controlX, sy(curve.controlY))} fill="none" stroke="#f47721" strokeWidth="0.75" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
                     {isSelected && <>
                       <circle cx={curve.startX} cy={sy(curve.startY)} r="1.25" fill="white" stroke="#f47721" strokeWidth=".55" onPointerDown={(event) => startDrag(element.id, "point", event, "start")} />
                       <circle cx={curve.controlX} cy={sy(curve.controlY)} r="1.4" fill="#f47721" stroke="white" strokeWidth=".45" onPointerDown={(event) => startDrag(element.id, "point", event, "control")} />
@@ -254,7 +255,7 @@ export function BallHandlingDiagramBuilder({ value, onChange, inverted = false }
                 return (
                   <g key={element.id} role="button" tabIndex={0} aria-label="Height line. Drag to reposition." aria-pressed={isSelected} onPointerDown={(event) => startDrag(element.id, "move", event)} onKeyDown={(event) => handleKeyDown(element.id, event)} className="cursor-grab outline-none active:cursor-grabbing" style={{ touchAction: "none" }}>
                     <line x1={x1} y1={sy(y1)} x2={x2} y2={sy(y2)} stroke="transparent" strokeWidth="5" />
-                    <path d={`M${x1} ${sy(y1)}h-2 M${x1} ${sy(y1)}h4 M${x1} ${sy(y1)}L${x2} ${sy(y2)} M${x2} ${sy(y2)}h-2 M${x2} ${sy(y2)}h4`} fill="none" stroke={inverted ? "#fff" : "#f47721"} strokeWidth=".65" strokeLinecap="round" />
+                    <path d={`M${x1} ${sy(y1)}h-2 M${x1} ${sy(y1)}h4 M${x1} ${sy(y1)}L${x2} ${sy(y2)} M${x2} ${sy(y2)}h-2 M${x2} ${sy(y2)}h4`} fill="none" stroke="#f47721" strokeWidth=".65" strokeLinecap="round" />
                     {isSelected && <>
                       <circle cx={x1} cy={sy(y1)} r="1.35" fill="white" stroke="#f47721" strokeWidth=".65" className="cursor-ns-resize" onPointerDown={(event) => startDrag(element.id, "point", event, "start")} />
                       <circle cx={x2} cy={sy(y2)} r="1.35" fill="white" stroke="#f47721" strokeWidth=".65" className="cursor-ns-resize" onPointerDown={(event) => startDrag(element.id, "point", event, "end")} />
