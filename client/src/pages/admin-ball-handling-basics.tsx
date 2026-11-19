@@ -26,11 +26,16 @@ const COMBO_DRILL_IDS = new Set([
   "e7d6e9db-a395-40ae-bf1e-1b680ea0b988", // Between Behind
   "018baa12-a54e-40b0-8606-32af359be284", // Cross Between Behind
 ]);
-const BALL_HANDLING_GROUPS = [
-  { title: "Basics", ids: BASIC_DRILL_IDS },
-  { title: "Combo Moves", ids: COMBO_DRILL_IDS },
-];
-const ALL_BALL_HANDLING_DRILL_IDS = new Set([...BASIC_DRILL_IDS, ...COMBO_DRILL_IDS]);
+const MOVING_DRILL_IDS = new Set([
+  "55cfc6a9-48ab-4616-847e-cf4762091c53", // Moving Crossovers
+  "edb2a01a-8408-412e-8c49-7ac75f7daf65", // Moving Betweens
+  "7dbdc390-7c51-482e-81ba-4172c9aa1ae3", // Moving Behinds
+  "c4ee40dd-fc07-4756-a97c-888bf8aa9b46", // Moving Cross Behind
+  "7200634e-3f3e-42ab-ae99-5f3976e697e1", // Moving Cross Between
+  "b39a57a8-7c5c-49dd-8fee-2200d1646816", // Moving Between Behind
+  "5ba692c6-6a3d-4567-9cd3-7a08980ce182", // Moving In & Out Crossover
+]);
+const ALL_BALL_HANDLING_DRILL_IDS = new Set([...BASIC_DRILL_IDS, ...COMBO_DRILL_IDS, ...MOVING_DRILL_IDS]);
 const TAGS = [
   { value: "basics", label: "Basics" },
   { value: "combo-moves", label: "Combo Moves" },
@@ -127,14 +132,10 @@ export default function AdminBallHandlingBasicsPage() {
     {!isLoading && !isError && <div className="space-y-7">{STATUS_ROWS.map((row) => {
       const rowDrills = drills.filter((drill) => row.id === "complete" ? !drill.tagReviewNeeds.length : drill.tagReviewNeeds.includes(row.id));
       return <section key={row.id}><div className="mb-3 flex justify-between"><h2 className="font-heading text-lg font-black uppercase tracking-wide">{row.title}</h2><span className="text-xs text-muted-foreground">{rowDrills.length}</span></div>
-        {rowDrills.length ? <div className="space-y-5">{BALL_HANDLING_GROUPS.map((group) => {
-          const groupDrills = rowDrills.filter((drill) => group.ids.has(drill.id));
-          if (!groupDrills.length) return null;
-          return <div key={group.title}><h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">{group.title}</h3><div className="flex snap-x gap-3 overflow-x-auto pb-3">{groupDrills.map((drill) => <div key={`${row.id}-${drill.id}`} className="relative w-[190px] shrink-0 snap-start sm:w-[220px]">
+        {rowDrills.length ? <div className="flex snap-x gap-3 overflow-x-auto pb-3">{rowDrills.map((drill) => <div key={`${row.id}-${drill.id}`} className="relative w-[190px] shrink-0 snap-start sm:w-[220px]">
             <DrillLibraryCard drill={drill} href={`/drill/${drill.id}?from=admin-ball-handling-basics`} />
             <Button type="button" variant="secondary" size="icon" aria-label={`Edit ${drill.title}`} onClick={() => beginEdit(drill)} className="absolute right-1.5 top-1.5 z-10 h-8 w-8 border border-white/20 bg-zinc-950/85 text-white"><Pencil className="h-4 w-4" /></Button>
-          </div>)}</div></div>;
-        })}</div> : <p className="text-sm text-muted-foreground">No drills in this status.</p>}
+          </div>)}</div> : <p className="text-sm text-muted-foreground">No drills in this status.</p>}
       </section>;
     })}</div>}
     <Dialog open={!!editing} onOpenChange={(open) => { if (!open && !save.isPending) setEditing(null); }}>
@@ -146,7 +147,7 @@ export default function AdminBallHandlingBasicsPage() {
           <fieldset><legend className="mb-2 text-xs font-bold uppercase text-zinc-400">Tags</legend><div className="flex flex-wrap gap-2">{TAGS.map((tag) => <button key={tag.value} type="button" aria-pressed={(form.workoutTags ?? []).includes(tag.value)} onClick={() => toggle("workoutTags", tag.value)} className={`rounded-full border px-3 py-1.5 text-xs ${(form.workoutTags ?? []).includes(tag.value) ? "border-orange-400 bg-orange-500 text-black" : "border-white/15 text-zinc-300"}`}>{tag.label}</button>)}</div></fieldset>
           <label className="block"><span className="mb-1.5 block text-xs font-bold uppercase text-zinc-400">Description</span><textarea className={`${fieldClass} min-h-32`} value={String(form.description ?? "")} onChange={(e) => setField("description", e.target.value)} /></label>
           {editing.id === "f460f721-91ba-40c9-a40f-85f1f6b71e19" ? <fieldset className="space-y-3"><legend className="text-xs font-bold uppercase text-zinc-400">Variation videos</legend>{(form.drillVariations ?? variationTemplate).map((variation, index) => <div key={variation.id} className="grid gap-2 rounded-lg border border-white/10 p-3 sm:grid-cols-[10rem_1fr]"><span className="self-center text-sm font-semibold">{variation.title}</span><input className={fieldClass} aria-label={`${variation.title} video URL`} value={variation.videoUrl ?? ""} placeholder="Video URL" onChange={(e) => updateVariation(index, { videoUrl: e.target.value || null })} /></div>)}</fieldset> : <label className="block"><span className="mb-1.5 block text-xs font-bold uppercase text-zinc-400">Video URL</span><input className={fieldClass} value={String(form.videoUrl ?? "")} onChange={(e) => setField("videoUrl", e.target.value || null)} placeholder="https://… or /objects/…" /></label>}
-          <div><p className="mb-2 text-xs font-bold uppercase text-zinc-400">Ball Handling diagram</p><div className="h-[min(45dvh,420px)] min-h-[280px]"><BallHandlingDiagramBuilder value={(form.diagramData?.mode === "ball-handling" ? form.diagramData : null) as BallHandlingDiagramData | null} onChange={(diagram) => setField("diagramData", diagram as DrillDiagramData)} /></div></div>
+           <div><p className="mb-2 text-xs font-bold uppercase text-zinc-400">Ball Handling diagram</p><div className="h-[min(45dvh,420px)] min-h-[280px]"><BallHandlingDiagramBuilder value={(form.diagramData?.mode === "ball-handling" ? form.diagramData : null) as BallHandlingDiagramData | null} inverted={MOVING_DRILL_IDS.has(editing.id)} onChange={(diagram) => setField("diagramData", diagram as DrillDiagramData)} /></div></div>
           <fieldset><legend className="mb-2 text-xs font-bold uppercase text-zinc-400">Statuses still needed</legend>{STATUS_ROWS.filter((row): row is { id: DrillTagReviewNeed; title: string } => row.id !== "complete").map((row) => <label key={row.id} className="flex cursor-pointer items-center gap-3 rounded-lg border border-white/10 px-3 py-2.5 text-sm"><input type="checkbox" checked={needs.includes(row.id)} onChange={() => setNeeds((current) => current.includes(row.id) ? current.filter((item) => item !== row.id) : [...current, row.id])} />{needs.includes(row.id) ? <Circle className="h-4 w-4 text-orange-400" /> : <Check className="h-4 w-4 text-emerald-400" />}<span>{row.title}</span></label>)}</fieldset>
           <div className="flex gap-2"><Button variant="outline" onClick={() => setEditing(null)} className="flex-1 border-white/15 bg-transparent"><X className="mr-2 h-4 w-4" />Cancel</Button><Button onClick={() => save.mutate()} disabled={save.isPending || !String(form.title ?? "").trim()} className="flex-1 bg-orange-500 font-bold text-black">{save.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}Save changes</Button></div>
         </div>}

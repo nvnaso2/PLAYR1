@@ -61,7 +61,7 @@ function DiagramMarker({ element }: { element: DrillDiagramElement }) {
   );
 }
 
-function BallHandlingDiagramMarker({ element }: { element: DrillDiagramElement }) {
+function BallHandlingDiagramMarker({ element, inverted }: { element: DrillDiagramElement; inverted?: boolean }) {
   const y = element.y * 0.75;
   if (element.type === "arrow") {
     const startX = element.startX ?? element.x - 8;
@@ -77,8 +77,8 @@ function BallHandlingDiagramMarker({ element }: { element: DrillDiagramElement }
     const head = `M${endX + Math.cos(left) * size} ${endY + Math.sin(left) * size} L${endX} ${endY} L${endX + Math.cos(right) * size} ${endY + Math.sin(right) * size}`;
     return (
       <>
-        <path d={`M${startX} ${startY} L${controlX} ${controlY} L${endX} ${endY}`} fill="none" stroke="#f47721" strokeWidth=".75" strokeDasharray="2 1.5" strokeLinecap="round" strokeLinejoin="round" />
-        <path d={head} fill="none" stroke="#f47721" strokeWidth=".75" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={`M${startX} ${startY} L${controlX} ${controlY} L${endX} ${endY}`} fill="none" stroke={inverted ? "#fff" : "#f47721"} strokeWidth=".75" strokeDasharray="2 1.5" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={head} fill="none" stroke={inverted ? "#fff" : "#f47721"} strokeWidth=".75" strokeLinecap="round" strokeLinejoin="round" />
       </>
     );
   }
@@ -87,7 +87,7 @@ function BallHandlingDiagramMarker({ element }: { element: DrillDiagramElement }
     const y1 = (element.startY ?? element.y - 12) * 0.75;
     const x2 = element.endX ?? element.x;
     const y2 = (element.endY ?? element.y + 12) * 0.75;
-    return <path d={`M${x1} ${y1}h-2 M${x1} ${y1}h4 M${x1} ${y1}L${x2} ${y2} M${x2} ${y2}h-2 M${x2} ${y2}h4`} fill="none" stroke="#f47721" strokeWidth=".65" strokeLinecap="round" />;
+    return <path d={`M${x1} ${y1}h-2 M${x1} ${y1}h4 M${x1} ${y1}L${x2} ${y2} M${x2} ${y2}h-2 M${x2} ${y2}h4`} fill="none" stroke={inverted ? "#fff" : "#f47721"} strokeWidth=".65" strokeLinecap="round" />;
   }
   return (
     <g transform={`translate(${element.x} ${y})`}>
@@ -98,11 +98,12 @@ function BallHandlingDiagramMarker({ element }: { element: DrillDiagramElement }
 
 export function DrillDiagramPreview({ diagramData, className = "" }: { diagramData?: DrillDiagramData | null; className?: string }) {
   if (diagramData?.mode === "ball-handling") {
+    const inverted = diagramData.inverted === true;
     return (
-      <svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Ball-handling drill diagram" className={`block h-full w-full bg-white ${className}`}>
-        <rect width="100" height="75" fill="#fff" />
-        <image href={ballHandlingPlayerAsset} x="8" y="4" width="84" height="67" preserveAspectRatio="xMidYMid meet" />
-        {diagramData.elements.map((element) => <BallHandlingDiagramMarker key={element.id} element={element} />)}
+      <svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Ball-handling drill diagram" className={`block h-full w-full ${inverted ? "bg-black" : "bg-white"} ${className}`}>
+        <rect width="100" height="75" fill={inverted ? "#090909" : "#fff"} />
+        <image href={ballHandlingPlayerAsset} x="8" y="4" width="84" height="67" preserveAspectRatio="xMidYMid meet" style={inverted ? { filter: "invert(1)" } : undefined} />
+        {diagramData.elements.map((element) => <BallHandlingDiagramMarker key={element.id} element={element} inverted={inverted} />)}
       </svg>
     );
   }
