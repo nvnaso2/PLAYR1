@@ -535,10 +535,11 @@ const dayFiveGameLikeDrills: DayFiveWorkoutDrillSeed[] = [
     diagramData: { version: 1, elements: [{ id: "s1", type: "start", x: 18, y: 43 }, { id: "c1", type: "screen", x: 33, y: 48 }, { id: "a1", type: "arrow", x: 53, y: 34, startX: 18, startY: 43, controlX: 36, controlY: 56, endX: 53, endY: 34 }, { id: "p1", type: "shot", x: 53, y: 34, shots: 15 }, { id: "p2", type: "shot", x: 82, y: 34, shots: 15 }] },
   },
   {
-    title: "Running 3's",
+    title: "Corner to Corner 3's",
     description: "Start in one corner and alternate shots between corners until you reach 20 total shots. Keep running until the drill is complete to simulate quick corner threes and conditioning.",
     duration: 480, reps: 20, rounds: [["corner-left", 10], ["corner-right", 10]],
     diagramData: { version: 1, elements: [{ id: "s1", type: "start", x: 12, y: 87 }, { id: "p1", type: "shot", x: 12, y: 87, shots: 10 }, { id: "p2", type: "shot", x: 88, y: 87, shots: 10 }, { id: "a1", type: "arrow", x: 88, y: 87, startX: 12, startY: 87, endX: 88, endY: 87 }, { id: "a2", type: "arrow", x: 12, y: 90, startX: 88, startY: 90, endX: 12, endY: 90 }] },
+    reuseExisting: true,
   },
   {
     title: "Duncan Robinson Drill",
@@ -609,10 +610,17 @@ export async function ensureDayFiveGameLikeWorkout() {
     defaultDuration: entry.duration, defaultReps: entry.reps, coachingNotes: entry.description,
   })));
 
-  await db.insert(drillMetrics).values(saved.flatMap(({ drill }) => [
+  const seededMetricAssociations = saved.flatMap(({ drill }) => [
     { drillId: drill.id, metricTemplateId: makesId, isRequired: false, sortOrder: 0 },
     { drillId: drill.id, metricTemplateId: attemptsId, isRequired: true, sortOrder: 1 },
-  ]) as any).onConflictDoNothing();
+  ]);
+  const existingMetricAssociations = await db.select({
+    drillId: drillMetrics.drillId,
+    metricTemplateId: drillMetrics.metricTemplateId,
+  }).from(drillMetrics).where(inArray(drillMetrics.drillId, saved.map(({ drill }) => drill.id)));
+  const existingMetricKeys = new Set(existingMetricAssociations.map(({ drillId, metricTemplateId }) => `${drillId}:${metricTemplateId}`));
+  const missingMetricAssociations = seededMetricAssociations.filter(({ drillId, metricTemplateId }) => !existingMetricKeys.has(`${drillId}:${metricTemplateId}`));
+  if (missingMetricAssociations.length) await db.insert(drillMetrics).values(missingMetricAssociations as any);
   console.log("Day 5 Game-Like Reps workout is ready");
 }
 

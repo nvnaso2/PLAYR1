@@ -1,6 +1,6 @@
 # Mechanical Foundation: drill title audit
 
-This list preserves the course title audit and the user's verified corrections. The app now creates a blank Station 1 template for every unique drill title in `server/mechanical-foundation-workouts.ts` that is not already in the admin catalog. The seed keeps the approved Baseline-to-Baseline 3's link to Running 3's; other course titles stay distinct until reviewed.
+This list preserves the course title audit and the user's verified corrections. The app creates a blank Station 1 template for every unique drill title in `server/mechanical-foundation-workouts.ts` that is not already in the admin catalog. The approved shooting merges now use Corner to Corner 3's for the former Running 3's entry and one 17's w/ Free Throws entry for the two separate Run a 17 source drills; the course seed follows those canonical names.
 
 The lists below are the original catalog-gap checklist, not the complete source for the active review queue:
 

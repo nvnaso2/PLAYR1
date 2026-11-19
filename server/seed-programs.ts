@@ -823,7 +823,7 @@ export async function seedPrograms() {
             "Curry Drill — 3PT": "Curry Drill",
           };
           const isMechanicalFoundation = p.slug === "mechanical-foundation-14";
-          const explicitCourseAlias = title === "Baseline to Baseline 3's" && w.matchTitle === "Running 3's";
+          const explicitCourseAlias = title === "Baseline to Baseline 3's" && w.matchTitle === "Corner to Corner 3's";
           const requestedCatalogTitle = isMechanicalFoundation
             ? explicitCourseAlias ? w.matchTitle! : title
             : w.matchTitle ?? catalogAliases[title] ?? title;
@@ -933,6 +933,15 @@ export async function seedPrograms() {
           const stored = current.workoutSpec as Array<{ title?: string; drillId?: string }>;
           const nextSpec = Array.isArray(row.workoutSpec) ? [...row.workoutSpec] : [];
           let corrected = false;
+          if (
+            row.dayNumber === 11
+            && stored[4]?.title === "Run a 17 — Deep Sprints & 2 Free Throws"
+            && stored[5]?.title === "Run a 17 — Music You Like & Pre-Game Nerves Protocol"
+            && nextSpec[4]?.title === "17's w/ Free Throws"
+          ) {
+            stored.splice(4, 2, nextSpec[4]);
+            corrected = true;
+          }
           for (const [indexText, legacyTitle] of Object.entries(corrections ?? {})) {
             const index = Number(indexText);
             if (stored[index]?.title === legacyTitle && nextSpec[index]) {
