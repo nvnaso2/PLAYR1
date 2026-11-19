@@ -344,6 +344,8 @@ export default function DrillPage() {
   const from = new URLSearchParams(search).get("from");
   const returnHref = from === "admin-ball-handling-basics"
     ? "/admin/drill-tags/ball-handling-basics"
+    : from === "admin-ball-handling-combo-moves"
+      ? "/admin/drill-tags/ball-handling-combo-moves"
     : from === "admin-drill-tags" ? "/admin/drill-tags" : "/drills";
   const [shareOpen, setShareOpen] = useState(false);
   const [diagramOpen, setDiagramOpen] = useState(false);

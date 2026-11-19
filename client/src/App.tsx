@@ -516,6 +516,7 @@ function Router() {
                 <Route path="/admin/brand-principles">{() => <AdminRoute><AdminBrandPrinciples /></AdminRoute>}</Route>
                 <Route path="/admin/drill-tags">{() => <AdminRoute><Suspense fallback={<LoadingScreen />}><AdminDrillTags /></Suspense></AdminRoute>}</Route>
                 <Route path="/admin/drill-tags/ball-handling-basics">{() => <AdminRoute><Suspense fallback={<LoadingScreen />}><AdminBallHandlingBasics /></Suspense></AdminRoute>}</Route>
+                <Route path="/admin/drill-tags/ball-handling-combo-moves">{() => <AdminRoute><Suspense fallback={<LoadingScreen />}><AdminBallHandlingBasics /></Suspense></AdminRoute>}</Route>
                 <Route path="/admin/support-messages">{() => <AdminRoute><AdminSupportMessages /></AdminRoute>}</Route>
                 <Route path="/admin/shooting-cohort">{() => <AdminRoute><AdminShootingCohortPage /></AdminRoute>}</Route>
                 <Route path="/admin/community-3-pointers">{() => <AdminRoute><AdminCommunity3PointersPage /></AdminRoute>}</Route>

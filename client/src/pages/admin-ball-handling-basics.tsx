@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, Circle, Loader2, Pencil, X } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { DrillLibraryCard } from "@/components/drill-library-card";
 import { BallHandlingDiagramBuilder } from "@/components/ball-handling-diagram-builder";
 import type { BallHandlingDiagramData } from "@/components/ball-handling-diagram-builder";
@@ -12,12 +12,19 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Drill, DrillDiagramData, DrillTagReviewNeed, DrillVariation } from "@shared/schema";
 
 type ReviewDrill = Drill & { tagReviewNeeds: DrillTagReviewNeed[] };
-const DRILL_IDS = new Set([
+const BASIC_DRILL_IDS = new Set([
   "3148180f-d690-463b-8f91-97436a69c007", // Between the Legs
   "dd64db9d-7b9d-4179-8b28-c98f85511863", // In & Outs
   "987656eb-f002-49ee-8dd3-219d454c3e21", // Behind the Back
   "6d4194de-fd74-46a2-8389-b89bdedc47ed", // Crossovers
   "f460f721-91ba-40c9-a40f-85f1f6b71e19", // Pound Dribbles
+]);
+const COMBO_DRILL_IDS = new Set([
+  "38cf94fc-3422-4529-af9f-147a4d6be5e0", // In & Out Crossover
+  "e43f72a7-68c2-44e3-af44-7ee1a1181bf5", // Cross Between
+  "8079ed4b-955a-43a6-a5e8-67bd9053a119", // Cross Behind
+  "e7d6e9db-a395-40ae-bf1e-1b680ea0b988", // Between Behind
+  "018baa12-a54e-40b0-8606-32af359be284", // Cross Between Behind
 ]);
 const TAGS = [
   { value: "basics", label: "Basics" },
@@ -47,9 +54,13 @@ const variationTemplate: DrillVariation[] = [
 ];
 
 export default function AdminBallHandlingBasicsPage() {
+  const [location] = useLocation();
+  const isComboMoves = location.endsWith("/combo-moves");
+  const activeDrillIds = isComboMoves ? COMBO_DRILL_IDS : BASIC_DRILL_IDS;
+  const boardTitle = isComboMoves ? "Combo Moves" : "Basics";
   const { toast } = useToast();
   const { data: allDrills = [], isLoading, isError } = useQuery<ReviewDrill[]>({ queryKey });
-  const drills = useMemo(() => allDrills.filter((drill) => DRILL_IDS.has(drill.id)).map((drill) => ({ ...drill, tagReviewNeeds: drill.tagReviewNeeds ?? [] })), [allDrills]);
+  const drills = useMemo(() => allDrills.filter((drill) => activeDrillIds.has(drill.id)).map((drill) => ({ ...drill, tagReviewNeeds: drill.tagReviewNeeds ?? [] })), [allDrills, activeDrillIds]);
   const [editing, setEditing] = useState<ReviewDrill | null>(null);
   const [form, setForm] = useState<Partial<ReviewDrill>>({});
   const [needs, setNeeds] = useState<DrillTagReviewNeed[]>([]);
@@ -100,7 +111,7 @@ export default function AdminBallHandlingBasicsPage() {
 
   return <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h1 className="text-xl font-bold sm:text-2xl">Drill Tags · Ball Handling Basics</h1><Link href="/admin/drill-tags?section=finishing" className="text-sm text-orange-400 hover:underline">Switch to Finishing</Link></div>
+      <div><h1 className="text-xl font-bold sm:text-2xl">Drill Tags · Ball Handling {boardTitle}</h1><div className="flex gap-4 text-sm"><Link href={isComboMoves ? "/admin/drill-tags/ball-handling-basics" : "/admin/drill-tags/ball-handling-combo-moves"} className="text-orange-400 hover:underline">Switch to Ball Handling {isComboMoves ? "Basics" : "Combo Moves"}</Link><Link href="/admin/drill-tags?section=finishing" className="text-orange-400 hover:underline">Switch to Finishing</Link></div></div>
       <div className="rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-right"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Completed</p><p className="text-lg font-bold tabular-nums"><span className="text-primary">{completed}</span> / {drills.length}</p></div>
     </div>
     {isLoading && <div className={gridClass}>{Array.from({ length: 5 }, (_, i) => <div key={i} className="h-32 animate-pulse rounded-lg bg-muted/40" />)}</div>}
@@ -109,7 +120,7 @@ export default function AdminBallHandlingBasicsPage() {
       const rowDrills = drills.filter((drill) => row.id === "complete" ? !drill.tagReviewNeeds.length : drill.tagReviewNeeds.includes(row.id));
       return <section key={row.id}><div className="mb-3 flex justify-between"><h2 className="font-heading text-lg font-black uppercase tracking-wide">{row.title}</h2><span className="text-xs text-muted-foreground">{rowDrills.length}</span></div>
         {rowDrills.length ? <div className="flex snap-x gap-3 overflow-x-auto pb-3">{rowDrills.map((drill) => <div key={`${row.id}-${drill.id}`} className="relative w-[190px] shrink-0 snap-start sm:w-[220px]">
-          <DrillLibraryCard drill={drill} href={`/drill/${drill.id}?from=admin-ball-handling-basics`} />
+          <DrillLibraryCard drill={drill} href={`/drill/${drill.id}?from=${isComboMoves ? "admin-ball-handling-combo-moves" : "admin-ball-handling-basics"}`} />
           <Button type="button" variant="secondary" size="icon" aria-label={`Edit ${drill.title}`} onClick={() => beginEdit(drill)} className="absolute right-1.5 top-1.5 z-10 h-8 w-8 border border-white/20 bg-zinc-950/85 text-white"><Pencil className="h-4 w-4" /></Button>
         </div>)}</div> : <p className="text-sm text-muted-foreground">No drills in this status.</p>}
       </section>;
