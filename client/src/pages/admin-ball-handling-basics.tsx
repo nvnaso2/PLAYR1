@@ -124,7 +124,7 @@ export default function AdminBallHandlingBasicsPage() {
 
   return <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h1 className="text-xl font-bold sm:text-2xl">Drill Tags · Ball Handling</h1><div className="flex gap-4 text-sm"><span className="text-muted-foreground">Basics and Combo Moves</span><Link href="/admin/drill-tags?section=finishing" className="text-orange-400 hover:underline">Switch to Finishing</Link></div></div>
+      <div><h1 className="text-xl font-bold sm:text-2xl">Drill Tags · Ball Handling</h1><div className="flex gap-4 text-sm"><Link href="/admin/drill-tags?section=finishing" className="text-orange-400 hover:underline">Switch to Finishing</Link></div></div>
       <div className="rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-right"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Completed</p><p className="text-lg font-bold tabular-nums"><span className="text-primary">{completed}</span> / {drills.length}</p></div>
     </div>
     {isLoading && <div className={gridClass}>{Array.from({ length: 5 }, (_, i) => <div key={i} className="h-32 animate-pulse rounded-lg bg-muted/40" />)}</div>}
