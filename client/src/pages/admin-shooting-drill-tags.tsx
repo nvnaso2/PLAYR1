@@ -34,6 +34,15 @@ const DRILL_IDS = new Set([
   "4995b77f-dbe9-400a-8fcb-941f4a451398", // Catch & Shoot 3's variations parent
   "9b68fc0a-91de-4ed5-9033-6e6b60a9299e", // Mid Range Pull-ups variations parent
   "4ff2617f-eead-4c0c-a3df-ac6be4352775", // Catch & Shoot Mid-Range variations parent
+  "84b007ff-2b83-45d2-8552-c4decfa01a0b", // Phoenix Suns 8-0 Bubble Drill
+  "ca7c7b90-7da3-4c7f-a5da-f6ff0f9d5df6", // 2 in a Row to Move On
+  "2920cdeb-7bab-4bd4-a2d4-eaf872f5265b", // Make ___ FT's to Leave
+  "1ace8a05-b0f4-4d5c-ae72-7494242b3f16", // Steph Curry Final Challenge
+  "807bb61c-1400-4b33-9773-f6da14d3c72e", // 1-2-3-5 Shooting Game
+  "3951ef66-faef-4df0-8497-60070a1c5f6a", // 50 Point Game Challenge
+  "d05870e6-5c34-4fc5-8769-68ab5f7cdd4c", // Make X Mid Range's in a Row
+  "4fa73ddc-7b6c-42be-b1da-f11600b47ede", // Pressure Free Throws
+  "b6893568-6b5c-4408-8e01-5c79bba8536a", // Make X 3's in a Row
 ]);
 const FORMAT_TAGS = [
   { value: "form", label: "Form" },
