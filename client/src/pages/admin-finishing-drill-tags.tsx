@@ -12,6 +12,8 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Drill, DrillDiagramData, DrillTagReviewNeed } from "@shared/schema";
 import { WORKOUT_SKILL_OPTIONS } from "@shared/workout-builder-taxonomy";
 import AdminBallHandlingBasicsPage from "@/pages/admin-ball-handling-basics";
+import AdminShootingDrillTagsPage from "@/pages/admin-shooting-drill-tags";
+import { AdminDrillTagSectionTabs } from "@/components/admin-drill-tag-section-tabs";
 
 type ReviewDrill = Drill & { tagReviewNeeds: DrillTagReviewNeed[] };
 
@@ -59,9 +61,10 @@ function statusNeeds(drill: ReviewDrill, status: DrillTagReviewNeed | "complete"
 
 export default function AdminFinishingDrillTagsPage() {
   const search = useSearch();
-  return new URLSearchParams(search).get("section") === "finishing"
-    ? <AdminFinishingDrillTagsContent />
-    : <AdminBallHandlingBasicsPage />;
+  const section = new URLSearchParams(search).get("section");
+  if (section === "finishing") return <AdminFinishingDrillTagsContent />;
+  if (section === "ball-handling") return <AdminBallHandlingBasicsPage />;
+  return <AdminShootingDrillTagsPage />;
 }
 
 function AdminFinishingDrillTagsContent() {
@@ -120,7 +123,7 @@ function AdminFinishingDrillTagsContent() {
     <div className="flex items-center justify-between gap-3">
       <div className="min-w-0">
         <h1 className="whitespace-nowrap text-xl font-bold sm:text-2xl" data-testid="text-page-title">Drill Tags</h1>
-        <Link href="/admin/drill-tags/ball-handling-basics" className="text-sm text-orange-400 hover:underline">Ball Handling Basics</Link>
+        <div className="mt-3"><AdminDrillTagSectionTabs active="finishing" /></div>
       </div>
       <div className="shrink-0 rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-right">
         <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Completed</p>

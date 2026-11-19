@@ -1527,6 +1527,36 @@ export async function registerRoutes(
     }
   });
 
+  app.patch("/api/admin/shooting-drill-board/:id", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const fieldsSchema = insertDrillSchema.pick({
+        title: true,
+        description: true,
+        difficulty: true,
+        duration: true,
+        videoUrl: true,
+        diagramData: true,
+        skillTags: true,
+        workoutTags: true,
+      }).partial().extend({
+        tagReviewNeeds: z.array(z.enum(DRILL_TAG_REVIEW_NEEDS)).optional(),
+      });
+      const parsed = fieldsSchema.parse(req.body);
+      const current = await storage.getDrillById(req.params.id);
+      if (!current || current.category !== "shooting" || current.userId || current.isAiGenerated) {
+        return res.status(404).json({ message: "Shooting drill not found" });
+      }
+      const updated = await storage.updateDrill(current.id, parsed);
+      if (!updated) return res.status(404).json({ message: "Shooting drill not found" });
+      invalidateCoachPCache("drills");
+      res.json(updated);
+    } catch (error) {
+      if (error instanceof z.ZodError) return res.status(400).json({ message: "Invalid shooting drill update", errors: error.errors });
+      console.error("Error saving shooting drill:", error);
+      res.status(500).json({ message: "Failed to save shooting drill" });
+    }
+  });
+
   app.patch("/api/admin/ball-handling-basics/:id", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const fieldsSchema = insertDrillSchema.pick({

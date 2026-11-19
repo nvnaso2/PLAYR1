@@ -1,0 +1,116 @@
+import { useMemo, useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Check, Circle, Loader2, Pencil, X } from "lucide-react";
+import { DrillLibraryCard } from "@/components/drill-library-card";
+import { AdminDrillTagSectionTabs } from "@/components/admin-drill-tag-section-tabs";
+import { DrillDiagramBuilder } from "@/components/drill-diagram-builder";
+import type { DrillDiagram } from "@/components/drill-diagram-builder";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { Drill, DrillDiagramData, DrillTagReviewNeed } from "@shared/schema";
+
+type ReviewDrill = Drill & { tagReviewNeeds: DrillTagReviewNeed[] };
+const DRILL_IDS = new Set([
+  "c4d8af75-8917-4321-a726-a4f581bbd8a3", // Full Court Star Drill
+  "dd59c7f0-a669-45b2-945b-a72a4e7a77cc", // Top of the Key 3's
+  "c51478b0-f59c-4e98-94cb-ee8e17ee54d7", // 3 Minute Shooting
+  "e4be0c29-fb6c-489a-a60a-79c3390db7d4", // No Walking Mid Range Pull Ups
+  "9695e0ae-3a20-44ae-894e-26cfdeda76d1", // Corner to Corner 3's
+  "ae248998-ecac-4ff5-8ff2-bb563322c127", // Conditioning Free Throws
+  "8b5d7f41-6c98-4a41-8a23-ee9ca3a318e7", // 17's w/ Mid Range Pullups
+  "8b6cba7f-0c1c-45bc-9468-ad0bcb2f8078", // 17's w/ Free Throws
+]);
+const FORMAT_TAGS = [
+  { value: "form", label: "Form" },
+  { value: "balance", label: "Balance" },
+  { value: "drills", label: "Drills" },
+  { value: "volume", label: "Volume" },
+  { value: "live", label: "Live" },
+  { value: "competitions", label: "Competitions" },
+  { value: "conditioning", label: "Conditioning" },
+];
+const STATUS_ROWS: { id: DrillTagReviewNeed | "complete"; title: string }[] = [
+  { id: "diagram", title: "Needs Diagram" },
+  { id: "tags-time-difficulty", title: "Needs Tags, Time & Difficulty" },
+  { id: "description", title: "Needs Description" },
+  { id: "video", title: "Needs Video" },
+  { id: "complete", title: "Completed Drills" },
+];
+const queryKey = ["/api/admin/drill-tag-review"];
+const fieldClass = "w-full rounded-lg border border-white/10 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 outline-none focus:border-orange-400";
+
+export default function AdminShootingDrillTagsPage() {
+  const { toast } = useToast();
+  const { data: allDrills = [], isLoading, isError } = useQuery<ReviewDrill[]>({ queryKey });
+  const [activeTag, setActiveTag] = useState("conditioning");
+  const [editing, setEditing] = useState<ReviewDrill | null>(null);
+  const [form, setForm] = useState<Partial<ReviewDrill>>({});
+  const [needs, setNeeds] = useState<DrillTagReviewNeed[]>([]);
+  const drills = useMemo(() => allDrills.filter((drill) => DRILL_IDS.has(drill.id)).map((drill) => ({ ...drill, tagReviewNeeds: drill.tagReviewNeeds ?? [] })), [allDrills]);
+  const categoryDrills = drills.filter((drill) => (drill.workoutTags ?? []).includes(activeTag));
+  const completed = categoryDrills.filter((drill) => !drill.tagReviewNeeds.length).length;
+  const shown = categoryDrills.filter((drill) => true);
+  const save = useMutation({
+    mutationFn: async () => {
+      if (!editing) throw new Error("Choose a drill first");
+      const response = await apiRequest("PATCH", `/api/admin/shooting-drill-board/${editing.id}`, { ...form, tagReviewNeeds: needs });
+      return response.json() as Promise<ReviewDrill>;
+    },
+    onSuccess: (updated) => {
+      queryClient.setQueryData<ReviewDrill[]>(queryKey, (current = []) => current.map((drill) => drill.id === updated.id ? updated : drill));
+      void queryClient.invalidateQueries({ queryKey: ["/api/drills"] });
+      toast({ title: needs.length ? "Shooting drill updated" : "Drill marked complete" });
+      setEditing(null);
+    },
+    onError: (error: Error) => toast({ title: "Could not save drill", description: error.message, variant: "destructive" }),
+  });
+  const beginEdit = (drill: ReviewDrill) => {
+    setEditing(drill);
+    setForm({ title: drill.title, description: drill.description, duration: drill.duration, difficulty: drill.difficulty, videoUrl: drill.videoUrl, diagramData: drill.diagramData, skillTags: drill.skillTags?.length ? drill.skillTags : ["shooting"], workoutTags: drill.workoutTags ?? [] });
+    setNeeds([...drill.tagReviewNeeds]);
+  };
+  const setField = (key: keyof ReviewDrill, value: unknown) => setForm((current) => ({ ...current, [key]: value }));
+  const toggleTag = (value: string) => {
+    const current = form.workoutTags ?? [];
+    setField("workoutTags", current.includes(value) ? current.filter((tag) => tag !== value) : [...current, value]);
+  };
+  const toggleNeed = (id: DrillTagReviewNeed) => setNeeds((current) => current.includes(id) ? current.filter((need) => need !== id) : [...current, id]);
+
+  return <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><h1 className="text-xl font-bold sm:text-2xl">Drill Tags · Shooting</h1><div className="mt-3"><AdminDrillTagSectionTabs active="shooting" /></div></div>
+      <div className="rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-right"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Completed</p><p className="text-lg font-bold tabular-nums"><span className="text-primary">{completed}</span> / {categoryDrills.length}</p></div>
+    </div>
+    <nav aria-label="Shooting drill tags" className="flex gap-2 overflow-x-auto pb-2">
+      {FORMAT_TAGS.map((tag) => <button key={tag.value} type="button" aria-pressed={activeTag === tag.value} onClick={() => setActiveTag(tag.value)} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${activeTag === tag.value ? "border-orange-400 bg-orange-500 text-black" : "border-white/15 text-zinc-300 hover:border-orange-400/60"}`}>{tag.label}</button>)}
+    </nav>
+    {isLoading && <p className="text-sm text-muted-foreground">Loading shooting drills…</p>}
+    {isError && <p role="alert" className="text-sm text-destructive">Could not load shooting drills.</p>}
+    {!isLoading && !isError && <div className="space-y-7">{STATUS_ROWS.map((row) => {
+      const rowDrills = shown.filter((drill) => row.id === "complete" ? !drill.tagReviewNeeds.length : drill.tagReviewNeeds.includes(row.id));
+      return <section key={row.id}><div className="mb-3 flex justify-between"><h2 className="font-heading text-lg font-black uppercase tracking-wide">{row.title}</h2><span className="text-xs text-muted-foreground">{rowDrills.length}</span></div>
+        {rowDrills.length ? <div className="flex snap-x gap-3 overflow-x-auto pb-3">{rowDrills.map((drill) => <div key={`${row.id}-${drill.id}`} className="relative w-[190px] shrink-0 snap-start sm:w-[220px]">
+          <DrillLibraryCard drill={drill} href={`/drill/${drill.id}?from=admin-drill-tags`} />
+          <Button type="button" variant="secondary" size="icon" aria-label={`Edit ${drill.title}`} onClick={() => beginEdit(drill)} className="absolute right-1.5 top-1.5 z-10 h-8 w-8 border border-white/20 bg-zinc-950/85 text-white"><Pencil className="h-4 w-4" /></Button>
+        </div>)}</div> : <p className="text-sm text-muted-foreground">No drills in this status.</p>}
+      </section>;
+    })}</div>}
+    <Dialog open={!!editing} onOpenChange={(open) => { if (!open && !save.isPending) setEditing(null); }}>
+      <DialogContent className="max-h-[94dvh] overflow-y-auto border-white/10 bg-[#171615] text-zinc-100 sm:max-w-5xl">
+        <DialogHeader><DialogTitle className="font-heading text-xl font-black uppercase">Edit Shooting drill</DialogTitle><DialogDescription className="text-zinc-400">Update drill content, tags, diagram, and remaining review statuses.</DialogDescription></DialogHeader>
+        {editing && <div className="space-y-5">
+          <label className="block"><span className="mb-1.5 block text-xs font-bold uppercase text-zinc-400">Title</span><input className={fieldClass} value={String(form.title ?? "")} onChange={(e) => setField("title", e.target.value)} /></label>
+          <div className="grid gap-3 sm:grid-cols-2"><label><span className="mb-1.5 block text-xs font-bold uppercase text-zinc-400">Minutes</span><input className={fieldClass} type="number" min="1" value={form.duration ? Math.round(form.duration / 60) : ""} onChange={(e) => setField("duration", e.target.value ? Number(e.target.value) * 60 : null)} /></label><label><span className="mb-1.5 block text-xs font-bold uppercase text-zinc-400">Difficulty</span><select className={fieldClass} value={String(form.difficulty ?? "beginner")} onChange={(e) => setField("difficulty", e.target.value as Drill["difficulty"])}>{["beginner", "intermediate", "advanced", "elite"].map((level) => <option key={level}>{level}</option>)}</select></label></div>
+          <fieldset><legend className="mb-2 text-xs font-bold uppercase text-zinc-400">Shooting Tags</legend><div className="flex flex-wrap gap-2">{FORMAT_TAGS.map((tag) => <button key={tag.value} type="button" aria-pressed={(form.workoutTags ?? []).includes(tag.value)} onClick={() => toggleTag(tag.value)} className={`rounded-full border px-3 py-1.5 text-xs ${(form.workoutTags ?? []).includes(tag.value) ? "border-orange-400 bg-orange-500 text-black" : "border-white/15 text-zinc-300"}`}>{tag.label}</button>)}</div></fieldset>
+          <label className="block"><span className="mb-1.5 block text-xs font-bold uppercase text-zinc-400">Description</span><textarea className={`${fieldClass} min-h-32`} value={String(form.description ?? "")} onChange={(e) => setField("description", e.target.value)} /></label>
+          <label className="block"><span className="mb-1.5 block text-xs font-bold uppercase text-zinc-400">Video URL</span><input className={fieldClass} value={String(form.videoUrl ?? "")} onChange={(e) => setField("videoUrl", e.target.value || null)} placeholder="https://… or /objects/…" /></label>
+          <div><p className="mb-2 text-xs font-bold uppercase text-zinc-400">Shooting Diagram</p><div className="h-[min(68dvh,620px)] min-h-[400px]"><DrillDiagramBuilder value={(form.diagramData?.mode === "ball-handling" ? null : form.diagramData ?? null) as DrillDiagram | null} onChange={(diagram) => setField("diagramData", diagram as DrillDiagramData)} /></div></div>
+          <fieldset><legend className="mb-2 text-xs font-bold uppercase text-zinc-400">Statuses still needed</legend>{STATUS_ROWS.filter((row): row is { id: DrillTagReviewNeed; title: string } => row.id !== "complete").map((row) => <label key={row.id} className="flex cursor-pointer items-center gap-3 rounded-lg border border-white/10 px-3 py-2.5 text-sm"><input type="checkbox" checked={needs.includes(row.id)} onChange={() => toggleNeed(row.id)} />{needs.includes(row.id) ? <Circle className="h-4 w-4 text-orange-400" /> : <Check className="h-4 w-4 text-emerald-400" />}<span>{row.title}</span></label>)}</fieldset>
+          <div className="flex gap-2"><Button variant="outline" onClick={() => setEditing(null)} className="flex-1 border-white/15 bg-transparent"><X className="mr-2 h-4 w-4" />Cancel</Button><Button onClick={() => save.mutate()} disabled={save.isPending || !String(form.title ?? "").trim()} className="flex-1 bg-orange-500 font-bold text-black">{save.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}Save changes</Button></div>
+        </div>}
+      </DialogContent>
+    </Dialog>
+  </div>;
+}

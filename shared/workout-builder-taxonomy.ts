@@ -7,10 +7,13 @@ export const WORKOUT_SKILL_OPTIONS = [
 ] as const;
 
 export const WORKOUT_FORMAT_OPTIONS = [
-  { value: "balance-form", label: "Balance & Form", skills: ["shooting"] },
+  { value: "form", label: "Form", skills: ["shooting"] },
+  { value: "balance", label: "Balance", skills: ["shooting"] },
+  { value: "drills", label: "Drills", skills: ["shooting", "ball-handling"] },
   { value: "volume", label: "Volume", skills: ["shooting", "finishing"] },
   { value: "floaters", label: "Floaters", skills: ["finishing"] },
   { value: "live", label: "Live", skills: ["shooting", "finishing"] },
+  { value: "competitions", label: "Competitions", skills: ["shooting"] },
   { value: "on-the-move", label: "On the Move", skills: ["shooting"] },
   { value: "off-the-dribble", label: "Off the Dribble", skills: ["shooting"] },
   { value: "post-work", label: "Post Work", skills: ["finishing"] },
@@ -32,10 +35,12 @@ export type WorkoutSkillTag = typeof WORKOUT_SKILL_OPTIONS[number]["value"];
 export type WorkoutFormatTag = typeof WORKOUT_FORMAT_OPTIONS[number]["value"];
 
 const FORMAT_PATTERNS: Partial<Record<WorkoutFormatTag, RegExp>> = {
-  "balance-form": /\bbalance\b|\bform\b|mechanic|fundamental/i,
+  form: /\bform\b|mechanic|fundamental/i,
+  balance: /\bbalance\b|stability/i,
   volume: /volume|reps|makes|shots|form|routine/i,
   floaters: /floater|floaters/i,
   live: /live|game|defender|closeout|contact|1v1|pressure/i,
+  competitions: /competition|contest|tournament|challenge/i,
   "on-the-move": /moving|move|curl|transition|cut|run|on the move/i,
   "off-the-dribble": /off.dribble|pull.up|dribble.*shoot|drive/i,
   "post-work": /post|block|paint/i,
