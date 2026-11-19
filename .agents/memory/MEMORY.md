@@ -56,3 +56,4 @@
 - [Live drill catalog boundary](live-drill-catalog.md) — production’s 105 curated drills exclude AI-generated and user-owned drills
 - [Offline shooting tracker](offline-shooting-tracker.md) — validate fixed-camera clips first with local OpenCV; avoid paid AI inference and defer live capture
 - [Printable drill review](printable-drill-review.md) — use cutout cards for catalog sorting instead of relying on the small laptop review stations
+- [Drill catalog consolidation](drill-catalog-consolidation.md) — choose the canonical drill, transfer content and all references, verify no source links remain, then delete merged records

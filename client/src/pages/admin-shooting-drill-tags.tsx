@@ -76,7 +76,7 @@ export default function AdminShootingDrillTagsPage() {
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
   });
-  const [activeTag, setActiveTag] = useState("volume");
+  const [activeTag, setActiveTag] = useState("competitions");
   const [editing, setEditing] = useState<ReviewDrill | null>(null);
   const [form, setForm] = useState<Partial<ReviewDrill>>({});
   const [needs, setNeeds] = useState<DrillTagReviewNeed[]>([]);
