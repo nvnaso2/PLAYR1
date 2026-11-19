@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Drill, DrillDiagramData, DrillTagReviewNeed } from "@shared/schema";
-import { WORKOUT_FORMAT_OPTIONS, WORKOUT_SKILL_OPTIONS } from "@shared/workout-builder-taxonomy";
+import { WORKOUT_SKILL_OPTIONS } from "@shared/workout-builder-taxonomy";
 
 type ReviewDrill = Drill & { tagReviewNeeds: DrillTagReviewNeed[] };
 
@@ -44,6 +44,12 @@ const STATUS_ROWS: { id: DrillTagReviewNeed | "complete"; title: string }[] = [
 const queryKey = ["/api/admin/drill-tag-review"];
 const fieldClass = "w-full rounded-lg border border-white/10 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 outline-none focus:border-orange-400";
 const drillGridClass = "grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5";
+const FINISHING_FORMAT_TAGS = [
+  { value: "touch", label: "Touch" },
+  { value: "live", label: "Live" },
+  { value: "volume", label: "Volume" },
+  { value: "floaters", label: "Floaters" },
+];
 
 function statusNeeds(drill: ReviewDrill, status: DrillTagReviewNeed | "complete") {
   return status === "complete" ? drill.tagReviewNeeds.length === 0 : drill.tagReviewNeeds.includes(status);
@@ -153,8 +159,8 @@ export default function AdminFinishingDrillTagsPage() {
             <label><span className="mb-1.5 block text-xs font-bold uppercase text-zinc-400">Difficulty</span><select className={fieldClass} value={String(form.difficulty ?? "beginner")} onChange={(event) => setField("difficulty", event.target.value as Drill["difficulty"])}>{["beginner", "intermediate", "advanced", "elite"].map((level) => <option key={level} value={level}>{level}</option>)}</select></label>
           </div>
           <fieldset className="space-y-2"><legend className="mb-2 text-xs font-bold uppercase text-zinc-400">Skill tags</legend><div className="flex flex-wrap gap-2">{WORKOUT_SKILL_OPTIONS.map((tag) => <button key={tag.value} type="button" aria-pressed={(form.skillTags ?? []).includes(tag.value)} onClick={() => toggleString("skillTags", tag.value)} className={`rounded-full border px-3 py-1.5 text-xs ${form.skillTags?.includes(tag.value) ? "border-orange-400 bg-orange-500 text-black" : "border-white/15 text-zinc-300"}`}>{tag.label}</button>)}</div></fieldset>
-          <fieldset className="space-y-2"><legend className="mb-2 text-xs font-bold uppercase text-zinc-400">Workout tags</legend><div className="flex flex-wrap gap-2">{WORKOUT_FORMAT_OPTIONS.filter((tag) => (tag.skills as readonly string[]).includes("finishing")).map((tag) => <button key={tag.value} type="button" aria-pressed={(form.workoutTags ?? []).includes(tag.value)} onClick={() => toggleString("workoutTags", tag.value)} className={`rounded-full border px-3 py-1.5 text-xs ${(form.workoutTags ?? []).includes(tag.value) ? "border-orange-400 bg-orange-500 text-black" : "border-white/15 text-zinc-300"}`}>{tag.label}</button>)}</div></fieldset>
-          <label className="block"><span className="mb-1.5 block text-xs font-bold uppercase text-zinc-400">Player-facing description</span><textarea className={`${fieldClass} min-h-40 resize-y`} value={String(form.description ?? "")} onChange={(event) => setField("description", event.target.value)} /></label>
+          <fieldset className="space-y-2"><legend className="mb-2 text-xs font-bold uppercase text-zinc-400">Workout tags</legend><div className="flex flex-wrap gap-2">{FINISHING_FORMAT_TAGS.map((tag) => <button key={tag.value} type="button" aria-pressed={(form.workoutTags ?? []).includes(tag.value)} onClick={() => toggleString("workoutTags", tag.value)} className={`rounded-full border px-3 py-1.5 text-xs ${(form.workoutTags ?? []).includes(tag.value) ? "border-orange-400 bg-orange-500 text-black" : "border-white/15 text-zinc-300"}`}>{tag.label}</button>)}</div></fieldset>
+          <label className="block"><span className="mb-1.5 block text-xs font-bold uppercase text-zinc-400">Edit description</span><textarea aria-label={`Edit description for ${editing.title}`} className={`${fieldClass} min-h-40 resize-y`} value={String(form.description ?? "")} onChange={(event) => setField("description", event.target.value)} /><span className="mt-1 block text-xs text-zinc-500">Description changes are saved with the Save changes button below.</span></label>
           <label className="block"><span className="mb-1.5 block text-xs font-bold uppercase text-zinc-400">Video URL</span><input className={fieldClass} value={String(form.videoUrl ?? "")} onChange={(event) => setField("videoUrl", event.target.value || null)} placeholder="https://… or /objects/…" /></label>
           <div className="space-y-2"><div><p className="text-xs font-bold uppercase text-zinc-400">Diagram</p><p className="mt-1 text-xs text-zinc-500">Add or adjust the diagram, then clear its status when done.</p></div><div className="h-[min(55dvh,540px)] min-h-[320px]"><DrillDiagramBuilder value={(form.diagramData?.mode === "ball-handling" ? null : form.diagramData ?? null) as DrillDiagram | null} onChange={(diagram) => setField("diagramData", diagram as DrillDiagramData)} /></div></div>
           <fieldset className="space-y-2"><legend className="text-xs font-bold uppercase text-zinc-400">Statuses still needed</legend>{STATUS_ROWS.filter((row): row is { id: DrillTagReviewNeed; title: string } => row.id !== "complete").map((row) => <label key={row.id} className="flex cursor-pointer items-center gap-3 rounded-lg border border-white/10 px-3 py-2.5 text-sm">
