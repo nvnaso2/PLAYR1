@@ -1196,11 +1196,16 @@ export async function registerRoutes(
   });
 
   // Get single drill
-  app.get("/api/drills/:id", async (req, res) => {
+  app.get("/api/drills/:id", optionalAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const drill = await storage.getDrillById(req.params.id);
-      if (!drill || (drill.tagReviewStage !== "complete" && !drill.userId)) {
+      if (!drill) {
         return res.status(404).json({ message: "Drill not found" });
+      }
+      if (drill.tagReviewStage !== "complete" && !drill.userId) {
+        const viewerId = req.user?.claims?.sub;
+        const viewerIsAdmin = viewerId ? await storage.isUserAdmin(viewerId) : false;
+        if (!viewerIsAdmin) return res.status(404).json({ message: "Drill not found" });
       }
       res.json(drill);
     } catch (error) {
