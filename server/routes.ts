@@ -1527,6 +1527,42 @@ export async function registerRoutes(
     }
   });
 
+  app.patch("/api/admin/ball-handling-basics/:id", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const fieldsSchema = insertDrillSchema.pick({
+        title: true,
+        description: true,
+        difficulty: true,
+        duration: true,
+        videoUrl: true,
+        diagramData: true,
+        skillTags: true,
+        workoutTags: true,
+      }).partial().extend({
+        tagReviewNeeds: z.array(z.enum(DRILL_TAG_REVIEW_NEEDS)).optional(),
+        drillVariations: z.array(z.object({
+          id: z.string().min(1).max(80),
+          title: z.string().min(1).max(120),
+          videoUrl: z.string().nullable(),
+          description: z.string().nullable().optional(),
+        })).max(12).optional(),
+      });
+      const parsed = fieldsSchema.parse(req.body);
+      const current = await storage.getDrillById(req.params.id);
+      if (!current || current.category !== "ball-handling" || current.userId || current.isAiGenerated) {
+        return res.status(404).json({ message: "Ball Handling drill not found" });
+      }
+      const updated = await storage.updateDrill(current.id, parsed);
+      if (!updated) return res.status(404).json({ message: "Ball Handling drill not found" });
+      invalidateCoachPCache("drills");
+      res.json(updated);
+    } catch (error) {
+      if (error instanceof z.ZodError) return res.status(400).json({ message: "Invalid Ball Handling drill update", errors: error.errors });
+      console.error("Error saving Ball Handling drill:", error);
+      res.status(500).json({ message: "Failed to save Ball Handling drill" });
+    }
+  });
+
   // Create drill (admin only)
   app.post("/api/drills", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
     try {

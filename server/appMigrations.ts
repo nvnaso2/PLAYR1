@@ -24,6 +24,7 @@ export async function runApplicationMigrations(): Promise<void> {
       ALTER TABLE workout_drills ADD COLUMN IF NOT EXISTS coaching_notes text;
       ALTER TABLE drills ADD COLUMN IF NOT EXISTS tag_review_stage varchar NOT NULL DEFAULT 'complete';
       ALTER TABLE drills ADD COLUMN IF NOT EXISTS variation_of_drill_id varchar;
+      ALTER TABLE drills ADD COLUMN IF NOT EXISTS drill_variations jsonb NOT NULL DEFAULT '[]'::jsonb;
       UPDATE drills SET tag_review_stage = 'diagram-tags' WHERE builder_tags_reviewed = false;
       CREATE INDEX IF NOT EXISTS drills_tag_review_stage_idx ON drills (tag_review_stage);
       CREATE INDEX IF NOT EXISTS drills_variation_parent_idx ON drills (variation_of_drill_id);

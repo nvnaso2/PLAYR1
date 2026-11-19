@@ -399,11 +399,22 @@ export type DrillDiagramData = {
   mode?: "court" | "ball-handling";
   elements: DrillDiagramElement[];
 };
+export type DrillVariation = {
+  id: string;
+  title: string;
+  videoUrl: string | null;
+  description?: string | null;
+};
 
 export const DRILL_REVIEW_STAGES = ["diagram-tags", "name-time", "description", "video", "complete"] as const;
 export type DrillReviewStage = typeof DRILL_REVIEW_STAGES[number];
 export const DRILL_TAG_REVIEW_NEEDS = ["diagram", "tags-time-difficulty", "description", "video"] as const;
 export type DrillTagReviewNeed = typeof DRILL_TAG_REVIEW_NEEDS[number];
+
+const diagramPercentSchema = z.preprocess(
+  (value) => typeof value === "number" ? Math.min(100, Math.max(0, value)) : value,
+  z.number().min(0).max(100),
+);
 
 export const drills = pgTable("drills", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -416,6 +427,7 @@ export const drills = pgTable("drills", {
   tagsReviewed: boolean("builder_tags_reviewed").notNull().default(false),
   tagReviewStage: varchar("tag_review_stage").$type<DrillReviewStage>().notNull().default("complete"),
   tagReviewNeeds: jsonb("tag_review_needs").$type<DrillTagReviewNeed[]>().notNull().default(sql`'[]'::jsonb`),
+  drillVariations: jsonb("drill_variations").$type<DrillVariation[]>().notNull().default(sql`'[]'::jsonb`),
   variationOfDrillId: varchar("variation_of_drill_id"),
   videoLibraryId: varchar("video_library_id"), // Reference to video library
   pdfLibraryId: varchar("pdf_library_id"), // Reference to PDF library
@@ -847,19 +859,19 @@ export const drillDiagramSchema = z.object({
   elements: z.array(z.object({
     id: z.string().min(1).max(80),
     type: z.enum(["shot", "start", "screen", "cone", "arrow", "ball", "height"]),
-    x: z.number().min(0).max(100),
-    y: z.number().min(0).max(100),
+    x: diagramPercentSchema,
+    y: diagramPercentSchema,
     shots: z.number().int().min(1).max(999).optional(),
     angle: z.number().min(-360).max(360).optional(),
     length: z.number().min(5).max(100).optional(),
     bend: z.number().min(-60).max(60).optional(),
     scale: z.number().min(0.5).max(2).optional(),
-    startX: z.number().min(0).max(100).optional(),
-    startY: z.number().min(0).max(100).optional(),
-    controlX: z.number().min(0).max(100).optional(),
-    controlY: z.number().min(0).max(100).optional(),
-    endX: z.number().min(0).max(100).optional(),
-    endY: z.number().min(0).max(100).optional(),
+    startX: diagramPercentSchema.optional(),
+    startY: diagramPercentSchema.optional(),
+    controlX: diagramPercentSchema.optional(),
+    controlY: diagramPercentSchema.optional(),
+    endX: diagramPercentSchema.optional(),
+    endY: diagramPercentSchema.optional(),
   })).max(60),
 }).transform((diagram) => ({
   ...diagram,

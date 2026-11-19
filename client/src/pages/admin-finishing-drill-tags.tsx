@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "wouter";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, Circle, Loader2, Pencil, X } from "lucide-react";
 import { DrillLibraryCard } from "@/components/drill-library-card";
@@ -111,6 +112,7 @@ export default function AdminFinishingDrillTagsPage() {
     <div className="flex items-center justify-between gap-3">
       <div className="min-w-0">
         <h1 className="whitespace-nowrap text-xl font-bold sm:text-2xl" data-testid="text-page-title">Drill Tags</h1>
+        <Link href="/admin/drill-tags/ball-handling-basics" className="text-sm text-orange-400 hover:underline">Ball Handling Basics</Link>
       </div>
       <div className="shrink-0 rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-right">
         <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Completed</p>

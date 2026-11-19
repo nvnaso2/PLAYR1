@@ -341,9 +341,13 @@ function ShareDrillDialog({
 export default function DrillPage() {
   const { id } = useParams<{ id: string }>();
   const search = useSearch();
-  const returnHref = new URLSearchParams(search).get("from") === "admin-drill-tags" ? "/admin/drill-tags" : "/drills";
+  const from = new URLSearchParams(search).get("from");
+  const returnHref = from === "admin-ball-handling-basics"
+    ? "/admin/drill-tags/ball-handling-basics"
+    : from === "admin-drill-tags" ? "/admin/drill-tags" : "/drills";
   const [shareOpen, setShareOpen] = useState(false);
   const [diagramOpen, setDiagramOpen] = useState(false);
+  const [selectedVariationId, setSelectedVariationId] = useState<string | null>(null);
 
   const { data: drill, isLoading, error } = useQuery<Drill>({
     queryKey: ['/api/drills', id],
@@ -351,6 +355,7 @@ export default function DrillPage() {
 
   useEffect(() => {
     if (id) track("drill_viewed", { drillId: id });
+    setSelectedVariationId(null);
   }, [id]);
 
   const formatDuration = (seconds?: number | null) => {
@@ -397,9 +402,12 @@ export default function DrillPage() {
     );
   }
 
+  const variations = drill.drillVariations ?? [];
+  const selectedVariation = variations.find((variation) => variation.id === selectedVariationId) ?? variations[0] ?? null;
+  const activeVideoUrl = selectedVariation?.videoUrl || drill.videoUrl;
   const mediaContent = (() => {
-    if (drill.videoUrl) {
-      const url = drill.videoUrl;
+    if (activeVideoUrl) {
+      const url = activeVideoUrl;
       const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
       const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
 
@@ -503,12 +511,25 @@ export default function DrillPage() {
             {drill.title}
           </h1>
           <div className="mt-4 h-1 bg-black" />
+          {selectedVariation && variations.length > 1 && <p className="mt-3 font-mono text-xs font-bold uppercase tracking-widest text-orange-700">{selectedVariation.title}</p>}
           <p className="mt-3 text-sm leading-relaxed text-zinc-700 sm:text-base" data-testid="text-drill-description">
-            {drill.description || "Master this drill to take your skills to the next level."}
+            {selectedVariation?.description || drill.description || "Master this drill to take your skills to the next level."}
           </p>
         </header>
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-6">
+          {variations.length > 0 && (
+            <section aria-label="Drill variations" className="rounded-xl bg-white p-3 shadow-md sm:p-4">
+              <p className="mb-2 font-mono text-[10px] font-black uppercase tracking-widest text-zinc-500">Choose a variation</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {variations.map((variation) => (
+                  <Button key={variation.id} type="button" variant={selectedVariation?.id === variation.id ? "default" : "outline"} onClick={() => setSelectedVariationId(variation.id)} className="min-h-10 whitespace-normal text-xs" aria-pressed={selectedVariation?.id === variation.id}>
+                    {variation.title}
+                  </Button>
+                ))}
+              </div>
+            </section>
+          )}
           <section className="overflow-hidden rounded-xl bg-white shadow-md" data-testid="drill-media">
             {mediaContent}
           </section>
