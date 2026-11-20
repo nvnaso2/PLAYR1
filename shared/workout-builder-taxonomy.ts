@@ -2,6 +2,7 @@ export const WORKOUT_SKILL_OPTIONS = [
   { value: "shooting", label: "Shooting" },
   { value: "finishing", label: "Finishing" },
   { value: "ball-handling", label: "Ball Handling" },
+  { value: "passing", label: "Passing" },
   { value: "defense", label: "Defense" },
   { value: "rebounding", label: "Rebounding" },
 ] as const;
@@ -28,6 +29,7 @@ export const WORKOUT_FORMAT_OPTIONS = [
   { value: "two-ball", label: "2 Ball", skills: ["ball-handling"] },
   { value: "one-ball", label: "One Ball", skills: ["ball-handling"] },
   { value: "conditioning", label: "Conditioning", skills: ["defense", "shooting"] },
+  { value: "passing", label: "Passing", skills: ["passing"] },
   { value: "speed-agility", label: "Speed & Agility", skills: ["defense"] },
 ] as const;
 
@@ -52,6 +54,7 @@ const FORMAT_PATTERNS: Partial<Record<WorkoutFormatTag, RegExp>> = {
   "two-ball": /two ball|2 ball/i,
   "one-ball": /one ball|1 ball/i,
   conditioning: /conditioning|sprint|slide|shuttle|endurance/i,
+  passing: /pass|passing|wall|cone/i,
   "speed-agility": /speed|agility|sprint|quickness/i,
 };
 

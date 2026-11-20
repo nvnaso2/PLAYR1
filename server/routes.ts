@@ -1553,15 +1553,15 @@ export async function registerRoutes(
       });
       const parsed = fieldsSchema.parse(req.body);
       const current = await storage.getDrillById(req.params.id);
-      if (!current || current.category !== "shooting" || current.userId || current.isAiGenerated) {
-        return res.status(404).json({ message: "Shooting drill not found" });
+      if (!current || !["shooting", "ball-handling", "finishing", "passing"].includes(current.category) || current.userId || current.isAiGenerated) {
+        return res.status(404).json({ message: "Drill not found" });
       }
       const updated = await storage.updateDrill(current.id, parsed);
       if (!updated) return res.status(404).json({ message: "Shooting drill not found" });
       invalidateCoachPCache("drills");
       res.json(updated);
     } catch (error) {
-      if (error instanceof z.ZodError) return res.status(400).json({ message: "Invalid shooting drill update", errors: error.errors });
+      if (error instanceof z.ZodError) return res.status(400).json({ message: "Invalid drill update", errors: error.errors });
       console.error("Error saving shooting drill:", error);
       res.status(500).json({ message: "Failed to save shooting drill" });
     }
