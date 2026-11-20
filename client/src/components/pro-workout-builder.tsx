@@ -6,14 +6,19 @@ import { DrillDiagramPreview } from "@/components/drill-diagram-preview";
 import { getObjectUrl } from "@/lib/queryClient";
 import { formatWorkoutDescription } from "@/lib/workout-description";
 import { getConfirmedWorkoutBuilderDrills } from "@shared/workout-builder-catalog";
-import { getWorkoutFormatTags, getWorkoutSkillTags, WORKOUT_FORMAT_OPTIONS, WORKOUT_SKILL_OPTIONS, type WorkoutSkillTag } from "@shared/workout-builder-taxonomy";
+import {
+  matchesWorkoutBuilderDrillTags,
+  orderWorkoutBuilderDrillGroups,
+  WORKOUT_BUILDER_FORMATS_BY_SKILL,
+  WORKOUT_BUILDER_SKILL_OPTIONS,
+  type WorkoutBuilderSkillTag,
+  type WorkoutBuilderFormatTag,
+} from "@shared/workout-builder-taxonomy";
 import type { DifficultyLevel, Drill } from "@shared/schema";
 
 const DURATIONS = [15, 30, 45, 60, 75, 90, 120];
 const LEVELS: DifficultyLevel[] = ["beginner", "intermediate", "advanced"];
 const LEVEL_WEIGHT: Record<DifficultyLevel, number> = { beginner: 0, intermediate: 1, advanced: 2, elite: 3 };
-const MIX_WORKOUT_TAG = "mix";
-
 function weightedByLevel(drills: Drill[], targetLevel: number): Drill[] {
   const pool = [...drills];
   const result: Drill[] = [];
@@ -55,49 +60,50 @@ export function ProWorkoutBuilder({
   onUseWorkout: (ids: string[]) => void;
 }) {
   const [minutes, setMinutes] = useState(30);
-  const [skills, setSkills] = useState<WorkoutSkillTag[]>([]);
-  const [formats, setFormats] = useState<Record<string, string[]>>({});
+  const [skills, setSkills] = useState<WorkoutBuilderSkillTag[]>([]);
+  const [formats, setFormats] = useState<Partial<Record<WorkoutBuilderSkillTag, WorkoutBuilderFormatTag[]>>>({});
   const [level, setLevel] = useState<DifficultyLevel>("intermediate");
   const [result, setResult] = useState<Drill[]>([]);
   const [unavailable, setUnavailable] = useState<string[]>([]);
   const [resultOpen, setResultOpen] = useState(false);
   const catalogDrills = useMemo(() => getConfirmedWorkoutBuilderDrills(drills), [drills]);
 
-  const toggleSkill = (skill: WorkoutSkillTag) => {
+  const toggleSkill = (skill: WorkoutBuilderSkillTag) => {
     setSkills((current) => current.includes(skill) ? current.filter((item) => item !== skill) : [...current, skill]);
     setResult([]);
   };
 
-  const toggleFormat = (skill: WorkoutSkillTag, format: string) => {
+  const toggleFormat = (skill: WorkoutBuilderSkillTag, format: WorkoutBuilderFormatTag) => {
     setFormats((current) => {
       const selected = current[skill] ?? [];
-      const next = format === MIX_WORKOUT_TAG
-        ? [format]
-        : [...selected.filter((item) => item !== MIX_WORKOUT_TAG), ...(selected.includes(format) ? [] : [format])];
-      return { ...current, [skill]: selected.includes(format) ? selected.filter((item) => item !== format) : next };
+      const next = selected.includes(format)
+        ? selected.filter((item) => item !== format)
+        : [...selected, format];
+      return { ...current, [skill]: next };
     });
     setResult([]);
   };
 
   const build = () => {
-    const chosen: Drill[] = [];
+    const chosenBySkill: Record<WorkoutBuilderSkillTag, Drill[]> = {
+      shooting: [],
+      finishing: [],
+      "ball-handling": [],
+    };
     const missing: string[] = [];
     const used = new Set<string>();
     const targetLevel = LEVEL_WEIGHT[level];
-    const requestedBySkill = skills.map((skill) => {
-      const selectedFormats = formats[skill] ?? [];
-      const availableFormats = formatsForSkill(skill);
-      const eligible = catalogDrills.filter((drill) => {
-        const hasSkill = getWorkoutSkillTags(drill).includes(skill);
-        const hasSelectedFormat = availableFormats.length === 0
-          || selectedFormats.includes(MIX_WORKOUT_TAG)
-          || selectedFormats.some((tag) => getWorkoutFormatTags(drill).includes(tag as any));
-        const withinLevel = LEVEL_WEIGHT[drill.difficulty as DifficultyLevel] <= targetLevel;
-        return hasSkill && withinLevel && hasSelectedFormat;
+    const requestedBySkill = WORKOUT_BUILDER_SKILL_OPTIONS
+      .filter(({ value }) => skills.includes(value))
+      .map(({ value: skill }) => {
+        const selectedFormats = formats[skill] ?? [];
+        const eligible = catalogDrills.filter((drill) => {
+          const withinLevel = LEVEL_WEIGHT[drill.difficulty as DifficultyLevel] <= targetLevel;
+          return withinLevel && matchesWorkoutBuilderDrillTags(drill, skill, selectedFormats);
+        });
+        if (!eligible.length) missing.push(WORKOUT_BUILDER_SKILL_OPTIONS.find((item) => item.value === skill)?.label ?? skill);
+        return { skill, eligible: weightedByLevel(randomize(eligible), targetLevel) };
       });
-      if (!eligible.length) missing.push(WORKOUT_SKILL_OPTIONS.find((item) => item.value === skill)?.label ?? skill);
-      return { skill, eligible: weightedByLevel(randomize(eligible), targetLevel) };
-    });
 
     const totalSeconds = minutes * 60;
     let usedSeconds = 0;
@@ -106,19 +112,19 @@ export function ProWorkoutBuilder({
       const group = requestedBySkill[index % requestedBySkill.length];
       const next = group.eligible.find((drill) => !used.has(drill.id));
       if (next) {
-        chosen.push(next);
+        chosenBySkill[group.skill].push(next);
         used.add(next.id);
         usedSeconds += Math.max(5 * 60, next.duration ?? 8 * 60);
       }
       index += 1;
     }
     setUnavailable(missing);
-    setResult(chosen);
+    setResult(orderWorkoutBuilderDrillGroups(chosenBySkill));
     setResultOpen(true);
   };
 
-  const activeSkills = useMemo(() => WORKOUT_SKILL_OPTIONS.filter((item) => skills.includes(item.value)), [skills]);
-  const formatsForSkill = (skill: WorkoutSkillTag) => WORKOUT_FORMAT_OPTIONS.filter((option) => (option.skills as readonly string[]).includes(skill));
+  const activeSkills = useMemo(() => WORKOUT_BUILDER_SKILL_OPTIONS.filter((item) => skills.includes(item.value)), [skills]);
+  const formatsForSkill = (skill: WorkoutBuilderSkillTag) => WORKOUT_BUILDER_FORMATS_BY_SKILL[skill];
   const estimatedWorkoutMinutes = Math.ceil(result.reduce((total, drill) => total + estimatedDrillSeconds(drill), 0) / 60);
 
   return (
@@ -136,7 +142,7 @@ export function ProWorkoutBuilder({
 
             <div>
               <h2 className="mb-4 text-center font-heading text-base font-black uppercase tracking-wide text-zinc-100">What skills do you want to work on?</h2>
-              <div className="flex flex-wrap justify-center gap-2.5">{WORKOUT_SKILL_OPTIONS.map((item) => <button key={item.value} type="button" onClick={() => toggleSkill(item.value)} className={`rounded-full border px-5 py-3 text-sm font-semibold transition sm:text-base ${skills.includes(item.value) ? "border-white bg-white text-black shadow-[0_0_18px_rgba(255,255,255,.16)]" : "border-orange-500/70 bg-zinc-950 text-zinc-200 hover:bg-orange-500/10"}`}>{item.label}</button>)}</div>
+              <div className="flex flex-wrap justify-center gap-2.5">{WORKOUT_BUILDER_SKILL_OPTIONS.map((item) => <button key={item.value} type="button" onClick={() => toggleSkill(item.value)} className={`rounded-full border px-5 py-3 text-sm font-semibold transition sm:text-base ${skills.includes(item.value) ? "border-white bg-white text-black shadow-[0_0_18px_rgba(255,255,255,.16)]" : "border-orange-500/70 bg-zinc-950 text-zinc-200 hover:bg-orange-500/10"}`}>{item.label}</button>)}</div>
               <div className="mt-5 space-y-5">{activeSkills.map((skill) => <div key={skill.value} className="px-2 py-2"><p className="mb-3 text-center text-xs font-black uppercase tracking-[.16em] text-white">{skill.label} style</p>{formatsForSkill(skill.value).length ? <div className="flex flex-wrap justify-center gap-2">{formatsForSkill(skill.value).map((option) => <button key={option.value} type="button" onClick={() => toggleFormat(skill.value, option.value)} className={`rounded-full border px-4 py-2 text-xs font-semibold transition ${formats[skill.value]?.includes(option.value) ? "border-white bg-white text-black shadow-[0_0_14px_rgba(255,255,255,.15)]" : "border-orange-500/60 bg-black text-zinc-200 hover:bg-orange-500/10"}`}>{option.label}</button>)}</div> : <p className="text-center text-xs text-zinc-500">No additional tags needed for this skill.</p>}</div>)}</div>
             </div>
 

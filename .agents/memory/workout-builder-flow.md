@@ -21,11 +21,11 @@ Detailed stat tracking should omit per-round notes and per-round challenge selec
 
 **How to apply:** Keep each round focused on its required performance metrics and shot location, without optional notes or individual challenge controls.
 
-The Day 4 Pro builder is a rules-based, non-AI workout generator. Ask for 15, 30, 45, 60, 75, 90, or 120 minutes; let players select any of Shooting, Finishing, Ball Handling, Footwork, Defense, and Rebounding; reveal the user's skill-specific work-style options; then ask Beginner, Intermediate, or Advanced. Generate drills from explicit skill/style tags, cap the highest drill level at the selected level, and favor that level while allowing lower levels. Do not show an explanation for every drill. Keep the existing free drill-selection flow unchanged.
+The Day 4 Pro builder is a rules-based, non-AI workout generator. Ask for 15, 30, 45, 60, 75, 90, or 120 minutes; let players select Shooting, Finishing, and Ball Handling only; reveal the skill-specific formats; then ask Beginner, Intermediate, or Advanced. The builder formats are Shooting: Form, Balance, Drills, Volume, Live, Competitions, Conditioning; Finishing: Touch, Live, Volume, Floaters; Ball Handling: Basics, Combo Moves, Drills, Tennis Ball, 2 Ball, Moving. Generate drills from the selected skill and formats, cap the highest drill level at the selected level, favor that level while allowing lower levels, and group the generated list in Shooting, Finishing, Ball Handling order. Do not show an explanation for every drill. Keep the existing free drill-selection flow unchanged.
 
-**Why:** The user defined the desired Day 4 Pro builder flow and wants tagged drills to power both workout generation and skill/style library rows.
+**Why:** The user narrowed the Pro builder to the three skills and exact format groups already used in Drill Tags. The broader shared taxonomy still supports Passing and other catalog/admin uses, so builder-only limits should not remove those tags globally.
 
-**How to apply:** Use one shared drill taxonomy for the Netflix-style library and builder. Treat development and production drill rows as separate data; never assume publishing code syncs catalog content or overwrite either catalog without a safe reconciliation.
+**How to apply:** Keep the full shared taxonomy for library, admin, and schema compatibility, and use a validated builder-specific subset for the Pro builder. Treat development and production drill rows as separate data; never assume publishing code syncs catalog content or overwrite either catalog without a safe reconciliation.
 
 For legacy drills without builder tags, the library and generator may infer skill/style tags from the title and description as a compatibility fallback. Explicit admin tags always take precedence.
 

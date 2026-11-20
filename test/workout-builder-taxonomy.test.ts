@@ -3,6 +3,10 @@ import test from "node:test";
 import {
   getWorkoutFormatTags,
   getWorkoutSkillTags,
+  matchesWorkoutBuilderDrillTags,
+  orderWorkoutBuilderDrillGroups,
+  WORKOUT_BUILDER_FORMATS_BY_SKILL,
+  WORKOUT_BUILDER_SKILL_OPTIONS,
   WORKOUT_FORMAT_OPTIONS,
   WORKOUT_SKILL_OPTIONS,
 } from "../shared/workout-builder-taxonomy";
@@ -27,6 +31,92 @@ test("workout format tags are unique and skill-specific", () => {
       { value: "shooting-drills", skills: ["shooting"] },
       { value: "ball-handling-drills", skills: ["ball-handling"] },
     ],
+  );
+});
+
+test("Pro workout builder exposes only the requested skills and formats", () => {
+  assert.deepEqual(
+    WORKOUT_BUILDER_SKILL_OPTIONS.map(({ value }) => value),
+    ["shooting", "finishing", "ball-handling"],
+  );
+  assert.deepEqual(
+    WORKOUT_BUILDER_SKILL_OPTIONS.map(({ label }) => label),
+    ["Shooting", "Finishing", "Ball Handling"],
+  );
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(WORKOUT_BUILDER_FORMATS_BY_SKILL).map(([skill, formats]) => [
+      skill,
+      formats.map(({ value, label }) => [value, label]),
+    ])),
+    {
+      shooting: [
+        ["form", "Form"],
+        ["balance", "Balance"],
+        ["shooting-drills", "Drills"],
+        ["volume", "Volume"],
+        ["live", "Live"],
+        ["competitions", "Competitions"],
+        ["conditioning", "Conditioning"],
+      ],
+      finishing: [
+        ["touch", "Touch"],
+        ["live", "Live"],
+        ["volume", "Volume"],
+        ["floaters", "Floaters"],
+      ],
+      "ball-handling": [
+        ["basics", "Basics"],
+        ["combo-moves", "Combo Moves"],
+        ["ball-handling-drills", "Drills"],
+        ["tennis-ball", "Tennis Ball"],
+        ["two-ball", "2 Ball"],
+        ["moving", "Moving"],
+      ],
+    },
+  );
+});
+
+test("generated builder drills group skills in Shooting, Finishing, Ball Handling order", () => {
+  assert.deepEqual(
+    orderWorkoutBuilderDrillGroups({
+      "ball-handling": ["Ball Handling drill"],
+      finishing: ["Finishing drill"],
+      shooting: ["Shooting drill"],
+    }),
+    ["Shooting drill", "Finishing drill", "Ball Handling drill"],
+  );
+});
+
+test("builder generation requires both the selected skill and a selected format", () => {
+  const drills = [
+    {
+      id: "form-shot",
+      category: "shooting",
+      title: "Form Shot",
+      skillTags: ["shooting"],
+      workoutTags: ["form"],
+    },
+    {
+      id: "competition-shot",
+      category: "shooting",
+      title: "Competition Shot",
+      skillTags: ["shooting"],
+      workoutTags: ["competitions"],
+    },
+    {
+      id: "finishing-form",
+      category: "finishing",
+      title: "Finishing Form",
+      skillTags: ["finishing"],
+      workoutTags: ["form"],
+    },
+  ];
+
+  assert.deepEqual(
+    drills
+      .filter((drill) => matchesWorkoutBuilderDrillTags(drill, "shooting", ["form"]))
+      .map((drill) => drill.id),
+    ["form-shot"],
   );
 });
 

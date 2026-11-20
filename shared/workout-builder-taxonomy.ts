@@ -34,6 +34,58 @@ export const WORKOUT_FORMAT_OPTIONS = [
 export type WorkoutSkillTag = typeof WORKOUT_SKILL_OPTIONS[number]["value"];
 export type WorkoutFormatTag = typeof WORKOUT_FORMAT_OPTIONS[number]["value"];
 
+export const WORKOUT_BUILDER_SKILL_OPTIONS = [
+  { value: "shooting", label: "Shooting" },
+  { value: "finishing", label: "Finishing" },
+  { value: "ball-handling", label: "Ball Handling" },
+] as const satisfies readonly { value: WorkoutSkillTag; label: string }[];
+
+export type WorkoutBuilderSkillTag = typeof WORKOUT_BUILDER_SKILL_OPTIONS[number]["value"];
+
+export const WORKOUT_BUILDER_FORMATS_BY_SKILL = {
+  shooting: [
+    { value: "form", label: "Form" },
+    { value: "balance", label: "Balance" },
+    { value: "shooting-drills", label: "Drills" },
+    { value: "volume", label: "Volume" },
+    { value: "live", label: "Live" },
+    { value: "competitions", label: "Competitions" },
+    { value: "conditioning", label: "Conditioning" },
+  ],
+  finishing: [
+    { value: "touch", label: "Touch" },
+    { value: "live", label: "Live" },
+    { value: "volume", label: "Volume" },
+    { value: "floaters", label: "Floaters" },
+  ],
+  "ball-handling": [
+    { value: "basics", label: "Basics" },
+    { value: "combo-moves", label: "Combo Moves" },
+    { value: "ball-handling-drills", label: "Drills" },
+    { value: "tennis-ball", label: "Tennis Ball" },
+    { value: "two-ball", label: "2 Ball" },
+    { value: "moving", label: "Moving" },
+  ],
+} as const satisfies Record<WorkoutBuilderSkillTag, readonly { value: WorkoutFormatTag; label: string }[]>;
+
+export type WorkoutBuilderFormatTag =
+  (typeof WORKOUT_BUILDER_FORMATS_BY_SKILL)[WorkoutBuilderSkillTag][number]["value"];
+
+export function orderWorkoutBuilderDrillGroups<T>(
+  groups: Partial<Record<WorkoutBuilderSkillTag, readonly T[]>>,
+): T[] {
+  return WORKOUT_BUILDER_SKILL_OPTIONS.flatMap(({ value }) => groups[value] ?? []);
+}
+
+export function matchesWorkoutBuilderDrillTags(
+  drill: { category: string; title: string; description?: string | null; skillTags?: string[] | null; workoutTags?: string[] | null },
+  skill: WorkoutBuilderSkillTag,
+  selectedFormats: readonly WorkoutBuilderFormatTag[],
+): boolean {
+  return getWorkoutSkillTags(drill).includes(skill)
+    && selectedFormats.some((format) => getWorkoutFormatTags(drill).includes(format));
+}
+
 const FORMAT_PATTERNS: Partial<Record<WorkoutFormatTag, RegExp>> = {
   form: /\bform\b|mechanic|fundamental/i,
   balance: /\bbalance\b|stability/i,
