@@ -246,7 +246,11 @@ export function CourseDayPlan({
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-6">
               {workoutSpec.map((entry, index) => {
                 const drill = entry.drillId ? drillsById.get(entry.drillId) : undefined;
-                const displayTitle = drill?.title ?? entry.title ?? `Drill ${index + 1}`;
+                const isBlankPlaceholder = !entry.drillId && !entry.title?.trim();
+                const displayTitle = drill?.title ?? (entry.title?.trim() || (isBlankPlaceholder ? "Blank step — revisit later" : `Drill ${index + 1}`));
+                const displayDescription = isBlankPlaceholder
+                  ? ""
+                  : formatWorkoutDescription(drill?.description ?? entry.notes ?? "") || "Follow the listed reps and focus on controlled, game-ready technique.";
                 return (
                   <article key={`${entry.drillId ?? displayTitle}-${index}`} className="grid grid-cols-[minmax(96px,34%)_1fr] gap-3 overflow-hidden rounded-xl bg-white p-3 shadow-md sm:grid-cols-[150px_1fr] sm:gap-5 sm:p-4">
                     <figure className="flex aspect-[1.08/1] items-center justify-center overflow-hidden">
@@ -259,13 +263,19 @@ export function CourseDayPlan({
                     <div className="flex min-w-0 flex-col justify-center">
                       <p className="font-mono text-[10px] font-black uppercase tracking-widest text-orange-600">Drill #{index + 1}</p>
                       <h3 className="font-heading text-lg font-black uppercase leading-tight sm:text-xl">{displayTitle}</h3>
-                      <p className="mt-1 text-xs leading-snug text-zinc-700 sm:text-sm">
-                        {formatWorkoutDescription(drill?.description ?? entry.notes ?? "") || "Follow the listed reps and focus on controlled, game-ready technique."}
-                      </p>
-                      <p className="mt-2 font-heading text-sm font-black uppercase sm:text-base">
-                        Total — {entry.reps !== undefined ? `${entry.reps} ${/dribble|pound|cross|between|behind|tween|hang|crossover|in-out/i.test(displayTitle) ? "reps" : "shots"}` : "See instructions"}
-                      </p>
-                      {!drill && <p className="mt-1 text-[10px] font-bold uppercase tracking-wide text-amber-700">Drill not in library yet</p>}
+                      {displayDescription && (
+                        <p className="mt-1 text-xs leading-snug text-zinc-700 sm:text-sm">{displayDescription}</p>
+                      )}
+                      {!isBlankPlaceholder && (
+                        <p className="mt-2 font-heading text-sm font-black uppercase sm:text-base">
+                          Total — {entry.reps !== undefined ? `${entry.reps} ${/dribble|pound|cross|between|behind|tween|hang|crossover|in-out/i.test(displayTitle) ? "reps" : "shots"}` : "See instructions"}
+                        </p>
+                      )}
+                      {!drill && (
+                        <p className="mt-1 text-[10px] font-bold uppercase tracking-wide text-amber-700">
+                          {isBlankPlaceholder ? "Reserved for a replacement drill" : "Drill not in library yet"}
+                        </p>
+                      )}
                     </div>
                   </article>
                 );

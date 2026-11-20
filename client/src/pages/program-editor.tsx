@@ -648,6 +648,7 @@ function DayBlock({
 }
 
 type WorkoutDrillRow = { drillId: string; title?: string; notes?: string; sets?: number; reps?: number; durationSec?: number; metricTargets?: Record<string, number> };
+type ProgramWorkoutSpecEntry = NonNullable<ProgramItem["workoutSpec"]>[number];
 
 function ItemEditorDialog({
   open, onClose, programId, day, nextOrder, existingItem, onSaved,
@@ -755,7 +756,7 @@ function ItemEditorDialog({
 
   const save = useMutation({
     mutationFn: async () => {
-      const cleanRows = rows.map((r) => ({
+      const cleanRows: ProgramWorkoutSpecEntry[] = rows.map((r): ProgramWorkoutSpecEntry => ({
           ...(r.drillId ? { drillId: r.drillId } : { title: "" }),
           ...(r.notes ? { notes: r.notes } : {}),
           sets: r.sets || undefined,

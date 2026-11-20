@@ -394,7 +394,7 @@ function DayItemRow({
                       </Link>
                     ) : (
                       <span className="font-medium truncate text-muted-foreground italic">
-                        Drill {idx + 1}
+                        Blank step — revisit later
                       </span>
                     )}
                     {detail && (

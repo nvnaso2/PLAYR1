@@ -645,7 +645,7 @@ function ItemCard({
                                       </Link>
                                     ) : (
                                       <span className="font-medium truncate text-muted-foreground italic">
-                                        Drill {idx + 1} (missing)
+                                        Blank step — revisit later
                                       </span>
                                     )}
                                     {detail && (
