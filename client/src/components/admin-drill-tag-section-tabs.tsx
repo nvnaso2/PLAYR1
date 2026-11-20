@@ -1,11 +1,14 @@
 import { Link } from "wouter";
 
-export type DrillTagSection = "finishing" | "shooting" | "ball-handling";
+export type DrillTagSection = "all" | "all-shooting" | "finishing" | "shooting" | "ball-handling" | "passing";
 
 const SECTIONS: { id: DrillTagSection; label: string; href: string }[] = [
+  { id: "all", label: "All", href: "/admin/drill-tags?section=all" },
+  { id: "all-shooting", label: "All Shooting", href: "/admin/drill-tags?section=all-shooting" },
   { id: "finishing", label: "Finishing", href: "/admin/drill-tags?section=finishing" },
   { id: "shooting", label: "Shooting", href: "/admin/drill-tags?section=shooting" },
   { id: "ball-handling", label: "Ball Handling", href: "/admin/drill-tags/ball-handling-basics" },
+  { id: "passing", label: "Passing", href: "/admin/drill-tags?section=passing" },
 ];
 
 export function AdminDrillTagSectionTabs({ active }: { active: DrillTagSection }) {

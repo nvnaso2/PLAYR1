@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { DRILL_TAG_CATALOG_IDS } from "@/lib/drill-tag-catalog";
 import type { Drill, DrillDiagramData, DrillTagReviewNeed } from "@shared/schema";
 import { WORKOUT_SKILL_OPTIONS, type WorkoutSkillTag } from "@shared/workout-builder-taxonomy";
 
@@ -134,7 +135,6 @@ const FORMAT_TAGS = [
   { value: "live", label: "Live" },
   { value: "competitions", label: "Competitions" },
   { value: "conditioning", label: "Conditioning" },
-  { value: "passing", label: "Passing" },
 ];
 const VARIATION_TEMPLATES: Record<string, Drill["drillVariations"]> = {
   "90c6fb0d-b3ae-4f49-a83f-9ecdfbc70648": [2, 5, 10, 20, 50, 100].map((count) => ({ id: `makes-${count}`, title: `${count} Makes`, targetReps: count, durationSeconds: ({ 2: 60, 5: 90, 10: 120, 20: 300, 50: 600, 100: 900 } as Record<number, number>)[count], difficulty: count >= 50 ? "intermediate" as const : "beginner" as const, videoUrl: null })),
@@ -163,7 +163,9 @@ export default function AdminShootingDrillTagsPage() {
   const [editing, setEditing] = useState<ReviewDrill | null>(null);
   const [form, setForm] = useState<Partial<ReviewDrill>>({});
   const [needs, setNeeds] = useState<DrillTagReviewNeed[]>([]);
-  const drills = useMemo(() => allDrills.filter((drill) => DRILL_IDS.has(drill.id)).map((drill) => ({ ...drill, tagReviewNeeds: drill.tagReviewNeeds ?? [] })), [allDrills]);
+  const drills = useMemo(() => allDrills.filter((drill) =>
+    DRILL_TAG_CATALOG_IDS.has(drill.id) && DRILL_IDS.has(drill.id) && drill.category === "shooting",
+  ).map((drill) => ({ ...drill, tagReviewNeeds: drill.tagReviewNeeds ?? [] })), [allDrills]);
   const categoryDrills = drills.filter((drill) => (drill.workoutTags ?? []).includes(activeTag));
   const completed = categoryDrills.filter((drill) => !drill.tagReviewNeeds.length).length;
   const shown = categoryDrills.filter((drill) => true);

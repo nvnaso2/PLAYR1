@@ -10,40 +10,11 @@ import { AdminDrillTagSectionTabs } from "@/components/admin-drill-tag-section-t
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { DRILL_TAG_CATALOG_IDS } from "@/lib/drill-tag-catalog";
 import type { Drill, DrillDiagramData, DrillTagReviewNeed, DrillVariation } from "@shared/schema";
 
 type ReviewDrill = Drill & { tagReviewNeeds: DrillTagReviewNeed[] };
-const BASIC_DRILL_IDS = new Set([
-  "3148180f-d690-463b-8f91-97436a69c007", // Between the Legs
-  "dd64db9d-7b9d-4179-8b28-c98f85511863", // In & Outs
-  "987656eb-f002-49ee-8dd3-219d454c3e21", // Behind the Back
-  "6d4194de-fd74-46a2-8389-b89bdedc47ed", // Crossovers
-  "f460f721-91ba-40c9-a40f-85f1f6b71e19", // Pound Dribbles
-]);
-const COMBO_DRILL_IDS = new Set([
-  "38cf94fc-3422-4529-af9f-147a4d6be5e0", // In & Out Crossover
-  "e43f72a7-68c2-44e3-af44-7ee1a1181bf5", // Cross Between
-  "8079ed4b-955a-43a6-a5e8-67bd9053a119", // Cross Behind
-  "e7d6e9db-a395-40ae-bf1e-1b680ea0b988", // Between Behind
-  "018baa12-a54e-40b0-8606-32af359be284", // Cross Between Behind
-]);
-const MOVING_DRILL_IDS = new Set([
-  "55cfc6a9-48ab-4616-847e-cf4762091c53", // Moving Crossovers
-  "edb2a01a-8408-412e-8c49-7ac75f7daf65", // Moving Betweens
-  "7dbdc390-7c51-482e-81ba-4172c9aa1ae3", // Moving Behinds
-  "c4ee40dd-fc07-4756-a97c-888bf8aa9b46", // Moving Cross Behind
-  "7200634e-3f3e-42ab-ae99-5f3976e697e1", // Moving Cross Between
-  "b39a57a8-7c5c-49dd-8fee-2200d1646816", // Moving Between Behind
-  "5ba692c6-6a3d-4567-9cd3-7a08980ce182", // Moving In & Out Crossover
-]);
 const TWO_BALL_POUND_PARENT_ID = "c8f3bbd4-c4a0-4d44-9b35-e2b0c5b16dce";
-const TWO_BALL_DRILL_IDS = new Set([
-  TWO_BALL_POUND_PARENT_ID, // 2 Ball Pound Dribbles
-  "97fe0955-27e8-4891-b59d-9e2d8b3d495b", // 2 Ball Crossovers
-  "36831906-5c6f-4a22-950b-af8fd38fb8f3", // 2 Ball Behind the Backs
-  "ef521c55-057e-4679-9df7-77e1a1a67260", // 2 Ball Juggling Drill
-  "6d834cdb-73fd-43af-817e-eac7d09ea0e5", // 2 Ball Between the Legs
-]);
 const TENNIS_BALL_POUND_PARENT_ID = "46656a8a-61d5-475d-9c58-ecf4a80b9dc4";
 const TENNIS_BALL_DRILL_IDS = new Set([
   TENNIS_BALL_POUND_PARENT_ID, // Tennis Ball Pound Dribbles
@@ -51,17 +22,6 @@ const TENNIS_BALL_DRILL_IDS = new Set([
   "7fc3d812-4434-4731-823f-6d7be416266f", // Tennis Ball Between the Legs
   "9f42efc6-7f42-402f-90b5-7183abf43e73", // Tennis Ball Crossovers
 ]);
-const PLAIN_DRIBBLING_DRILL_IDS = new Set([
-  "2c0a858a-005e-48af-b3ae-69a7a3183f13", // Double Hang Cross
-  "f61f5c97-379a-4dbe-a4fc-56e41bc69320", // Jimmy Butler Drill
-  "504b6c9e-d519-4ff3-be43-775155996ee9", // 3 High, 3 Low
-  "73acb812-ea3e-4748-98c5-a4069222d7f2", // 2 High, 2 Low
-  "19c8b173-d360-4bd0-b28e-4663df7e2a59", // 1 High, 1 Low
-  "ebc99100-ad00-45e6-98fa-b87655974580", // Spider Dribble
-  "b8a8549b-3fb1-449a-8469-3f6bbad96c9c", // Wide to Close Dribble Drill
-  "6c37497f-0328-4abd-aeb4-85b31b305d20", // Pyramid Ball Handling
-]);
-const ALL_BALL_HANDLING_DRILL_IDS = new Set([...BASIC_DRILL_IDS, ...COMBO_DRILL_IDS, ...MOVING_DRILL_IDS, ...TWO_BALL_DRILL_IDS, ...TENNIS_BALL_DRILL_IDS, ...PLAIN_DRIBBLING_DRILL_IDS]);
 const TAGS = [
   { value: "basics", label: "Basics" },
   { value: "combo-moves", label: "Combo Moves" },
@@ -111,7 +71,9 @@ export default function AdminBallHandlingBasicsPage() {
   useEffect(() => {
     void queryClient.invalidateQueries({ queryKey });
   }, []);
-  const drills = useMemo(() => allDrills.filter((drill) => ALL_BALL_HANDLING_DRILL_IDS.has(drill.id)).map((drill) => ({ ...drill, tagReviewNeeds: drill.tagReviewNeeds ?? [] })), [allDrills]);
+  const drills = useMemo(() => allDrills.filter((drill) =>
+    DRILL_TAG_CATALOG_IDS.has(drill.id) && drill.category === "ball-handling",
+  ).map((drill) => ({ ...drill, tagReviewNeeds: drill.tagReviewNeeds ?? [] })), [allDrills]);
   const [editing, setEditing] = useState<ReviewDrill | null>(null);
   const [form, setForm] = useState<Partial<ReviewDrill>>({});
   const [needs, setNeeds] = useState<DrillTagReviewNeed[]>([]);

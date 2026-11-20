@@ -9,34 +9,15 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { DRILL_TAG_CATALOG_IDS } from "@/lib/drill-tag-catalog";
 import type { Drill, DrillDiagramData, DrillTagReviewNeed } from "@shared/schema";
 import { WORKOUT_SKILL_OPTIONS } from "@shared/workout-builder-taxonomy";
+import { AdminDrillTagCatalogView } from "@/components/admin-drill-tag-catalog-view";
 import AdminBallHandlingBasicsPage from "@/pages/admin-ball-handling-basics";
 import AdminShootingDrillTagsPage from "@/pages/admin-shooting-drill-tags";
 import { AdminDrillTagSectionTabs } from "@/components/admin-drill-tag-section-tabs";
 
 type ReviewDrill = Drill & { tagReviewNeeds: DrillTagReviewNeed[] };
-
-const DRILL_IDS = new Set([
-  "08919e4a-de23-496f-8c24-48fbd15a7346", // 10 Creative Layup Series
-  "b095129a-c3a6-4110-9655-1e37674e0934", // 6 Angle Floater Drill
-  "68e83680-aae7-41b6-afee-0d9f65943820", // Awkward Finishes Drill
-  "3f1aa47f-3bff-441e-b36e-b1566ff69f61", // Combo 2 Dribble Floater
-  "bf07bef3-9c3b-46e9-968e-b9b554b9a607", // Combo Reverse
-  "c00a91d0-1534-49db-b015-b0e1d6c370e0", // Combo Scoop
-  "7511eddc-5180-4334-8c1b-98b2e247d804", // Decelerate Through Contact Drill
-  "c10c8115-d40f-4e2d-ac26-02e2d0e04651", // Explosive Mikan Drill
-  "1e59ab47-406d-495b-8faa-207d24cad373", // Finishing & Ball Handling
-  "4d558c38-e03e-4f0f-ba42-9a7ddd2aafd2", // Floaters & Short Banks
-  "1848682a-7d00-4343-9dd9-ae292f90ab57", // Full Court Layups
-  "67c07947-9cea-4ea4-b961-fcf38601767a", // Grayson Drill
-  "7f3a155a-5c5a-4119-8059-ad256ec2fc5d", // Mikan Drill
-  "3ad7aeff-0da1-407e-9775-879f391ecb76", // Reverse Explosive Mikan Drill
-  "8195ddb8-80c6-41a4-98c8-09d86930a03e", // Reverse Mikan
-  "487d7372-0cb9-4f5e-a3e9-45f45bedc5ee", // Steph Curry Finishing
-  "21f551fc-4382-4c06-8939-5ca140a48643", // Tight Space Pick & Roll Finishes
-  "eff8fb69-feea-47e3-bfd0-46e0c47e0a1d", // Tight Spaces Creative Finishing Drill
-]);
 
 const STATUS_ROWS: { id: DrillTagReviewNeed | "complete"; title: string }[] = [
   { id: "diagram", title: "Needs Diagram" },
@@ -62,6 +43,9 @@ function statusNeeds(drill: ReviewDrill, status: DrillTagReviewNeed | "complete"
 export default function AdminFinishingDrillTagsPage() {
   const search = useSearch();
   const section = new URLSearchParams(search).get("section");
+  if (section === "all") return <AdminDrillTagCatalogView view="all" />;
+  if (section === "all-shooting") return <AdminDrillTagCatalogView view="all-shooting" />;
+  if (section === "passing") return <AdminDrillTagCatalogView view="passing" />;
   if (section === "finishing") return <AdminFinishingDrillTagsContent />;
   if (section === "ball-handling") return <AdminBallHandlingBasicsPage />;
   return <AdminShootingDrillTagsPage />;
@@ -73,7 +57,9 @@ function AdminFinishingDrillTagsContent() {
   const [editing, setEditing] = useState<ReviewDrill | null>(null);
   const [form, setForm] = useState<Partial<ReviewDrill>>({});
   const [needs, setNeeds] = useState<DrillTagReviewNeed[]>([]);
-  const drills = useMemo(() => allDrills.filter((drill) => DRILL_IDS.has(drill.id)).map((drill) => ({
+  const drills = useMemo(() => allDrills.filter((drill) =>
+    DRILL_TAG_CATALOG_IDS.has(drill.id) && drill.category === "finishing",
+  ).map((drill) => ({
     ...drill,
     tagReviewNeeds: drill.tagReviewNeeds ?? [],
   })), [allDrills]);
