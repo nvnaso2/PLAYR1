@@ -6,9 +6,18 @@ import { Link, useLocation, useSearch } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -41,12 +50,88 @@ import {
   Plus,
   Trash2,
   Check,
-  X
+  X,
+  ListFilter,
 } from "lucide-react";
 import type { Drill, DrillCategory, DifficultyLevel } from "@shared/schema";
-import { getWorkoutFormatTags, getWorkoutSkillTags, WORKOUT_FORMAT_OPTIONS, WORKOUT_SKILL_OPTIONS } from "@shared/workout-builder-taxonomy";
+import {
+  getWorkoutFormatTags,
+  getWorkoutSkillTags,
+  WORKOUT_FORMAT_OPTIONS,
+  WORKOUT_SKILL_OPTIONS,
+  type WorkoutFormatTag,
+  type WorkoutSkillTag,
+} from "@shared/workout-builder-taxonomy";
 
 const drillGridClass = "grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5";
+type DrillSortOrder = "title-asc" | "title-desc" | "difficulty-asc" | "difficulty-desc" | "duration-asc" | "duration-desc";
+
+const DRILL_SORT_OPTIONS: Array<{ value: DrillSortOrder; label: string }> = [
+  { value: "title-asc", label: "Name: A to Z" },
+  { value: "title-desc", label: "Name: Z to A" },
+  { value: "difficulty-asc", label: "Difficulty: Easy to Hard" },
+  { value: "difficulty-desc", label: "Difficulty: Hard to Easy" },
+  { value: "duration-asc", label: "Time: Shortest First" },
+  { value: "duration-desc", label: "Time: Longest First" },
+];
+
+const DRILL_CATEGORY_LABELS: Record<string, string> = {
+  "ball-handling": "Ball Handling",
+  finishing: "Finishing",
+  passing: "Passing",
+  shooting: "Shooting",
+  defense: "Defense",
+  "film-session": "Film Session",
+  workouts: "Workouts",
+};
+
+const DIFFICULTY_RANK: Record<string, number> = {
+  beginner: 0,
+  intermediate: 1,
+  advanced: 2,
+};
+
+function sortDrills(drills: Drill[], sortOrder: DrillSortOrder): Drill[] {
+  return [...drills].sort((a, b) => {
+    if (sortOrder === "title-asc" || sortOrder === "title-desc") {
+      const titleOrder = a.title.localeCompare(b.title);
+      return sortOrder === "title-asc" ? titleOrder : -titleOrder;
+    }
+
+    if (sortOrder === "difficulty-asc" || sortOrder === "difficulty-desc") {
+      const difficultyOrder = (DIFFICULTY_RANK[a.difficulty ?? ""] ?? -1) - (DIFFICULTY_RANK[b.difficulty ?? ""] ?? -1);
+      const ordered = sortOrder === "difficulty-asc" ? difficultyOrder : -difficultyOrder;
+      return ordered || a.title.localeCompare(b.title);
+    }
+
+    if (a.duration == null || b.duration == null) {
+      if (a.duration == null && b.duration == null) return a.title.localeCompare(b.title);
+      return a.duration == null ? 1 : -1;
+    }
+    const aDuration = a.duration;
+    const bDuration = b.duration;
+    const durationOrder = aDuration - bDuration;
+    const ordered = sortOrder === "duration-asc" ? durationOrder : -durationOrder;
+    return ordered || a.title.localeCompare(b.title);
+  });
+}
+
+function matchesLibraryFilters(
+  drill: Drill,
+  searchQuery: string,
+  skillTags: WorkoutSkillTag[],
+  formatTags: WorkoutFormatTag[],
+): boolean {
+  const query = searchQuery.trim().toLowerCase();
+  const matchesSearch = !query
+    || drill.title.toLowerCase().includes(query)
+    || Boolean(drill.description?.toLowerCase().includes(query));
+  const drillSkills = getWorkoutSkillTags(drill);
+  const drillFormats = getWorkoutFormatTags(drill);
+  const matchesSkills = skillTags.length === 0 || skillTags.some((tag) => drillSkills.includes(tag));
+  const matchesFormats = formatTags.length === 0 || formatTags.some((tag) => drillFormats.includes(tag));
+  return matchesSearch && matchesSkills && matchesFormats;
+}
 
 function DrillRows({ drills, selectionMode, selectedDrillIds, onSelect }: {
   drills: Drill[];
@@ -223,6 +308,10 @@ export default function Drills() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(urlCategory);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [sortOrder, setSortOrder] = useState<DrillSortOrder>("title-asc");
+  const [selectedSkillTags, setSelectedSkillTags] = useState<WorkoutSkillTag[]>([]);
+  const [selectedFormatTags, setSelectedFormatTags] = useState<WorkoutFormatTag[]>([]);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectionMode, setSelectionMode] = useState(launchedFromTrain);
   const [showProBuilder, setShowProBuilder] = useState(proBuildRequested);
   const [selectedDrillIds, setSelectedDrillIds] = useState<Set<string>>(new Set());
@@ -339,17 +428,6 @@ export default function Drills() {
     },
   });
 
-  const filterDrills = (drillList: Drill[] | undefined) => {
-    if (!drillList) return [];
-    return drillList.filter(drill => {
-      const matchesSearch = !searchQuery || 
-        drill.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        drill.description?.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesCategory = !!searchQuery.trim() || selectedCategory === 'all' || drill.category === selectedCategory;
-      return matchesSearch && matchesCategory;
-    });
-  };
-
   const adminDrills = useMemo(() => {
     if (!drills) return [];
     return drills.filter(d => !d.userId);
@@ -360,9 +438,56 @@ export default function Drills() {
     return drills.filter(d => d.userId === user.id);
   }, [drills, user]);
 
-  const filteredHandlzDrills = useMemo(() => filterDrills(adminDrills), [adminDrills, searchQuery, selectedCategory]);
-  const filteredCommunityDrills = useMemo(() => filterDrills(communityDrills), [communityDrills, searchQuery, selectedCategory]);
-  const filteredMyDrills = useMemo(() => filterDrills(myDrills), [myDrills, searchQuery, selectedCategory]);
+  const filterDrills = (drillList: Drill[] | undefined) => sortDrills(
+    (drillList ?? []).filter((drill) =>
+      matchesLibraryFilters(drill, searchQuery, selectedSkillTags, selectedFormatTags)
+      && (selectedCategory === "all" || drill.category === selectedCategory)
+    ),
+    sortOrder,
+  );
+
+  const filteredHandlzDrills = useMemo(() => filterDrills(adminDrills), [
+    adminDrills, searchQuery, selectedCategory, selectedSkillTags, selectedFormatTags, sortOrder,
+  ]);
+  const filteredCommunityDrills = useMemo(() => filterDrills(communityDrills), [
+    communityDrills, searchQuery, selectedCategory, selectedSkillTags, selectedFormatTags, sortOrder,
+  ]);
+  const filteredMyDrills = useMemo(() => filterDrills(myDrills), [
+    myDrills, searchQuery, selectedCategory, selectedSkillTags, selectedFormatTags, sortOrder,
+  ]);
+
+  const activeDrills = activeTab === "community"
+    ? communityDrills ?? []
+    : activeTab === "my-drills"
+      ? myDrills
+      : adminDrills;
+  const categoryCountDrills = useMemo(
+    () => activeDrills.filter((drill) =>
+      matchesLibraryFilters(drill, searchQuery, selectedSkillTags, selectedFormatTags)
+    ),
+    [activeDrills, searchQuery, selectedSkillTags, selectedFormatTags],
+  );
+  const categoryOptions = useMemo(() => {
+    const categoryOrder = ["ball-handling", "finishing", "passing", "shooting", "defense", "film-session", "workouts"];
+    const categories = [...new Set(activeDrills.map((drill) => drill.category))]
+      .sort((a, b) => {
+        const aIndex = categoryOrder.indexOf(a);
+        const bIndex = categoryOrder.indexOf(b);
+        return (aIndex < 0 ? categoryOrder.length : aIndex) - (bIndex < 0 ? categoryOrder.length : bIndex)
+          || (DRILL_CATEGORY_LABELS[a] ?? a).localeCompare(DRILL_CATEGORY_LABELS[b] ?? b);
+      });
+    return [
+      { value: "all", label: "All", count: categoryCountDrills.length },
+      ...categories.map((category) => ({
+        value: category,
+        label: DRILL_CATEGORY_LABELS[category] ?? category,
+        count: categoryCountDrills.filter((drill) => drill.category === category).length,
+      })),
+    ];
+  }, [activeDrills, categoryCountDrills]);
+
+  const activeFilterCount = selectedSkillTags.length + selectedFormatTags.length;
+  const hasLibraryFilters = activeFilterCount > 0 || selectedCategory !== "all" || searchQuery.trim().length > 0;
 
   if (drillsError) {
     return (
@@ -430,10 +555,13 @@ export default function Drills() {
 
       <Tabs
         value={activeTab}
-        onValueChange={setActiveTab}
+        onValueChange={(tab) => {
+          setActiveTab(tab);
+          setSelectedCategory("all");
+        }}
         className={selectionMode ? "workout-builder-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 pr-1" : undefined}
       >
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <TabsList
             className={`grid h-auto w-full max-w-[560px] ${user ? "grid-cols-3" : "grid-cols-2"} gap-1 rounded-xl border border-border/60 bg-muted/30 p-1`}
             data-testid="tabs-drill-library"
@@ -465,11 +593,143 @@ export default function Drills() {
               </TabsTrigger>
             )}
           </TabsList>
+          <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}>
+            <DialogTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 shrink-0 gap-2 border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-orange-400/60"
+                data-testid="button-drill-sort-filter"
+              >
+                <ListFilter className="h-4 w-4" />
+                Sort & Filter
+                {activeFilterCount > 0 && (
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-500 px-1 text-[10px] font-bold text-black">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-h-[88vh] overflow-y-auto border-zinc-700 bg-zinc-950 text-zinc-100 sm:max-w-xl">
+              <DialogHeader>
+                <DialogTitle className="font-heading text-xl font-black uppercase">Sort & Filter Drills</DialogTitle>
+                <DialogDescription className="text-zinc-400">
+                  Choose an order and narrow the list by skill or tag. Selections within each group match any selected option.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-6">
+                <label className="block space-y-2">
+                  <span className="text-sm font-semibold text-white">Sort by</span>
+                  <select
+                    value={sortOrder}
+                    onChange={(event) => setSortOrder(event.target.value as DrillSortOrder)}
+                    className="h-10 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-white outline-none focus:border-orange-400"
+                    data-testid="select-drill-sort-order"
+                  >
+                    {DRILL_SORT_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                </label>
+
+                <fieldset className="space-y-3">
+                  <legend className="mb-2 text-sm font-semibold text-white">Skills</legend>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {WORKOUT_SKILL_OPTIONS.map((skill) => {
+                      const checked = selectedSkillTags.includes(skill.value);
+                      return (
+                        <label key={skill.value} className="flex cursor-pointer items-center gap-2 rounded-md border border-zinc-800 bg-zinc-900/70 px-2.5 py-2 text-sm hover:border-zinc-600">
+                          <Checkbox
+                            checked={checked}
+                            onCheckedChange={(value) => setSelectedSkillTags((current) => value
+                              ? [...current, skill.value]
+                              : current.filter((tag) => tag !== skill.value))}
+                          />
+                          <span>{skill.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
+                <fieldset className="space-y-3">
+                  <legend className="mb-2 text-sm font-semibold text-white">Tags</legend>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {WORKOUT_FORMAT_OPTIONS.map((tag) => {
+                      const checked = selectedFormatTags.includes(tag.value);
+                      return (
+                        <label key={tag.value} className="flex cursor-pointer items-center gap-2 rounded-md border border-zinc-800 bg-zinc-900/70 px-2.5 py-2 text-sm hover:border-zinc-600">
+                          <Checkbox
+                            checked={checked}
+                            onCheckedChange={(value) => setSelectedFormatTags((current) => value
+                              ? [...current, tag.value]
+                              : current.filter((selected) => selected !== tag.value))}
+                          />
+                          <span>{tag.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
+                <div className="flex justify-between gap-3 border-t border-zinc-800 pt-4">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="text-zinc-300 hover:text-white"
+                    onClick={() => {
+                      setSortOrder("title-asc");
+                      setSelectedSkillTags([]);
+                      setSelectedFormatTags([]);
+                      setSelectedCategory("all");
+                      setSearchQuery("");
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                  <Button type="button" onClick={() => setFiltersOpen(false)} className="bg-orange-500 text-black hover:bg-orange-400">
+                    Show {categoryCountDrills.filter((drill) =>
+                      selectedCategory === "all" || drill.category === selectedCategory
+                    ).length} drills
+                  </Button>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
         </div>
+
+        <nav aria-label="Filter drills by category" className="flex gap-2 overflow-x-auto pb-1">
+          {categoryOptions.map((category) => {
+            const selected = selectedCategory === category.value;
+            return (
+              <Button
+                key={category.value}
+                type="button"
+                size="sm"
+                variant={selected ? "default" : "outline"}
+                onClick={() => setSelectedCategory(category.value)}
+                aria-pressed={selected}
+                className={selected
+                  ? "h-9 shrink-0 gap-1.5 bg-orange-500 px-3 text-black hover:bg-orange-400"
+                  : "h-9 shrink-0 gap-1.5 border-zinc-700 bg-zinc-900 px-3 text-zinc-300 hover:border-orange-400/50 hover:text-white"}
+                data-testid={`filter-category-${category.value}`}
+              >
+                {category.label}
+                <span className={selected ? "text-black/70" : "text-zinc-500"}>{category.count}</span>
+              </Button>
+            );
+          })}
+        </nav>
+
+        <p className="text-xs text-muted-foreground" aria-live="polite">
+          Showing {activeTab === "community" ? filteredCommunityDrills.length : activeTab === "my-drills" ? filteredMyDrills.length : filteredHandlzDrills.length} of {activeDrills.length} drills
+          {activeFilterCount > 0 ? ` · ${activeFilterCount} tag filters` : ""}
+          {sortOrder !== "title-asc" ? ` · ${DRILL_SORT_OPTIONS.find((option) => option.value === sortOrder)?.label}` : ""}
+        </p>
 
         <div className="mt-4 space-y-3">
           <TabsContent value="handlz" className="mt-0 space-y-4">
-            {!selectionMode && !isLoading && !searchQuery && selectedCategory === "all"
+            {!selectionMode && !isLoading && !hasLibraryFilters && sortOrder === "title-asc"
               ? <DrillRows drills={filteredHandlzDrills} />
               : <DrillGrid
                 drills={filteredHandlzDrills}

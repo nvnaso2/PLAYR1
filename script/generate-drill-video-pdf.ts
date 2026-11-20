@@ -8,7 +8,7 @@ import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { createServer } from "vite";
 import { db, pool } from "../server/db";
 import { drills, type Drill } from "../shared/schema";
-import { DRILL_TAG_CATALOG_IDS } from "../client/src/lib/drill-tag-catalog";
+import { DRILL_TAG_CATALOG_IDS } from "../shared/drill-tag-catalog";
 
 const OUTPUT_DIRECTORY = path.resolve("generated-artifacts/drill-catalog-printout");
 const HTML_PATH = path.join(OUTPUT_DIRECTORY, "drills-still-needing-videos.html");

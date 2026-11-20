@@ -108,6 +108,7 @@ import { users, type User } from "@shared/models/auth";
 import { db, pool } from "./db";
 import { eq, desc, asc, and, or, sql, gte, isNotNull, isNull, inArray, notExists } from "drizzle-orm";
 import { isAtSavedWorkoutLimit } from "@shared/workout-limits";
+import { DRILL_TAG_CATALOG_IDS } from "../shared/drill-tag-catalog";
 import { generateAiDrill } from "./ai-drill-generator";
 
 export interface IStorage {
@@ -116,6 +117,7 @@ export interface IStorage {
 
   // Drills
   getDrills(): Promise<Drill[]>;
+  getDrillLibrary(userId?: string): Promise<Drill[]>;
   getAllDrills(): Promise<Drill[]>;
   getDrillById(id: string): Promise<Drill | undefined>;
   getFeaturedDrills(): Promise<Drill[]>;
@@ -845,6 +847,25 @@ export class DatabaseStorage {
       eq(drills.tagReviewStage, "complete"),
       or(eq(drills.isAiGenerated, false), isNull(drills.isAiGenerated))
     )).orderBy(drills.title);
+  }
+
+  async getDrillLibrary(userId?: string): Promise<Drill[]> {
+    const standardCatalog = and(
+      isNull(drills.userId),
+      inArray(drills.id, [...DRILL_TAG_CATALOG_IDS]),
+      or(eq(drills.isAiGenerated, false), isNull(drills.isAiGenerated)),
+    );
+    const libraryWhere = userId
+      ? or(
+          standardCatalog,
+          and(
+            eq(drills.userId, userId),
+            eq(drills.tagReviewStage, "complete"),
+            or(eq(drills.isAiGenerated, false), isNull(drills.isAiGenerated)),
+          ),
+        )
+      : standardCatalog;
+    return await db.select().from(drills).where(libraryWhere).orderBy(drills.title);
   }
 
   async getAllDrills(): Promise<Drill[]> {

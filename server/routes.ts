@@ -8,6 +8,7 @@ import { storage } from "./storage";
 import { DAY_TWO_RANGE_WORKOUT_ID, ensureDayTwoRangeWorkout, ensureDayFiveGameLikeWorkout } from "./seed";
 import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
 import { FREE_SAVED_WORKOUT_LIMIT } from "@shared/workout-limits";
+import { DRILL_TAG_CATALOG_IDS } from "../shared/drill-tag-catalog";
 import {
   buildWorkoutShareDrills,
   calculateWorkoutShareTotals,
@@ -1052,9 +1053,9 @@ export async function registerRoutes(
   // ===== DRILLS =====
   
   // Get all drills
-  app.get("/api/drills", async (req, res) => {
+  app.get("/api/drills", optionalAuth, async (req: AuthenticatedRequest, res) => {
     try {
-      const drills = await storage.getDrills();
+      const drills = await storage.getDrillLibrary(req.user?.claims?.sub);
       res.json(drills);
     } catch (error) {
       console.error("Error fetching drills:", error);
@@ -1088,17 +1089,10 @@ export async function registerRoutes(
 
   app.get("/api/drills/counts-by-category", async (req, res) => {
     try {
-      const counts = await db
-        .select({
-          category: drills.category,
-          count: sql<number>`count(*)::int`,
-        })
-        .from(drills)
-        .where(eq(drills.tagReviewStage, "complete"))
-        .groupBy(drills.category);
       const result: Record<string, number> = {};
-      for (const row of counts) {
-        result[row.category] = row.count;
+      const libraryDrills = await storage.getDrillLibrary();
+      for (const drill of libraryDrills) {
+        result[drill.category] = (result[drill.category] ?? 0) + 1;
       }
       res.json(result);
     } catch (error) {
@@ -1202,7 +1196,7 @@ export async function registerRoutes(
       if (!drill) {
         return res.status(404).json({ message: "Drill not found" });
       }
-      if (drill.tagReviewStage !== "complete" && !drill.userId) {
+      if (drill.tagReviewStage !== "complete" && !drill.userId && !DRILL_TAG_CATALOG_IDS.has(drill.id)) {
         const viewerId = req.user?.claims?.sub;
         const viewerIsAdmin = viewerId ? await storage.isUserAdmin(viewerId) : false;
         if (!viewerIsAdmin) return res.status(404).json({ message: "Drill not found" });

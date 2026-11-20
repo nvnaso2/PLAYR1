@@ -129,7 +129,7 @@ const DRILL_IDS = new Set([
 const FORMAT_TAGS = [
   { value: "form", label: "Form" },
   { value: "balance", label: "Balance" },
-  { value: "drills", label: "Drills" },
+  { value: "shooting-drills", label: "Drills" },
   { value: "volume", label: "Volume" },
   { value: "live", label: "Live" },
   { value: "competitions", label: "Competitions" },
@@ -159,7 +159,7 @@ export default function AdminShootingDrillTagsPage() {
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
   });
-  const [activeTag, setActiveTag] = useState("drills");
+  const [activeTag, setActiveTag] = useState("shooting-drills");
   const [editing, setEditing] = useState<ReviewDrill | null>(null);
   const [form, setForm] = useState<Partial<ReviewDrill>>({});
   const [needs, setNeeds] = useState<DrillTagReviewNeed[]>([]);

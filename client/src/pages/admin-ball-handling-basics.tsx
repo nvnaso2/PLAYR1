@@ -65,7 +65,7 @@ const ALL_BALL_HANDLING_DRILL_IDS = new Set([...BASIC_DRILL_IDS, ...COMBO_DRILL_
 const TAGS = [
   { value: "basics", label: "Basics" },
   { value: "combo-moves", label: "Combo Moves" },
-  { value: "drills", label: "Drills" },
+  { value: "ball-handling-drills", label: "Drills" },
   { value: "tennis-ball", label: "Tennis Ball" },
   { value: "two-ball", label: "2 Ball" },
   { value: "moving", label: "Moving" },
