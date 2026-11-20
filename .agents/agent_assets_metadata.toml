@@ -252,3 +252,17 @@ mtime_ms = 1795019886591
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:1c84d0cc-428f-49ee-b59e-eeb7b2f6becf/326f32ea-fc0c-43c4-8688-0539fec89d34/acb46484-5ec3-4cb1-afe8-3c95e894583f"
 storage_version_token = "1795019903764966"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "oD3H90phCLPkqIroyeVo2"
+uri = "file://generated-artifacts/drill-catalog-printout/PLAYR1-Drills-Still-Need-Videos.pdf"
+type = "pdf"
+title = "PLAYR1 Drills Still Needing Videos"
+description = "Eight printable pages with 96 drill cards. Each card shows only the drill diagram and name."
+logical_id = "a7a99053-30d1-4645-8ca3-9f7cf8445f5e"
+content_hash = "sha256:af21001486ef340bced6b318197f761dd2dd56c37b11df73c199d0cdea5e5cbb"
+size = 777099
+mtime_ms = 1795206734675
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:1c84d0cc-428f-49ee-b59e-eeb7b2f6becf/a7a99053-30d1-4645-8ca3-9f7cf8445f5e/bdb055e4-0af5-4eea-9902-8f6ddb6f536c"
+storage_version_token = "1795207007086400"
+content_type = "application/pdf"

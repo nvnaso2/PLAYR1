@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
-  Check, ChevronLeft, ChevronRight, CircleHelp, ClipboardList, Info, Loader2,
-  RotateCw, Trash2, Upload, X,
+  ArrowLeft, Check, ChevronLeft, ChevronRight, CircleHelp, ClipboardList, Info,
+  Loader2, Printer, RotateCw, Search, Trash2, Upload, X,
 } from "lucide-react";
 import { apiRequest, getObjectUrl, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { DrillLibraryCard } from "@/components/drill-library-card";
+import { DrillDiagramPreview } from "@/components/drill-diagram-preview";
 import { DrillDiagramBuilder } from "@/components/drill-diagram-builder";
 import type { DrillDiagram } from "@/components/drill-diagram-builder";
 import { BallHandlingDiagramBuilder } from "@/components/ball-handling-diagram-builder";
@@ -22,6 +23,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import type { Drill, DrillDiagramData } from "@shared/schema";
 import { WORKOUT_FORMAT_OPTIONS, WORKOUT_SKILL_OPTIONS } from "@shared/workout-builder-taxonomy";
+import { DRILL_TAG_CATALOG_IDS } from "@/lib/drill-tag-catalog";
 
 type ReviewStage = "diagram-tags" | "name-time" | "description" | "video" | "complete";
 type ReviewDrill = Drill & { tagReviewStage: ReviewStage; variationOfDrillId?: string | null };
@@ -59,6 +61,12 @@ function getYouTubeEmbedUrl(url: string): string | null {
   }
 }
 
+function hasAttachedDrillVideo(drill: Drill): boolean {
+  if (drill.videoUrl?.trim() || drill.videoLibraryId) return true;
+  const variations = drill.drillVariations ?? [];
+  return variations.length > 0 && variations.every((variation) => Boolean(variation.videoUrl?.trim()));
+}
+
 export default function AdminDrillTagsPage() {
   const { toast } = useToast();
   const [activeStage, setActiveStage] = useState<ReviewStage>("diagram-tags");
@@ -82,6 +90,9 @@ export default function AdminDrillTagsPage() {
   const [syncConfirmOpen, setSyncConfirmOpen] = useState(false);
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncError, setSyncError] = useState("");
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [catalogSearch, setCatalogSearch] = useState("");
+  const [videoPrintOpen, setVideoPrintOpen] = useState(false);
   const { data: drills = [], isLoading, isError, refetch } = useQuery<ReviewDrill[]>({ queryKey: queueKey });
 
   const stationDrills = useMemo(
@@ -96,6 +107,28 @@ export default function AdminDrillTagsPage() {
   );
   const completedDrills = useMemo(() => drills.filter((drill) => drill.tagReviewStage === "complete"), [drills]);
   const pendingDrills = useMemo(() => drills.filter((drill) => drill.tagReviewStage !== "complete"), [drills]);
+  const catalogDrills = useMemo(
+    () => drills
+      .filter((drill) => DRILL_TAG_CATALOG_IDS.has(drill.id))
+      .sort((a, b) => a.title.localeCompare(b.title)),
+    [drills],
+  );
+  const missingVideoDrills = useMemo(
+    () => catalogDrills.filter((drill) =>
+      (drill.tagReviewNeeds ?? []).includes("video") && !hasAttachedDrillVideo(drill),
+    ),
+    [catalogDrills],
+  );
+  const staleVideoFlags = useMemo(
+    () => catalogDrills.filter((drill) =>
+      (drill.tagReviewNeeds ?? []).includes("video") && hasAttachedDrillVideo(drill),
+    ),
+    [catalogDrills],
+  );
+  const filteredCatalogDrills = useMemo(() => {
+    const query = catalogSearch.trim().toLocaleLowerCase();
+    return query ? catalogDrills.filter((drill) => drill.title.toLocaleLowerCase().includes(query)) : catalogDrills;
+  }, [catalogDrills, catalogSearch]);
   const activeIndex = selectedDrill ? stationDrills.findIndex((drill) => drill.id === selectedDrill.id) : -1;
   const stageIndex = stages.findIndex((stage) => stage.id === activeStage);
   const variationOptions = drills.filter((drill) =>
@@ -381,6 +414,87 @@ export default function AdminDrillTagsPage() {
     </div>)}
   </div> : <div className="rounded-xl border border-dashed border-zinc-800 px-4 py-10 text-center"><ClipboardList className="mx-auto h-6 w-6 text-zinc-600" /><p className="mt-3 text-sm text-zinc-400">{emptyMessage}</p></div>;
 
+  if (videoPrintOpen) {
+    return <main className="video-print-page min-h-screen bg-white px-4 py-5 text-zinc-950 sm:px-6">
+      <style>{`
+        @page { size: letter; margin: 0.35in; }
+        .video-print-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+        .video-print-card { display: flex; min-width: 0; flex-direction: column; overflow: hidden; border: 1px dashed #858585; border-radius: 8px; padding: 8px; }
+        .video-print-diagram { height: 190px; width: 100%; overflow: hidden; }
+        .video-print-diagram svg, .video-print-diagram img { height: 100%; width: 100%; object-fit: contain; }
+        .video-print-title { display: flex; min-height: 34px; align-items: center; justify-content: center; text-align: center; font-size: 13px; font-weight: 700; line-height: 1.2; }
+        @media print {
+          .video-print-page { padding: 0 !important; background: white !important; }
+          .video-print-controls { display: none !important; }
+          .video-print-heading { margin: 0 0 0.12in !important; color: #111 !important; }
+          .video-print-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(4, 2.28in); gap: 0.12in; }
+          .video-print-card { height: 2.28in; border-radius: 0; padding: 0.08in; break-inside: avoid; page-break-inside: avoid; }
+          .video-print-diagram { height: 1.72in; flex: 1; }
+          .video-print-title { min-height: 0.34in; font-size: 10.5pt; }
+        }
+      `}</style>
+      <div className="video-print-controls mx-auto mb-5 flex max-w-6xl flex-wrap items-center justify-between gap-3">
+        <Button variant="outline" className="border-zinc-300 bg-white text-zinc-800" onClick={() => setVideoPrintOpen(false)}>
+          <ArrowLeft className="mr-2 h-4 w-4" />Back to all drills
+        </Button>
+        <Button className="bg-orange-500 font-bold text-black hover:bg-orange-400" onClick={() => window.print()}>
+          <Printer className="mr-2 h-4 w-4" />Print / Save as PDF
+        </Button>
+      </div>
+      <header className="video-print-heading mx-auto mb-4 max-w-6xl text-center">
+        <h1 className="text-xl font-black uppercase tracking-wide">Drills Still Needing Videos</h1>
+        <p className="mt-1 text-sm text-zinc-600">{missingVideoDrills.length} drill cards · diagram and name only</p>
+      </header>
+      <section className="video-print-grid mx-auto max-w-6xl">
+        {missingVideoDrills.map((drill) => <article className="video-print-card" key={drill.id}>
+          <div className="video-print-diagram">
+            {drill.diagramData
+              ? <DrillDiagramPreview diagramData={drill.diagramData} />
+              : drill.thumbnailUrl
+                ? <img src={getObjectUrl(drill.thumbnailUrl)} alt="" />
+                : null}
+          </div>
+          <h2 className="video-print-title">{drill.title}</h2>
+        </article>)}
+      </section>
+    </main>;
+  }
+
+  if (catalogOpen) {
+    return <main className="min-h-screen w-full bg-[#11100f] px-3 pb-10 pt-4 text-zinc-100 sm:px-6 sm:pt-6">
+      <div className="mx-auto max-w-7xl space-y-5">
+        <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#191817] p-4 sm:p-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <Button variant="ghost" aria-label="Back to drill review" onClick={() => setCatalogOpen(false)} className="h-10 w-10 shrink-0 p-0 text-zinc-300 hover:bg-white/5 hover:text-white"><ArrowLeft className="h-5 w-5" /></Button>
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[.18em] text-orange-300">Curated catalog</p>
+              <h1 className="font-heading text-xl font-black uppercase sm:text-2xl">All Drills</h1>
+              <p className="mt-1 text-xs text-zinc-400">{catalogDrills.length} of 163 drills · same cards as the drill library</p>
+            </div>
+          </div>
+          <Button onClick={() => setVideoPrintOpen(true)} className="bg-orange-500 font-bold text-black hover:bg-orange-400">
+            <Printer className="mr-2 h-4 w-4" />Video list · {missingVideoDrills.length}
+          </Button>
+        </header>
+        {staleVideoFlags.length > 0 ? <p className="rounded-xl border border-amber-400/20 bg-amber-300/[0.06] px-4 py-3 text-sm text-amber-100">
+          {staleVideoFlags.length} drill{staleVideoFlags.length === 1 ? " is" : "s are"} marked as missing a video but already have one attached. These are excluded from the video print list.
+        </p> : null}
+        {catalogDrills.length !== 163 ? <p role="status" className="rounded-xl border border-amber-400/20 bg-amber-300/[0.06] px-4 py-3 text-sm text-amber-100">
+          The curated list contains {catalogDrills.length} of 163 expected drills. Check that the admin catalog data has loaded completely.
+        </p> : null}
+        <label className="relative block max-w-md">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+          <input value={catalogSearch} onChange={(event) => setCatalogSearch(event.target.value)} placeholder="Search drill names" className="h-11 w-full rounded-lg border border-white/10 bg-[#191817] pl-10 pr-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-orange-400" />
+        </label>
+        {filteredCatalogDrills.length > 0
+          ? <section aria-label="All curated drills" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {filteredCatalogDrills.map((drill) => <DrillLibraryCard key={drill.id} drill={drill} link={false} />)}
+          </section>
+          : <div className="rounded-2xl border border-dashed border-white/10 px-4 py-14 text-center text-sm text-zinc-400">No drills match that search.</div>}
+      </div>
+    </main>;
+  }
+
   return <main className="min-h-[100dvh] w-full bg-[#11100f] px-3 pb-10 pt-4 text-zinc-100 sm:px-6 sm:pt-6">
     <div className="mx-auto max-w-7xl space-y-5">
       <nav aria-label="Drill review stations" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -396,7 +510,8 @@ export default function AdminDrillTagsPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#191817] px-3 py-3 sm:px-4">
         <p className="text-xs text-zinc-400">Save and continue opens the next drill in this station. Finish the queue before moving on.</p>
-        <div className="flex w-full gap-2 sm:w-auto">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+          <Button variant="outline" className="h-10 flex-1 border-white/15 bg-transparent text-zinc-200 hover:bg-white/5 sm:flex-none" onClick={() => setCatalogOpen(true)}><Search className="mr-2 h-4 w-4 text-orange-300" />All drills · {catalogDrills.length}</Button>
           <Button variant="outline" className="h-10 flex-1 border-white/15 bg-transparent text-zinc-200 hover:bg-white/5 sm:flex-none" onClick={() => setQueueOpen(true)}><ClipboardList className="mr-2 h-4 w-4 text-orange-300" />Queue</Button>
           <Button variant="outline" className="h-10 flex-1 border-white/15 bg-transparent text-zinc-200 hover:bg-white/5 sm:flex-none" onClick={() => setCompletedOpen(true)}><Check className="mr-2 h-4 w-4 text-emerald-400" />Completed</Button>
           <Button variant="outline" className="h-10 flex-1 border-white/15 bg-transparent text-zinc-200 hover:bg-white/5 sm:flex-none" onClick={() => { setSyncSummary(null); setSyncError(""); setSyncOpen(true); }}><Upload className="mr-2 h-4 w-4 text-orange-300" />Sync to live</Button>
