@@ -3,6 +3,35 @@ export type TrackingPresetRound = {
   metricValues: Record<string, number>;
 };
 
+export function isDribbleMetric(metric: { name: string; label?: string | null }): boolean {
+  return /dribble|handle|ball control/i.test(`${metric.name} ${metric.label ?? ""}`);
+}
+
+export function getPlannedMetricTarget(
+  plannedTargets: Record<string, number> | null | undefined,
+  metricTemplateId: string,
+): number | null {
+  const target = Number(plannedTargets?.[metricTemplateId]);
+  return Number.isFinite(target) && target > 0 ? target : null;
+}
+
+export function separateDribbleTargetValues(
+  metricValues: Record<string, number>,
+  dribbleMetricTemplateIds: readonly string[],
+): { metricValues: Record<string, number>; plannedMetricTargets: Record<string, number> } {
+  const actualValues = { ...metricValues };
+  const plannedMetricTargets: Record<string, number> = {};
+
+  for (const metricTemplateId of dribbleMetricTemplateIds) {
+    const target = Number(metricValues[metricTemplateId] ?? 0);
+    if (!Number.isFinite(target) || target <= 0) continue;
+    plannedMetricTargets[metricTemplateId] = target;
+    actualValues[metricTemplateId] = 0;
+  }
+
+  return { metricValues: actualValues, plannedMetricTargets };
+}
+
 export function applyWorkoutPlannedTarget(
   rounds: readonly TrackingPresetRound[],
   metricTemplateId: string | undefined,

@@ -1,8 +1,36 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyWorkoutPlannedTarget } from "../client/src/lib/drill-tracking-targets";
+import {
+  applyWorkoutPlannedTarget,
+  getPlannedMetricTarget,
+  isDribbleMetric,
+  separateDribbleTargetValues,
+} from "../client/src/lib/drill-tracking-targets";
 
 const attemptsId = "shot-attempts";
+
+test("identifies dribble metrics without matching unrelated performance stats", () => {
+  assert.equal(isDribbleMetric({ name: "Dribbles", label: "Dribbles" }), true);
+  assert.equal(isDribbleMetric({ name: "Ball control count", label: "Touches" }), true);
+  assert.equal(isDribbleMetric({ name: "Shot attempts", label: "Attempts" }), false);
+});
+
+test("reads only positive planned targets for a tracking metric", () => {
+  assert.equal(getPlannedMetricTarget({ dribbles: 80 }, "dribbles"), 80);
+  assert.equal(getPlannedMetricTarget({ dribbles: 0 }, "dribbles"), null);
+  assert.equal(getPlannedMetricTarget(undefined, "dribbles"), null);
+});
+
+test("separates dribble targets from actual counts without changing other metrics", () => {
+  const result = separateDribbleTargetValues(
+    { dribbles: 80, attempts: 25 },
+    ["dribbles"],
+  );
+  assert.deepEqual(result, {
+    metricValues: { dribbles: 0, attempts: 25 },
+    plannedMetricTargets: { dribbles: 80 },
+  });
+});
 
 test("preserves the library's five-spot 25-shot default when the workout target is 25", () => {
   const rounds = ["corner-left", "wing-left", "top-of-key", "wing-right", "corner-right"].map((shotLocation) => ({

@@ -50,12 +50,18 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest, nativeFetch } from "@/lib/queryClient";
+import { DrillCard } from "@/components/drill-card";
 import { DrillDiagramBuilder } from "@/components/drill-diagram-builder";
 import type { DrillDiagram } from "@/components/drill-diagram-builder";
 import { BallHandlingDiagramBuilder } from "@/components/ball-handling-diagram-builder";
 import type { BallHandlingDiagramData } from "@/components/ball-handling-diagram-builder";
 import { track } from "@/lib/track";
-import { applyWorkoutPlannedTarget } from "@/lib/drill-tracking-targets";
+import {
+  applyWorkoutPlannedTarget,
+  getPlannedMetricTarget,
+  isDribbleMetric,
+  separateDribbleTargetValues,
+} from "@/lib/drill-tracking-targets";
 import { 
   Plus, 
   Clock, 
@@ -122,6 +128,7 @@ type WorkoutDrillEntry = {
   duration: number;
   plannedSets?: number | null;
   plannedReps?: number | null;
+  plannedMetricTargets?: Record<string, number>;
   coachingNotes?: string | null;
   notes: string;
   metrics: Record<string, number>;
@@ -1081,10 +1088,14 @@ export default function TrainingLogPage() {
         ? applyWorkoutPlannedTarget(rounds, targetMetric.metricTemplateId, requestedTarget)
         : rounds;
       return adjustedRounds.map(round => {
-        const metricValues: Record<string, number> = {};
+        const configuredMetricValues: Record<string, number> = {};
         drillMetrics.forEach(dm => {
-          metricValues[dm.metricTemplateId] = round.metricValues?.[dm.metricTemplateId] ?? 0;
+          configuredMetricValues[dm.metricTemplateId] = Number(round.metricValues?.[dm.metricTemplateId] ?? 0);
         });
+        const { metricValues, plannedMetricTargets } = separateDribbleTargetValues(
+          configuredMetricValues,
+          drillMetrics.filter((metric) => isDribbleMetric(metric.template)).map((metric) => metric.metricTemplateId),
+        );
         return {
           drillId,
           drill,
@@ -1092,6 +1103,7 @@ export default function TrainingLogPage() {
           notes: "",
           metrics: metricValues,
           drillMetrics,
+          ...(Object.keys(plannedMetricTargets).length ? { plannedMetricTargets } : {}),
           ...(round.shotLocation ? { shotLocation: round.shotLocation } : {}),
         };
       });
@@ -1101,6 +1113,10 @@ export default function TrainingLogPage() {
     const metricValues: Record<string, number> = {};
     drillMetrics.forEach(dm => { metricValues[dm.metricTemplateId] = 0; });
     if (hasPlannedTarget && targetMetric) metricValues[targetMetric.metricTemplateId] = requestedTarget;
+    const { metricValues: actualMetricValues, plannedMetricTargets } = separateDribbleTargetValues(
+      metricValues,
+      drillMetrics.filter((metric) => isDribbleMetric(metric.template)).map((metric) => metric.metricTemplateId),
+    );
 
     let autoShotLocation: string | undefined;
     if (drill.trackShots) {
@@ -1116,8 +1132,9 @@ export default function TrainingLogPage() {
       drill,
       duration: Math.round((drill.duration || 300) / 60),
       notes: "",
-      metrics: metricValues,
+      metrics: actualMetricValues,
       drillMetrics,
+      ...(Object.keys(plannedMetricTargets).length ? { plannedMetricTargets } : {}),
       ...(autoShotLocation ? { shotLocation: autoShotLocation } : {}),
     }];
   };
@@ -1312,6 +1329,13 @@ export default function TrainingLogPage() {
     setMetricInputDrafts((current) => ({ ...current, [metricDraftKey(entryIndex, metricTemplateId)]: value }));
     updateMetricValue(entryIndex, metricTemplateId, Number(value) || 0);
   };
+  const completeMetricTarget = (entryIndex: number, metricTemplateId: string, target: number) => {
+    setMetricInputDrafts((current) => ({
+      ...current,
+      [metricDraftKey(entryIndex, metricTemplateId)]: String(target),
+    }));
+    updateMetricValue(entryIndex, metricTemplateId, target);
+  };
 
   // Remove drill from workout
   const removeFromWorkout = (index: number) => {
@@ -1328,6 +1352,9 @@ export default function TrainingLogPage() {
       drillId: entry.drillId,
       drill: entry.drill,
       duration: entry.duration,
+      plannedSets: entry.plannedSets,
+      plannedReps: entry.plannedReps,
+      plannedMetricTargets: entry.plannedMetricTargets,
       notes: "",
       metrics: Object.fromEntries(
         Object.keys(entry.metrics).map(key => [key, 0])
@@ -1779,6 +1806,8 @@ export default function TrainingLogPage() {
     title: entry.drill.title,
     category: formatCategory(entry.drill.category || ""),
     description: entry.drill.description || "",
+    diagramData: entry.drill.diagramData,
+    thumbnailUrl: entry.drill.thumbnailUrl,
     summary: isDayTwoWorkout
       ? dayTwoWorkoutTotals[index] ?? `${entry.plannedReps ?? ""} reps`
       : isDayThreeWorkout
@@ -1795,6 +1824,7 @@ export default function TrainingLogPage() {
     const metricColumns = rows[0].entry.drillMetrics
       .filter((metric) => (metric.template.type as string) !== "calculated" && ((metric.template.type as string) !== "timer" || metric.isRequired))
       .sort((a, b) => Number(/attempt/i.test(`${a.template.name} ${a.template.label}`)) - Number(/attempt/i.test(`${b.template.name} ${b.template.label}`)));
+    const dribbleMetrics = metricColumns.filter((metric) => isDribbleMetric(metric.template));
     const selectedIndex = selectedTrackRoundByDrill[drillId];
     const selectedRow = rows.find(({ index }) => index === selectedIndex)
       ?? rows.find(({ index }) => !trackedEntryIndexes.has(index))
@@ -1804,8 +1834,8 @@ export default function TrainingLogPage() {
     const attemptsMetric = metricColumns.find((metric) => /attempt/i.test(`${metric.template.name} ${metric.template.label}`));
     const hasShotMetricPair = Boolean(madeMetric && attemptsMetric);
     const additionalMetrics = hasShotMetricPair
-      ? metricColumns.filter((metric) => metric !== madeMetric && metric !== attemptsMetric)
-      : metricColumns;
+      ? metricColumns.filter((metric) => metric !== madeMetric && metric !== attemptsMetric && !dribbleMetrics.includes(metric))
+      : metricColumns.filter((metric) => !dribbleMetrics.includes(metric));
     const isShootingDrill = entry.drill.trackShots || entry.drill.category === "shooting";
     const locationLabel = (row: typeof rows[number], roundIndex: number) => {
       if (!row.entry.shotLocation) return `Round ${roundIndex + 1}`;
@@ -1828,12 +1858,21 @@ export default function TrainingLogPage() {
               const made = madeMetric ? Number(row.entry.metrics[madeMetric.metricTemplateId] ?? 0) : 0;
               const attempts = attemptsMetric ? Number(row.entry.metrics[attemptsMetric.metricTemplateId] ?? 0) : 0;
               const label = locationLabel(row, roundIndex);
+              const progressSummary = dribbleMetrics.length
+                ? dribbleMetrics.map((metric) => {
+                    const actual = Number(row.entry.metrics[metric.metricTemplateId] ?? 0);
+                    const target = getPlannedMetricTarget(row.entry.plannedMetricTargets, metric.metricTemplateId);
+                    return target ? `${actual}/${target}` : String(actual);
+                  }).join(" · ")
+                : hasShotMetricPair || isShootingDrill
+                  ? `${made}/${attempts}`
+                  : null;
               return (
                 <button
                   key={row.index}
                   type="button"
                   aria-pressed={selected}
-                  aria-label={`${label}, ${made} made of ${attempts}`}
+                  aria-label={`${label}${progressSummary ? `, ${progressSummary}` : ""}`}
                   onClick={() => setSelectedTrackRoundByDrill((current) => ({ ...current, [drillId]: row.index }))}
                   className={`flex min-w-0 flex-col items-center justify-center rounded-md border px-0.5 py-1 transition ${
                     selected ? "border-orange-500 bg-[#111] text-white shadow-[0_2px_0_#a93c0d]" : trackedEntryIndexes.has(row.index) ? "border-orange-400 bg-white text-zinc-900" : "border-zinc-200 bg-white text-zinc-500"
@@ -1841,12 +1880,71 @@ export default function TrainingLogPage() {
                   data-testid={`track-spot-${row.index}`}
                 >
                   <span className="max-w-full truncate text-[7px] font-bold uppercase leading-tight sm:text-[8px]">{label}</span>
-                  <span className={`mt-0.5 font-mono text-[8px] font-bold tabular-nums sm:text-[9px] ${selected ? "text-orange-300" : ""}`}>{made}/{attempts}</span>
+                  {progressSummary && <span className={`mt-0.5 font-mono text-[8px] font-bold tabular-nums sm:text-[9px] ${selected ? "text-orange-300" : ""}`}>{progressSummary}</span>}
                 </button>
               );
             })}
           </div>
-        {hasShotMetricPair || isShootingDrill ? (
+        {dribbleMetrics.length > 0 ? (
+          <div className="flex min-w-0 flex-col gap-2">
+            {dribbleMetrics.map((metric) => {
+              const target = getPlannedMetricTarget(entry.plannedMetricTargets, metric.metricTemplateId);
+              const actual = Number(entry.metrics[metric.metricTemplateId] ?? 0);
+              const inputId = `track-dribbles-${index}-${metric.metricTemplateId}`;
+              return (
+                <div key={metric.metricTemplateId} className="flex min-w-0 flex-wrap items-center justify-end gap-2 sm:justify-start">
+                  <div className="mr-auto min-w-0">
+                    <p className="truncate text-[9px] font-bold uppercase tracking-wider text-zinc-500">{metric.template.label}</p>
+                    <p className="font-mono text-xs font-bold tabular-nums text-zinc-900">
+                      {target ? `${actual} / ${target} dribbles` : `${actual} dribbles`}
+                    </p>
+                  </div>
+                  {target && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={actual >= target}
+                      onClick={() => completeMetricTarget(index, metric.metricTemplateId, target)}
+                      className="h-9 shrink-0 border-orange-200 bg-orange-50 px-3 text-xs font-bold text-orange-800 hover:bg-orange-100 disabled:border-orange-200 disabled:bg-orange-50 disabled:text-orange-800 disabled:opacity-70"
+                      data-testid={`button-complete-dribble-target-${index}-${metric.metricTemplateId}`}
+                    >
+                      {actual >= target ? "Target reached" : `Complete ${target}`}
+                    </Button>
+                  )}
+                  <label className="sr-only" htmlFor={inputId}>{metric.template.label} completed</label>
+                  <Input
+                    id={inputId}
+                    type="text"
+                    inputMode="numeric"
+                    aria-label={`${metric.template.label} completed${target ? `, target ${target}` : ""}`}
+                    placeholder={target ? String(target) : "Count"}
+                    value={getMetricInputValue(index, metric.metricTemplateId, entry.metrics[metric.metricTemplateId])}
+                    onFocus={(event) => { selectTrackRoundForInput(drillId, index); event.currentTarget.select(); }}
+                    onChange={(event) => handleMetricInputChange(index, metric.metricTemplateId, event.target.value)}
+                    className="h-9 w-[76px] shrink-0 border-zinc-200 bg-white px-2 text-center font-mono text-sm font-bold tabular-nums text-zinc-950"
+                    data-testid={`input-dribbles-${index}-${metric.metricTemplateId}`}
+                  />
+                </div>
+              );
+            })}
+            {additionalMetrics.map((metric) => (
+              <label key={metric.metricTemplateId} className="flex min-w-0 items-center justify-end gap-2">
+                <span className="truncate text-[9px] font-bold uppercase text-zinc-500">{metric.template.label}</span>
+                <Input
+                  type="text"
+                  inputMode="numeric"
+                  aria-label={metric.template.label}
+                  value={getMetricInputValue(index, metric.metricTemplateId, entry.metrics[metric.metricTemplateId])}
+                  onFocus={(event) => { selectTrackRoundForInput(drillId, index); event.currentTarget.select(); }}
+                  onChange={(event) => handleMetricInputChange(index, metric.metricTemplateId, event.target.value)}
+                  className="h-8 w-[52px] border-zinc-200 bg-white px-1 text-center font-mono text-xs font-bold tabular-nums text-zinc-950"
+                  data-testid={`input-metric-${index}-${metric.metricTemplateId}`}
+                />
+              </label>
+            ))}
+          </div>
+        ) : hasShotMetricPair || isShootingDrill ? (
           <div className="flex min-w-0 items-center justify-end gap-1 sm:justify-start">
               <label className="sr-only" htmlFor={`track-made-${index}`}>Makes</label>
               <Input id={`track-made-${index}`} type="text" inputMode="numeric" placeholder="Made" aria-label={`${locationLabel(selectedRow, rows.findIndex((row) => row.index === index))} makes`} value={madeMetric ? getMetricInputValue(index, madeMetric.metricTemplateId, entry.metrics[madeMetric.metricTemplateId]) : entry.shotsMade ? String(entry.shotsMade) : ""} onFocus={(event) => { selectTrackRoundForInput(drillId, index); event.currentTarget.select(); }} onChange={(event) => {
@@ -3733,20 +3831,22 @@ export default function TrainingLogPage() {
 
       {/* Drill info dialog (opened from active workout drill rows) */}
       <Dialog open={!!drillInfoOpen} onOpenChange={(o) => !o && setDrillInfoOpen(null)}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" data-testid="dialog-drill-info">
+        <DialogContent
+          overlayClassName="z-[70] bg-black/75"
+          className="z-[80] max-h-[90dvh] max-w-2xl overflow-y-auto border-zinc-200 bg-[#fbfaf7] text-zinc-950"
+          data-testid="dialog-drill-info"
+        >
           {drillInfoOpen && (
             <>
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
-                  <Dumbbell className="w-5 h-5 text-primary" />
-                  {drillInfoOpen.title}
-                </DialogTitle>
-                <DialogDescription className="capitalize">
+              <DialogHeader className="sr-only">
+                <DialogTitle>{drillInfoOpen.title}</DialogTitle>
+                <DialogDescription>
                   {drillInfoOpen.category
                     ? `${formatCategory(drillInfoOpen.category)}${drillInfoOpen.duration ? ` · ~${Math.round(drillInfoOpen.duration / 60)} min` : ""}`
                     : "Drill details"}
                 </DialogDescription>
               </DialogHeader>
+              <DrillCard drill={drillInfoOpen} viewMode="grid" link={false} />
               {drillInfoOpen.videoUrl && (
                 <div className="aspect-video w-full bg-black rounded-lg overflow-hidden">
                   {/youtube\.com|youtu\.be/.test(drillInfoOpen.videoUrl) ? (

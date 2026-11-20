@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { ArrowLeft, BarChart3, Check, Clock3, Info } from "lucide-react";
 import { dayTwoWorkoutArt } from "@/lib/day-two-workout-art";
+import { getObjectUrl } from "@/lib/queryClient";
+import { DrillDiagramPreview } from "@/components/drill-diagram-preview";
+import type { DrillDiagramData } from "@shared/schema";
 
 export type QuickCompleteDrill = {
   id: string;
@@ -10,6 +13,8 @@ export type QuickCompleteDrill = {
   description: string;
   complete: boolean;
   image?: string;
+  diagramData?: DrillDiagramData | null;
+  thumbnailUrl?: string | null;
 };
 
 type QuickCompleteWorkoutProps = {
@@ -126,9 +131,17 @@ export function QuickCompleteWorkout({
           {drills.map((drill, index) => {
             const content = (
               <>
-                {drill.image ? (
+                {drill.diagramData ? (
+                  <span className="flex h-[72px] w-[96px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-white sm:h-[84px] sm:w-[112px]">
+                    <DrillDiagramPreview diagramData={drill.diagramData} />
+                  </span>
+                ) : drill.image ? (
                   <span className="flex w-[112px] shrink-0 items-center justify-center self-center sm:w-[165px]">
                     <img src={drill.image} alt="" className="max-h-full max-w-full object-contain" />
+                  </span>
+                ) : drill.thumbnailUrl ? (
+                  <span className="flex h-[72px] w-[96px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-white sm:h-[84px] sm:w-[112px]">
+                    <img src={getObjectUrl(drill.thumbnailUrl) || undefined} alt="" className="h-full w-full object-contain" />
                   </span>
                 ) : (
                   <span className="flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-xl bg-[#f3f1ed] font-heading text-3xl font-black text-orange-600 sm:h-[84px] sm:w-[84px]">
