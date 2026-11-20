@@ -411,13 +411,6 @@ export async function ensureDayTwoRangeWorkout() {
         ...(presetRounds ? { presetRounds } : {}),
         userId: null,
       }).returning();
-    } else {
-      [drill] = await db.update(drills).set({
-        description: item.description,
-        duration: item.duration,
-        trackShots: Boolean(rounds),
-        ...(presetRounds ? { presetRounds } : {}),
-      }).where(eq(drills.id, drill.id)).returning();
     }
     savedDrills.push({ drill, reps: item.reps, duration: Math.ceil(item.duration / 60) });
     if (rounds) {
@@ -490,10 +483,6 @@ async function ensureDayThreeVolumeWorkout() {
         duration: item.duration, equipment: ["Basketball", "Hoop"], tips: [],
         isFeatured: false, trackShots: true, presetRounds, userId: null,
       }).returning();
-    } else {
-      [drill] = await db.update(drills).set({
-        description: item.description, duration: item.duration, trackShots: true, presetRounds,
-      }).where(eq(drills.id, drill.id)).returning();
     }
     const totalReps = item.rounds.reduce((total, [, attempts]) => total + (attempts ?? 0), 0);
     savedDrills.push({ drill, reps: totalReps, duration: Math.ceil(item.duration / 60) });
@@ -544,7 +533,7 @@ const dayFiveGameLikeDrills: DayFiveWorkoutDrillSeed[] = [
   {
     title: "Duncan Robinson Drill",
     description: "Start on the wing and spin the ball out to the corner. Chase it and, just before you catch it, plant your inside foot and square to the basket. Drag that foot into a slide that gathers your feet, then shoot.",
-    duration: 600, reps: 20, rounds: [["corner-left", 10], ["corner-right", 10]],
+    duration: 600, reps: 30, rounds: [["corner-left", 15], ["corner-right", 15]],
     diagramData: { version: 1, elements: [{ id: "s1", type: "start", x: 12, y: 52 }, { id: "s2", type: "start", x: 88, y: 52 }, { id: "p1", type: "shot", x: 12, y: 86, shots: 10 }, { id: "p2", type: "shot", x: 88, y: 86, shots: 10 }, { id: "a1", type: "arrow", x: 12, y: 86, startX: 12, startY: 52, endX: 12, endY: 86 }, { id: "a2", type: "arrow", x: 88, y: 86, startX: 88, startY: 52, endX: 88, endY: 86 }] },
     reuseExisting: true,
   },
@@ -587,13 +576,6 @@ export async function ensureDayFiveGameLikeWorkout() {
         duration: item.duration, equipment: ["Basketball", "Hoop"], tips: [], isFeatured: false,
         trackShots: true, presetRounds, diagramData: item.diagramData as any, userId: null,
       }).returning();
-    } else {
-      [drill] = await db.update(drills).set({
-        duration: item.duration, trackShots: true,
-        presetRounds: item.reuseExisting && drill.presetRounds ? drill.presetRounds : presetRounds,
-        diagramData: drill.diagramData ?? item.diagramData as any,
-        ...(item.reuseExisting ? {} : { description: item.description }),
-      }).where(eq(drills.id, drill.id)).returning();
     }
     saved.push({ drill, reps: item.reps, duration: Math.ceil(item.duration / 60), description: item.description });
   }
@@ -609,18 +591,27 @@ export async function ensureDayFiveGameLikeWorkout() {
     workoutId: DAY_FIVE_GAME_LIKE_WORKOUT_ID, drillId: entry.drill.id, sortOrder,
     defaultDuration: entry.duration, defaultReps: entry.reps, coachingNotes: entry.description,
   })));
+  else {
+    for (const [sortOrder, entry] of saved.entries()) {
+      await db.update(workoutDrills).set({
+        sortOrder,
+        defaultDuration: entry.duration,
+        defaultReps: entry.reps,
+        coachingNotes: entry.description,
+      }).where(and(
+        eq(workoutDrills.workoutId, DAY_FIVE_GAME_LIKE_WORKOUT_ID),
+        eq(workoutDrills.drillId, entry.drill.id),
+      ));
+    }
+  }
 
   const seededMetricAssociations = saved.flatMap(({ drill }) => [
     { drillId: drill.id, metricTemplateId: makesId, isRequired: false, sortOrder: 0 },
     { drillId: drill.id, metricTemplateId: attemptsId, isRequired: true, sortOrder: 1 },
   ]);
-  const existingMetricAssociations = await db.select({
-    drillId: drillMetrics.drillId,
-    metricTemplateId: drillMetrics.metricTemplateId,
-  }).from(drillMetrics).where(inArray(drillMetrics.drillId, saved.map(({ drill }) => drill.id)));
-  const existingMetricKeys = new Set(existingMetricAssociations.map(({ drillId, metricTemplateId }) => `${drillId}:${metricTemplateId}`));
-  const missingMetricAssociations = seededMetricAssociations.filter(({ drillId, metricTemplateId }) => !existingMetricKeys.has(`${drillId}:${metricTemplateId}`));
-  if (missingMetricAssociations.length) await db.insert(drillMetrics).values(missingMetricAssociations as any);
+  const seededDrillIds = saved.map(({ drill }) => drill.id);
+  await db.delete(drillMetrics).where(inArray(drillMetrics.drillId, seededDrillIds));
+  if (seededMetricAssociations.length) await db.insert(drillMetrics).values(seededMetricAssociations as any);
   console.log("Day 5 Game-Like Reps workout is ready");
 }
 

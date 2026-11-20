@@ -55,6 +55,7 @@ import type { DrillDiagram } from "@/components/drill-diagram-builder";
 import { BallHandlingDiagramBuilder } from "@/components/ball-handling-diagram-builder";
 import type { BallHandlingDiagramData } from "@/components/ball-handling-diagram-builder";
 import { track } from "@/lib/track";
+import { applyWorkoutPlannedTarget } from "@/lib/drill-tracking-targets";
 import { 
   Plus, 
   Clock, 
@@ -439,31 +440,17 @@ export default function TrainingLogPage() {
         }
         if (!drill) return;
 
-        // Fetch metrics for the drill
-        const metricsRes = await nativeFetch(`/api/drills/${drillId}/metrics`);
-        const drillMetrics: DrillMetricWithTemplate[] = metricsRes.ok ? await metricsRes.json() : [];
-
-        const metricValues: Record<string, number> = {};
-        drillMetrics.forEach(dm => { metricValues[dm.metricTemplateId] = 0; });
-
-        let autoShotLocation: string | undefined;
-        if (drill.trackShots && drill.title.toLowerCase().includes('free throw')) {
-          autoShotLocation = 'free-throw';
-        }
-
+        const entries = await buildDrillEntries(drillId, drill);
         setWorkoutMode(preferredWorkoutMode);
         setQuickCompletedDrillIds(new Set());
-        setWorkoutEntries([{
-          drillId: drill.id,
-          drill,
-          duration: 0,
-          notes: '',
-          metrics: metricValues,
-          drillMetrics,
-          shotLocation: autoShotLocation,
-        }]);
+        setTrackedEntryIndexes(new Set());
+        setSelectedTrackRoundByDrill({});
+        setMetricInputDrafts({});
+        setWorkoutEntries(entries);
         setWorkoutInProgress(true);
         setActiveView("workout");
+        const now = Date.now();
+        setDrillStartTimes(entries.reduce((acc, entry) => ({ ...acc, [entry.drillId]: now }), {} as Record<string, number>));
 
         // Clear the URL parameter
         setLocation('/log', { replace: true });
@@ -1077,13 +1064,23 @@ export default function TrainingLogPage() {
     setPresetRounds(prev => prev.map((r, i) => i === idx ? { ...r, metricValues: { ...r.metricValues, [templateId]: val } } : r));
 
   // Build entries for a single drill, respecting its presets
-  const buildDrillEntries = async (drillId: string, drill: Drill): Promise<WorkoutDrillEntry[]> => {
+  const buildDrillEntries = async (drillId: string, drill: Drill, plannedReps?: number | null): Promise<WorkoutDrillEntry[]> => {
     const drillMetrics = await fetchDrillMetrics(drillId);
     const rounds = (drill as any).presetRounds as Array<{ shotLocation?: string; metricValues: Record<string, number> }> | undefined;
+    const targetMetric = drillMetrics.find((metric) =>
+      /attempt/i.test(`${metric.template.name} ${metric.template.label}`)
+    ) ?? drillMetrics.find((metric) =>
+      /dribble|passes/i.test(`${metric.template.name} ${metric.template.label}`)
+    );
+    const requestedTarget = Number(plannedReps);
+    const hasPlannedTarget = Number.isFinite(requestedTarget) && requestedTarget > 0 && Boolean(targetMetric);
 
-    // If the drill has preset rounds, use them directly
+    // Preserve the drill's location split, but honor a workout-specific total when one exists.
     if (rounds && rounds.length > 0) {
-      return rounds.map(round => {
+      const adjustedRounds = hasPlannedTarget && targetMetric
+        ? applyWorkoutPlannedTarget(rounds, targetMetric.metricTemplateId, requestedTarget)
+        : rounds;
+      return adjustedRounds.map(round => {
         const metricValues: Record<string, number> = {};
         drillMetrics.forEach(dm => {
           metricValues[dm.metricTemplateId] = round.metricValues?.[dm.metricTemplateId] ?? 0;
@@ -1100,9 +1097,10 @@ export default function TrainingLogPage() {
       });
     }
 
-    // No presets — fall back to a single round with auto-detect for free throws
+    // No presets — create one editable round and retain workout-specific targets when supplied.
     const metricValues: Record<string, number> = {};
     drillMetrics.forEach(dm => { metricValues[dm.metricTemplateId] = 0; });
+    if (hasPlannedTarget && targetMetric) metricValues[targetMetric.metricTemplateId] = requestedTarget;
 
     let autoShotLocation: string | undefined;
     if (drill.trackShots) {
@@ -1157,7 +1155,7 @@ export default function TrainingLogPage() {
 
       track("workout_started", { workoutId, drillCount: data.drills.length });
       const entries = (await Promise.all(data.drills.map(async (wd) => {
-        const rounds = await buildDrillEntries(wd.drillId, wd.drill);
+        const rounds = await buildDrillEntries(wd.drillId, wd.drill, wd.defaultReps);
         return rounds.map((entry) => ({
           ...entry,
           duration: wd.defaultDuration || entry.duration,
@@ -1804,7 +1802,10 @@ export default function TrainingLogPage() {
     const { entry, index } = selectedRow;
     const madeMetric = metricColumns.find((metric) => /made/i.test(`${metric.template.name} ${metric.template.label}`));
     const attemptsMetric = metricColumns.find((metric) => /attempt/i.test(`${metric.template.name} ${metric.template.label}`));
-    const additionalMetrics = metricColumns.filter((metric) => metric !== madeMetric && metric !== attemptsMetric);
+    const hasShotMetricPair = Boolean(madeMetric && attemptsMetric);
+    const additionalMetrics = hasShotMetricPair
+      ? metricColumns.filter((metric) => metric !== madeMetric && metric !== attemptsMetric)
+      : metricColumns;
     const isShootingDrill = entry.drill.trackShots || entry.drill.category === "shooting";
     const locationLabel = (row: typeof rows[number], roundIndex: number) => {
       if (!row.entry.shotLocation) return `Round ${roundIndex + 1}`;
@@ -1845,7 +1846,7 @@ export default function TrainingLogPage() {
               );
             })}
           </div>
-        {madeMetric && attemptsMetric || isShootingDrill ? (
+        {hasShotMetricPair || isShootingDrill ? (
           <div className="flex min-w-0 items-center justify-end gap-1 sm:justify-start">
               <label className="sr-only" htmlFor={`track-made-${index}`}>Makes</label>
               <Input id={`track-made-${index}`} type="text" inputMode="numeric" placeholder="Made" aria-label={`${locationLabel(selectedRow, rows.findIndex((row) => row.index === index))} makes`} value={madeMetric ? getMetricInputValue(index, madeMetric.metricTemplateId, entry.metrics[madeMetric.metricTemplateId]) : entry.shotsMade ? String(entry.shotsMade) : ""} onFocus={(event) => { selectTrackRoundForInput(drillId, index); event.currentTarget.select(); }} onChange={(event) => {
@@ -1884,7 +1885,7 @@ export default function TrainingLogPage() {
           </div>
         ) : (
           <div className="grid shrink-0 grid-cols-1 gap-1">
-            {metricColumns.filter((metric) => metric !== madeMetric && metric !== attemptsMetric).map((metric) => (
+            {additionalMetrics.map((metric) => (
               <label key={metric.metricTemplateId} className="min-w-0">
                 <span className="sr-only">{metric.template.label}</span>
                 <Input type="text" inputMode="numeric" placeholder={metric.template.label.slice(0, 1)} value={getMetricInputValue(index, metric.metricTemplateId, entry.metrics[metric.metricTemplateId])} onFocus={(event) => { selectTrackRoundForInput(drillId, index); event.currentTarget.select(); }} onChange={(event) => handleMetricInputChange(index, metric.metricTemplateId, event.target.value)} className="h-8 w-[44px] border-zinc-200 bg-white text-center font-mono text-sm font-bold tabular-nums text-zinc-950" data-testid={`input-metric-${index}-${metric.metricTemplateId}`} />
