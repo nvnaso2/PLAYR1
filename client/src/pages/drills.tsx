@@ -161,7 +161,7 @@ function DrillRows({ drills, selectionMode, selectedDrillIds, onSelect }: {
       <h2 className="mb-3 flex items-center gap-2 font-heading text-lg font-black uppercase tracking-wide text-white">
         {row.title}
         <span
-          className="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-orange-500/35 bg-orange-500/10 px-1.5 font-mono text-[10px] font-bold tabular-nums text-orange-300"
+          className="font-mono text-[10px] font-bold tabular-nums text-white"
           aria-label={`${row.items.length} drills`}
           data-testid={`count-drill-row-${row.key}`}
         >

@@ -338,10 +338,11 @@ function ShareDrillDialog({
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
-export default function DrillPage() {
-  const { id } = useParams<{ id: string }>();
+export function DrillDetailScreen({ drill: suppliedDrill, onClose }: { drill?: Drill; onClose?: () => void } = {}) {
+  const { id: routeId } = useParams<{ id: string }>();
   const search = useSearch();
   const from = new URLSearchParams(search).get("from");
+  const id = suppliedDrill?.id ?? routeId;
   const returnHref = from === "admin-ball-handling-basics"
     ? "/admin/drill-tags/ball-handling-basics"
     : from === "admin-ball-handling-combo-moves"
@@ -351,9 +352,26 @@ export default function DrillPage() {
   const [diagramOpen, setDiagramOpen] = useState(false);
   const [selectedVariationId, setSelectedVariationId] = useState<string | null>(null);
 
-  const { data: drill, isLoading, error } = useQuery<Drill>({
+  useEffect(() => {
+    if (!onClose) return;
+    const previousOverflow = document.body.style.overflow;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose]);
+
+  const { data: fetchedDrill, isLoading, error } = useQuery<Drill>({
     queryKey: ['/api/drills', id],
+    enabled: !suppliedDrill && Boolean(id),
   });
+  const drill = suppliedDrill ?? fetchedDrill;
+  const detailLoading = !suppliedDrill && isLoading;
 
   useEffect(() => {
     if (id) track("drill_viewed", { drillId: id });
@@ -368,7 +386,7 @@ export default function DrillPage() {
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
-  if (isLoading) {
+  if (detailLoading) {
     return (
       <div className="mx-auto grid max-w-6xl gap-5 p-4 text-zinc-100 sm:p-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-4">
@@ -485,16 +503,19 @@ export default function DrillPage() {
   })();
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-black/95 px-2 py-3 sm:px-6 sm:py-6">
+    <div className={onClose
+      ? "fixed inset-0 z-[100] flex min-h-screen items-center justify-center overflow-y-auto bg-black/95 px-2 py-3 sm:px-6 sm:py-6"
+      : "flex min-h-screen items-center justify-center bg-black/95 px-2 py-3 sm:px-6 sm:py-6"}
+    >
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="drill-detail-title"
         className="relative flex h-[min(90dvh,920px)] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-1rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-[#fbfaf7] text-zinc-950 shadow-2xl"
       >
-        <Link href={returnHref} aria-label="Close drill details" className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-zinc-300 bg-white transition hover:bg-zinc-100" data-testid="button-back">
-          <X className="h-4 w-4" />
-        </Link>
+        {onClose
+          ? <button type="button" onClick={onClose} aria-label="Close drill details" className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-zinc-300 bg-white transition hover:bg-zinc-100" data-testid="button-back"><X className="h-4 w-4" /></button>
+          : <Link href={returnHref} aria-label="Close drill details" className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-zinc-300 bg-white transition hover:bg-zinc-100" data-testid="button-back"><X className="h-4 w-4" /></Link>}
         <button
           type="button"
           aria-label={`Open ${drill.title} drill diagram`}
@@ -609,4 +630,8 @@ export default function DrillPage() {
       </Dialog>
     </div>
   );
+}
+
+export default function DrillPage() {
+  return <DrillDetailScreen />;
 }

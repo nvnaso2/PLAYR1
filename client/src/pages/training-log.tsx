@@ -108,6 +108,7 @@ import { FreeShotMode, LiveShotCounter } from "@/components/free-shoot-mode";
 import { WorkoutShareDialog } from "@/components/workout-share-dialog";
 import { DrillTimer } from "@/components/drill-timer";
 import { QuickCompleteWorkout } from "@/components/quick-complete-workout";
+import { DrillDetailScreen } from "@/pages/drill";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -3829,66 +3830,9 @@ export default function TrainingLogPage() {
         </div>
       )}
 
-      {/* Drill info dialog (opened from active workout drill rows) */}
-      <Dialog open={!!drillInfoOpen} onOpenChange={(o) => !o && setDrillInfoOpen(null)}>
-        <DialogContent
-          overlayClassName="z-[70] bg-black/75"
-          className="z-[80] max-h-[90dvh] max-w-2xl overflow-y-auto border-zinc-200 bg-[#fbfaf7] text-zinc-950"
-          data-testid="dialog-drill-info"
-        >
-          {drillInfoOpen && (
-            <>
-              <DialogHeader className="sr-only">
-                <DialogTitle>{drillInfoOpen.title}</DialogTitle>
-                <DialogDescription>
-                  {drillInfoOpen.category
-                    ? `${formatCategory(drillInfoOpen.category)}${drillInfoOpen.duration ? ` · ~${Math.round(drillInfoOpen.duration / 60)} min` : ""}`
-                    : "Drill details"}
-                </DialogDescription>
-              </DialogHeader>
-              <DrillCard drill={drillInfoOpen} viewMode="grid" link={false} />
-              {drillInfoOpen.videoUrl && (
-                <div className="aspect-video w-full bg-black rounded-lg overflow-hidden">
-                  {/youtube\.com|youtu\.be/.test(drillInfoOpen.videoUrl) ? (
-                    <iframe
-                      src={drillInfoOpen.videoUrl
-                        .replace("watch?v=", "embed/")
-                        .replace("youtu.be/", "youtube.com/embed/")}
-                      className="w-full h-full"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                      title={`${drillInfoOpen.title} video`}
-                      data-testid="iframe-drill-video"
-                    />
-                  ) : (
-                    <video
-                      src={drillInfoOpen.videoUrl}
-                      controls
-                      className="w-full h-full"
-                      data-testid="video-drill"
-                    />
-                  )}
-                </div>
-              )}
-              {drillInfoOpen.description && (
-                <div className="text-sm whitespace-pre-line text-muted-foreground" data-testid="text-drill-description">
-                  {drillInfoOpen.description}
-                </div>
-              )}
-              <DialogFooter>
-                <Link href={`/drill/${drillInfoOpen.id}`}>
-                  <Button variant="outline" data-testid="button-open-full-drill">
-                    Open full drill page
-                  </Button>
-                </Link>
-                <Button onClick={() => setDrillInfoOpen(null)} data-testid="button-close-drill-info">
-                  Close
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+      {drillInfoOpen && (
+        <DrillDetailScreen drill={drillInfoOpen} onClose={() => setDrillInfoOpen(null)} />
+      )}
 
       {/* History View */}
       {activeView === "history" && !workoutInProgress && (

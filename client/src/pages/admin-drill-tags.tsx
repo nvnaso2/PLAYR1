@@ -469,7 +469,6 @@ export default function AdminDrillTagsPage() {
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[.18em] text-orange-300">Curated catalog</p>
               <h1 className="font-heading text-xl font-black uppercase sm:text-2xl">All Drills</h1>
-              <p className="mt-1 text-xs text-zinc-400">{catalogDrills.length} of 163 drills · same cards as the drill library</p>
             </div>
           </div>
           <Button onClick={() => setVideoPrintOpen(true)} className="bg-orange-500 font-bold text-black hover:bg-orange-400">
