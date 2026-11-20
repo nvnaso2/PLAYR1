@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DrillDiagramPreview } from "@/components/drill-diagram-preview";
 import { getObjectUrl } from "@/lib/queryClient";
 import { formatWorkoutDescription } from "@/lib/workout-description";
+import { getConfirmedWorkoutBuilderDrills } from "@shared/workout-builder-catalog";
 import { getWorkoutFormatTags, getWorkoutSkillTags, WORKOUT_FORMAT_OPTIONS, WORKOUT_SKILL_OPTIONS, type WorkoutSkillTag } from "@shared/workout-builder-taxonomy";
 import type { DifficultyLevel, Drill } from "@shared/schema";
 
@@ -60,6 +61,7 @@ export function ProWorkoutBuilder({
   const [result, setResult] = useState<Drill[]>([]);
   const [unavailable, setUnavailable] = useState<string[]>([]);
   const [resultOpen, setResultOpen] = useState(false);
+  const catalogDrills = useMemo(() => getConfirmedWorkoutBuilderDrills(drills), [drills]);
 
   const toggleSkill = (skill: WorkoutSkillTag) => {
     setSkills((current) => current.includes(skill) ? current.filter((item) => item !== skill) : [...current, skill]);
@@ -85,7 +87,7 @@ export function ProWorkoutBuilder({
     const requestedBySkill = skills.map((skill) => {
       const selectedFormats = formats[skill] ?? [];
       const availableFormats = formatsForSkill(skill);
-      const eligible = drills.filter((drill) => {
+      const eligible = catalogDrills.filter((drill) => {
         const hasSkill = getWorkoutSkillTags(drill).includes(skill);
         const hasSelectedFormat = availableFormats.length === 0
           || selectedFormats.includes(MIX_WORKOUT_TAG)
