@@ -1557,7 +1557,7 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Drill not found" });
       }
       const updated = await storage.updateDrill(current.id, parsed);
-      if (!updated) return res.status(404).json({ message: "Shooting drill not found" });
+      if (!updated) return res.status(404).json({ message: "Drill not found" });
       invalidateCoachPCache("drills");
       res.json(updated);
     } catch (error) {

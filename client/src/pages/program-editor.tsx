@@ -647,7 +647,7 @@ function DayBlock({
   );
 }
 
-type WorkoutDrillRow = { drillId: string; sets?: number; reps?: number; durationSec?: number; metricTargets?: Record<string, number> };
+type WorkoutDrillRow = { drillId: string; title?: string; notes?: string; sets?: number; reps?: number; durationSec?: number; metricTargets?: Record<string, number> };
 
 function ItemEditorDialog({
   open, onClose, programId, day, nextOrder, existingItem, onSaved,
@@ -681,12 +681,14 @@ function ItemEditorDialog({
   };
   const initialRows = (): WorkoutDrillRow[] => {
     if (existingItem?.workoutSpec && existingItem.workoutSpec.length > 0) {
-      return existingItem.workoutSpec.flatMap((w) => w.drillId ? [{
-        drillId: w.drillId,
+      return existingItem.workoutSpec.map((w) => ({
+        drillId: w.drillId ?? "",
+        title: w.title,
+        notes: w.notes,
         sets: w.sets,
         reps: w.reps,
         durationSec: w.durationSec,
-      }] : []);
+      }));
     }
     if (existingItem?.drillId) {
       return [{ drillId: existingItem.drillId, sets: undefined, reps: undefined }];
@@ -707,7 +709,7 @@ function ItemEditorDialog({
       setRows(initialRowsVal);
       setDrillSearch("");
       // Pre-fetch metrics for all existing drills
-      initialRowsVal.forEach(r => fetchAndCacheDrillMetrics(r.drillId));
+      initialRowsVal.forEach(r => { if (r.drillId) fetchAndCacheDrillMetrics(r.drillId); });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, existingItem]);
@@ -753,10 +755,9 @@ function ItemEditorDialog({
 
   const save = useMutation({
     mutationFn: async () => {
-      const cleanRows: WorkoutDrillRow[] = rows
-        .filter((r) => !!r.drillId)
-        .map((r) => ({
-          drillId: r.drillId,
+      const cleanRows = rows.map((r) => ({
+          ...(r.drillId ? { drillId: r.drillId } : { title: "" }),
+          ...(r.notes ? { notes: r.notes } : {}),
           sets: r.sets || undefined,
           reps: r.reps || undefined,
           durationSec: r.durationSec || undefined,
@@ -785,7 +786,7 @@ function ItemEditorDialog({
         notes: notes || null,
         keyTakeaways: keyTakeaways.split("\n").map((line) => line.trim()).filter(Boolean),
         estimatedMinutes: estMin || null,
-        drillId: cleanRows[0].drillId,
+        drillId: cleanRows[0].drillId || null,
         workoutSpec: cleanRows,
         watchUrl: watchUrl.trim() || null,
         watchProvider: null,
@@ -871,10 +872,10 @@ function ItemEditorDialog({
             ) : (
               <ul className="space-y-2">
                 {rows.map((row, idx) => {
-                  const d = drillById.get(row.drillId);
+                  const d = row.drillId ? drillById.get(row.drillId) : undefined;
                   return (
                     <li
-                      key={`${row.drillId}-${idx}`}
+                      key={`${row.drillId || "blank"}-${idx}`}
                       className="rounded border bg-background p-2 space-y-2"
                       data-testid={`row-workout-drill-${idx}`}
                     >
@@ -882,7 +883,7 @@ function ItemEditorDialog({
                         <Badge variant="outline" className="text-xs shrink-0">{idx + 1}</Badge>
                         <div className="flex-1 min-w-0">
                           <div className="font-medium truncate text-sm" data-testid={`text-workout-drill-title-${idx}`}>
-                            {d?.title ?? "(drill removed)"}
+                            {d?.title ?? (row.drillId ? "(drill removed)" : "(blank — revisit later)")}
                           </div>
                           {d?.category && (
                             <div className="text-[11px] text-muted-foreground capitalize">{d.category}</div>

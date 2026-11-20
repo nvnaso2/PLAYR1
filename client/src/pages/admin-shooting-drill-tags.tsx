@@ -176,7 +176,7 @@ export default function AdminShootingDrillTagsPage() {
     onSuccess: (updated) => {
       queryClient.setQueryData<ReviewDrill[]>(queryKey, (current = []) => current.map((drill) => drill.id === updated.id ? updated : drill));
       void queryClient.invalidateQueries({ queryKey: ["/api/drills"] });
-      toast({ title: needs.length ? "Shooting drill updated" : "Drill marked complete" });
+      toast({ title: needs.length ? "Drill updated" : "Drill marked complete" });
       setEditing(null);
     },
     onError: (error: Error) => toast({ title: "Could not save drill", description: error.message, variant: "destructive" }),
@@ -222,7 +222,7 @@ export default function AdminShootingDrillTagsPage() {
     })}</div>}
     <Dialog open={!!editing} onOpenChange={(open) => { if (!open && !save.isPending) setEditing(null); }}>
       <DialogContent className="max-h-[94dvh] overflow-y-auto border-white/10 bg-[#171615] text-zinc-100 sm:max-w-5xl">
-        <DialogHeader><DialogTitle className="font-heading text-xl font-black uppercase">Edit Shooting drill</DialogTitle><DialogDescription className="text-zinc-400">Update drill content, tags, diagram, and remaining review statuses.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle className="font-heading text-xl font-black uppercase">Edit drill</DialogTitle><DialogDescription className="text-zinc-400">Update drill content, tags, diagram, and remaining review statuses.</DialogDescription></DialogHeader>
         {editing && <div className="space-y-5">
           <label className="block"><span className="mb-1.5 block text-xs font-bold uppercase text-zinc-400">Title</span><input className={fieldClass} value={String(form.title ?? "")} onChange={(e) => setField("title", e.target.value)} /></label>
           <div className="grid gap-3 sm:grid-cols-2"><label><span className="mb-1.5 block text-xs font-bold uppercase text-zinc-400">Minutes</span><input className={fieldClass} type="number" min="1" value={form.duration ? Math.round(form.duration / 60) : ""} onChange={(e) => setField("duration", e.target.value ? Number(e.target.value) * 60 : null)} /></label><label><span className="mb-1.5 block text-xs font-bold uppercase text-zinc-400">Difficulty</span><select className={fieldClass} value={String(form.difficulty ?? "beginner")} onChange={(e) => setField("difficulty", e.target.value as Drill["difficulty"])}>{["beginner", "intermediate", "advanced", "elite"].map((level) => <option key={level}>{level}</option>)}</select></label></div>
