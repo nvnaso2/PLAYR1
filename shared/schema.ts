@@ -2198,6 +2198,9 @@ export const programItems = pgTable("program_items", {
     durationSec?: number;
     targetScore?: number;
     notes?: string;
+    variationIds?: string[];
+    variationLabel?: string;
+    entryType?: "check" | "custom-shooting";
   }>>(), // for multi-drill "workout" items
   challengeSpec: jsonb("challenge_spec").$type<{
     scoringMetric: string; // "points" | "timeSeconds" | "madeShots" | "streak" | "custom"

@@ -478,8 +478,8 @@ export default function AdminDrillTagsPage() {
         {staleVideoFlags.length > 0 ? <p className="rounded-xl border border-amber-400/20 bg-amber-300/[0.06] px-4 py-3 text-sm text-amber-100">
           {staleVideoFlags.length} drill{staleVideoFlags.length === 1 ? " is" : "s are"} marked as missing a video but already have one attached. These are excluded from the video print list.
         </p> : null}
-        {catalogDrills.length !== 163 ? <p role="status" className="rounded-xl border border-amber-400/20 bg-amber-300/[0.06] px-4 py-3 text-sm text-amber-100">
-          The curated list contains {catalogDrills.length} of 163 expected drills. Check that the admin catalog data has loaded completely.
+        {catalogDrills.length !== 164 ? <p role="status" className="rounded-xl border border-amber-400/20 bg-amber-300/[0.06] px-4 py-3 text-sm text-amber-100">
+          The curated list contains {catalogDrills.length} of 164 expected drills. Check that the admin catalog data has loaded completely.
         </p> : null}
         <label className="relative block max-w-md">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />

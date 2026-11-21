@@ -689,7 +689,9 @@ const PROGRAMS: SeedProgram[] = [
 
 export async function seedPrograms() {
   const courseDrillTitles = [...new Set(
-    Object.values(mechanicalFoundationWorkouts).flat().map((entry) => entry.title),
+    Object.values(mechanicalFoundationWorkouts).flat()
+      .filter((entry) => !entry.entryType && (!entry.matchTitle || entry.matchTitle.trim().toLowerCase() === entry.title.trim().toLowerCase()))
+      .map((entry) => entry.title),
   )].filter((title) => title !== "Baseline to Baseline 3's");
   const courseDrillTitleKeys = new Set(courseDrillTitles.map((title) => title.trim().toLowerCase()));
   const existingDrillRows = await db.select({ id: drills.id, title: drills.title }).from(drills).where(and(
@@ -753,6 +755,33 @@ export async function seedPrograms() {
   const drillIds = await resolveDrillIds();
   const catalog = await db.select({ id: drills.id, title: drills.title }).from(drills);
   const drillIdByTitle = new Map(catalog.map((d) => [d.title.trim().toLowerCase(), d.id]));
+  const freeThrowsId = drillIdByTitle.get("free throws");
+  if (freeThrowsId) {
+    const [freeThrows] = await db.select({ drillVariations: drills.drillVariations }).from(drills)
+      .where(eq(drills.id, freeThrowsId)).limit(1);
+    if (freeThrows) {
+      const variations = new Map((freeThrows.drillVariations ?? []).map((variation) => [variation.id, variation]));
+      variations.set("makes-25", {
+        id: "makes-25",
+        title: "25 Makes",
+        videoUrl: null,
+        description: "Make 25 free throws.",
+        difficulty: "beginner",
+        targetReps: 25,
+        durationSeconds: 360,
+      });
+      variations.set("makes-40", {
+        id: "makes-40",
+        title: "40 Makes",
+        videoUrl: null,
+        description: "Make 40 free throws.",
+        difficulty: "intermediate",
+        targetReps: 40,
+        durationSeconds: 480,
+      });
+      await db.update(drills).set({ drillVariations: [...variations.values()] }).where(eq(drills.id, freeThrowsId));
+    }
+  }
   let inserted = 0;
   let updated = 0;
 
@@ -802,7 +831,7 @@ export async function seedPrograms() {
       const courseWorkout = p.slug === "mechanical-foundation-14" ? mechanicalFoundationWorkouts[it.dayNumber] : undefined;
       const workout = courseWorkout ?? it.workout;
       if (workout) {
-        row.workoutSpec = workout.map((w: { drillKey?: DrillKey; title?: string; matchTitle?: string; sets?: number; reps?: number; durationSec?: number; notes?: string }) => {
+        row.workoutSpec = workout.map((w: { drillKey?: DrillKey; title?: string; matchTitle?: string; sets?: number; reps?: number; durationSec?: number; notes?: string; variationIds?: string[]; variationLabel?: string; entryType?: "check" | "custom-shooting" }) => {
           const title = w.title ?? (w.drillKey ? TITLE_BY_KEY[w.drillKey] : "Workout drill");
           const catalogAliases: Record<string, string> = {
             "Free Throw Routine": "Free Throws",
@@ -823,9 +852,8 @@ export async function seedPrograms() {
             "Curry Drill — 3PT": "Curry Drill",
           };
           const isMechanicalFoundation = p.slug === "mechanical-foundation-14";
-          const explicitCourseAlias = title === "Baseline to Baseline 3's" && w.matchTitle === "Corner to Corner 3's";
           const requestedCatalogTitle = isMechanicalFoundation
-            ? explicitCourseAlias ? w.matchTitle! : title
+            ? w.matchTitle ?? title
             : w.matchTitle ?? catalogAliases[title] ?? title;
           const catalogTitle = isMechanicalFoundation ? requestedCatalogTitle : catalogAliases[requestedCatalogTitle] ?? requestedCatalogTitle;
           const drillId = drillIdByTitle.get(catalogTitle.trim().toLowerCase())
@@ -837,6 +865,9 @@ export async function seedPrograms() {
             ...(w.reps !== undefined ? { reps: w.reps } : {}),
             ...(w.durationSec ? { durationSec: w.durationSec } : {}),
             ...(w.notes ? { notes: w.notes } : {}),
+            ...(w.variationIds?.length ? { variationIds: w.variationIds } : {}),
+            ...(w.variationLabel ? { variationLabel: w.variationLabel } : {}),
+            ...(w.entryType ? { entryType: w.entryType } : {}),
           };
         });
       }

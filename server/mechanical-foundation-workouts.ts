@@ -5,10 +5,19 @@ export type CourseWorkoutEntry = {
   sets?: number;
   notes: string;
   matchTitle?: string;
+  variationIds?: string[];
+  variationLabel?: string;
+  entryType?: "check" | "custom-shooting";
 };
 
 const drill = (title: string, reps: number | undefined, notes: string, matchTitle?: string, sets?: number): CourseWorkoutEntry =>
   ({ title, reps, notes, matchTitle, sets });
+const withVariation = (entry: CourseWorkoutEntry, variationIds: string[], variationLabel: string): CourseWorkoutEntry =>
+  ({ ...entry, variationIds, variationLabel });
+const withDuration = (entry: CourseWorkoutEntry, durationSec: number): CourseWorkoutEntry =>
+  ({ ...entry, durationSec });
+const courseOnly = (title: string, notes: string, entryType: "check" | "custom-shooting"): CourseWorkoutEntry =>
+  ({ title, notes, entryType });
 
 // Transcribed from the supplied 14-Day Blueprint. The source's Day 10 page is
 // headed only "75 Minutes"; its placement between Days 9 and 11 identifies it.
@@ -20,7 +29,7 @@ export const mechanicalFoundationWorkouts: Record<number, CourseWorkoutEntry[]> 
     drill("Bounce Set Drills", 10, "10 makes from one spot."),
     drill("1 Leg, 2 Foot Shot", 20, "2 spots × 10 makes."),
     drill("Side Twist Shots", 20, "2 spots × 10 makes."),
-    drill("1 Dribble Pull Up", 20, "2 spots × 10 makes."),
+    drill("1 Dribble Pull Up", 20, "2 spots × 10 makes.", "1 Dribble Elbow Pull Ups"),
     drill("Spin Shots", 10, "2 spots × 5 makes."),
     drill("Turnarounds", 10, "2 spots × 5 makes."),
     drill("Bounce Set 3s", 15, "3 spots × 5 makes."),
@@ -32,7 +41,7 @@ export const mechanicalFoundationWorkouts: Record<number, CourseWorkoutEntry[]> 
   2: [
     drill("Form Shots — Hips Load", 25, "5 spots × 5 makes.", "Form Shooting"),
     drill("Form Shots — Ball Moves First", 25, "5 spots × 5 makes.", "Form Shooting"),
-    drill("Free Throws", 20, "20 free throws."),
+    withVariation(drill("Free Throws", 20, "20 made free throws."), ["makes-20"], "20 Makes"),
     drill("Catch & Shoot Mid-Range", 25, "5 spots × 5 makes."),
     drill("Catch & Shoot 3's", 25, "5 spots × 5 makes.", "Catch and Shoot"),
     drill("3 Little Dips From Deep", 9, "3 spots × 3 makes."),
@@ -49,7 +58,7 @@ export const mechanicalFoundationWorkouts: Record<number, CourseWorkoutEntry[]> 
     drill("Free-Throw-Level Side Step — Follow-Through", 20, "2 spots × 10 makes."),
     drill("Start From Logo 2 Dribbles Pull Up Follow Through", 20, "2 spots × 10 makes."),
     drill("Catch & Shoot 3's", 25, "5 spots × 5 makes."),
-    drill("Sprint to Corner — Follow-Through", 20, "2 spots × 10 makes."),
+    drill("Duncan Robinson Drill", 20, "2 sets × 10 shots.", "Duncan Robinson Drill"),
     drill("Catch & Shoot 3's", 25, "5 spots × 5 makes.", "Catch and Shoot"),
     drill("Sprint to Corner — Regular", 20, "2 spots × 10 makes."),
     drill("Start From Logo 2 Dribbles Pull Up", 20, "2 spots × 10 makes."),
@@ -63,7 +72,7 @@ export const mechanicalFoundationWorkouts: Record<number, CourseWorkoutEntry[]> 
     drill("Form Shots — 1 Handed", 25, "5 spots × 5 makes.", "Form Shooting"),
     drill("Form Shots — 2 Handed", 25, "5 spots × 5 makes.", "Form Shooting"),
     drill("Side Step 2nd Hash — Hold Follow-Through", 20, "2 spots × 10 makes."),
-    drill("Free Throws", 20, "20 free throws."),
+    withVariation(drill("Free Throws", 20, "20 made free throws."), ["makes-20"], "20 Makes"),
     drill("Side Twist Shots", 10, "2 spots × 5 makes."),
     drill("Turnarounds", 10, "2 spots × 5 makes."),
     drill("Spin Shots", 10, "2 spots × 5 makes."),
@@ -77,12 +86,12 @@ export const mechanicalFoundationWorkouts: Record<number, CourseWorkoutEntry[]> 
     drill("Quick 1 Dribbles", 15, "3 spots × 5 makes."),
     drill("Jab Return", 10, "2 spots × 5 makes."),
     drill("1 Dribble Pull Up", 20, "4 spots × 5 makes."),
-    drill("Side Step", 10, "2 spots × 5 makes."),
+    withDuration(drill("Side Step", 10, "2 spots × 5 makes.", "Side Step"), 180),
     drill("Step Back", 10, "2 spots × 5 makes."),
     drill("1 Move at Each Spot — Mid Range", 25, "5 spots × 5 makes."),
     drill("1 Move at each Spot 3's", 25, "5 spots × 5 makes."),
     drill("3 Dribbles Attacking", 20, "10 spots × 2 makes."),
-    drill("Off-Screen Momentum", 20, "10 spots × 2 makes."),
+    drill("Curl 2 Dribble Pull Ups", 20, "2 spots × 10 makes.", "Curl 2 Dribble Pull Ups"),
   ],
   6: [
     drill("Warm Up", 25, "5 spots × 5 makes."),
@@ -91,15 +100,15 @@ export const mechanicalFoundationWorkouts: Record<number, CourseWorkoutEntry[]> 
     drill("1-2 Pointers", 20, "4 spots × 5 makes."),
     drill("2 Foot 3 Pointers", 10, "2 spots × 5 makes."),
     drill("Get the Hang — Mid Range", 10, "2 spots × 5 makes."),
-    drill("Slide Drag 3 Pointers", 20, "2 spots × 10 makes."),
+    drill("Duncan Robinson Drill", 20, "2 sets × 10 shots.", "Duncan Robinson Drill"),
     drill("Wing Curls", 20, "4 spots × 5 makes."),
     drill("Alternate 1-2 / 2-Foot Step-Ins From Wing", 20, "2 spots × 10 makes."),
-    drill("Slide Drag Then Curl — 3 Back-to-Back Running", 20, "2 spots × 10 makes."),
+    drill("Off Ball Shooting", 20, "Off-ball relocation and catch-and-shoot reps.", "3 Point Off Ball Shooting"),
   ],
   7: [
-    drill("Low Pounds", 60, "2 sets × 30 dribbles."),
-    drill("Medium Pounds", 40, "2 sets × 20 dribbles."),
-    drill("High Pounds", 20, "2 sets × 10 dribbles."),
+    withVariation(drill("Pound Dribbles", 60, "Low pounds · both hands · 2 sets × 30 dribbles.", "Pound Dribbles"), ["low-left", "low-right"], "Low · Both Hands"),
+    withVariation(drill("Pound Dribbles", 40, "Medium pounds · both hands · 2 sets × 20 dribbles.", "Pound Dribbles"), ["medium-left", "medium-right"], "Medium · Both Hands"),
+    withVariation(drill("Pound Dribbles", 20, "High pounds · both hands · 2 sets × 10 dribbles.", "Pound Dribbles"), ["high-left", "high-right"], "High · Both Hands"),
     drill("Crossovers", 25, "25 dribbles."),
     drill("Between the Legs", 25, "25 dribbles."),
     drill("Behind the Backs", 25, "25 dribbles."),
@@ -112,17 +121,16 @@ export const mechanicalFoundationWorkouts: Record<number, CourseWorkoutEntry[]> 
     drill("2 High, 2 Low", 20, "2 sets × 10 reps."),
     drill("1 High, 1 Low", 20, "2 sets × 10 reps."),
     drill("Double Hang Cross", 20, "2 sets × 10 reps."),
-    drill("Slow Cross, Fast Tween", 20, "2 sets × 10 reps."),
     drill("Walking Crossovers", undefined, "Walking ball-handling reps; source gives no count."),
     drill("Walking Betweens", undefined, "Walking ball-handling reps; source gives no count."),
     drill("Walking Behinds", undefined, "Walking ball-handling reps; source gives no count."),
-    drill("In-Out Cross", undefined, "Ball-handling reps; source gives no count."),
+    drill("In & Out Crossover", undefined, "Ball-handling reps; source gives no count.", "In & Out Crossover"),
     drill("Cross Tweens", undefined, "Ball-handling reps; source gives no count."),
     drill("Tween Behinds", undefined, "Ball-handling reps; source gives no count."),
-    drill("Cross-Tween Midi Pull-Up — Low Lunge", 10, "2 spots × 5 shots.", "Pull-Up Jumper"),
-    drill("In-Out Push Cross Quick Pull-Up", 10, "2 spots × 5 shots.", "Pull-Up Jumper"),
-    drill("Tween Behind Tween Step Back", 10, "2 spots × 5 shots."),
-    drill("Zig-Zag Tween Pull-Ups", 10, "2 spots × 5 shots.", "Pull-Up Jumper"),
+    drill("Cross-Tween Midi Pull-Up — Low Lunge", 10, "2 spots × 5 shots.", "Cross-Tween Midi Pull-Up w/ Low Lunge"),
+    drill("In-Out Push Cross Quick Pull-Up", 10, "2 spots × 5 shots.", "In-Out Push Cross Quick Pull-Up"),
+    drill("Tween Behind Tween Step Back", 10, "2 spots × 5 shots.", "Tween Behind Tween Step Back"),
+    drill("Zig-Zag Tween Pull-Ups", 10, "2 spots × 5 shots.", "Zig-Zag Tween Pull-Ups"),
   ],
   8: [
     drill("Form Shots", 25, "5 spots × 5 makes.", "Form Shooting"),
@@ -133,22 +141,21 @@ export const mechanicalFoundationWorkouts: Record<number, CourseWorkoutEntry[]> 
     drill("Float & Gather", 20, "2 spots × 10 makes."),
     drill("Sweep Back & Forth Crossover Pick-Ups", 30, "3 spots × 10 makes."),
     drill("Behind-the-Back Blind Step-Back Pick-Ups", 10, "2 spots × 5 makes."),
-    drill("Curry Drill MR", 10, "2 spots × 5 makes."),
-    drill("Curry Drill 3PT", 10, "2 spots × 5 makes."),
+    drill("Behind the Back Rhythm Shooting", 20, "Combine both 10-shot Curry Drill blocks into one rhythm-shooting drill.", "Behind the Back Rhythm Shooting"),
     drill("Attack Dribble Quick Pound Stop Tween Float — Wings", 20, "4 spots × 5 makes."),
-    drill("Free Throws", 25, "25 free throws.", "Free Throw Routine"),
+    withVariation(drill("Free Throws", 25, "25 made free throws.", "Free Throws"), ["makes-25"], "25 Makes"),
   ],
   9: [
     drill("Form Shots", 30, "3 spots × 10 makes.", "Form Shooting"),
     drill("2nd Hash", 5, "5 makes."),
     drill("3rd Hash", 5, "5 makes."),
-    drill("Free Throws", 5, "5 makes.", "Free Throw Routine"),
+    withVariation(drill("Free Throws", 5, "5 made free throws.", "Free Throws"), ["makes-5"], "5 Makes"),
     drill("Mid Range", 5, "5 makes.", "Pull-Up Jumper"),
     drill("3 Pointer", 5, "5 makes.", "Catch and Shoot"),
     drill("Find Your Range Drill", 20, "20 shots; make two in a row to move back, miss two to move closer."),
     drill("Calibration Shots", 60, "3 sets × 20 shots."),
     drill("Streak Mid Range", 15, "5 sets; make 3 in a row each set."),
-    drill("Streak 3PT", 15, "5 sets; make 3 in a row each set."),
+    drill("Make X 3's in a Row", 15, "5 sets; make 3 in a row each set.", "Make X 3's in a Row"),
     drill("3-2-1 Wing", 40, "2 sets × 20 shots."),
     drill("Top of Key — 10-Minute Make Streak", 50, "Shoot for 10 minutes; source lists 50 as the target."),
   ],
@@ -159,8 +166,7 @@ export const mechanicalFoundationWorkouts: Record<number, CourseWorkoutEntry[]> 
     drill("Duncan Robinson Drill", 10, "2 spots × 5 makes."),
     drill("Curl 2 Dribble Pull Ups", 10, "2 spots × 5 makes."),
     drill("Mikan Drill", 40, "2 sets × 20 finishes."),
-    drill("Explosive Elbow", 30, "6 spots × 5 makes."),
-    drill("Combo Set Up High Ball Screen In & Out Attack", undefined, "Combo setup; source lists no shot count."),
+    drill("Curry Finishing", 30, "6 spots × 5 makes.", "Steph Curry Finishing"),
     drill("Combo Set Up High Ball Screen In & Out Attack — Pull Up 3", 5, "1 spot × 5 makes."),
     drill("Combo Set Up High Ball Screen In & Out Attack — 1 Dribble Pull Up", 5, "1 spot × 5 makes."),
     drill("Combo Set Up High Ball Screen In & Out Attack — 2 Dribble Floater", 5, "1 spot × 5 makes."),
@@ -171,30 +177,31 @@ export const mechanicalFoundationWorkouts: Record<number, CourseWorkoutEntry[]> 
     drill("Warm Up", 25, "5 spots × 5 makes."),
     drill("Catch & Shoot 3's", 100, "5 spots × 20 shots.", "Catch and Shoot"),
     drill("2 Dribble Elbow Pull Ups", 20, "2 sides × 10 shots."),
-    drill("Free Throws", 25, "25 free throws.", "Free Throw Routine"),
+    withVariation(drill("Free Throws", 25, "25 made free throws.", "Free Throws"), ["makes-25"], "25 Makes"),
     drill("17's w/ Free Throws", undefined, "Combine the deep-sprint free-throw challenge (make 4 in a row or continue running; sprint count is unclear) with the music/pre-game nerves protocol (one round; source lists 10)."),
+    drill("17's w/ Free Throws", undefined, "Repeat the 17's with free throws challenge."),
   ],
   12: [
     drill("Warm Up — Balance & Floor Focus", 50, "5 spots × 10 makes.", "Form Shooting"),
     drill("No Walking Mid Range Pull Ups", 40, "5 spots × 8 makes."),
-    drill("Free Throws", 40, "10 shots; the source's total column shows 40.", "Free Throw Routine"),
-    drill("Baseline to Baseline 3's", 28, "2 sets × 20 makes; source total column shows 28.", "Corner to Corner 3's"),
+    withVariation(drill("Free Throws", 40, "4 sets × 10 makes; the source total is 40."), ["makes-40"], "40 Makes"),
+    drill("Corner to Corner 3's", 28, "2 sets × 20 makes; source total column shows 28.", "Corner to Corner 3's"),
     drill("Full-Court Layups Into Pull-Ups", 28, "7 sets × 4 reps."),
-    drill("Free Throws", 10, "10 free throws.", "Free Throw Routine"),
+    withVariation(drill("Free Throws", 10, "10 made free throws.", "Free Throws"), ["makes-10"], "10 Makes"),
     drill("Star Drill", 30, "3 sets × 10 reps."),
     drill("17's into mid range pullups", 20, "2 sets × 10 reps."),
-    drill("Sprint Free Throws", 6, "3 sets × 2 makes."),
+    drill("Conditioning Free Throws", 6, "3 sets × 2 makes.", "Conditioning Free Throws"),
   ],
   13: [
     drill("Warm Up", 25, "5 spots × 5 makes."),
     drill("Duncan Robinson Drill", 20, "2 sets × 10 reps."),
-    drill("Curl and Flare 3's", 10, "4 spots × 5 attempts; source total column shows 10."),
+    drill("Off Ball Shooting", 10, "4 spots × 5 attempts; source total column shows 10.", "3 Point Off Ball Shooting"),
     drill("Transition 3's Top of Key", 30, "1 set × 10 makes."),
     drill("Triple Threat Jab and Attack MR", 30, "6 spots × 5 makes."),
     drill("Step Back 3's", 10, "2 spots × 5 makes."),
     drill("Combo Move High Ball Screen Down Hill Attack 2 Dribble MR", 10, "2 spots × 5 makes."),
     drill("Combo Move High Ball Screen Down Hill Attack Pop 3", 10, "2 spots × 5 makes."),
-    drill("Pick-Up Games", undefined, "Play pickup games; source gives no count."),
+    courseOnly("Play Pickup Games", "Play in a couple of local pickup games.", "check"),
   ],
   14: [
     drill("Set-Goal Streak Shooting", 100, "Reach the set goal; source notes 10 as the goal."),
@@ -202,9 +209,9 @@ export const mechanicalFoundationWorkouts: Record<number, CourseWorkoutEntry[]> 
     drill("12345 C&S 3's", 35, "5 spots × 7 makes."),
     drill("1-2-3-5 Score Shooting Game", 36, "6 sets × 6 makes."),
     drill("Dame Drill", 50, "5 spots × 10 makes."),
-    drill("Make Your Own", 20, "Create your own 20-shot challenge."),
+    courseOnly("Create Your Own Drill", "", "custom-shooting"),
     drill("Must Make ___ FT's to Leave", 30, "30 free throws."),
-    drill("Pick-Up Games", undefined, "Play pickup games; source gives no count."),
+    courseOnly("Play Pickup Games", "Play in a couple of local pickup games.", "check"),
     drill("Pressure Free Throw Game", undefined, "Pressure free-throw game (+3, -2); source gives no count."),
   ],
 };

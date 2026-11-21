@@ -81,12 +81,25 @@ export function CourseDayPlan({
     : null;
   const drillsById = useMemo(() => new Map(drills.map((drill) => [drill.id, drill])), [drills]);
   const workoutSpec = workout?.workoutSpec ?? [];
-  const availableDrillIds = workoutSpec.flatMap((entry) => entry.drillId ? [entry.drillId] : []);
-  const missingLibraryDrillCount = workoutSpec.filter((entry) => !entry.drillId).length;
+  const missingLibraryDrillCount = workoutSpec.filter((entry) => !entry.drillId && !entry.entryType).length;
   const workoutTotal = workoutSpec.reduce((total, entry) => total + (entry.reps ?? 0), 0);
+  const workoutMinutes = useMemo(() => {
+    const seconds = workoutSpec.reduce((total, entry) => {
+      const drill = entry.drillId ? drillsById.get(entry.drillId) : undefined;
+      const variationDuration = entry.variationIds?.length
+        ? Math.max(0, ...(drill?.drillVariations ?? [])
+          .filter((variation) => entry.variationIds?.includes(variation.id))
+          .map((variation) => variation.durationSeconds ?? 0))
+        : 0;
+      const selectedDuration = variationDuration > 0 ? variationDuration : drill?.duration ?? 0;
+      return total + (entry.durationSec ?? selectedDuration);
+    }, 0);
+    return seconds > 0 ? Math.ceil(seconds / 60) : workout?.estimatedMinutes ?? 0;
+  }, [drillsById, workout?.estimatedMinutes, workoutSpec]);
+  const canStartWorkout = workoutSpec.some((entry) => entry.drillId || entry.entryType);
   const logWorkout = () => {
-    if (!workout || availableDrillIds.length === 0) return;
-    const params = new URLSearchParams({ startDrills: availableDrillIds.join(","), programItemId: workout.id });
+    if (!workout || !canStartWorkout) return;
+    const params = new URLSearchParams({ courseWorkout: JSON.stringify(workoutSpec), programItemId: workout.id });
     if (enrollmentId) params.set("enrollmentId", enrollmentId);
     setWorkoutOpen(false);
     setLocation(`/log?${params.toString()}`);
@@ -218,7 +231,7 @@ export function CourseDayPlan({
                 <span className="flex min-w-0 flex-1 flex-col items-start justify-center pl-1">
                   <span className="font-heading text-xl font-black uppercase leading-tight sm:text-2xl">{workout.title}</span>
                   <span className="mt-1 text-xs font-semibold text-zinc-600">
-                    Day {selectedDay} workout{workout.estimatedMinutes ? ` · ${workout.estimatedMinutes} min` : ""}
+                    Day {selectedDay} workout{workoutMinutes ? ` · ${workoutMinutes} min` : ""}
                   </span>
                   <span className="mt-2 inline-flex min-h-7 items-center gap-2 rounded-md bg-zinc-950 px-3 text-[10px] font-black uppercase text-white">
                     {isLocked ? <LockKeyhole className="h-3.5 w-3.5 text-orange-300" /> : <Dumbbell className="h-3.5 w-3.5" />}
@@ -246,9 +259,9 @@ export function CourseDayPlan({
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-6">
               {workoutSpec.map((entry, index) => {
                 const drill = entry.drillId ? drillsById.get(entry.drillId) : undefined;
-                const isBlankPlaceholder = !entry.drillId && !entry.title?.trim();
-                const displayTitle = drill?.title ?? (entry.title?.trim() || (isBlankPlaceholder ? "Blank step — revisit later" : `Drill ${index + 1}`));
-                const displayDescription = isBlankPlaceholder
+                const isBlankPlaceholder = !entry.drillId && !entry.title?.trim() && !entry.entryType;
+                const displayTitle = entry.title?.trim() || drill?.title || (isBlankPlaceholder ? "Blank step — revisit later" : `Drill ${index + 1}`);
+                const displayDescription = isBlankPlaceholder || entry.entryType === "custom-shooting"
                   ? ""
                   : formatWorkoutDescription(drill?.description ?? entry.notes ?? "") || "Follow the listed reps and focus on controlled, game-ready technique.";
                 return (
@@ -257,21 +270,26 @@ export function CourseDayPlan({
                       {drill?.diagramData ? <DrillDiagramPreview diagramData={drill.diagramData} className="h-full w-full" /> : drill?.thumbnailUrl ? (
                         <img src={drill.thumbnailUrl} alt="" className="h-full w-full object-contain" />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-[#f7f6f2] text-orange-600"><Target className="h-8 w-8" /></div>
+                        <div className="flex h-full w-full items-center justify-center bg-[#f7f6f2] text-orange-600">
+                          {entry.entryType === "check" ? <CheckCircle2 className="h-8 w-8" /> : <Target className="h-8 w-8" />}
+                        </div>
                       )}
                     </figure>
                     <div className="flex min-w-0 flex-col justify-center">
                       <p className="font-mono text-[10px] font-black uppercase tracking-widest text-orange-600">Drill #{index + 1}</p>
                       <h3 className="font-heading text-lg font-black uppercase leading-tight sm:text-xl">{displayTitle}</h3>
+                      {entry.variationLabel && (
+                        <p className="mt-1 text-[10px] font-black uppercase tracking-wide text-orange-700">{entry.variationLabel}</p>
+                      )}
                       {displayDescription && (
                         <p className="mt-1 text-xs leading-snug text-zinc-700 sm:text-sm">{displayDescription}</p>
                       )}
-                      {!isBlankPlaceholder && (
+                      {!isBlankPlaceholder && !entry.entryType && (
                         <p className="mt-2 font-heading text-sm font-black uppercase sm:text-base">
                           Total — {entry.reps !== undefined ? `${entry.reps} ${/dribble|pound|cross|between|behind|tween|hang|crossover|in-out/i.test(displayTitle) ? "reps" : "shots"}` : "See instructions"}
                         </p>
                       )}
-                      {!drill && (
+                      {!drill && !entry.entryType && (
                         <p className="mt-1 text-[10px] font-bold uppercase tracking-wide text-amber-700">
                           {isBlankPlaceholder ? "Reserved for a replacement drill" : "Drill not in library yet"}
                         </p>
@@ -292,8 +310,8 @@ export function CourseDayPlan({
                   </p>
                 )}
               </div>
-              <Button type="button" onClick={logWorkout} disabled={!availableDrillIds.length} className="h-12 shrink-0 rounded-lg bg-gradient-to-r from-orange-500 to-orange-600 px-4 font-black text-black shadow-[0_0_20px_rgba(249,115,22,.45)] disabled:opacity-50">
-                {availableDrillIds.length ? "Log Workout" : "Add drills to log"}
+              <Button type="button" onClick={logWorkout} disabled={!canStartWorkout} className="h-12 shrink-0 rounded-lg bg-gradient-to-r from-orange-500 to-orange-600 px-4 font-black text-black shadow-[0_0_20px_rgba(249,115,22,.45)] disabled:opacity-50">
+                {canStartWorkout ? "Log Workout" : "Add drills to log"}
               </Button>
             </footer>
           </section>

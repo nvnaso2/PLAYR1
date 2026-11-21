@@ -162,10 +162,11 @@ f61f5c97-379a-4dbe-a4fc-56e41bc69320
 ebc99100-ad00-45e6-98fa-b87655974580
 b8a8549b-3fb1-449a-8469-3f6bbad96c9c
 6c37497f-0328-4abd-aeb4-85b31b305d20
+dd20e737-bdf5-45b2-b9f9-f36c6681cd90
 `;
 
 export const DRILL_TAG_CATALOG_IDS: ReadonlySet<string> = new Set(curatedDrillIds.trim().split(/\s+/));
 
-if (DRILL_TAG_CATALOG_IDS.size !== 163) {
-  throw new Error(`Expected 163 curated drills, found ${DRILL_TAG_CATALOG_IDS.size}.`);
+if (DRILL_TAG_CATALOG_IDS.size !== 164) {
+  throw new Error(`Expected 164 curated drills, found ${DRILL_TAG_CATALOG_IDS.size}.`);
 }

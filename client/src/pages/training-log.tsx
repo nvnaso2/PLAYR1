@@ -126,6 +126,11 @@ type WorkoutWithDrills = {
 type WorkoutDrillEntry = {
   drillId: string;
   drill: Drill;
+  courseEntryKey?: string;
+  courseVariationIds?: string[];
+  courseVariationLabel?: string;
+  courseCustomType?: "check" | "custom-shooting";
+  courseCustomTitle?: string;
   duration: number;
   plannedSets?: number | null;
   plannedReps?: number | null;
@@ -142,6 +147,7 @@ type WorkoutDrillEntry = {
 
 type WorkoutMode = "complete" | "track";
 const isTrackingWorkoutMode = (mode: WorkoutMode): boolean => mode === "track";
+const getWorkoutEntryKey = (entry: WorkoutDrillEntry) => entry.courseEntryKey ?? entry.drillId;
 
 // Use insert schemas from shared/schema.ts with UI-specific extensions
 const createDrillFormSchema = insertDrillSchema.pick({
@@ -411,7 +417,7 @@ export default function TrainingLogPage() {
   }, [handlzDrills, personalDrills, communityDrills]);
 
   const quickWorkoutEntries = useMemo(
-    () => Array.from(new Map(workoutEntries.map((entry) => [entry.drillId, entry])).values()),
+    () => Array.from(new Map(workoutEntries.map((entry) => [getWorkoutEntryKey(entry), entry])).values()),
     [workoutEntries]
   );
 
@@ -1225,15 +1231,37 @@ export default function TrainingLogPage() {
     if (!allDrills || allDrills.length === 0) return;
     const params = new URLSearchParams(searchParams);
     const list = params.get("startDrills");
-    if (!list) return;
+    const courseWorkoutParam = params.get("courseWorkout");
+    if (!list && !courseWorkoutParam) return;
     const programItemId = params.get("programItemId");
     const enrollmentId = params.get("enrollmentId");
     const saveTemplate = params.get("saveTemplate") === "1";
     const mode: WorkoutMode = params.get("mode") === "complete" ? "complete" : params.get("mode") === "track" ? "track" : preferredWorkoutMode;
-    const dedupKey = [list, programItemId, enrollmentId, mode, saveTemplate ? "save" : ""].filter(Boolean).join("|");
+    const dedupKey = [courseWorkoutParam ?? list, programItemId, enrollmentId, mode, saveTemplate ? "save" : ""].filter(Boolean).join("|");
     if (dedupKey === lastAutoStartKey) return;
-    const ids = list.split(",").map((s) => s.trim()).filter(Boolean);
-    if (ids.length === 0) {
+    let courseItems: Array<{
+      drillId?: string;
+      title?: string;
+      reps?: number;
+      durationSec?: number;
+      notes?: string;
+      variationLabel?: string;
+      variationIds?: string[];
+      entryType?: "check" | "custom-shooting";
+    }> | null = null;
+    if (courseWorkoutParam) {
+      try {
+        const parsed: unknown = JSON.parse(courseWorkoutParam);
+        if (!Array.isArray(parsed)) throw new Error("Workout details were not a list.");
+        courseItems = parsed;
+      } catch {
+        setLastAutoStartKey(dedupKey);
+        toast({ title: "Couldn't open this course workout", description: "The workout details could not be read. Reopen the workout and try again.", variant: "destructive" });
+        return;
+      }
+    }
+    const ids = list?.split(",").map((s) => s.trim()).filter(Boolean) ?? [];
+    if (ids.length === 0 && (!courseItems || courseItems.length === 0)) {
       setLastAutoStartKey(dedupKey);
       setPendingProgramCompletion(null);
       return;
@@ -1245,19 +1273,89 @@ export default function TrainingLogPage() {
       setPendingProgramCompletion(null);
     }
     (async () => {
-      const entriesArrays = await Promise.all(
-        ids.map(async (id) => {
-          let drill: Drill | undefined = allDrills.find((d) => d.id === id);
+      const entries: WorkoutDrillEntry[] = [];
+      if (courseItems) {
+        const missingTitles: string[] = [];
+        for (const [index, item] of courseItems.entries()) {
+          const courseEntryKey = `course:${programItemId ?? "workout"}:${index}`;
+          if (item.entryType) {
+            const templateDrill = allDrills[0];
+            const title = item.title?.trim() || `Course activity ${index + 1}`;
+            const syntheticId = `course-entry:${programItemId ?? "workout"}:${index}`;
+            const customDrill = {
+              ...templateDrill,
+              id: syntheticId,
+              title,
+              description: item.notes ?? "",
+              category: item.entryType === "custom-shooting" ? "shooting" : "workouts",
+              difficulty: "beginner",
+              duration: 0,
+              trackShots: item.entryType === "custom-shooting",
+              diagramData: null,
+              thumbnailUrl: null,
+              drillVariations: [],
+              presetRounds: null,
+            } as Drill;
+            entries.push({
+              drillId: syntheticId,
+              drill: customDrill,
+              courseEntryKey,
+              courseCustomType: item.entryType,
+              courseCustomTitle: title,
+              duration: 0,
+              notes: "",
+              metrics: {},
+              drillMetrics: [],
+              ...(item.notes ? { coachingNotes: item.notes } : {}),
+            });
+            continue;
+          }
+          if (!item.drillId) {
+            missingTitles.push(item.title ?? `Drill ${index + 1}`);
+            continue;
+          }
+          let drill: Drill | undefined = allDrills.find((candidate) => candidate.id === item.drillId);
           if (!drill) {
             try {
-              const res = await nativeFetch(`/api/drills/${id}`);
-              if (res.ok) drill = await res.json();
+              const response = await nativeFetch(`/api/drills/${item.drillId}`);
+              if (response.ok) drill = await response.json();
             } catch {}
           }
-          return drill ? buildDrillEntries(id, drill) : Promise.resolve([]);
-        })
-      );
-      const entries = entriesArrays.flat();
+          if (!drill) {
+            missingTitles.push(item.title ?? `Drill ${index + 1}`);
+            continue;
+          }
+          const courseDrill = item.title ? { ...drill, title: item.title } : drill;
+          const builtEntries = await buildDrillEntries(item.drillId, courseDrill, item.reps);
+          entries.push(...builtEntries.map((entry) => ({
+            ...entry,
+            courseEntryKey,
+            ...(item.variationIds?.length ? { courseVariationIds: item.variationIds } : {}),
+            ...(item.variationLabel ? { courseVariationLabel: item.variationLabel } : {}),
+            ...(item.notes ? { coachingNotes: item.notes } : {}),
+            ...(item.durationSec !== undefined ? { duration: Math.round(item.durationSec / 60) } : {}),
+          })));
+        }
+        if (missingTitles.length) {
+          toast({
+            title: "Some course drills are unavailable",
+            description: `Couldn't load: ${missingTitles.join(", ")}.`,
+            variant: "destructive",
+          });
+        }
+      } else {
+        const entriesArrays = await Promise.all(ids.map(async (id) => {
+          let drill: Drill | undefined = allDrills.find((candidate) => candidate.id === id);
+          if (!drill) {
+            try {
+              const response = await nativeFetch(`/api/drills/${id}`);
+              if (response.ok) drill = await response.json();
+            } catch {}
+          }
+          return drill ? buildDrillEntries(id, drill) : [];
+        }));
+        entries.push(...entriesArrays.flat());
+      }
       if (entries.length === 0) {
         setPendingProgramCompletion(null);
         toast({ title: "Couldn't find those drills", variant: "destructive" });
@@ -1425,11 +1523,22 @@ export default function TrainingLogPage() {
   const saveWorkout = async () => {
     const completedDayThreeWorkout = activeWorkoutTemplateId === DAY_THREE_VOLUME_WORKOUT_ID;
     const quickEntries = Array.from(
-      new Map(workoutEntries.map((entry) => [entry.drillId, entry])).values()
+      new Map(workoutEntries.map((entry) => [getWorkoutEntryKey(entry), entry])).values()
     );
+    const unfinishedCourseChecks = workoutEntries.filter((entry) =>
+      entry.courseCustomType === "check" && !quickCompletedDrillIds.has(getWorkoutEntryKey(entry))
+    );
+    if (unfinishedCourseChecks.length > 0) {
+      toast({
+        title: "Complete the workout checklist",
+        description: `Mark ${unfinishedCourseChecks.map((entry) => entry.courseCustomTitle).join(", ")} as done before saving.`,
+        variant: "destructive",
+      });
+      return;
+    }
     const entriesToSave = workoutMode === "complete"
-      ? quickEntries.filter((entry) => quickCompletedDrillIds.has(entry.drillId))
-      : workoutEntries;
+      ? quickEntries.filter((entry) => quickCompletedDrillIds.has(getWorkoutEntryKey(entry)))
+      : workoutEntries.filter((entry) => entry.courseCustomType !== "check" || quickCompletedDrillIds.has(getWorkoutEntryKey(entry)));
 
     if (workoutMode === "complete" && entriesToSave.length === 0) {
       toast({
@@ -1526,11 +1635,13 @@ export default function TrainingLogPage() {
           ? Object.entries(entry.metrics).map(([metricId, value]) => ({ metricId, value: Number(value) }))
           : [];
         return {
-          drillId: entry.drillId,
+          drillId: entry.courseCustomType ? null : entry.drillId,
           // Put the entire timer-measured session total on the first entry; others
           // get 0. SUM(duration) across the session = real total time, no inflation.
           duration: entryIdx === 0 ? totalSessionMinutes : 0,
-          notes: entry.notes || undefined,
+          notes: entry.courseCustomType
+            ? [entry.courseCustomTitle, entry.coachingNotes, entry.notes].filter(Boolean).join(" — ") || undefined
+            : entry.notes || undefined,
           // Give single-drill sessions the same durable share/history identity
           // as multi-drill sessions.
           workoutSessionId: sessionId,
@@ -1793,18 +1904,18 @@ export default function TrainingLogPage() {
     };
   }, [logs]);
 
-  const sessionDrillCount = new Set(workoutEntries.map((entry) => entry.drillId)).size;
+  const sessionDrillCount = new Set(workoutEntries.map(getWorkoutEntryKey)).size;
   const completedDrillCount = quickCompletedDrillIds.size;
   const isDayThreeWorkout = activeWorkoutTemplateId === DAY_THREE_VOLUME_WORKOUT_ID;
   const isDayTwoWorkout = activeWorkoutTemplateId === DAY_TWO_RANGE_WORKOUT_ID;
   const trackedDrillIds = new Set(
     quickWorkoutEntries
-      .filter((entry) => workoutEntries.every((candidate, index) => candidate.drillId !== entry.drillId || trackedEntryIndexes.has(index)))
-      .map((entry) => entry.drillId)
+      .filter((entry) => workoutEntries.every((candidate, index) => getWorkoutEntryKey(candidate) !== getWorkoutEntryKey(entry) || trackedEntryIndexes.has(index)))
+      .map(getWorkoutEntryKey)
   );
   const quickCompleteDrills = quickWorkoutEntries.map((entry, index) => ({
-    id: entry.drillId,
-    title: entry.drill.title,
+    id: getWorkoutEntryKey(entry),
+    title: entry.courseVariationLabel ? `${entry.drill.title} · ${entry.courseVariationLabel}` : entry.drill.title,
     category: formatCategory(entry.drill.category || ""),
     description: entry.drill.description || "",
     diagramData: entry.drill.diagramData,
@@ -1813,20 +1924,20 @@ export default function TrainingLogPage() {
       ? dayTwoWorkoutTotals[index] ?? `${entry.plannedReps ?? ""} reps`
       : isDayThreeWorkout
         ? volumeWorkoutDrills[index]?.total ?? `${entry.plannedReps ?? ""} shots`
-        : `${formatCategory(entry.drill.category || "")} · ${entry.drill.difficulty}`,
-    complete: workoutMode === "track" ? trackedDrillIds.has(entry.drillId) : quickCompletedDrillIds.has(entry.drillId),
+        : entry.courseVariationLabel ?? `${formatCategory(entry.drill.category || "")} · ${entry.drill.difficulty}`,
+    complete: workoutMode === "track" ? trackedDrillIds.has(getWorkoutEntryKey(entry)) : quickCompletedDrillIds.has(getWorkoutEntryKey(entry)),
     image: isDayTwoWorkout ? dayTwoWorkoutArt[index] : isDayThreeWorkout ? index === 5 ? volumeWorkoutCardArt : volumeWorkoutArt[index] : undefined,
   }));
-  const renderTrackControls = (drillId: string) => {
+  const renderTrackControls = (groupKey: string) => {
     const rows = workoutEntries
       .map((entry, index) => ({ entry, index }))
-      .filter(({ entry }) => entry.drillId === drillId);
+      .filter(({ entry }) => getWorkoutEntryKey(entry) === groupKey);
     if (!rows.length) return null;
     const metricColumns = rows[0].entry.drillMetrics
       .filter((metric) => (metric.template.type as string) !== "calculated" && ((metric.template.type as string) !== "timer" || metric.isRequired))
       .sort((a, b) => Number(/attempt/i.test(`${a.template.name} ${a.template.label}`)) - Number(/attempt/i.test(`${b.template.name} ${b.template.label}`)));
     const dribbleMetrics = metricColumns.filter((metric) => isDribbleMetric(metric.template));
-    const selectedIndex = selectedTrackRoundByDrill[drillId];
+    const selectedIndex = selectedTrackRoundByDrill[groupKey];
     const selectedRow = rows.find(({ index }) => index === selectedIndex)
       ?? rows.find(({ index }) => !trackedEntryIndexes.has(index))
       ?? rows[0];
@@ -1839,6 +1950,7 @@ export default function TrainingLogPage() {
       : metricColumns.filter((metric) => !dribbleMetrics.includes(metric));
     const isShootingDrill = entry.drill.trackShots || entry.drill.category === "shooting";
     const locationLabel = (row: typeof rows[number], roundIndex: number) => {
+      if (row.entry.courseVariationLabel) return row.entry.courseVariationLabel;
       if (!row.entry.shotLocation) return `Round ${roundIndex + 1}`;
       return getLocationLabel(row.entry.shotLocation)
         .replace(/\s*\(3\)$/i, "")
@@ -1874,7 +1986,7 @@ export default function TrainingLogPage() {
                   type="button"
                   aria-pressed={selected}
                   aria-label={`${label}${progressSummary ? `, ${progressSummary}` : ""}`}
-                  onClick={() => setSelectedTrackRoundByDrill((current) => ({ ...current, [drillId]: row.index }))}
+                  onClick={() => setSelectedTrackRoundByDrill((current) => ({ ...current, [groupKey]: row.index }))}
                   className={`flex min-w-0 flex-col items-center justify-center rounded-md border px-0.5 py-1 transition ${
                     selected ? "border-orange-500 bg-[#111] text-white shadow-[0_2px_0_#a93c0d]" : trackedEntryIndexes.has(row.index) ? "border-orange-400 bg-white text-zinc-900" : "border-zinc-200 bg-white text-zinc-500"
                   }`}
@@ -1921,7 +2033,7 @@ export default function TrainingLogPage() {
                     aria-label={`${metric.template.label} completed${target ? `, target ${target}` : ""}`}
                     placeholder={target ? String(target) : "Count"}
                     value={getMetricInputValue(index, metric.metricTemplateId, entry.metrics[metric.metricTemplateId])}
-                    onFocus={(event) => { selectTrackRoundForInput(drillId, index); event.currentTarget.select(); }}
+                    onFocus={(event) => { selectTrackRoundForInput(groupKey, index); event.currentTarget.select(); }}
                     onChange={(event) => handleMetricInputChange(index, metric.metricTemplateId, event.target.value)}
                     className="h-9 w-[76px] shrink-0 border-zinc-200 bg-white px-2 text-center font-mono text-sm font-bold tabular-nums text-zinc-950"
                     data-testid={`input-dribbles-${index}-${metric.metricTemplateId}`}
@@ -1937,7 +2049,7 @@ export default function TrainingLogPage() {
                   inputMode="numeric"
                   aria-label={metric.template.label}
                   value={getMetricInputValue(index, metric.metricTemplateId, entry.metrics[metric.metricTemplateId])}
-                  onFocus={(event) => { selectTrackRoundForInput(drillId, index); event.currentTarget.select(); }}
+                  onFocus={(event) => { selectTrackRoundForInput(groupKey, index); event.currentTarget.select(); }}
                   onChange={(event) => handleMetricInputChange(index, metric.metricTemplateId, event.target.value)}
                   className="h-8 w-[52px] border-zinc-200 bg-white px-1 text-center font-mono text-xs font-bold tabular-nums text-zinc-950"
                   data-testid={`input-metric-${index}-${metric.metricTemplateId}`}
@@ -1948,7 +2060,7 @@ export default function TrainingLogPage() {
         ) : hasShotMetricPair || isShootingDrill ? (
           <div className="flex min-w-0 items-center justify-end gap-1 sm:justify-start">
               <label className="sr-only" htmlFor={`track-made-${index}`}>Makes</label>
-              <Input id={`track-made-${index}`} type="text" inputMode="numeric" placeholder="Made" aria-label={`${locationLabel(selectedRow, rows.findIndex((row) => row.index === index))} makes`} value={madeMetric ? getMetricInputValue(index, madeMetric.metricTemplateId, entry.metrics[madeMetric.metricTemplateId]) : entry.shotsMade ? String(entry.shotsMade) : ""} onFocus={(event) => { selectTrackRoundForInput(drillId, index); event.currentTarget.select(); }} onChange={(event) => {
+              <Input id={`track-made-${index}`} type="text" inputMode="numeric" placeholder="Made" aria-label={`${locationLabel(selectedRow, rows.findIndex((row) => row.index === index))} makes`} value={madeMetric ? getMetricInputValue(index, madeMetric.metricTemplateId, entry.metrics[madeMetric.metricTemplateId]) : entry.shotsMade ? String(entry.shotsMade) : ""} onFocus={(event) => { selectTrackRoundForInput(groupKey, index); event.currentTarget.select(); }} onChange={(event) => {
                 const value = event.target.value.replace(/\D/g, "");
                 if (madeMetric) handleMetricInputChange(index, madeMetric.metricTemplateId, value);
                 else {
@@ -1958,7 +2070,7 @@ export default function TrainingLogPage() {
               }} className="h-9 min-w-0 flex-1 border-zinc-200 bg-white px-2 text-center font-mono text-sm font-bold tabular-nums text-zinc-950 placeholder:text-[10px] placeholder:text-zinc-400 sm:h-8 sm:w-[54px] sm:flex-none" data-testid={`track-made-input-${index}`} />
               <span className="font-heading text-base font-black text-orange-600">/</span>
               <label className="sr-only" htmlFor={`track-attempts-${index}`}>Attempts</label>
-              <Input id={`track-attempts-${index}`} type="text" inputMode="numeric" placeholder="Att." aria-label={`${locationLabel(selectedRow, rows.findIndex((row) => row.index === index))} attempts`} value={attemptsMetric ? getMetricInputValue(index, attemptsMetric.metricTemplateId, entry.metrics[attemptsMetric.metricTemplateId]) : entry.shotsAttempted ? String(entry.shotsAttempted) : ""} onFocus={(event) => { selectTrackRoundForInput(drillId, index); event.currentTarget.select(); }} onChange={(event) => {
+              <Input id={`track-attempts-${index}`} type="text" inputMode="numeric" placeholder="Att." aria-label={`${locationLabel(selectedRow, rows.findIndex((row) => row.index === index))} attempts`} value={attemptsMetric ? getMetricInputValue(index, attemptsMetric.metricTemplateId, entry.metrics[attemptsMetric.metricTemplateId]) : entry.shotsAttempted ? String(entry.shotsAttempted) : ""} onFocus={(event) => { selectTrackRoundForInput(groupKey, index); event.currentTarget.select(); }} onChange={(event) => {
                 const value = event.target.value.replace(/\D/g, "");
                 if (attemptsMetric) handleMetricInputChange(index, attemptsMetric.metricTemplateId, value);
                 else {
@@ -1974,7 +2086,7 @@ export default function TrainingLogPage() {
                     inputMode="numeric"
                     aria-label={metric.template.label}
                     value={getMetricInputValue(index, metric.metricTemplateId, entry.metrics[metric.metricTemplateId])}
-                    onFocus={(event) => { selectTrackRoundForInput(drillId, index); event.currentTarget.select(); }}
+                    onFocus={(event) => { selectTrackRoundForInput(groupKey, index); event.currentTarget.select(); }}
                     onChange={(event) => handleMetricInputChange(index, metric.metricTemplateId, event.target.value)}
                     className="h-8 w-[42px] border-zinc-200 bg-white px-1 text-center font-mono text-xs font-bold tabular-nums text-zinc-950"
                     data-testid={`input-metric-${index}-${metric.metricTemplateId}`}
@@ -1987,7 +2099,7 @@ export default function TrainingLogPage() {
             {additionalMetrics.map((metric) => (
               <label key={metric.metricTemplateId} className="min-w-0">
                 <span className="sr-only">{metric.template.label}</span>
-                <Input type="text" inputMode="numeric" placeholder={metric.template.label.slice(0, 1)} value={getMetricInputValue(index, metric.metricTemplateId, entry.metrics[metric.metricTemplateId])} onFocus={(event) => { selectTrackRoundForInput(drillId, index); event.currentTarget.select(); }} onChange={(event) => handleMetricInputChange(index, metric.metricTemplateId, event.target.value)} className="h-8 w-[44px] border-zinc-200 bg-white text-center font-mono text-sm font-bold tabular-nums text-zinc-950" data-testid={`input-metric-${index}-${metric.metricTemplateId}`} />
+                <Input type="text" inputMode="numeric" placeholder={metric.template.label.slice(0, 1)} value={getMetricInputValue(index, metric.metricTemplateId, entry.metrics[metric.metricTemplateId])} onFocus={(event) => { selectTrackRoundForInput(groupKey, index); event.currentTarget.select(); }} onChange={(event) => handleMetricInputChange(index, metric.metricTemplateId, event.target.value)} className="h-8 w-[44px] border-zinc-200 bg-white text-center font-mono text-sm font-bold tabular-nums text-zinc-950" data-testid={`input-metric-${index}-${metric.metricTemplateId}`} />
               </label>
             ))}
           </div>
@@ -3532,16 +3644,17 @@ export default function TrainingLogPage() {
                 </div>
                 <div className="space-y-3">
                   {quickWorkoutEntries.map((entry) => {
-                    const completed = quickCompletedDrillIds.has(entry.drillId);
+                    const entryKey = getWorkoutEntryKey(entry);
+                    const completed = quickCompletedDrillIds.has(entryKey);
                     return (
                       <button
-                        key={entry.drillId}
+                        key={entryKey}
                         type="button"
                         onClick={() => {
                           setQuickCompletedDrillIds((current) => {
                             const next = new Set(current);
-                            if (next.has(entry.drillId)) next.delete(entry.drillId);
-                            else next.add(entry.drillId);
+                            if (next.has(entryKey)) next.delete(entryKey);
+                            else next.add(entryKey);
                             return next;
                           });
                         }}
@@ -3551,7 +3664,7 @@ export default function TrainingLogPage() {
                             : "border-zinc-700 bg-zinc-950 hover:border-zinc-500"
                         }`}
                         aria-pressed={completed}
-                        data-testid={`quick-complete-drill-${entry.drillId}`}
+                        data-testid={`quick-complete-drill-${entryKey}`}
                       >
                         <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 ${
                           completed
@@ -3562,10 +3675,14 @@ export default function TrainingLogPage() {
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className={`block font-heading text-sm uppercase tracking-wide ${completed ? "text-emerald-300" : "text-white"}`}>
-                            {entry.drill.title}
+                            {entry.courseVariationLabel ? `${entry.drill.title} · ${entry.courseVariationLabel}` : entry.drill.title}
                           </span>
                           <span className="mt-1 block text-xs capitalize text-zinc-400">
-                            {formatCategory(entry.drill.category)} · {entry.drill.difficulty}
+                            {entry.courseCustomType === "check"
+                              ? "Workout checklist"
+                              : entry.courseCustomType === "custom-shooting"
+                                ? "Log your shots"
+                                : `${formatCategory(entry.drill.category)} · ${entry.drill.difficulty}`}
                           </span>
                         </span>
                         <span className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
@@ -3582,14 +3699,14 @@ export default function TrainingLogPage() {
               {(() => {
                 const drillGroups = new Map<string, { drill: Drill; entries: Array<{ entry: WorkoutDrillEntry; index: number }> }>();
                 workoutEntries.forEach((entry, index) => {
-                  if (!drillGroups.has(entry.drillId)) {
-                    drillGroups.set(entry.drillId, { drill: entry.drill, entries: [] });
+                  const groupKey = getWorkoutEntryKey(entry);
+                  if (!drillGroups.has(groupKey)) {
+                    drillGroups.set(groupKey, { drill: entry.drill, entries: [] });
                   }
-                  drillGroups.get(entry.drillId)!.entries.push({ entry, index });
+                  drillGroups.get(groupKey)!.entries.push({ entry, index });
                 });
                 
-                const drillIds = Array.from(drillGroups.keys());
-                return Array.from(drillGroups.entries()).map(([drillId, group], drillIdx) => {
+                return Array.from(drillGroups.entries()).map(([groupKey, group], drillIdx) => {
                   const firstEntry = group.entries[0].entry;
                   const metricColumns = firstEntry.drillMetrics
                     .filter(dm => (dm.template.type as string) !== 'calculated' && ((dm.template.type as string) !== 'timer' || dm.isRequired))
@@ -3598,7 +3715,7 @@ export default function TrainingLogPage() {
                       const isAttemptB = b.template.name.toLowerCase().includes('attempt') || b.template.label.toLowerCase().includes('attempt');
                       return Number(isAttemptA) - Number(isAttemptB);
                     });
-                  const isShootingDrill = group.drill.trackShots;
+                  const isShootingDrill = group.drill.trackShots && firstEntry.courseCustomType !== "custom-shooting";
 
                   // Compute "started at / ended at" relative to workout timer.
                   // Only show these when drills were added at meaningfully different times
@@ -3608,7 +3725,7 @@ export default function TrainingLogPage() {
                   
                   const drillArt = isDayTwoWorkout ? dayTwoWorkoutArt[drillIdx] : isDayThreeWorkout ? volumeWorkoutArt[drillIdx] : undefined;
                   return (
-                    <article key={drillId} className="overflow-hidden rounded-2xl border border-black/10 bg-white/95 shadow-[0_8px_24px_rgba(0,0,0,.05)]" data-testid={`drill-table-${drillId}`}>
+                    <article key={groupKey} className="overflow-hidden rounded-2xl border border-black/10 bg-white/95 shadow-[0_8px_24px_rgba(0,0,0,.05)]" data-testid={`drill-table-${groupKey}`}>
                       <div className="space-y-4 border-b border-black/10 p-4 sm:p-5">
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex min-w-0 flex-1 items-start gap-3 sm:gap-4">
@@ -3637,50 +3754,72 @@ export default function TrainingLogPage() {
                               </span>
                             </div>
                             <h2 className="font-heading text-lg font-black uppercase leading-tight text-zinc-950 sm:text-2xl">{group.drill.title}</h2>
+                            {firstEntry.courseVariationLabel && <p className="text-xs font-bold uppercase tracking-wide text-orange-700">{firstEntry.courseVariationLabel}</p>}
+                            {firstEntry.courseCustomType === "check" && firstEntry.coachingNotes && <p className="text-sm text-zinc-600">{firstEntry.coachingNotes}</p>}
+                            {firstEntry.courseCustomType === "custom-shooting" && <p className="text-sm text-zinc-600">Log any shots you complete. There is no preset target.</p>}
                             </div>
                           </div>
                           <div className="flex shrink-0 items-center gap-2">
-                            <Button
+                            {firstEntry.courseCustomType !== "check" && firstEntry.courseCustomType !== "custom-shooting" && <Button
                               type="button"
                               variant="outline"
                               size="icon"
                               className="h-10 w-10 border-black/10 bg-white text-zinc-600 hover:bg-orange-50 hover:text-orange-700"
                               onClick={() => setDrillInfoOpen(group.drill)}
-                              data-testid={`button-drill-info-${drillId}`}
+                              data-testid={`button-drill-info-${groupKey}`}
                               title="View drill details"
                               aria-label={`View details for ${group.drill.title}`}
                             >
                               <Info className="h-4 w-4" />
-                            </Button>
+                            </Button>}
+                            {firstEntry.courseCustomType === "check" ? (
+                              <Button
+                                type="button"
+                                variant={quickCompletedDrillIds.has(groupKey) ? "default" : "outline"}
+                                onClick={() => setQuickCompletedDrillIds((current) => {
+                                  const next = new Set(current);
+                                  if (next.has(groupKey)) next.delete(groupKey);
+                                  else next.add(groupKey);
+                                  return next;
+                                })}
+                                className="h-10 gap-2 border-emerald-300 px-3 text-emerald-800"
+                                aria-pressed={quickCompletedDrillIds.has(groupKey)}
+                                data-testid={`button-course-check-${groupKey}`}
+                              >
+                                <Check className="h-4 w-4" />
+                                {quickCompletedDrillIds.has(groupKey) ? "Done" : "Mark done"}
+                              </Button>
+                            ) : firstEntry.courseCustomType !== "custom-shooting" ? (
                             <Button
                               type="button"
                               variant="outline"
                               size="sm"
                               onClick={() => addRound(group.entries[group.entries.length - 1].index)}
                               className="h-10 gap-1.5 border-orange-200 bg-orange-50 px-3 text-orange-700 hover:bg-orange-100"
-                              data-testid={`button-add-round-${drillId}`}
+                              data-testid={`button-add-round-${groupKey}`}
                             >
                               <Plus className="h-3.5 w-3.5" />
                               Add round
                             </Button>
+                            ) : null}
                           </div>
                         </div>
 
                       </div>
 
-                      <div className="space-y-2 p-2 sm:p-3">
+                      {firstEntry.courseCustomType === "check" ? null : <div className="space-y-2 p-2 sm:p-3">
                         {group.entries.map(({ entry, index }, roundIdx) => (
                           <section
                             key={index}
                             className="grid items-end gap-1.5 rounded-xl border border-black/[0.08] bg-[#f7f6f3] px-2 py-2 sm:gap-2 sm:px-3"
                             style={{
-                              gridTemplateColumns: `34px ${isShootingDrill ? "minmax(88px,1.25fr)" : ""} repeat(${metricColumns.length}, minmax(52px,.75fr)) 26px`,
+                              gridTemplateColumns: `34px ${isShootingDrill ? "minmax(88px,1.25fr)" : ""} repeat(${metricColumns.length + (entry.courseCustomType === "custom-shooting" ? 2 : 0)}, minmax(52px,.75fr)) 26px`,
                             }}
                             data-testid={`workout-row-${index}`}
                             aria-label={`Round ${roundIdx + 1} of ${group.drill.title}`}
                           >
-                            <span className="flex h-9 items-center justify-center rounded-lg bg-white font-mono text-[10px] font-bold text-zinc-600">
-                              {String(roundIdx + 1).padStart(2, "0")}
+                            <span className="flex h-9 items-center justify-center rounded-lg bg-white font-mono text-[8px] font-bold leading-tight text-zinc-600">
+                              {entry.courseVariationLabel?.split(" · ")[0] || String(roundIdx + 1).padStart(2, "0")}
                             </span>
                             {isShootingDrill && (
                               <div className="min-w-0">
@@ -3722,12 +3861,52 @@ export default function TrainingLogPage() {
                                 )}
                               </div>
                             ))}
+                            {entry.courseCustomType === "custom-shooting" && (
+                              <>
+                                <div className="min-w-0">
+                                  <label className="mb-1 block truncate text-[8px] font-bold uppercase tracking-wider text-zinc-500" htmlFor={`custom-made-${index}`}>Made</label>
+                                  <Input
+                                    id={`custom-made-${index}`}
+                                    type="text"
+                                    inputMode="numeric"
+                                    placeholder="0"
+                                    aria-label="Custom drill shots made"
+                                    value={entry.shotsMade ?? ""}
+                                    onFocus={(event) => event.currentTarget.select()}
+                                    onChange={(event) => {
+                                      setTrackedEntryIndexes((current) => new Set(current).add(index));
+                                      updateEntry(index, "shotsMade", Number(event.target.value.replace(/\D/g, "")) || 0);
+                                    }}
+                                    className="h-9 border-black/10 bg-white px-1 text-center font-mono text-sm font-bold tabular-nums text-zinc-950"
+                                    data-testid={`input-custom-made-${index}`}
+                                  />
+                                </div>
+                                <div className="min-w-0">
+                                  <label className="mb-1 block truncate text-[8px] font-bold uppercase tracking-wider text-zinc-500" htmlFor={`custom-attempts-${index}`}>Attempts</label>
+                                  <Input
+                                    id={`custom-attempts-${index}`}
+                                    type="text"
+                                    inputMode="numeric"
+                                    placeholder="0"
+                                    aria-label="Custom drill shots attempted"
+                                    value={entry.shotsAttempted ?? ""}
+                                    onFocus={(event) => event.currentTarget.select()}
+                                    onChange={(event) => {
+                                      setTrackedEntryIndexes((current) => new Set(current).add(index));
+                                      updateEntry(index, "shotsAttempted", Number(event.target.value.replace(/\D/g, "")) || 0);
+                                    }}
+                                    className="h-9 border-black/10 bg-white px-1 text-center font-mono text-sm font-bold tabular-nums text-zinc-950"
+                                    data-testid={`input-custom-attempts-${index}`}
+                                  />
+                                </div>
+                              </>
+                            )}
                             <Button type="button" variant="ghost" size="icon" className="h-8 w-6 text-zinc-400 hover:bg-red-50 hover:text-red-600" onClick={() => removeFromWorkout(index)} aria-label={`Remove round ${roundIdx + 1} of ${group.drill.title}`} data-testid={`button-remove-${index}`}>
                               <X className="h-3.5 w-3.5" />
                             </Button>
                           </section>
                         ))}
-                      </div>
+                      </div>}
                     </article>
                   );
                 });
