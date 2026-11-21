@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Dumbbell } from "lucide-react";
 import { Link } from "wouter";
 import { DrillLibraryCard } from "@/components/drill-library-card";
+import { DRILL_TAG_CATALOG_IDS } from "@/lib/drill-tag-catalog";
 import { findRecommendedDrill } from "@/lib/lead-magnet-drill-matching";
 import type { Drill } from "@shared/schema";
 
@@ -14,11 +15,12 @@ export function RecommendedDrillCards({ drills }: { drills: RecommendedDrill[] }
   const { data: catalogDrills = [] } = useQuery<Drill[]>({
     queryKey: ["/api/drills"],
   });
+  const curatedDrills = catalogDrills.filter((drill) => DRILL_TAG_CATALOG_IDS.has(drill.id));
 
   return (
     <div className="lm-recommended-drills" aria-label="Recommended drills">
       {drills.map((drill) => {
-        const catalogMatch = findRecommendedDrill(drill.title, catalogDrills);
+        const catalogMatch = findRecommendedDrill(drill.title, curatedDrills);
 
         return catalogMatch ? (
           <div key={drill.title}>
