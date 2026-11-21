@@ -16,6 +16,7 @@ import { WORKOUT_SKILL_OPTIONS, type WorkoutSkillTag } from "@shared/workout-bui
 type ReviewDrill = Drill & { tagReviewNeeds: DrillTagReviewNeed[] };
 const DRILL_IDS = new Set([
   "c4d8af75-8917-4321-a726-a4f581bbd8a3", // Full Court Star Drill
+  "dd20e737-bdf5-45b2-b9f9-f36c6681cd90", // Side Step
   "dd59c7f0-a669-45b2-945b-a72a4e7a77cc", // Top of the Key 3's
   "c51478b0-f59c-4e98-94cb-ee8e17ee54d7", // 3 Minute Shooting
   "e4be0c29-fb6c-489a-a60a-79c3390db7d4", // No Walking Mid Range Pull Ups
