@@ -23,12 +23,14 @@ const recommendationTargets: Array<{ drillId: string; recommendationTitles: stri
   { drillId: "61c8f967-1a01-47a7-acc0-ed77b88d1c29", recommendationTitles: ["Off Screen Momentum"] }, // Curl 2 Dribble Pull Ups
   { drillId: "c4d8af75-8917-4321-a726-a4f581bbd8a3", recommendationTitles: ["Baseline to Baseline 3's"] }, // Full Court Star Drill
   { drillId: "8b5d7f41-6c98-4a41-8a23-ee9ca3a318e7", recommendationTitles: ["17's into MR Pullups"] }, // 17's w/ Mid Range Pullups
-  { drillId: "898b30a3-1ef6-4f6b-a3e4-e0e42785aabc", recommendationTitles: ["Transition 3's Top of Key"] }, // Transition 3's
+  { drillId: "898b30a3-1ef6-4f6b-a3e4-e0e42785aabc", recommendationTitles: ["Transition 3's Top of Key", "Transition 3's"] }, // Transition 3's
+  { drillId: "9695e0ae-3a20-44ae-894e-26cfdeda76d1", recommendationTitles: ["Corner to Corner 3's"] }, // Corner to Corner 3's
   { drillId: "d8ff2c9b-6686-4588-949e-dfabcd65ee01", recommendationTitles: ["Combo Move High Ball Screen Down Hill Attack 2 Dribble MR & Pop 3"] }, // Combo Move High Ball Screen Down Hill Attack 2 Dribble MR
   { drillId: "807bb61c-1400-4b33-9773-f6da14d3c72e", recommendationTitles: ["1-2-3-5 Score Shooting Game"] }, // 1-2-3-5 Shooting Game
   { drillId: "b6893568-6b5c-4408-8e01-5c79bba8536a", recommendationTitles: ["Set Goal Streak Shooting"] }, // Make X 3's in a Row
   { drillId: "0d0d362f-e7e1-435f-bc6d-58feb29dea1e", recommendationTitles: ["Gentle Guide Hand", "Guide Hand Leaves Early"] }, // Form Shots — Guide Hand Off
   { drillId: "e87d1c6b-2f5b-4415-885d-cb338e9be3ed", recommendationTitles: ["Jab Return"] }, // Jab Return
+  { drillId: "a8a7f18e-4236-4b04-90f8-7d070d88478b", recommendationTitles: ["Triple Threat Jab and Attack MR"] }, // Triple Threat Jab and Attack MR
   { drillId: "52773440-0c12-4ba8-9eb9-2dc39d44ed69", recommendationTitles: ["Turnarounds"] }, // Turnarounds
   { drillId: "1d69d1f3-2b7a-4e3c-99da-17301648aa2f", recommendationTitles: ["Side Twist Shots"] }, // Side Twist Shots
   { drillId: "b3a380d0-2df4-463e-9a31-1130c14ebdd8", recommendationTitles: ["Spin Out Leg Kicks"] }, // Spin-Out Leg Kicks
@@ -49,8 +51,12 @@ const recommendationTargets: Array<{ drillId: string; recommendationTitles: stri
   { drillId: "74b5b58b-27c3-4292-aea4-0c49a128c2e2", recommendationTitles: ["Penny Form Shots"] }, // Form Shots — Penny
   { drillId: "1cb0cff8-114e-4405-8073-e340ee06575e", recommendationTitles: ["Form Shots: Ball Moves First"] }, // Form Shots — Ball Moves First
   { drillId: "48856b15-2fce-4414-bdbe-c633b90fd91b", recommendationTitles: ["Form Shots: Hips Load"] }, // Form Shots — Hips Load
-  { drillId: "527d4a31-9078-4745-829c-934c7e5c7782", recommendationTitles: ["Quick 1 Dribbles"] }, // Quick 1 Dribbles
+  { drillId: "527d4a31-9078-4745-829c-934c7e5c7782", recommendationTitles: ["Quick 1 Dribbles", "Quick 1 Dribble 3's"] }, // Quick 1 Dribbles
+  { drillId: "456c1151-ca49-4069-9bb7-659cb30b717b", recommendationTitles: ["Attack Dribble Quick Pound Stop MR"] }, // Attack Dribble Quick Pound Stop MR
+  { drillId: "bbdb2588-0555-4ada-af52-0c9bd2a1eb51", recommendationTitles: ["Attack Dribble Quick Pound Stop 3PT"] }, // Attack Dribble Quick Pound Stop 3PT
   { drillId: "dc6d6dad-bb12-4e44-864b-0916b0300322", recommendationTitles: ["Duncan Robinson Drill"] }, // Duncan Robinson Drill
+  { drillId: "934d0496-2d8a-4896-a99d-c9f95f1c8887", recommendationTitles: ["3 Point Off Ball Shooting", "Off Ball Shooting"] }, // Off Ball Shooting
+  { drillId: "b9ac1f34-40b5-4946-a326-08897ec9582e", recommendationTitles: ["Split Action Shooting"] }, // Split Action Shooting
   { drillId: "51e0bbc9-c8c2-4bf5-93c2-566528fda3d0", recommendationTitles: ["Star Drill"] }, // Star Drill
   { drillId: "756cf02d-5ed3-41b4-96a5-b7d48733a73d", recommendationTitles: ["3 Dribbles Attacking"] }, // 3 Dribbles Attacking
   { drillId: "b89ccb1d-034c-4a1a-b4f2-5cd972a0b8f0", recommendationTitles: ["1 Leg 2 Foot Shot"] }, // 1 Leg 2 Foot Balance Shots

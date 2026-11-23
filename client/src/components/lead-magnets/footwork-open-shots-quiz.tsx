@@ -6,76 +6,64 @@ import { RecommendedDrillCards } from "@/components/lead-magnets/recommended-dri
 import { LeadMagnetPageHeader } from "@/components/lead-magnets/lead-magnet-page-header";
 import { clearLeadMagnetDraft, readLeadMagnetDraft } from "@/lib/lead-magnet-drafts";
 import {
-  footworkCourtRoles,
   footworkFollowUpQuestions,
   footworkResults,
   footworkShotSources,
   getFootworkOutcome,
-  type FootworkCourtRole,
   type FootworkOutcome,
   type FootworkShotSource,
 } from "@/lib/footwork-open-shots-diagnostic";
 
-type QuizStep = 1 | 2 | 3 | 4;
+type QuizStep = 1 | 2 | 3;
 
-const roleQuestion = "What is your primary role on the court?";
 const shotSourceQuestion = "Where do the majority of your shots come from?";
 
 export function FootworkOpenShotsQuiz({ onBack }: { onBack?: () => void } = {}) {
   const [restored] = useState(() => {
     const draft = readLeadMagnetDraft("footwork-open-shots");
     const answers = draft?.answers;
-    const role = answers?.q1 as FootworkCourtRole | undefined;
     const shotSource = answers?.q2 as FootworkShotSource | undefined;
     const followUpAnswerId = shotSource ? answers?.[`q3-${shotSource}`] : undefined;
     const outcome = shotSource && followUpAnswerId ? getFootworkOutcome(shotSource, followUpAnswerId) : null;
     return {
-      role: role ?? null,
+      legacyRole: outcome ? answers?.q1 ?? null : null,
       shotSource: shotSource ?? null,
       followUpAnswerId: followUpAnswerId ?? null,
       outcome,
-      step: outcome ? 4 as QuizStep : shotSource ? 3 as QuizStep : role ? 2 as QuizStep : 1 as QuizStep,
+      step: outcome ? 3 as QuizStep : shotSource ? 2 as QuizStep : 1 as QuizStep,
     };
   });
   const [step, setStep] = useState<QuizStep>(restored.step);
-  const [role, setRole] = useState<FootworkCourtRole | null>(restored.role);
+  const [legacyRole, setLegacyRole] = useState<string | null>(restored.legacyRole);
   const [shotSource, setShotSource] = useState<FootworkShotSource | null>(restored.shotSource);
   const [followUpAnswerId, setFollowUpAnswerId] = useState<string | null>(restored.followUpAnswerId);
   const [outcome, setOutcome] = useState<FootworkOutcome | null>(restored.outcome);
 
   const result = outcome ? footworkResults[outcome] : null;
   const followUp = shotSource ? footworkFollowUpQuestions[shotSource] : null;
-  const progressValue = step === 4 ? 100 : Math.round((step / 3) * 100);
+  const progressValue = step === 3 ? 100 : Math.round((step / 2) * 100);
 
-  const chooseRole = (selectedRole: FootworkCourtRole) => {
-    setRole(selectedRole);
-    setShotSource(null);
+  const chooseShotSource = (selectedSource: FootworkShotSource) => {
+    setLegacyRole(null);
+    setShotSource(selectedSource);
     setFollowUpAnswerId(null);
     setOutcome(null);
     setStep(2);
   };
 
-  const chooseShotSource = (selectedSource: FootworkShotSource) => {
-    setShotSource(selectedSource);
-    setFollowUpAnswerId(null);
-    setOutcome(null);
+  const chooseFollowUp = (answerId: string) => {
+    if (!shotSource) return;
+    const selectedOutcome = getFootworkOutcome(shotSource, answerId);
+    if (!selectedOutcome) return;
+    if (answerId !== followUpAnswerId) setLegacyRole(null);
+    setOutcome(selectedOutcome);
+    setFollowUpAnswerId(answerId);
     setStep(3);
   };
 
-  const chooseFollowUp = (answerId: string) => {
-    if (!shotSource || !role) return;
-    const selectedOutcome = getFootworkOutcome(shotSource, answerId);
-    if (!selectedOutcome) return;
-    setOutcome(selectedOutcome);
-    setFollowUpAnswerId(answerId);
-    setStep(4);
-  };
-
   const goBack = () => {
-    if (step === 4) {
+    if (step === 3) {
       setOutcome(null);
-      setStep(3);
-    } else if (step === 3) {
       setStep(2);
     } else if (step === 2) {
       setStep(1);
@@ -85,17 +73,13 @@ export function FootworkOpenShotsQuiz({ onBack }: { onBack?: () => void } = {}) 
   const resetQuiz = () => {
     clearLeadMagnetDraft("footwork-open-shots");
     setStep(1);
-    setRole(null);
+    setLegacyRole(null);
     setShotSource(null);
     setFollowUpAnswerId(null);
     setOutcome(null);
   };
 
-  const question = step === 1
-    ? roleQuestion
-    : step === 2
-      ? shotSourceQuestion
-      : followUp?.question;
+  const question = step === 1 ? shotSourceQuestion : followUp?.question;
 
   return (
     <div className={!result ? "lm-quiz lm-question-flow" : "lm-quiz"}>
@@ -114,15 +98,15 @@ export function FootworkOpenShotsQuiz({ onBack }: { onBack?: () => void } = {}) 
           <div className="border-b border-zinc-800 px-5 py-4 sm:px-6">
               <div className="flex items-center justify-between gap-3">
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-300">
-                Question {step} of 3
+                Question {step} of 2
               </p>
             </div>
             <div
               className="mt-3 h-1 overflow-hidden rounded-full bg-zinc-800"
               role="progressbar"
-              aria-label={`Question ${step} of 3`}
+              aria-label={`Question ${step} of 2`}
               aria-valuemin={1}
-              aria-valuemax={3}
+              aria-valuemax={2}
               aria-valuenow={step}
             >
               <div
@@ -138,24 +122,7 @@ export function FootworkOpenShotsQuiz({ onBack }: { onBack?: () => void } = {}) 
             </h3>
             <p className="mt-2 text-sm text-zinc-500">Choose the option that fits you best.</p>
             <div className="mt-5 space-y-2">
-              {step === 1 && footworkCourtRoles.map((answer, index) => (
-                <button
-                  key={answer.id}
-                  type="button"
-                  onClick={() => chooseRole(answer.id)}
-                  className="group flex w-full items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-4 text-left transition hover:border-orange-500/50 hover:bg-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
-                >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900 text-xs font-black text-orange-400">
-                    0{index + 1}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-bold text-zinc-200">{answer.label}</span>
-                    <span className="mt-1 block text-sm leading-relaxed text-zinc-400">{answer.description}</span>
-                  </span>
-                </button>
-              ))}
-
-              {step === 2 && footworkShotSources.map((answer, index) => (
+              {step === 1 && footworkShotSources.map((answer, index) => (
                 <button
                   key={answer.id}
                   type="button"
@@ -172,7 +139,7 @@ export function FootworkOpenShotsQuiz({ onBack }: { onBack?: () => void } = {}) 
                 </button>
               ))}
 
-              {step === 3 && followUp?.answers.map((answer, index) => (
+              {step === 2 && followUp?.answers.map((answer, index) => (
                 <button
                   key={answer.id}
                   type="button"
@@ -231,7 +198,7 @@ export function FootworkOpenShotsQuiz({ onBack }: { onBack?: () => void } = {}) 
               leadMagnetId="footwork-open-shots"
               resultId={outcome!}
               answers={{
-                q1: role!,
+                ...(legacyRole ? { q1: legacyRole } : {}),
                 q2: shotSource!,
                 [`q3-${shotSource!}`]: followUpAnswerId!,
               }}

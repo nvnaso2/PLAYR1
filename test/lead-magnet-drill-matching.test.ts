@@ -15,7 +15,7 @@ const recommendedTitles = [
 ];
 
 test("every Game Insights recommendation maps to a curated library drill", () => {
-  assert.equal(recommendedTitles.length, 56);
+  assert.equal(recommendedTitles.length, 61);
   for (const title of recommendedTitles) {
     const drillId = getRecommendedDrillId(title);
     assert.ok(drillId, `Missing library match for "${title}"`);

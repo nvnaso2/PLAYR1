@@ -1,23 +1,3 @@
-export const footworkCourtRoles = [
-  {
-    id: "guard",
-    label: "Guard",
-    description: "Play on the perimeter, handle the ball, and play toward the top of the key.",
-  },
-  {
-    id: "wing",
-    label: "Wing",
-    description: "Operate in the corners and wings along the perimeter.",
-  },
-  {
-    id: "big",
-    label: "Big man",
-    description: "Play in the paint, trail in transition, and pop to the top of the key or elbows.",
-  },
-] as const;
-
-export type FootworkCourtRole = (typeof footworkCourtRoles)[number]["id"];
-
 export const footworkShotSources = [
   {
     id: "on-ball",
@@ -79,15 +59,20 @@ export const footworkFollowUpQuestions = {
 export const footworkResults = {
   "step-back-side-step": {
     title: "Step Back & Side Step",
-    drills: ["Side Step", "Step Back"],
+    drills: ["Side Step", "Step Back", "Quick 1 Dribble 3's"],
   },
   "attack-off-dribble": {
     title: "Attack Off the Dribble",
-    drills: ["Quick 1 Dribbles", "1 Dribble Pull Up", "3 Dribbles Attacking"],
+    drills: [
+      "Quick 1 Dribbles",
+      "1 Dribble Pull Up",
+      "Attack Dribble Quick Pound Stop MR",
+      "Attack Dribble Quick Pound Stop 3PT",
+    ],
   },
   "jab-return": {
     title: "Jab Return",
-    drills: ["Jab Return"],
+    drills: ["Jab Return", "Triple Threat Jab and Attack MR"],
   },
   "catch-and-shoot": {
     title: "Catch & Shoot",
@@ -99,11 +84,11 @@ export const footworkResults = {
   },
   corner: {
     title: "Corner",
-    drills: ["Duncan Robinson Drill"],
+    drills: ["Duncan Robinson Drill", "Transition 3's", "Corner to Corner 3's"],
   },
   wings: {
     title: "Wings",
-    drills: ["Wing Curls", "Plant & Absorb", "2nd Foot Spring", "Off Screen Momentum"],
+    drills: ["Wing Curls", "Off Screen Momentum", "Off Ball Shooting", "Split Action Shooting"],
   },
 } as const;
 

@@ -1,6 +1,5 @@
 import { confidenceRealityQuestions, confidenceRealityResults } from "@/lib/confidence-reality-check";
 import {
-  footworkCourtRoles,
   footworkFollowUpQuestions,
   footworkResults,
   footworkShotSources,
@@ -50,11 +49,6 @@ export const leadMagnetAnalyticsCatalog: LeadMagnetAnalyticsDefinition[] = [
     id: "footwork-open-shots",
     title: "Footwork That Leads to Open Shots",
     questions: [
-      {
-        id: "q1",
-        title: "Court role",
-        answers: footworkCourtRoles.map((role) => ({ id: role.id, label: role.label })),
-      },
       {
         id: "q2",
         title: "Preferred scoring situation",

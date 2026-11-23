@@ -304,6 +304,10 @@ main.lm-page:has(.lm-question-flow) .lm-quiz > div:not([hidden]) {
   line-height: 1.05 !important;
 }
 
+.lm-quiz [hidden] {
+  display: none !important;
+}
+
 .lm-quiz section {
   overflow: visible;
   border: 0 !important;
