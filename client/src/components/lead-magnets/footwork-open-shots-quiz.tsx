@@ -1,6 +1,6 @@
 import { useState } from "react";
 import "@/components/lead-magnets/lead-magnets.css";
-import { ArrowLeft, Check, ChevronRight } from "lucide-react";
+import { ArrowLeft, Check } from "lucide-react";
 import { LeadMagnetResultGate } from "@/components/lead-magnets/lead-magnet-result-gate";
 import { RecommendedDrillCards } from "@/components/lead-magnets/recommended-drill-cards";
 import { LeadMagnetPageHeader } from "@/components/lead-magnets/lead-magnet-page-header";
@@ -98,30 +98,24 @@ export function FootworkOpenShotsQuiz({ onBack }: { onBack?: () => void } = {}) 
       : followUp?.question;
 
   return (
-    <div className="lm-quiz">
-      <LeadMagnetPageHeader onBack={onBack} onRetake={result ? resetQuiz : undefined} />
+    <div className={!result ? "lm-quiz lm-question-flow" : "lm-quiz"}>
+      <LeadMagnetPageHeader
+        onBack={onBack}
+        onRetake={result ? resetQuiz : undefined}
+        onPrevious={!result && step > 1 ? goBack : undefined}
+      />
 
       {!result ? (
         <section
-          className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/70"
+          className="lm-question-panel overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/70"
           aria-labelledby="footwork-question"
           aria-live="polite"
         >
           <div className="border-b border-zinc-800 px-5 py-4 sm:px-6">
-            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-3">
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-300">
                 Question {step} of 3
               </p>
-              {step > 1 && (
-                <button
-                  type="button"
-                  onClick={goBack}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-500 transition hover:text-white"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  Back
-                </button>
-              )}
             </div>
             <div
               className="mt-3 h-1 overflow-hidden rounded-full bg-zinc-800"
@@ -158,7 +152,6 @@ export function FootworkOpenShotsQuiz({ onBack }: { onBack?: () => void } = {}) 
                     <span className="block text-sm font-bold text-zinc-200">{answer.label}</span>
                     <span className="mt-1 block text-sm leading-relaxed text-zinc-400">{answer.description}</span>
                   </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-zinc-600 transition group-hover:text-orange-400" />
                 </button>
               ))}
 
@@ -176,7 +169,6 @@ export function FootworkOpenShotsQuiz({ onBack }: { onBack?: () => void } = {}) 
                     <span className="block text-sm font-bold text-zinc-200">{answer.label}</span>
                     <span className="mt-1 block text-sm leading-relaxed text-zinc-400">{answer.description}</span>
                   </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-zinc-600 transition group-hover:text-orange-400" />
                 </button>
               ))}
 
@@ -191,7 +183,6 @@ export function FootworkOpenShotsQuiz({ onBack }: { onBack?: () => void } = {}) 
                     0{index + 1}
                   </span>
                   <span className="min-w-0 flex-1 text-sm font-semibold leading-relaxed text-zinc-200">{answer.text}</span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-zinc-600 transition group-hover:text-orange-400" />
                 </button>
               ))}
             </div>
