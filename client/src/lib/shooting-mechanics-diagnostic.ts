@@ -61,15 +61,15 @@ export type ShootingMechanicsBranch = keyof typeof shootingMechanicsBranches;
 export const shootingMechanicsResults = {
   "guide-hand": {
     cue: "The guide hand is just a gentle guide",
-    drills: ["1 Hand Form Shooting", "Penny Form Shots", "Gentle Guide Hand", "Guide Hand Leaves Early"],
+    drills: ["1 Hand Form Shooting", "Penny Form Shots", "Gentle Guide Hand"],
   },
   "stay-on-line": {
     cue: "Stay on the line, up and down",
-    drills: ["1 Dribble Pull-Ups", "Spins", "Turnarounds", "Spin Out Leg Kicks"],
+    drills: ["1 Dribble Step Forwards", "Spins", "Turnarounds"],
   },
   "floor-springboard": {
     cue: "The floor is a springboard",
-    drills: ["3 Little Dips", "Form Shots", "Bounce Set Shot"],
+    drills: ["3 Little Dips", "Form Shots Balance & Floor", "Bounce Set Shot"],
   },
   "elbow-wrist-load": {
     cue: "Elbow under the ball, load the wrist",
@@ -79,8 +79,7 @@ export const shootingMechanicsResults = {
     cue: "Snap the wrist",
     drills: [
       "Free Throw Level Side Step Follow Through",
-      "Start From Logo: 2 Dribbles, Pull Up, Follow Through",
-      "Form Shots 2 Handed",
+      "1 Hand Form Shots",
       "C&S Follow Through",
     ],
   },
@@ -90,7 +89,7 @@ export const shootingMechanicsResults = {
   },
   "slow-smooth": {
     cue: "Slow is smooth, smooth is fast",
-    drills: ["3 Little Dips From Deep", "C&S Follow Through"],
+    drills: ["3 Little Dips From Deep", "C&S Follow Through", "1 Dribble Step Forwards"],
   },
   "set-feet-balance": {
     cue: "Set your feet, start on balance",

@@ -420,6 +420,7 @@ main.lm-page {
 
 .lm-recommended-drills {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: .65rem;
 }
 
@@ -457,16 +458,18 @@ main.lm-page:has(.lm-recommended-drills) .mx-auto.max-w-2xl {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: .4rem;
-  margin: 0;
+  gap: .5rem;
 }
 
 .lm-result-library-button {
   display: flex;
-  width: 2.6rem;
-  height: 2.6rem;
+  width: 2.75rem;
+  height: 2.75rem;
   align-items: center;
   justify-content: center;
+  border: 1px solid rgb(255 255 255 / 24%);
+  border-radius: 50%;
+  background: #090909;
   transition: transform 160ms ease, filter 160ms ease;
 }
 
@@ -476,10 +479,16 @@ main.lm-page:has(.lm-recommended-drills) .mx-auto.max-w-2xl {
 }
 
 .lm-result-retake-button {
-  height: 2.4rem !important;
+  display: inline-flex !important;
+  width: 2.75rem !important;
+  height: 2.75rem !important;
+  align-items: center;
+  justify-content: center;
   border-color: rgb(255 255 255 / 22%) !important;
+  border-radius: 50% !important;
   background: transparent !important;
   color: #d4d4d8 !important;
+  padding: 0 !important;
 }
 
 .lm-result-retake-button:hover {
@@ -488,15 +497,19 @@ main.lm-page:has(.lm-recommended-drills) .mx-auto.max-w-2xl {
   color: white !important;
 }
 
-.lm-quiz-topbar {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+.lm-page-toolbar {
+  display: flex;
   align-items: center;
-  gap: .55rem;
-  margin-bottom: 1.25rem;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: 0;
 }
 
-.lm-quiz-hub-button {
+.lm-quiz > .lm-page-toolbar {
+  margin: 0 0 .9rem !important;
+}
+
+.lm-page-toolbar .lm-quiz-hub-button {
   display: inline-flex;
   min-height: 2.25rem;
   align-items: center;
@@ -513,53 +526,39 @@ main.lm-page:has(.lm-recommended-drills) .mx-auto.max-w-2xl {
   transition: color 160ms ease;
 }
 
-.lm-quiz-hub-button:hover {
+.lm-page-toolbar .lm-quiz-hub-button:hover {
   color: white;
 }
 
-.lm-quiz-page-title {
-  margin: 0;
-  overflow: hidden;
-  color: white;
-  font-size: clamp(1.1rem, 4vw, 1.5rem);
-  font-weight: 900;
-  letter-spacing: -.035em;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.lm-recommended-drills > div > a > .group {
+  min-height: 8rem;
+  border-color: rgb(255 255 255 / 12%) !important;
+  border-radius: .85rem !important;
+  background: linear-gradient(135deg, #171719, #070708 82%) !important;
+  box-shadow: none !important;
 }
 
-.lm-quiz-topbar > .lm-result-actions {
-  gap: .2rem;
+.lm-recommended-drills > div > a > .group > div:first-child {
+  width: 9rem;
+  height: 8rem;
 }
 
-.lm-quiz-topbar .lm-result-retake-button {
-  height: 2.1rem !important;
-  padding: .25rem .55rem !important;
+.lm-recommended-drills > div > a > .group h3 {
+  font-size: .95rem !important;
+}
+
+.lm-recommended-drills > div > a > .group [class*="text-zinc-400"] {
   font-size: .68rem !important;
-  white-space: nowrap;
 }
 
-.lm-quiz-topbar .lm-result-library-button {
-  width: 2.2rem;
-  height: 2.2rem;
-}
-
-.lm-quiz-topbar .lm-result-library-button svg {
-  width: 2.2rem;
-  height: 2.2rem;
+.lm-recommended-drills > div > a > .group:hover {
+  border-color: rgb(255 255 255 / 35%) !important;
+  box-shadow: 0 8px 20px rgb(255 255 255 / 5%) !important;
 }
 
 @media (min-width: 640px) {
-  .lm-recommended-drills {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: .8rem;
-  }
-}
-
-@media (min-width: 960px) {
-  .lm-recommended-drills {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .lm-recommended-drills > div > a > .group > div:first-child {
+    width: 10rem;
   }
 }
 

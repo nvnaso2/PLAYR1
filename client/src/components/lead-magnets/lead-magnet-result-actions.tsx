@@ -12,12 +12,12 @@ export function LeadMagnetResultActions({ onRetake }: { onRetake: () => void }) 
       <Button
         type="button"
         variant="outline"
-        size="sm"
         onClick={onRetake}
         className="lm-result-retake-button"
+        aria-label="Retake quiz"
+        title="Retake quiz"
       >
-        <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-        Retake quiz
+        <RotateCcw className="h-4 w-4" />
       </Button>
     </div>
   );

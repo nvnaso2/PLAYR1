@@ -3,8 +3,7 @@ import "@/components/lead-magnets/lead-magnets.css";
 import { ArrowLeft, Check, ChevronRight } from "lucide-react";
 import { LeadMagnetResultGate } from "@/components/lead-magnets/lead-magnet-result-gate";
 import { RecommendedDrillCards } from "@/components/lead-magnets/recommended-drill-cards";
-import { LeadMagnetResultActions } from "@/components/lead-magnets/lead-magnet-result-actions";
-import { Playr1Logo } from "@/components/playr1-logo";
+import { LeadMagnetPageHeader } from "@/components/lead-magnets/lead-magnet-page-header";
 import { clearLeadMagnetDraft, readLeadMagnetDraft } from "@/lib/lead-magnet-drafts";
 import {
   confidenceRealityQuestions,
@@ -17,7 +16,7 @@ import type { LeadMagnetAnswers } from "@shared/lead-magnet-submissions";
 
 type QuizStep = 1 | 2 | 3 | 4;
 
-export function ConfidenceRealityCheckQuiz() {
+export function ConfidenceRealityCheckQuiz({ onBack }: { onBack?: () => void } = {}) {
   const [restored] = useState(() => {
     const draft = readLeadMagnetDraft("confidence-reality-check");
     const answers = draft?.answers ?? {};
@@ -89,14 +88,7 @@ export function ConfidenceRealityCheckQuiz() {
 
   return (
     <div className="lm-quiz">
-      <Playr1Logo className="mx-auto mb-2 h-8 w-32 object-contain" />
-      <header className="mb-6">
-        <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-orange-400">Game Insights</p>
-        <h2 className="mt-2 text-2xl font-black tracking-tight text-white sm:text-3xl">Game Insights</h2>
-        <p className="mt-2 max-w-xl text-sm leading-relaxed text-zinc-400">
-          Find out whether your confidence needs more reps or a stronger response under pressure.
-        </p>
-      </header>
+      <LeadMagnetPageHeader onBack={onBack} onRetake={result ? resetQuiz : undefined} />
 
       {!result ? (
         <section
@@ -238,7 +230,6 @@ export function ConfidenceRealityCheckQuiz() {
           </div>
 
           <div className="p-5 sm:p-6">
-            <LeadMagnetResultActions onRetake={resetQuiz} />
             <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-zinc-500">Your insight</p>
             <h3 id="confidence-result" className="mt-2 text-2xl font-black leading-tight text-white sm:text-3xl">
               {result.title}

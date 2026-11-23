@@ -43,7 +43,9 @@ const recommendationTargets: Array<{ drillId: string; recommendationTitles: stri
   { drillId: "700beffa-3bc6-40e4-b3c5-ae3407b5c355", recommendationTitles: ["Free Throw Level Side Step Follow Through"] }, // Free-Throw-Level Side Step — Follow-Through
   { drillId: "9be5899b-7113-4fef-baee-145c79a60676", recommendationTitles: ["Start From Logo: 2 Dribbles, Pull Up, Follow Through"] }, // Start From Logo 2 Dribbles Pull Up
   { drillId: "90c6fb0d-b3ae-4f49-a83f-9ecdfbc70648", recommendationTitles: ["Free Throws (One Focus)"] }, // Free Throws
-  { drillId: "2c0a2137-060d-47a6-b637-b2c9f1691563", recommendationTitles: ["1 Hand Form Shooting"] }, // Form Shots — 1 Handed
+  { drillId: "2c0a2137-060d-47a6-b637-b2c9f1691563", recommendationTitles: ["1 Hand Form Shooting", "1 Hand Form Shots"] }, // Form Shots — 1 Handed
+  { drillId: "0c1eb608-3dfd-4d44-a9e1-29c5a8cc1ab4", recommendationTitles: ["Form Shots Balance & Floor"] }, // Form Shots Balance & Floor
+  { drillId: "e2a8bba1-aab7-42c0-8007-76717a41585f", recommendationTitles: ["1 Dribble Step Forwards"] }, // 1 Dribble Step Forwards
   { drillId: "74b5b58b-27c3-4292-aea4-0c49a128c2e2", recommendationTitles: ["Penny Form Shots"] }, // Form Shots — Penny
   { drillId: "1cb0cff8-114e-4405-8073-e340ee06575e", recommendationTitles: ["Form Shots: Ball Moves First"] }, // Form Shots — Ball Moves First
   { drillId: "48856b15-2fce-4414-bdbe-c633b90fd91b", recommendationTitles: ["Form Shots: Hips Load"] }, // Form Shots — Hips Load
@@ -75,4 +77,14 @@ export function findRecommendedDrill<T extends DrillEntry>(
 ): T | undefined {
   const drillId = getRecommendedDrillId(recommendedTitle);
   return drillId ? catalogDrills.find((drill) => drill.id === drillId) : undefined;
+}
+
+export function dedupeRecommendedDrills<T extends { title: string }>(drills: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return drills.filter((drill) => {
+    const key = getRecommendedDrillId(drill.title) ?? normalizeTitle(drill.title);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }

@@ -6,8 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { LeadMagnetCatalog } from "@/components/lead-magnets/scouting-report-catalog";
 import { RecommendedDrillCards } from "@/components/lead-magnets/recommended-drill-cards";
-import { LeadMagnetResultActions } from "@/components/lead-magnets/lead-magnet-result-actions";
-import { Playr1Logo } from "@/components/playr1-logo";
+import { LeadMagnetPageHeader } from "@/components/lead-magnets/lead-magnet-page-header";
 import { ConfidenceRealityCheckQuiz } from "@/components/lead-magnets/confidence-reality-check-quiz";
 import { FootworkOpenShotsQuiz } from "@/components/lead-magnets/footwork-open-shots-quiz";
 import { GameSpeedShootingQuiz } from "@/components/lead-magnets/game-speed-shooting-quiz";
@@ -138,45 +137,13 @@ export default function LeadMagnetsPage({
   return (
     <main className="lm-page min-h-full bg-zinc-950 px-4 pb-10 pt-6 text-white sm:px-6 sm:pt-10" style={{ background: "#000" }}>
       <div className="mx-auto max-w-3xl">
-        {activeLeadMagnet !== "shooting-mechanics" && <header className="mb-5">
-          {onboardingPreview ? (
-            <Button type="button" variant="ghost" onClick={onPreviewBack} className="h-9 gap-1.5 rounded-lg border border-white/10 bg-white/[0.02] px-3 text-zinc-300 hover:border-white/20 hover:bg-white/[0.06] hover:text-white">
-              <ArrowLeft className="h-4 w-4" /> Hub
-            </Button>
-          ) : (
-          <Link href="/hub">
-            <Button
-              type="button"
-              variant="ghost"
-              className="h-9 gap-1.5 rounded-lg border border-white/10 bg-white/[0.02] px-3 text-zinc-300 hover:border-white/20 hover:bg-white/[0.06] hover:text-white"
-              data-testid="button-back-to-hub"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Hub
-            </Button>
-          </Link>
-          )}
-        </header>}
-
         <div className="mx-auto max-w-2xl">
           <div className="lm-quiz min-w-0 max-w-2xl">
             <div id="shooting-mechanics" hidden={activeLeadMagnet !== "shooting-mechanics"}>
-              <Playr1Logo className="mx-auto mb-2 h-8 w-32 object-contain" />
-              <header className="lm-quiz-topbar">
-                {onboardingPreview ? (
-                  <Button type="button" variant="ghost" onClick={onPreviewBack} className="lm-quiz-hub-button">
-                    <ArrowLeft className="h-4 w-4" />
-                    Hub
-                  </Button>
-                ) : (
-                  <Link href="/hub" className="lm-quiz-hub-button" data-testid="button-back-to-hub">
-                    <ArrowLeft className="h-4 w-4" />
-                    Hub
-                  </Link>
-                )}
-                <h2 className="lm-quiz-page-title">Game Insights</h2>
-                {result ? <LeadMagnetResultActions onRetake={resetQuiz} /> : <span aria-hidden="true" />}
-              </header>
+              <LeadMagnetPageHeader
+                onBack={onboardingPreview ? onPreviewBack : undefined}
+                onRetake={result ? resetQuiz : undefined}
+              />
             {!result ? (
           <section
             className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/70"
@@ -306,13 +273,13 @@ export default function LeadMagnetsPage({
             )}
             </div>
             <div id="footwork-open-shots" hidden={activeLeadMagnet !== "footwork-open-shots"}>
-              <FootworkOpenShotsQuiz />
+              <FootworkOpenShotsQuiz onBack={onboardingPreview ? onPreviewBack : undefined} />
             </div>
             <div id="confidence-reality-check" hidden={activeLeadMagnet !== "confidence-reality-check"}>
-              <ConfidenceRealityCheckQuiz />
+              <ConfidenceRealityCheckQuiz onBack={onboardingPreview ? onPreviewBack : undefined} />
             </div>
             <div id="game-speed-shooting" hidden={activeLeadMagnet !== "game-speed-shooting"}>
-              <GameSpeedShootingQuiz />
+              <GameSpeedShootingQuiz onBack={onboardingPreview ? onPreviewBack : undefined} />
             </div>
           </div>
         </div>

@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Dumbbell } from "lucide-react";
 import { Link } from "wouter";
-import { DrillLibraryCard } from "@/components/drill-library-card";
+import { DrillCard } from "@/components/drill-card";
 import { DRILL_TAG_CATALOG_IDS } from "@/lib/drill-tag-catalog";
-import { findRecommendedDrill } from "@/lib/lead-magnet-drill-matching";
+import { dedupeRecommendedDrills, findRecommendedDrill } from "@/lib/lead-magnet-drill-matching";
 import type { Drill } from "@shared/schema";
 
 export type RecommendedDrill = {
@@ -16,15 +16,16 @@ export function RecommendedDrillCards({ drills }: { drills: RecommendedDrill[] }
     queryKey: ["/api/drills"],
   });
   const curatedDrills = catalogDrills.filter((drill) => DRILL_TAG_CATALOG_IDS.has(drill.id));
+  const uniqueDrills = dedupeRecommendedDrills(drills);
 
   return (
     <div className="lm-recommended-drills" aria-label="Recommended drills">
-      {drills.map((drill) => {
+      {uniqueDrills.map((drill) => {
         const catalogMatch = findRecommendedDrill(drill.title, curatedDrills);
 
         return catalogMatch ? (
           <div key={drill.title}>
-            <DrillLibraryCard drill={catalogMatch} />
+            <DrillCard drill={catalogMatch} viewMode="list" />
           </div>
         ) : (
           <Link
