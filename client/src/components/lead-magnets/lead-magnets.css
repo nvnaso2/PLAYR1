@@ -570,21 +570,21 @@ main.lm-page:has(.lm-recommended-drills) .mx-auto.max-w-2xl {
   align-items: center;
   justify-content: center;
   gap: .55rem;
-  border: 1px solid rgb(255 118 38 / 58%);
+  border: 1px solid #f36a2b;
   border-radius: 9999px;
-  background: linear-gradient(135deg, #ff8a3d, #f36a2b);
+  background: rgb(243 106 43 / 7%);
   padding: .55rem 1.2rem;
-  color: #111;
+  color: #f36a2b;
   font-size: .85rem;
   font-weight: 800;
-  box-shadow: 0 8px 20px rgb(243 106 43 / 20%);
+  box-shadow: 0 5px 18px rgb(243 106 43 / 9%);
   transition: transform 160ms ease, box-shadow 160ms ease, filter 160ms ease;
 }
 
 .lm-question-back-button:hover {
   transform: translateY(-2px);
-  filter: brightness(1.08);
-  box-shadow: 0 12px 24px rgb(243 106 43 / 30%);
+  background: rgb(243 106 43 / 14%);
+  box-shadow: 0 8px 20px rgb(243 106 43 / 18%);
 }
 
 .lm-question-back-button:active {
