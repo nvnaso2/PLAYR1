@@ -1,10 +1,10 @@
 export const gameSpeedShootingQuestions = {
   q1: {
-    title: "Which condition makes it hardest to perform in the fourth quarter?",
+    title: "Which condition makes it hardest for you to perform in the 4th quarter?",
     answers: [
       {
         id: "fatigue",
-        label: "My legs are heavy late in the game, and I struggle to have the conditioning and energy to perform.",
+        label: "My legs get heavy late in the game and I struggle with my conditioning and energy to perform.",
       },
       {
         id: "simulation",
@@ -49,16 +49,16 @@ export type GameSpeedAnswers = Partial<Record<GameSpeedQuestionId, GameSpeedCate
 
 export const gameSpeedCategoryResults = {
   fatigue: {
-    title: "Fatigue-Limited Shooter",
-    summary: "Your legs and energy are the main conversion leak. Train your shot quality when you're no longer fresh.",
+    title: "Fatigue Shooting",
+    summary: "You struggle the most with shooting under fatigue. Here are drills to train your shot quality when your legs are no longer fresh.",
   },
   simulation: {
-    title: "Simulation-Limited Shooter",
-    summary: "Your practice needs to look more like the movement, footwork, and shot situations you face in 5v5.",
+    title: "Game Situation Shooting",
+    summary: "Your practice needs to replicate the footwork and speed of shots you take in 5v5 situations.",
   },
   pressure: {
-    title: "Pressure-Limited Shooter",
-    summary: "Game pressure is changing your focus or mechanics. Practice with clear targets and accountability.",
+    title: "Pressure Shooting",
+    summary: "Practice drills shooting under game pressure so you can keep your focus and mechanics intact in the 4th quarter.",
   },
   mixed: {
     title: "Multiple Conversion Leaks",
@@ -67,6 +67,58 @@ export const gameSpeedCategoryResults = {
 } as const;
 
 export type GameSpeedOutcome = keyof typeof gameSpeedCategoryResults;
+
+export const gameSpeedOutcomeDrills: Record<
+  GameSpeedCategory,
+  Array<{ title: string; focus: string }>
+> = {
+  fatigue: [
+    {
+      title: "17's w/ Mid Range Pullups",
+      focus: "Keep your mid-range shot consistent while working through fatigue.",
+    },
+    {
+      title: "Star Drill",
+      focus: "Maintain shot quality while moving through a higher-work-rate drill.",
+    },
+    {
+      title: "Corner to Corner 3's",
+      focus: "Practice repeatable corner threes while moving and working at game pace.",
+    },
+  ],
+  simulation: [
+    {
+      title: "Off Ball Shooting",
+      focus: "Rehearse the footwork and timing of catch-and-shoot chances in 5v5.",
+    },
+    {
+      title: "Transition 3's",
+      focus: "Practice getting into a three-point shot while moving in transition.",
+    },
+    {
+      title: "Combo Move High Ball Screen Down Hill Attack 2 Dribble MR",
+      focus: "Rehearse a downhill ball-screen attack and pull-up in a game-like sequence.",
+    },
+  ],
+  pressure: [
+    {
+      title: "2 In a Row to Move on",
+      focus: "Use a make-to-advance target to practice shooting with a clear consequence.",
+    },
+    {
+      title: "1-2-3-5 Score Shooting Game",
+      focus: "Turn pressure shots into a scored game with a target to reach.",
+    },
+    {
+      title: "Set Goal Streak Shooting",
+      focus: "Set a make-streak goal and keep the result accountable throughout the drill.",
+    },
+    {
+      title: "Make ___ FT's to Leave",
+      focus: "Practice free throws with a clear make target before ending the drill.",
+    },
+  ],
+};
 
 export const gameSpeedDrillBank: Record<
   GameSpeedCategory,
@@ -139,15 +191,21 @@ export function getGameSpeedShootingResult(answers: GameSpeedAnswers) {
           ? "simulation"
           : "pressure";
 
-  const drills = questionIds.map((questionId) => {
-    const category = answers[questionId]!;
-    return {
-      questionId,
-      category,
-      categoryTitle: gameSpeedCategoryResults[category].title,
-      ...gameSpeedDrillBank[category][questionId],
-    };
-  });
+  const drills = outcome === "mixed"
+    ? questionIds.map((questionId) => {
+        const category = answers[questionId]!;
+        return {
+          questionId,
+          category,
+          categoryTitle: gameSpeedCategoryResults[category].title,
+          ...gameSpeedDrillBank[category][questionId],
+        };
+      })
+    : gameSpeedOutcomeDrills[outcome].map((drill) => ({
+        ...drill,
+        category: outcome,
+        categoryTitle: gameSpeedCategoryResults[outcome].title,
+      }));
 
   return { outcome, counts, drills };
 }

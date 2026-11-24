@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  gameSpeedDrillBank,
+  gameSpeedCategoryResults,
+  gameSpeedOutcomeDrills,
   gameSpeedShootingQuestions,
   getGameSpeedShootingResult,
 } from "../client/src/lib/game-speed-shooting-diagnostic";
 
 describe("game-speed shooting diagnostic", () => {
-  it("returns three category-specific drills when one category wins all answers", () => {
+  it("returns the selected category's requested drills when it wins all answers", () => {
     const result = getGameSpeedShootingResult({
       q1: "fatigue",
       q2: "fatigue",
@@ -16,14 +17,8 @@ describe("game-speed shooting diagnostic", () => {
 
     assert.equal(result?.outcome, "fatigue");
     assert.deepEqual(result?.counts, { fatigue: 3, simulation: 0, pressure: 0 });
-    assert.deepEqual(
-      result?.drills.map((drill) => drill.title),
-      [
-        gameSpeedDrillBank.fatigue.q1.title,
-        gameSpeedDrillBank.fatigue.q2.title,
-        gameSpeedDrillBank.fatigue.q3.title,
-      ],
-    );
+    assert.deepEqual(result?.drills.map((drill) => drill.title), gameSpeedOutcomeDrills.fatigue.map((drill) => drill.title));
+    assert.equal(result?.drills.length, 3);
   });
 
   it("keeps each answer's drill when the player has one of each conversion leak", () => {
@@ -50,10 +45,29 @@ describe("game-speed shooting diagnostic", () => {
 
     assert.equal(result?.outcome, "simulation");
     assert.deepEqual(result?.counts, { fatigue: 0, simulation: 2, pressure: 1 });
-    assert.deepEqual(
-      result?.drills.map((drill) => drill.category),
-      ["simulation", "pressure", "simulation"],
+    assert.deepEqual(result?.drills.map((drill) => drill.title), gameSpeedOutcomeDrills.simulation.map((drill) => drill.title));
+  });
+
+  it("uses the pressure result's original drills plus free throws to leave", () => {
+    const result = getGameSpeedShootingResult({
+      q1: "pressure",
+      q2: "pressure",
+      q3: "pressure",
+    });
+    assert.equal(result?.outcome, "pressure");
+    assert.equal(result?.drills.length, 4);
+    assert.ok(result?.drills.some((drill) => drill.title === "Make ___ FT's to Leave"));
+  });
+
+  it("uses the requested game-speed question and result copy", () => {
+    assert.equal(gameSpeedShootingQuestions.q1.title, "Which condition makes it hardest for you to perform in the 4th quarter?");
+    assert.equal(
+      gameSpeedShootingQuestions.q1.answers[0].label,
+      "My legs get heavy late in the game and I struggle with my conditioning and energy to perform.",
     );
+    assert.equal(gameSpeedCategoryResults.fatigue.title, "Fatigue Shooting");
+    assert.equal(gameSpeedCategoryResults.simulation.title, "Game Situation Shooting");
+    assert.equal(gameSpeedCategoryResults.pressure.title, "Pressure Shooting");
   });
 
   it("defines the three questions with three answer choices each and rejects incomplete answers", () => {

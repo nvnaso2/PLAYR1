@@ -36,7 +36,7 @@
 - [Course content model](course-content-model.md) — preserve locked previews and user-verified course drill names; avoid broad catalog matches
 - [My Season eligibility](my-season-eligibility.md) — ask whether the player competes before introducing season management; fun-only players can skip it
 - [Confidence quiz routing](confidence-reality-check-routing.md) — Q1 No goes to skill development; Yes continues through the confidence diagnostic
-- [Game-speed shooting diagnostic](game-speed-shooting-diagnostic.md) — score the leading conversion leak but keep one drill for every answer; a 1-1-1 split stays mixed
+- [Game-speed shooting diagnostic](game-speed-shooting-diagnostic.md) — majority results use a category drill set; a 1-1-1 split stays mixed with one drill per answer
 - [Seven-day onboarding direction](first-run-setup-lead-magnet.md) — Day 1 baseline is schedule-aware; Day 2 keeps Coach P prominent and integrates supplied court art into the workout card
 - [Journal design direction](journal-design-direction.md) — use a blank notebook landing page, with saved entries under Past Entries and existing prompts
 - [Workout logging preference](workout-logging-preference.md) — ask after Day 3 whether players prefer Quick Complete or Track Stats; persist the account default and report it in admin analytics

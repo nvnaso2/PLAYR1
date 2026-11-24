@@ -24,7 +24,7 @@ const recommendationTargets: Array<{ drillId: string; recommendationTitles: stri
   { drillId: "64eb432b-6479-4996-b3f8-e5ca815791e6", recommendationTitles: ["Wing Curls", "Curl 3's - Flare 3's"] }, // Curling Wing 3's
   { drillId: "61c8f967-1a01-47a7-acc0-ed77b88d1c29", recommendationTitles: ["Off Screen Momentum"] }, // Curl 2 Dribble Pull Ups
   { drillId: "c4d8af75-8917-4321-a726-a4f581bbd8a3", recommendationTitles: ["Baseline to Baseline 3's"] }, // Full Court Star Drill
-  { drillId: "8b5d7f41-6c98-4a41-8a23-ee9ca3a318e7", recommendationTitles: ["17's into MR Pullups"] }, // 17's w/ Mid Range Pullups
+  { drillId: "8b5d7f41-6c98-4a41-8a23-ee9ca3a318e7", recommendationTitles: ["17's into MR Pullups", "17's w/ Mid Range Pullups"] }, // 17's w/ Mid Range Pullups
   { drillId: "898b30a3-1ef6-4f6b-a3e4-e0e42785aabc", recommendationTitles: ["Transition 3's Top of Key", "Transition 3's"] }, // Transition 3's
   { drillId: "9695e0ae-3a20-44ae-894e-26cfdeda76d1", recommendationTitles: ["Corner to Corner 3's"] }, // Corner to Corner 3's
   { drillId: "d8ff2c9b-6686-4588-949e-dfabcd65ee01", recommendationTitles: ["Combo Move High Ball Screen Down Hill Attack 2 Dribble MR & Pop 3"] }, // Combo Move High Ball Screen Down Hill Attack 2 Dribble MR
@@ -68,6 +68,7 @@ const recommendationTargets: Array<{ drillId: string; recommendationTitles: stri
   { drillId: "25e83ad1-e32c-4b71-952e-fc60024ad881", recommendationTitles: ["Masterclass Volume Shooting"] }, // Masterclass Volume Shooting
   { drillId: "ede48d4c-6796-4a0e-b7bc-c41aeada45b1", recommendationTitles: ["Dame Drill"] }, // Dame Drill
   { drillId: "18094142-943d-4a94-bd52-ea3f9e926734", recommendationTitles: ["Ball Screen Drill #1"] }, // Ball Screen Drill #1
+  { drillId: "2920cdeb-7bab-4bd4-a2d4-eaf872f5265b", recommendationTitles: ["Make ___ FT's to Leave"] },
 ];
 
 const recommendationIdByTitle = new Map<string, string>();
