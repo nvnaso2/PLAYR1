@@ -189,8 +189,9 @@ function RegisterForm({
   const [showPassword, setShowPassword] = useState(false);
   const queryClient = useQueryClient();
 
+  const compactAccountScreen = previewMode || leadMagnetFlow;
   const form = useForm<any>({
-    resolver: zodResolver(previewMode ? previewRegisterSchema : registerSchema),
+    resolver: zodResolver(compactAccountScreen ? previewRegisterSchema : registerSchema),
     defaultValues: { firstName: "", lastName: "", email: "", password: "", confirmPassword: "" },
     mode: "onSubmit",
   });
@@ -198,7 +199,10 @@ function RegisterForm({
   const registerMutation = useMutation({
     mutationFn: async (data: RegisterValues) => {
       const { confirmPassword, ...payload } = data;
-      const res = await apiRequest("POST", "/api/auth/register", payload);
+      const registrationPayload = leadMagnetFlow
+        ? { ...payload, firstName: "Player" }
+        : payload;
+      const res = await apiRequest("POST", "/api/auth/register", registrationPayload);
       return res.json();
     },
     onSuccess: (data) => {
@@ -218,7 +222,7 @@ function RegisterForm({
   return (
     <Card className="w-full max-w-md rounded-none border-0 bg-transparent text-[#f5f2eb] shadow-none">
       <CardHeader className="px-0 pb-5 pt-0 text-left">
-        {!previewMode && <div className="mb-3 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#f07836]">
+        {!compactAccountScreen && <div className="mb-3 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#f07836]">
           <span className="h-px w-7 bg-[#f07836]" />
           Start with the fundamentals
         </div>}
@@ -240,7 +244,7 @@ function RegisterForm({
             }
             registerMutation.mutate(data);
           })} className="space-y-4">
-            {!previewMode && <div className="grid grid-cols-2 gap-3">
+            {!compactAccountScreen && <div className="grid grid-cols-2 gap-3">
               <FormField
                 control={form.control}
                 name="firstName"
@@ -273,9 +277,9 @@ function RegisterForm({
               name="email"
               render={({ field }) => (
                   <FormItem className="space-y-2">
-                  <FormLabel className={previewMode ? "sr-only" : "text-[11px] font-semibold uppercase tracking-[0.16em] text-[#d7d3cb]"}>Email</FormLabel>
+                    <FormLabel className={compactAccountScreen ? "sr-only" : "text-[11px] font-semibold uppercase tracking-[0.16em] text-[#d7d3cb]"}>Email</FormLabel>
                   <FormControl>
-                    <Input type="email" placeholder={previewMode ? "Email" : "you@example.com"} aria-label="Email" data-testid="input-register-email" className={previewMode ? previewFieldClass : "h-11 rounded-sm border-[#45433f] bg-[#201f1d] px-4 text-[15px] text-[#f5f2eb] placeholder:text-[#96928a] focus-visible:border-[#f07836] focus-visible:ring-[#f07836]/35 focus-visible:ring-offset-0"} {...field} />
+                    <Input type="email" autoComplete="email" placeholder={compactAccountScreen ? "Email" : "you@example.com"} aria-label="Email" data-testid="input-register-email" className={compactAccountScreen ? previewFieldClass : "h-11 rounded-sm border-[#45433f] bg-[#201f1d] px-4 text-[15px] text-[#f5f2eb] placeholder:text-[#96928a] focus-visible:border-[#f07836] focus-visible:ring-[#f07836]/35 focus-visible:ring-offset-0"} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -286,20 +290,21 @@ function RegisterForm({
               name="password"
               render={({ field }) => (
                   <FormItem className="space-y-2">
-                  <FormLabel className={previewMode ? "sr-only" : "text-[11px] font-semibold uppercase tracking-[0.16em] text-[#d7d3cb]"}>Password</FormLabel>
+                    <FormLabel className={compactAccountScreen ? "sr-only" : "text-[11px] font-semibold uppercase tracking-[0.16em] text-[#d7d3cb]"}>Password</FormLabel>
                   <FormControl>
                     <div className="relative">
                       <Input
                         type={showPassword ? "text" : "password"}
-                        placeholder={previewMode ? "Password (8+ characters)" : "Min. 8 characters"}
+                        autoComplete="new-password"
+                        placeholder={compactAccountScreen ? "Password (8+ characters)" : "Min. 8 characters"}
                         data-testid="input-register-password"
                         aria-label="Password"
-                        className={previewMode ? `${previewFieldClass} pr-14` : "h-11 rounded-sm border-[#45433f] bg-[#201f1d] px-4 pr-12 text-[15px] text-[#f5f2eb] placeholder:text-[#96928a] focus-visible:border-[#f07836] focus-visible:ring-[#f07836]/35 focus-visible:ring-offset-0"}
+                        className={compactAccountScreen ? `${previewFieldClass} pr-14` : "h-11 rounded-sm border-[#45433f] bg-[#201f1d] px-4 pr-12 text-[15px] text-[#f5f2eb] placeholder:text-[#96928a] focus-visible:border-[#f07836] focus-visible:ring-[#f07836]/35 focus-visible:ring-offset-0"}
                         {...field}
                       />
                       <button
                         type="button"
-                        className={`absolute right-2 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center text-[#a6a39c] transition-colors hover:text-[#f5f2eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f07836] ${previewMode ? "rounded-full" : "rounded-sm focus-visible:ring-offset-2 focus-visible:ring-offset-[#201f1d]"}`}
+                        className={`absolute right-2 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center text-[#a6a39c] transition-colors hover:text-[#f5f2eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f07836] ${compactAccountScreen ? "rounded-full" : "rounded-sm focus-visible:ring-offset-2 focus-visible:ring-offset-[#201f1d]"}`}
                         onClick={() => setShowPassword(!showPassword)}
                         aria-label={showPassword ? "Hide password" : "Show password"}
                         aria-pressed={showPassword}
@@ -313,7 +318,7 @@ function RegisterForm({
                 </FormItem>
               )}
             />
-            {!previewMode && <FormField
+            {!compactAccountScreen && <FormField
               control={form.control}
               name="confirmPassword"
               render={({ field }) => (
@@ -326,15 +331,15 @@ function RegisterForm({
                 </FormItem>
               )}
             />}
-            <Button type="submit" className={previewMode ? "h-[58px] w-full rounded-full border border-orange-300 bg-orange-500 text-[13px] font-bold tracking-[0.04em] text-black shadow-[0_8px_28px_rgba(249,115,22,0.22)] transition-colors hover:bg-orange-400 hover:text-black focus-visible:ring-2 focus-visible:ring-[#ffd0b5] focus-visible:ring-offset-2 focus-visible:ring-offset-black" : "mt-1 h-12 w-full rounded-sm border-[#f07836] bg-[#f07836] text-[12px] font-bold uppercase tracking-[0.17em] text-[#17120f] transition-colors hover:bg-[#ff8b4b] hover:text-[#17120f] focus-visible:ring-2 focus-visible:ring-[#ffd0b5] focus-visible:ring-offset-2 focus-visible:ring-offset-[#171716]"} disabled={registerMutation.isPending} data-testid="button-register-submit">
+            <Button type="submit" className={compactAccountScreen ? "h-[58px] w-full rounded-full border border-orange-300 bg-orange-500 text-[13px] font-bold tracking-[0.04em] text-black shadow-[0_8px_28px_rgba(249,115,22,0.22)] transition-colors hover:bg-orange-400 hover:text-black focus-visible:ring-2 focus-visible:ring-[#ffd0b5] focus-visible:ring-offset-2 focus-visible:ring-offset-black" : "mt-1 h-12 w-full rounded-sm border-[#f07836] bg-[#f07836] text-[12px] font-bold uppercase tracking-[0.17em] text-[#17120f] transition-colors hover:bg-[#ff8b4b] hover:text-[#17120f] focus-visible:ring-2 focus-visible:ring-[#ffd0b5] focus-visible:ring-offset-2 focus-visible:ring-offset-[#171716]"} disabled={registerMutation.isPending} data-testid="button-register-submit">
               {registerMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-              {previewMode ? "Create Account" : "Create your player profile"}
+              {compactAccountScreen ? "Create Account" : "Create your player profile"}
             </Button>
           </form>
         </Form>
-        <div className={previewMode ? "mt-5 flex items-center justify-center gap-2 text-[13px] text-[#d9d3cd]" : "mt-6 border-t border-[#393835] pt-5 text-sm text-[#a6a39c]"}>
+        <div className={compactAccountScreen ? "mt-5 flex items-center justify-center gap-2 text-[13px] text-[#d9d3cd]" : "mt-6 border-t border-[#393835] pt-5 text-sm text-[#a6a39c]"}>
           Already on PLAYR1?{" "}
-          <button onClick={onSwitch} className={previewMode ? "rounded-sm font-medium text-[#d9d3cd] transition-colors hover:text-[#ff9a5e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff9a5e] focus-visible:ring-offset-4 focus-visible:ring-offset-black" : "rounded-sm font-semibold text-[#f5f2eb] underline decoration-[#f07836] decoration-2 underline-offset-4 transition-colors hover:text-[#f07836] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f07836] focus-visible:ring-offset-4 focus-visible:ring-offset-[#171716]"} data-testid="button-switch-login">
+          <button onClick={onSwitch} className={compactAccountScreen ? "rounded-sm font-medium text-[#d9d3cd] transition-colors hover:text-[#ff9a5e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff9a5e] focus-visible:ring-offset-4 focus-visible:ring-offset-black" : "rounded-sm font-semibold text-[#f5f2eb] underline decoration-[#f07836] decoration-2 underline-offset-4 transition-colors hover:text-[#f07836] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f07836] focus-visible:ring-offset-4 focus-visible:ring-offset-[#171716]"} data-testid="button-switch-login">
             Sign in
           </button>
         </div>

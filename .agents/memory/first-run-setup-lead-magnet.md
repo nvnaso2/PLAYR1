@@ -38,7 +38,7 @@ The lead-magnet account screen may explain that an account saves quiz results. D
 
 **Why:** the user asked to keep the two account-creation versions distinct.
 
-**How to apply:** show quiz-result copy only when the signup route is explicitly marked as a lead-magnet flow; preserve the regular onboarding screen.
+**How to apply:** show quiz-result copy only when the signup route is explicitly marked as a lead-magnet flow; preserve the regular onboarding screen. Lead-magnet signup asks only for email and password, with name details deferred to later profile completion. Because the account requires a first name, use “Player” until the player adds their name.
 
 Day 2 should open the linked shooting workout in Quick Complete so players learn the no-numbers completion path. Keep that completion screen in the white workout-template visual language, use the original supplied drill graphics rather than redraws or substitutes, show drill descriptions, and let the info control open drill details. The system-workout endpoint should recover if its seeded row is missing and avoid stale HTTP caching.
 
