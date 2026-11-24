@@ -345,7 +345,7 @@ export function DrillDetailScreen({ drill: suppliedDrill, onClose }: { drill?: D
   const from = searchParams.get("from");
   const id = suppliedDrill?.id ?? routeId;
   const requestedReturnTo = searchParams.get("returnTo");
-  const isLeadMagnetReturn = /^\/lead-magnets\/(shooting-mechanics|confidence-reality-check|footwork-open-shots|game-speed-shooting)$/.test(requestedReturnTo ?? "");
+  const isLeadMagnetReturn = /^\/lead-magnets\/(shooting-mechanics|confidence-reality-check|footwork-open-shots|game-speed-shooting)(\?resume=app)?$/.test(requestedReturnTo ?? "");
   const returnHref = isLeadMagnetReturn
     ? requestedReturnTo!
     : from === "admin-ball-handling-basics"

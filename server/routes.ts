@@ -49,7 +49,7 @@ import { insertTrainingLogSchema, insertUserVideoSchema, insertUserProfileSchema
 import { getUncachableStripeClient } from "./stripeClient";
 import { WebhookHandlers } from "./webhookHandlers";
 import { JOURNAL_PROMPTS } from "@shared/journalPrompts";
-import { validateAndScoreLeadMagnetSubmission } from "@shared/lead-magnet-submissions";
+import { LEAD_MAGNET_IDS, validateAndScoreLeadMagnetSubmission } from "@shared/lead-magnet-submissions";
 import {
   createCoachPWorkoutIntake,
   formatCoachPWorkoutIntake,
@@ -355,6 +355,8 @@ export async function registerRoutes(
       midrange: z.object({ makes: z.number().int().min(0).max(100), attempts: z.number().int().min(1).max(100) }),
       freeThrows: z.object({ makes: z.number().int().min(0).max(100), attempts: z.number().int().min(1).max(100) }),
     }).optional(),
+    leadMagnetOnboardingDay: z.number().int().min(1).max(7).optional(),
+    leadMagnetOnboardingComplete: z.boolean().optional(),
     experienceYears: z.union([z.number().min(0).max(100), z.enum(playerSetupExperience)]).optional(),
     competitiveExperienceYears: z.number().min(0).max(100).optional(),
     teamType: z.enum(playerSetupTeamTypes).optional(),
@@ -681,6 +683,38 @@ export async function registerRoutes(
       const status = message.startsWith("Missing or invalid") ? 400 : 500;
       console.error("Micro-quiz completion failed:", error);
       res.status(status).json({ message });
+    }
+  });
+
+  app.get("/api/lead-magnets/latest", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    try {
+      const leadMagnetId = req.query.leadMagnetId;
+      if (leadMagnetId !== undefined && (
+        typeof leadMagnetId !== "string" ||
+        !LEAD_MAGNET_IDS.includes(leadMagnetId as typeof LEAD_MAGNET_IDS[number])
+      )) {
+        return res.status(400).json({ message: "Unknown lead magnet" });
+      }
+
+      const conditions = [eq(leadMagnetSubmissions.userId, req.user!.claims.sub)];
+      if (typeof leadMagnetId === "string") {
+        conditions.push(eq(leadMagnetSubmissions.leadMagnetId, leadMagnetId));
+      }
+      const [submission] = await db.select({
+        clientSubmissionId: leadMagnetSubmissions.clientSubmissionId,
+        leadMagnetId: leadMagnetSubmissions.leadMagnetId,
+        answers: leadMagnetSubmissions.answers,
+        resultId: leadMagnetSubmissions.resultId,
+      })
+        .from(leadMagnetSubmissions)
+        .where(and(...conditions))
+        .orderBy(desc(leadMagnetSubmissions.createdAt))
+        .limit(1);
+
+      return res.json({ submission: submission ?? null });
+    } catch (error) {
+      console.error("Could not load latest lead-magnet result:", error);
+      return res.status(500).json({ message: "Could not load saved quiz result" });
     }
   });
 

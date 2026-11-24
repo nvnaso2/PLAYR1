@@ -189,11 +189,6 @@ export function FootworkOpenShotsQuiz({ onBack }: { onBack?: () => void } = {}) 
           </div>
 
           <div className="p-5 sm:p-6">
-            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-zinc-500">Your insight</p>
-            <h3 id="footwork-result" className="mt-2 text-2xl font-black leading-tight text-white sm:text-3xl">
-              {result.title}
-            </h3>
-
             <LeadMagnetResultGate
               leadMagnetId="footwork-open-shots"
               resultId={outcome!}
@@ -203,6 +198,10 @@ export function FootworkOpenShotsQuiz({ onBack }: { onBack?: () => void } = {}) 
                 [`q3-${shotSource!}`]: followUpAnswerId!,
               }}
             >
+              <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-zinc-500">Your insight</p>
+              <h3 id="footwork-result" className="mt-2 text-2xl font-black leading-tight text-white sm:text-3xl">
+                {result.title}
+              </h3>
               <div className="mt-6">
                 <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">Recommended drills</p>
                 <RecommendedDrillCards drills={result.drills.map((title) => ({ title }))} />

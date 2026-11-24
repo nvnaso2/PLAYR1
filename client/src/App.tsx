@@ -1,5 +1,5 @@
 import { Switch, Route, Redirect, useLocation } from "wouter";
-import { queryClient } from "./lib/queryClient";
+import { apiRequest, queryClient } from "./lib/queryClient";
 import { Capacitor } from "@capacitor/core";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -300,10 +300,18 @@ function LoadingScreen() {
 }
 
 function PlayerSetupGate({ children }: { children: React.ReactNode }) {
+  const [location] = useLocation();
   const role = useRole();
   const { isAdmin, isLoading: adminLoading } = useAdmin();
-  const { data: setup, isLoading: setupLoading } = useQuery<{ completed: boolean }>({
+  const { data: setup, isLoading: setupLoading } = useQuery<{ completed: boolean; answers?: Record<string, unknown> }>({
     queryKey: ["/api/player-setup"],
+    retry: false,
+  });
+  const { data: leadMagnetData, isLoading: leadMagnetLoading } = useQuery<{
+    submission?: { clientSubmissionId: string; leadMagnetId: string } | null;
+  }>({
+    queryKey: ["/api/lead-magnets/latest"],
+    enabled: !setupLoading && setup?.completed !== true,
     retry: false,
   });
   const { data: parentChildren, isLoading: parentLoading } = useQuery<any[]>({
@@ -314,11 +322,40 @@ function PlayerSetupGate({ children }: { children: React.ReactNode }) {
     retry: false,
   });
 
-  if (role.isLoading || adminLoading || setupLoading || parentLoading || careerLoading) return <LoadingScreen />;
+  if (role.isLoading || adminLoading || setupLoading || parentLoading || careerLoading || leadMagnetLoading) return <LoadingScreen />;
   const isParentOnlyAccount =
     (parentChildren?.length || 0) > 0 && (!careerProfile || !careerProfile.onboardingCompleted);
-  if (isAdmin || !role.isPlayer || role.activeView === "trainer" || isParentOnlyAccount || setup?.completed) {
+  const journeyComplete = setup?.answers?.leadMagnetOnboardingComplete === true;
+  const hasLeadMagnetResult = !!leadMagnetData?.submission;
+  const params = new URLSearchParams(location.split("?")[1] || "");
+  const onSevenDayHub = location.split("?")[0] === "/hub" && params.get("onboarding") === "7day";
+  if (
+    isAdmin ||
+    !role.isPlayer ||
+    role.activeView === "trainer" ||
+    isParentOnlyAccount ||
+    setup?.completed ||
+    journeyComplete
+  ) {
     return <>{children}</>;
+  }
+  if (hasLeadMagnetResult) {
+    if (onSevenDayHub) return <>{children}</>;
+    if (!["/", "/hub"].includes(location.split("?")[0])) return <>{children}</>;
+    const savedDay = Number(setup?.answers?.leadMagnetOnboardingDay);
+    const day = Number.isInteger(savedDay) && savedDay >= 1 && savedDay <= 7 ? savedDay : 1;
+    const answers = setup?.answers ?? {};
+    const needsProfileStep = day >= 2 && (
+      !answers.currentSituation ||
+      !answers.primaryGoal ||
+      !Array.isArray(answers.positions) ||
+      answers.positions.length === 0 ||
+      answers.experienceYears === undefined ||
+      answers.experienceYears === ""
+    );
+    return <Redirect to={needsProfileStep
+      ? "/hub?onboarding=7day&step=player-profile"
+      : `/hub?onboarding=7day&day=${day}`} />;
   }
   return <Redirect to="/app-setup" />;
 }
@@ -412,16 +449,49 @@ function CoachRedirect() {
 
 function Router() {
   const { user, isLoading, isAuthenticated } = useAuth();
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
   const [splashDone, setSplashDone] = useState(false);
   const currentPath = typeof window === "undefined" ? location : window.location.pathname;
+  const leadMagnetResumeCheck = useRef<string | null>(null);
   const isQuizDeepLink = currentPath === "/quiz" || currentPath.startsWith("/quiz/");
   const isLeadMagnetDeepLink = currentPath === "/lead-magnets" || currentPath.startsWith("/lead-magnets/");
   const isPublicPlayerCardDeepLink = /^\/player\/[^/]+\/card\/?$/.test(currentPath);
 
+  useEffect(() => {
+    if (
+      !Capacitor.isNativePlatform() ||
+      !isAuthenticated ||
+      !user?.id ||
+      !["/", "/hub"].includes(currentPath)
+    ) return;
+
+    const checkKey = `${user.id}:${currentPath}`;
+    if (leadMagnetResumeCheck.current === checkKey) return;
+    leadMagnetResumeCheck.current = checkKey;
+    let cancelled = false;
+
+    apiRequest("GET", "/api/lead-magnets/latest")
+      .then((response) => response.json())
+      .then((payload: { submission?: { clientSubmissionId: string; leadMagnetId: string } | null }) => {
+        const submission = payload?.submission;
+        if (!submission || cancelled) return;
+        const seenKey = `playr1_app_lead_magnet_seen:${user.id}`;
+        if (localStorage.getItem(seenKey) === submission.clientSubmissionId) return;
+        localStorage.setItem(seenKey, submission.clientSubmissionId);
+        navigate(`/lead-magnets/${submission.leadMagnetId}?resume=app`);
+      })
+      .catch((error) => {
+        console.error("Could not check for a saved lead-magnet result:", error);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentPath, isAuthenticated, navigate, user?.id]);
+
   if (isLeadMagnetDeepLink) {
-    return isAuthenticated
-      ? <SetupAwareLayout><LeadMagnets /></SetupAwareLayout>
+    return isAuthenticated && Capacitor.isNativePlatform()
+      ? <AuthenticatedLayout><LeadMagnets /></AuthenticatedLayout>
       : <Suspense fallback={<LoadingScreen />}><LeadMagnets /></Suspense>;
   }
 
@@ -443,8 +513,9 @@ function Router() {
       <Route path="/teams/:slug">{() => <Suspense fallback={<LoadingScreen />}><TeamProfile /></Suspense>}</Route>
       <Route path="/leagues/:slug">{() => <Suspense fallback={<LoadingScreen />}><LeagueProfile /></Suspense>}</Route>
       <Route path="/auth">{() => {
-        if (isAuthenticated) return <Redirect to="/" />;
-        if (new URLSearchParams(window.location.search).get("mode") === "register") {
+        const authParams = new URLSearchParams(window.location.search);
+        if (isAuthenticated) return <Redirect to={authParams.get("returnTo")?.startsWith("/") ? authParams.get("returnTo")! : "/"} />;
+        if (authParams.get("mode") === "register" && authParams.get("flow") !== "lead-magnet") {
           return <Redirect to="/app-setup" />;
         }
         return <AuthPage />;

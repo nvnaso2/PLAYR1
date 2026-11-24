@@ -101,7 +101,7 @@ export function LeadMagnetResultGate({
     setDraft(savedDraft);
     const returnTo = `${window.location.pathname}${window.location.search}`;
     const mode = savedDraft.userId ? "login" : "register";
-    navigate(`/auth?mode=${mode}&returnTo=${encodeURIComponent(returnTo)}`);
+    navigate(`/auth?mode=${mode}&flow=lead-magnet&returnTo=${encodeURIComponent(returnTo)}`);
   };
 
   const retrySave = () => {
@@ -134,14 +134,14 @@ export function LeadMagnetResultGate({
               <LockKeyhole className="h-4 w-4" />
             </span>
             <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-orange-300">Your drills are ready</p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-orange-300">Your insight is ready</p>
               <h3 className="mt-1 text-lg font-black text-white">
-                {isAuthenticated ? "Saving your result" : "Unlock your personalized drills"}
+                {isAuthenticated ? "Saving your result" : "Create an account to see your result"}
               </h3>
               <p className="mt-2 max-w-xl text-sm leading-relaxed text-zinc-300">
                 {isAuthenticated
-                  ? "Your answers are being saved to your account so you can access these drills."
-                  : "Create a free PLAYR1 account or sign in to save this result and access the drills matched to your answers."}
+                  ? "Your answers are being saved to your account."
+                  : "Save this result to your PLAYR1 profile. You’ll see your insight and recommended drills as soon as your account is ready."}
               </p>
               {status === "saving" && (
                 <p className="mt-3 text-xs font-semibold text-zinc-400">Saving your result…</p>
@@ -166,7 +166,7 @@ export function LeadMagnetResultGate({
                   disabled={isLoading}
                   className="mt-4 bg-orange-500 font-black text-black hover:bg-orange-400"
                 >
-                  {draft?.userId ? "Sign in to unlock" : "Continue with email"}
+                  {draft?.userId ? "Sign in to view result" : "Create your account"}
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               )}

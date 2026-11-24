@@ -20,7 +20,7 @@ Keep the supplied court artwork large on the right side of the workout card and 
 
 **How to apply:** reuse stored player-setup answers and existing Hub workout routes rather than inventing new question choices or a separate workout system. In the onboarding preview, let the admin switch between the built Day 1 and Day 2 views without leaving preview mode.
 
-The current admin preview should focus on the first-session experience inside the existing Hub shell; do not add placeholder days unless requested again. Keep the preview immersive by hiding app navigation and using a compact page selector to move between sign-in, account creation, profile, and the built Day 1 and Day 2 Hub views, with a nearby X to exit back to Admin. Keep the Hub visually consistent with PLAYR1's black-and-orange app experience, with clear hierarchy and interactive baseline feedback. Keep the new onboarding sequence separate from the current live onboarding until the user explicitly asks to migrate it; Day 2's requested drills/workout are real shared library content and should launch through the existing logger. The public lead-magnet quiz remains a separate experience.
+The original admin preview focuses on the first-session experience inside the existing Hub shell. The seven-day sequence remains separate from ordinary account onboarding unless the user explicitly requests a rollout path. Day 2's drills/workout are real shared library content and should launch through the existing logger. The public lead-magnet quiz is a separate entry point, but the user has explicitly requested that accounts created through it enter the seven-day Hub flow.
 
 **Why:** the user wants an immersive path that reuses the familiar account-entry aesthetic, asks schedule questions after account credentials, and then keeps the first-session experience inside the Hub with an motivating progress visualization and useful first-day interactions.
 
@@ -28,11 +28,11 @@ The current admin preview should focus on the first-session experience inside th
 
 ## Current live flow and lead-magnet boundary
 
-The public lead-magnet quiz happens outside the PLAYR1 app and remains independent. The current in-app setup is still a separate five-step flow, and new accounts are created only at step 5 after player details are collected. Incomplete setup still gates player access after login.
+The public lead-magnet quiz happens outside the PLAYR1 app. New accounts created through a lead-magnet result skip the ordinary five-step setup and enter the seven-day Hub journey; their saved result is shown in the app first, then the Hub starts at Day 1. Keep the ordinary five-step setup for other signup paths unless the user asks to change them too.
 
-**Why:** the day-based experience is being designed in the admin preview first; the existing live flow remains in place until the user asks for rollout.
+**Why:** the user explicitly chose the seven-day Hub for lead-magnet accounts and deferred a broader setup discussion.
 
-**How to apply:** keep quiz data and app-setup completion separate; only use matching quiz answers as optional prefill, never treat quiz completion as app-setup completion.
+**How to apply:** apply this bypass only to accounts with a saved lead-magnet submission; keep quiz answers and onboarding completion separate, and keep the ordinary setup gate for everyone else.
 
 Day 2 should open the linked shooting workout in Quick Complete so players learn the no-numbers completion path. Keep that completion screen in the white workout-template visual language, use the original supplied drill graphics rather than redraws or substitutes, show drill descriptions, and let the info control open drill details. The system-workout endpoint should recover if its seeded row is missing and avoid stale HTTP caching.
 
@@ -50,13 +50,13 @@ Day 4 begins with a Player Profile-style interest question (Game Insights headin
 
 **Why:** the user defined Day 4 as a personalized Game Insights introduction followed by a Hub that makes building a workout the primary next action.
 
-**How to apply:** reuse the four existing lead magnets and their real quiz questions/results; keep the interest page's centered logo, uppercase hierarchy, rounded saturated-orange outline controls, and exact concise labels. Route the completed preview to the Day 4 Hub, preserve Day 3's app-icon and workout-card composition, keep the specified card copy exact, and isolate preview completion from production onboarding and account submissions.
+**How to apply:** reuse the four existing lead magnets and their real quiz questions/results; keep the interest page's centered logo, uppercase hierarchy, rounded saturated-orange outline controls, and exact concise labels. Route the completed preview to the Day 4 Hub, preserve Day 3's app-icon and workout-card composition, and keep the specified card copy exact. For lead-magnet registrations, use saved quiz submissions and the live account path; keep other preview-only submissions isolated.
 
 Day 5 starts on the actual Profile tab screen: reuse the existing trading-card component, center its real Edit Profile button above the card, and remove Pro, share/settings, Career Stats, and Trophy Room actions from the preview. In the Day 5 Hub, show the same centered Edit Profile button above the card and place a compact Workout #3 card below; do not put other buttons beside the card. Edit Profile opens three short, non-scrolling question pages headed only “Finish your profile”; collect non-team information not already asked: name, jersey number, location, physical and academic details, headline, bio, and up to three card-stat choices. Do not ask for team information or actual performance stats. Day 6's starter Hub has the same player card, Career Stats and Trophy Room buttons beneath it, then a workout-library card; its questions are still to be designed. Workout #3 is the 140-shot, six-drill game-like workout; reuse the existing Duncan Robinson drill and keep the missing drills as shared library content. The Day 3 Volume workout is numbered Workout #1.
 
 **Why:** the user wants Day 5 to finish the player card through a calm, uncluttered sequence and introduce the supplied Workout #3 while preserving the established Day 2/3 workout flow.
 
-**How to apply:** keep these day-based screens inside the admin onboarding preview until rollout is explicitly requested. Save preview answers and new photo uploads locally. Reuse the real trading-card component in Profile and Hub; route the Day 5 Edit Profile button to preview questions. Do not use ProfileSummaryCard for this flow. Keep Day 6 as a single Hub page until the user resumes the question design.
+**How to apply:** keep these day-based screens inside the admin onboarding preview for ordinary signup paths. Lead-magnet accounts use the live seven-day Hub route. Save preview answers and new photo uploads locally. Reuse the real trading-card component in Profile and Hub; route the Day 5 Edit Profile button to preview questions. Do not use ProfileSummaryCard for this flow. Keep Day 6 as a single Hub page until the user resumes the question design.
 
 ## Retired setup answers
 

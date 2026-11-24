@@ -50,6 +50,13 @@ export function writeLeadMagnetDraft(
   return draft;
 }
 
+export function restoreLeadMagnetDraft(submission: LeadMagnetDraft): void {
+  localStorage.setItem(draftKey(submission.leadMagnetId), JSON.stringify({
+    ...submission,
+    saved: true,
+  }));
+}
+
 export function markLeadMagnetDraftSaved(
   leadMagnetId: LeadMagnetId,
   clientSubmissionId: string,

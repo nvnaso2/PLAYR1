@@ -11,7 +11,8 @@ import { ConfidenceRealityCheckQuiz } from "@/components/lead-magnets/confidence
 import { FootworkOpenShotsQuiz } from "@/components/lead-magnets/footwork-open-shots-quiz";
 import { GameSpeedShootingQuiz } from "@/components/lead-magnets/game-speed-shooting-quiz";
 import { LeadMagnetResultGate } from "@/components/lead-magnets/lead-magnet-result-gate";
-import { clearLeadMagnetDraft, readLeadMagnetDraft } from "@/lib/lead-magnet-drafts";
+import { clearLeadMagnetDraft, readLeadMagnetDraft, restoreLeadMagnetDraft } from "@/lib/lead-magnet-drafts";
+import { apiRequest } from "@/lib/queryClient";
 import { track } from "@/lib/track";
 import { LEAD_MAGNET_IDS, type LeadMagnetAnswers, type LeadMagnetId } from "@shared/lead-magnet-submissions";
 import {
@@ -56,11 +57,14 @@ export default function LeadMagnetsPage({
 } = {}) {
   const pathParts = window.location.pathname.split("/");
   const routeMagnetId = pathParts[1] === "lead-magnets" ? pathParts[2] : undefined;
-  const { isAuthenticated } = useAuth();
+  const appResume = new URLSearchParams(window.location.search).get("resume") === "app";
+  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const [, navigate] = useLocation();
   const validRouteMagnet = LEAD_MAGNET_IDS.includes(routeMagnetId as LeadMagnetId)
     ? routeMagnetId as LeadMagnetId
     : null;
+  const [resumeState, setResumeState] = useState<"loading" | "ready" | "error">(appResume ? "loading" : "ready");
+  const [resumeError, setResumeError] = useState("");
   const initialShootingDraft = readLeadMagnetDraft("shooting-mechanics");
   const initialBranch = initialShootingDraft?.answers.q1 as ShootingMechanicsBranch | undefined;
   const initialSecondAnswer = initialBranch
@@ -76,6 +80,59 @@ export default function LeadMagnetsPage({
   const [activeLeadMagnet, setActiveLeadMagnet] = useState<LeadMagnetId>(initialLeadMagnetId ?? validRouteMagnet ?? "shooting-mechanics");
 
   useEffect(() => {
+    if (!appResume) {
+      setResumeState("ready");
+      return;
+    }
+    if (authLoading) return;
+    if (!isAuthenticated || !user?.id || !validRouteMagnet) {
+      setResumeError("Sign in to open your saved result in the app.");
+      setResumeState("error");
+      return;
+    }
+
+    let cancelled = false;
+    apiRequest("GET", `/api/lead-magnets/latest?leadMagnetId=${encodeURIComponent(validRouteMagnet)}`)
+      .then((response) => response.json())
+      .then((payload: { submission?: { clientSubmissionId: string; leadMagnetId: LeadMagnetId; answers: LeadMagnetAnswers; resultId: string } | null }) => {
+        const submission = payload?.submission;
+        if (!submission || cancelled) {
+          if (!cancelled) {
+            setResumeError("We couldn't find a saved result for this quiz.");
+            setResumeState("error");
+          }
+          return;
+        }
+        restoreLeadMagnetDraft({
+          ...submission,
+          userId: user.id,
+          saved: true,
+        });
+        if (submission.leadMagnetId === "shooting-mechanics") {
+          const restoredBranch = submission.answers.q1 as ShootingMechanicsBranch | undefined;
+          const restoredAnswer = restoredBranch
+            ? submission.answers[`q2-${restoredBranch}`]
+            : undefined;
+          setBranch(restoredBranch ?? null);
+          setSecondAnswerId(restoredAnswer ?? null);
+          setOutcome(restoredBranch && restoredAnswer
+            ? getShootingMechanicsOutcome(restoredBranch, restoredAnswer)
+            : null);
+        }
+        setResumeState("ready");
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setResumeError("We couldn't load your saved result. Please try again.");
+        setResumeState("error");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [appResume, authLoading, isAuthenticated, user?.id, validRouteMagnet]);
+
+  useEffect(() => {
     if (isAuthenticated && !onboardingPreview) track("lead_magnets_browse_view");
   }, [isAuthenticated, onboardingPreview]);
 
@@ -85,6 +142,20 @@ export default function LeadMagnetsPage({
   useEffect(() => {
     if (onboardingPreview && initialLeadMagnetId) setActiveLeadMagnet(initialLeadMagnetId);
   }, [initialLeadMagnetId, onboardingPreview]);
+
+  if (resumeState === "loading") {
+    return <main className="flex min-h-[70dvh] items-center justify-center bg-black px-5 text-center text-zinc-200">Restoring your saved insight…</main>;
+  }
+  if (resumeState === "error") {
+    return (
+      <main className="flex min-h-[70dvh] flex-col items-center justify-center gap-3 bg-black px-5 text-center text-white">
+        <p className="font-semibold">{resumeError}</p>
+        <button type="button" onClick={() => navigate("/hub?onboarding=7day")} className="rounded-full bg-orange-500 px-5 py-3 text-sm font-bold text-black">
+          Continue to the 7-day Hub
+        </button>
+      </main>
+    );
+  }
 
   const resetQuiz = () => {
     clearLeadMagnetDraft("shooting-mechanics");
@@ -241,16 +312,15 @@ export default function LeadMagnetsPage({
             </div>
 
             <div className="p-5 sm:p-6">
-              <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-zinc-500">Your insight</p>
-              <h2 id="shooting-result" className="mt-2 text-2xl font-black leading-tight text-white sm:text-3xl">
-                {result.cue}
-              </h2>
-
               <LeadMagnetResultGate
                 leadMagnetId="shooting-mechanics"
                 resultId={outcome!}
                 answers={{ q1: branch!, [`q2-${branch}`]: secondAnswerId! }}
               >
+              <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-zinc-500">Your insight</p>
+              <h2 id="shooting-result" className="mt-2 text-2xl font-black leading-tight text-white sm:text-3xl">
+                {result.cue}
+              </h2>
               <div className="mt-6">
                 <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">Recommended drills</p>
                 <RecommendedDrillCards drills={result.drills.map((title) => ({ title }))} />

@@ -184,11 +184,16 @@ export default function HubPage() {
   const { user } = useAuth();
   const [location, navigate] = useLocation();
   const search = useSearch();
+  const liveOnboarding = new URLSearchParams(search).get("onboarding") === "7day";
   const previewPage = new URLSearchParams(search).get("page");
-  const dayTwoProfileStep = location.split("?")[0] === "/admin/onboarding-preview" && previewPage === "player-profile";
+  const dayTwoProfileStep = (location.split("?")[0] === "/admin/onboarding-preview" && previewPage === "player-profile")
+    || (liveOnboarding && new URLSearchParams(search).get("step") === "player-profile");
   const dayTwoProfileOpen = dayTwoProfileStep;
   const reopenBaseline = new URLSearchParams(search).get("baseline") === "1";
+  const isSandboxPreview = new URLSearchParams(search).get("preview") === "onboarding"
+    || location.split("?")[0] === "/admin/onboarding-preview";
   const onboardingPreview = reopenBaseline || new URLSearchParams(search).get("preview") === "onboarding"
+    || liveOnboarding
     || (location.split("?")[0] === "/admin/onboarding-preview" && ["hub", "player-profile", "day2", "day3", "day4-hub", "day5-hub", "day6-hub", "day7-hub"].includes(previewPage || ""));
   const [baselineId, setBaselineId] = useState<"full" | "standard" | "quick">("standard");
   const [baselinePickerOpen, setBaselinePickerOpen] = useState(reopenBaseline);
@@ -212,14 +217,20 @@ export default function HubPage() {
   const [trainingPlanOpen, setTrainingPlanOpen] = useState(false);
   const [nextSessionOpen, setNextSessionOpen] = useState(false);
   const [previewDay, setPreviewDay] = useState(() => {
-    const page = new URLSearchParams(search).get("page");
+    const params = new URLSearchParams(search);
+    const requestedDay = Number(params.get("day"));
+    if (liveOnboarding && Number.isInteger(requestedDay) && requestedDay >= 1 && requestedDay <= 7) return requestedDay;
+    const page = params.get("page");
     return page === "day7-hub" ? 7 : page === "day6-hub" ? 6 : page === "day5-hub" ? 5 : page === "day4-hub" ? 4 : page === "day3" ? 3 : page === "day2" ? 2 : 1;
   });
   useEffect(() => {
     if (location.split("?")[0] === "/admin/onboarding-preview") {
       setPreviewDay(previewPage === "day7-hub" ? 7 : previewPage === "day6-hub" ? 6 : previewPage === "day5-hub" ? 5 : previewPage === "day4-hub" ? 4 : previewPage === "day3" ? 3 : previewPage === "day2" ? 2 : 1);
+    } else if (liveOnboarding) {
+      const requestedDay = Number(new URLSearchParams(search).get("day"));
+      if (Number.isInteger(requestedDay) && requestedDay >= 1 && requestedDay <= 7) setPreviewDay(requestedDay);
     }
-  }, [location, previewPage]);
+  }, [location, previewPage, liveOnboarding, search]);
   const fitOnboardingHub = onboardingPreview && previewDay === 1 && !dayTwoProfileStep;
   const fitOnboardingDayTwo = onboardingPreview && previewDay === 2 && !dayTwoProfileStep;
   const fitOnboardingDayThree = onboardingPreview && previewDay === 3 && !dayTwoProfileStep;
@@ -247,6 +258,7 @@ export default function HubPage() {
   const [dayTwoWorkoutOpen, setDayTwoWorkoutOpen] = useState(false);
   const [dayThreeWorkoutOpen, setDayThreeWorkoutOpen] = useState(false);
   const [dayFiveWorkoutOpen, setDayFiveWorkoutOpen] = useState(false);
+  const [journeyFinishError, setJourneyFinishError] = useState("");
   const [dayFiveProfileDraft, setDayFiveProfileDraft] = useState<DayFiveProfileDraft>(() => readDayFiveProfileDraft());
   const [dayTwoCoachDraft, setDayTwoCoachDraft] = useState("");
   const dayTwoCoachInputRef = useRef<HTMLInputElement>(null);
@@ -457,6 +469,33 @@ export default function HubPage() {
     enabled: !!user,
     staleTime: 60_000,
   });
+  useEffect(() => {
+    if (!liveOnboarding || !setupData?.answers) return;
+    const answers = setupData.answers;
+    setDayTwoAnswers((current) => ({
+      currentSituation: current.currentSituation || (typeof answers.currentSituation === "string" ? answers.currentSituation : ""),
+      primaryGoal: current.primaryGoal || (typeof answers.primaryGoal === "string" ? answers.primaryGoal : ""),
+      positions: current.positions.length ? current.positions : Array.isArray(answers.positions) ? answers.positions : [],
+      skillRankings: readPlayerSkillRankings(answers.skillRankings),
+      experienceYears: current.experienceYears || (answers.experienceYears === undefined ? "" : String(answers.experienceYears)),
+    }));
+
+    const baseline = answers.shootingBaseline;
+    if (baseline?.threes && baseline?.midrange && baseline?.freeThrows) {
+      setBaselineComplete(true);
+      setBaselineResults({
+        threes: String(baseline.threes.makes ?? 0),
+        midrange: String(baseline.midrange.makes ?? 0),
+        freeThrows: String(baseline.freeThrows.makes ?? 0),
+      });
+      const savedBaseline = onboardingBaselines.find((option) =>
+        option.threes === baseline.threes.attempts &&
+        option.midrange === baseline.midrange.attempts &&
+        option.freeThrows === baseline.freeThrows.attempts,
+      );
+      if (savedBaseline) setBaselineId(savedBaseline.id);
+    }
+  }, [liveOnboarding, setupData]);
   const {
     data: drillLibrary = [],
     isLoading: drillLibraryLoading,
@@ -489,20 +528,39 @@ export default function HubPage() {
       skillRankings: dayTwoAnswers.skillRankings,
       skillRoles: Object.values(dayTwoAnswers.skillRankings),
       experienceYears: Number(dayTwoAnswers.experienceYears),
+      ...(liveOnboarding ? { leadMagnetOnboardingDay: 2 } : {}),
     };
     try {
-      if (onboardingPreview) {
+      if (isSandboxPreview) {
         sessionStorage.setItem("playr1-onboarding-day2-profile", JSON.stringify(answers));
       } else {
         await apiRequest("PUT", "/api/player-setup", { answers });
         await queryClient.invalidateQueries({ queryKey: ["/api/player-setup"] });
         await queryClient.invalidateQueries({ queryKey: ["/api/career"] });
       }
-      if (dayTwoProfileStep) navigate("/admin/onboarding-preview?page=day2");
+      if (dayTwoProfileStep) {
+        navigate(liveOnboarding ? "/hub?onboarding=7day&day=2" : "/admin/onboarding-preview?page=day2");
+      }
     } catch {
       setDayTwoError("We couldn't save your profile yet. Please try again.");
     } finally {
       setDayTwoSaving(false);
+    }
+  };
+
+  const finishSevenDayJourney = async () => {
+    setJourneyFinishError("");
+    try {
+      await apiRequest("PUT", "/api/player-setup", {
+        answers: {
+          leadMagnetOnboardingDay: 7,
+          leadMagnetOnboardingComplete: true,
+        },
+      });
+      await queryClient.invalidateQueries({ queryKey: ["/api/player-setup"] });
+      navigate("/hub");
+    } catch {
+      setJourneyFinishError("We couldn't finish the introduction. Please try again.");
     }
   };
 
@@ -897,7 +955,7 @@ export default function HubPage() {
         : "min-h-full bg-background pb-6"}>
       {/* Greeting Header */}
       <div className="shrink-0 px-5 pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] pb-1">
-        {onboardingPreview && <OnboardingPreviewMenu page={dayTwoProfileStep ? "player-profile" : previewDay === 7 ? "day7-hub" : previewDay === 6 ? "day6-hub" : previewDay === 5 ? "day5-hub" : previewDay === 4 ? "day4-hub" : previewDay === 3 ? "day3" : previewDay === 2 ? "day2" : "hub"} showFeedback />}
+        {isSandboxPreview && <OnboardingPreviewMenu page={dayTwoProfileStep ? "player-profile" : previewDay === 7 ? "day7-hub" : previewDay === 6 ? "day6-hub" : previewDay === 5 ? "day5-hub" : previewDay === 4 ? "day4-hub" : previewDay === 3 ? "day3" : previewDay === 2 ? "day2" : "hub"} showFeedback />}
         {import.meta.env.DEV && SHOW_HUB_DEV_TEST_TOOLS && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-amber-500/35 bg-amber-500/[0.06] px-3 py-2" data-testid="hub-test-view-toggle">
             <div className="flex flex-wrap items-center gap-2">
@@ -1105,10 +1163,17 @@ export default function HubPage() {
             <div className="flex items-center gap-2">
               <div className="grid min-w-0 flex-1 grid-cols-7 gap-1.5" aria-label="Seven scheduled days">
                 {onboardingSchedule.map((date, index) => (
-                  <button key={index} type="button" disabled={index > 1} onClick={() => {
+                  <button key={index} type="button" disabled={isSandboxPreview && index > 1} onClick={() => {
                     const day = index + 1;
                     setPreviewDay(day);
-                    if (location.split("?")[0] === "/admin/onboarding-preview") navigate(`/admin/onboarding-preview?page=${day === 2 ? "player-profile" : "hub"}`);
+                    if (location.split("?")[0] === "/admin/onboarding-preview") {
+                      navigate(`/admin/onboarding-preview?page=${day === 2 ? "player-profile" : "hub"}`);
+                    } else if (liveOnboarding) {
+                      navigate(`/hub?onboarding=7day&day=${day}`);
+                      void apiRequest("PUT", "/api/player-setup", { answers: { leadMagnetOnboardingDay: day } })
+                        .then(() => queryClient.invalidateQueries({ queryKey: ["/api/player-setup"] }))
+                        .catch(() => setJourneyFinishError("We couldn't save your onboarding progress."));
+                    }
                   }} aria-pressed={previewDay === index + 1} className="min-w-0 text-center disabled:cursor-default" aria-label={`Day ${index + 1}: ${date.toLocaleDateString()}`}>
                     <span className="block truncate text-[7px] font-semibold uppercase tracking-tight text-zinc-400 sm:text-[9px]">
                       {date.toLocaleDateString(undefined, { month: "numeric", day: "numeric" })}
@@ -1638,6 +1703,7 @@ export default function HubPage() {
                                     midrange: { makes: Number(baselineResults.midrange), attempts: selectedBaseline.midrange },
                                     freeThrows: { makes: Number(baselineResults.freeThrows), attempts: selectedBaseline.freeThrows },
                                   },
+                                  ...(liveOnboarding ? { leadMagnetOnboardingDay: 2 } : {}),
                                 },
                               });
                               setBaselineComplete(true);
@@ -1667,7 +1733,9 @@ export default function HubPage() {
                 <p className="min-w-0 truncate text-[8px] font-bold uppercase tracking-wide text-orange-200">Day 1 complete · Next: your profile</p>
                 <button
                   type="button"
-                  onClick={() => navigate("/admin/onboarding-preview?page=player-profile")}
+                  onClick={() => navigate(isSandboxPreview
+                    ? "/admin/onboarding-preview?page=player-profile"
+                    : "/hub?onboarding=7day&step=player-profile")}
                   className="inline-flex min-h-8 shrink-0 items-center justify-center gap-1 rounded-full bg-orange-500 px-3 text-[8px] font-black uppercase tracking-wide text-black transition hover:bg-orange-400"
                   data-testid="button-continue-to-player-profile"
                 >
@@ -1813,7 +1881,9 @@ export default function HubPage() {
                   setDayFiveProfileDraft(draft);
                   sessionStorage.setItem("playr1-onboarding-day5-profile", JSON.stringify(draft));
                 }}
-                onEditProfile={() => navigate("/admin/onboarding-preview?page=day5-profile-edit")}
+                onEditProfile={() => navigate(isSandboxPreview
+                  ? "/admin/onboarding-preview?page=day5-profile-edit"
+                  : `/profile/edit?returnTo=${encodeURIComponent("/hub?onboarding=7day&day=5")}`)}
                 onPreviewWorkout={() => setDayFiveWorkoutOpen(true)}
               />
             )}
@@ -2162,7 +2232,15 @@ export default function HubPage() {
           </>
         )}
       </div>
-      {onboardingPreview && !dayTwoProfileStep && (
+      {liveOnboarding && previewDay === 7 && !dayTwoProfileStep && (
+        <div className="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] z-[58] px-4 pb-2">
+          {journeyFinishError && <p className="mb-2 text-center text-xs font-semibold text-red-300" role="alert">{journeyFinishError}</p>}
+          <button type="button" onClick={() => void finishSevenDayJourney()} className="mx-auto flex min-h-11 w-full max-w-md items-center justify-center rounded-full bg-orange-500 px-5 text-xs font-black uppercase tracking-wide text-black shadow-[0_8px_24px_rgba(249,115,22,0.25)] transition hover:bg-orange-400">
+            Finish the 7-day introduction
+          </button>
+        </div>
+      )}
+      {isSandboxPreview && !dayTwoProfileStep && (
         <div className="fixed inset-x-0 bottom-0 z-[60]">
           <BottomTabBar previewMode />
         </div>

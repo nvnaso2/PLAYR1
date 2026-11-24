@@ -221,17 +221,16 @@ export function ConfidenceRealityCheckQuiz({ onBack }: { onBack?: () => void } =
           </div>
 
           <div className="p-5 sm:p-6">
-            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-zinc-500">Your insight</p>
-            <h3 id="confidence-result" className="mt-2 text-2xl font-black leading-tight text-white sm:text-3xl">
-              {result.title}
-            </h3>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-300">{result.coreLesson}</p>
-
             <LeadMagnetResultGate
               leadMagnetId="confidence-reality-check"
               resultId={outcome!}
               answers={answers}
             >
+            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-zinc-500">Your insight</p>
+            <h3 id="confidence-result" className="mt-2 text-2xl font-black leading-tight text-white sm:text-3xl">
+              {result.title}
+            </h3>
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-300">{result.coreLesson}</p>
             <div className="mt-6">
               <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">Recommended drills</p>
               <RecommendedDrillCards drills={result.drills.map((drill) => ({
