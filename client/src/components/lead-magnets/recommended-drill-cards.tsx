@@ -120,8 +120,8 @@ export function RecommendedDrillCards({ drills }: { drills: RecommendedDrill[] }
             <div className="space-y-5">
               {[
                 {
-                  icon: <Dumbbell className="h-5 w-5 text-zinc-950" aria-hidden="true" />,
-                  tile: "border border-white/80 bg-[linear-gradient(135deg,#fff,#f1f1ef_55%,#fff)] shadow-[0_0_0_1px_rgba(255,255,255,.24),0_0_18px_rgba(255,255,255,.18),0_0_34px_rgba(116,156,255,.16),0_0_42px_rgba(249,115,22,.10)]",
+                  icon: <Dumbbell className="h-5 w-5 text-white" aria-hidden="true" />,
+                  tile: "border border-white/45 bg-[radial-gradient(circle_at_35%_25%,rgba(255,255,255,0.1),rgba(13,13,14,0.98)_72%)] shadow-[0_0_0_1px_rgba(255,255,255,0.12),0_0_18px_rgba(255,255,255,0.12)]",
                   title: "Custom workouts for your goals",
                   detail: "Build sessions around the parts of your game you want to improve.",
                 },
@@ -132,8 +132,8 @@ export function RecommendedDrillCards({ drills }: { drills: RecommendedDrill[] }
                   detail: "Follow structured training and know what to work on next.",
                 },
                 {
-                  icon: <DrillLibraryAppIcon className="h-10 w-10" />,
-                  tile: "border border-orange-300/70 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 shadow-[0_7px_22px_rgba(249,115,22,0.24)]",
+                  icon: <DrillLibraryAppIcon className="h-full w-full" />,
+                  tile: "border-2 border-orange-400/75 bg-[linear-gradient(145deg,#39302a,#151516_65%)] shadow-[0_6px_20px_rgba(249,115,22,0.16)]",
                   title: "A full library of drills",
                   detail: "Open drill videos, diagrams, and coaching details in one place.",
                 },
