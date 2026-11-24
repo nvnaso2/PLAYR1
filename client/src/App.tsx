@@ -241,7 +241,8 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
   const isOnboardingHubPreview = location.split("?")[0] === "/hub"
     && new URLSearchParams(location.split("?")[1] || "").get("preview") === "onboarding";
   const isShootingCohortRoute = location.split("?")[0] === "/shooting-cohort";
-  const hideAppChrome = isOnboardingPreviewRoute || isOnboardingHubPreview || isShootingCohortRoute;
+  const hideAppChrome = isOnboardingPreviewRoute || isOnboardingHubPreview;
+  const hideBottomTabBar = hideAppChrome || isShootingCohortRoute;
 
   return (
     <SidebarProvider style={sidebarStyle}>
@@ -282,7 +283,7 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
           </main>
 
           {/* Bottom tab bar */}
-          {!hideAppChrome && <BottomTabBar />}
+          {!hideBottomTabBar && <BottomTabBar />}
         </SidebarInset>
       </div>
     </SidebarProvider>

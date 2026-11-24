@@ -9,7 +9,6 @@ type CohortAppShellProps = {
   onTabChange: (tab: CohortTab) => void;
   unreadCount: number;
   children: ReactNode;
-  title?: string;
 };
 
 const tabs = [
@@ -29,44 +28,23 @@ export function CohortAppShell({
   onTabChange,
   unreadCount,
   children,
-  title = "Shooting Cohort",
 }: CohortAppShellProps) {
   const safeUnreadCount = Number.isFinite(unreadCount) ? Math.max(0, unreadCount) : 0;
 
   return (
-    <div className="relative flex min-h-[100dvh] flex-col overflow-hidden bg-[#11100e] text-[#f4f0e8]">
+    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-[#080808] text-white" data-testid="cohort-app-shell">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-[radial-gradient(ellipse_at_top,rgba(194,91,55,0.13),transparent_68%)]"
+        className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-[radial-gradient(ellipse_at_top,rgba(249,115,22,0.11),transparent_68%)]"
       />
 
-      <header className="relative z-10 flex min-h-[4.25rem] shrink-0 items-center justify-between border-b border-[#ffffff12] px-5 sm:px-8">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#d87b54]/30 bg-[#d87b54]/10 text-[#e58b63]">
-            <Target className="h-[18px] w-[18px]" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-[9px] font-semibold uppercase tracking-[0.24em] text-[#b9a68f]">
-              PLAYR1 <span className="px-1 text-[#c86b49]">/</span> SHOOTING COHORT
-            </p>
-            <h1 className="truncate text-sm font-semibold tracking-[-0.02em] text-[#f4f0e8] sm:text-base">
-              {title}
-            </h1>
-          </div>
-        </div>
-        <div className="hidden items-center gap-2 text-[10px] font-medium uppercase tracking-[0.14em] text-[#a99a88] sm:flex">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#d77b54]" />
-          Built around your game
-        </div>
-      </header>
-
-      <main className="relative z-0 min-h-0 flex-1 overflow-y-auto overscroll-y-contain pb-4">
+      <main className="relative z-0 min-h-0 flex-1 overflow-hidden">
         {children}
       </main>
 
       <nav
         aria-label="Shooting Cohort navigation"
-        className="relative z-20 shrink-0 border-t border-[#ffffff12] bg-[#151412]/95 px-1 backdrop-blur-xl supports-[backdrop-filter]:bg-[#151412]/85"
+        className="relative z-20 shrink-0 border-t border-white/10 bg-black px-1"
         style={{ paddingBottom: "max(env(safe-area-inset-bottom, 0px), 7px)" }}
       >
         <div className="mx-auto grid h-[4.35rem] max-w-2xl grid-cols-5 items-end">
@@ -84,19 +62,19 @@ export function CohortAppShell({
                 onClick={() => onTabChange(id)}
                 className={cn(
                   "group relative flex h-full min-w-0 flex-col items-center justify-end gap-1.5 px-1 pb-2 pt-2 outline-none transition-colors duration-150",
-                  "focus-visible:z-10 focus-visible:rounded-xl focus-visible:ring-2 focus-visible:ring-[#e58b63] focus-visible:ring-offset-2 focus-visible:ring-offset-[#151412]",
-                  selected ? "text-[#e58b63]" : "text-[#817b72] hover:text-[#ddd3c5]",
+                  "focus-visible:z-10 focus-visible:rounded-xl focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-black",
+                  selected ? "text-orange-400" : "text-zinc-500 hover:text-zinc-200",
                 )}
                 data-testid={`cohort-tab-${id}`}
               >
                 <span
                   className={cn(
-                    "relative flex h-6 items-center justify-center transition-transform duration-150 group-active:scale-95",
-                    isHub && "-mt-5 h-11 w-11 rounded-[17px] border shadow-[0_8px_24px_rgba(0,0,0,0.28)]",
+                      "relative flex h-6 items-center justify-center transition-transform duration-150 group-active:scale-95",
+                    isHub && "-mt-5 h-11 w-11 rounded-[17px] border shadow-[0_8px_24px_rgba(0,0,0,0.45)]",
                     isHub && selected
-                      ? "border-[#ed9a72] bg-[#d57953] text-[#21130e]"
+                      ? "border-orange-300 bg-orange-500 text-black"
                       : isHub
-                        ? "border-[#d57953]/50 bg-[#29201b] text-[#e58b63]"
+                        ? "border-orange-500/50 bg-zinc-900 text-orange-400"
                         : "",
                   )}
                 >
@@ -119,13 +97,13 @@ export function CohortAppShell({
                   className={cn(
                     "max-w-full truncate text-[9px] font-semibold leading-none tracking-[0.015em] sm:text-[10px]",
                     isHub && "mt-0.5",
-                    selected ? "text-[#e58b63]" : "text-[#817b72]",
+                    selected ? "text-orange-400" : "text-zinc-500",
                   )}
                 >
                   {label}
                 </span>
                 {selected && !isHub && (
-                  <span className="absolute bottom-[3px] h-[2px] w-4 rounded-full bg-[#d57953]" />
+                  <span className="absolute bottom-[3px] h-[2px] w-4 rounded-full bg-orange-500" />
                 )}
               </button>
             );

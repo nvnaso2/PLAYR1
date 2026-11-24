@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, CalendarDays, Clock3, Play, Sparkles, Target } from "lucide-react";
+import { ArrowRight, CalendarDays, Clock3, Play, Sparkles, Target, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useUpdateShootingCohortApplication, useShootingCohortFounderVideosQuery, useShootingCohortProgressQuery } from "@/lib/shooting-cohort-api";
 import type { ShootingCohortApplicationAnswers } from "@shared/shooting-cohort";
@@ -25,43 +26,46 @@ function metricPercent(metric?: { made: number; attempts: number } | null) {
   return metric && metric.attempts > 0 ? Math.round((metric.made / metric.attempts) * 100) : null;
 }
 
-function WeekWins() {
+function ProgressSnapshot({ onGoToProgress }: { onGoToProgress: () => void }) {
   const progressQuery = useShootingCohortProgressQuery();
-  const records = progressQuery.data ?? [];
-  const ordered = [...records].filter((record) => record.cohortMetrics).sort(
+  const ordered = [...(progressQuery.data ?? [])].filter((record) => record.cohortMetrics).sort(
     (a, b) => (a.weekNumber ?? 0) - (b.weekNumber ?? 0) || new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
   );
-  if (ordered.length < 2) {
+  if (!ordered.length) {
     return (
-      <section className="rounded-2xl border border-white/[0.08] bg-[#151412] p-4 sm:p-5">
-        <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-orange-200" /><h3 className="font-heading text-xl uppercase text-white">Your progress wins</h3></div>
-        <p className="mt-2 text-xs leading-5 text-stone-400">Your first two check-ins will reveal what is improving. Start with a baseline in the Progress tab.</p>
+      <section className="rounded-2xl border border-zinc-800 bg-zinc-950 p-3.5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-orange-400" /><h3 className="font-heading text-lg uppercase text-white">Progress snapshot</h3></div>
+          <Button type="button" size="sm" onClick={onGoToProgress} className="h-8 bg-orange-500 px-3 text-[10px] font-bold text-black hover:bg-orange-400">Set baseline</Button>
+        </div>
+        <p className="mt-1.5 text-[11px] leading-4 text-zinc-500">Your four measures will appear here after the first check-in.</p>
       </section>
     );
   }
-  const baseline = ordered[0].cohortMetrics!;
+  const first = ordered[0].cohortMetrics!;
   const latest = ordered[ordered.length - 1].cohortMetrics!;
+  const baseline = ordered.length > 1 ? first : null;
   const stats = [
-    { label: "Catch & Shoot", start: metricPercent(baseline.catchAndShoot), current: metricPercent(latest.catchAndShoot), suffix: "%" },
-    { label: "On the Move", start: metricPercent(baseline.onTheMove), current: metricPercent(latest.onTheMove), suffix: "%" },
-    { label: "Free Throws", start: metricPercent(baseline.freeThrows), current: metricPercent(latest.freeThrows), suffix: "%" },
-    { label: "Confidence", start: baseline.confidence, current: latest.confidence, suffix: "/10" },
+    { label: "Catch & Shoot", start: baseline ? metricPercent(baseline.catchAndShoot) : null, current: metricPercent(latest.catchAndShoot), suffix: "%" },
+    { label: "On the Move", start: baseline ? metricPercent(baseline.onTheMove) : null, current: metricPercent(latest.onTheMove), suffix: "%" },
+    { label: "Free Throws", start: baseline ? metricPercent(baseline.freeThrows) : null, current: metricPercent(latest.freeThrows), suffix: "%" },
+    { label: "Confidence", start: baseline?.confidence ?? null, current: latest.confidence, suffix: "/10" },
   ];
   return (
-    <section className="rounded-2xl border border-white/[0.08] bg-[#151412] p-4 sm:p-5">
+    <section className="rounded-2xl border border-zinc-800 bg-zinc-950 p-3.5">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-orange-200" /><h3 className="font-heading text-xl uppercase text-white">Your progress wins</h3></div>
-        <span className="font-mono text-[9px] uppercase tracking-wide text-stone-500">Since baseline</span>
+        <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-orange-400" /><h3 className="font-heading text-lg uppercase text-white">Progress snapshot</h3></div>
+        <Button type="button" variant="ghost" size="sm" onClick={onGoToProgress} className="h-8 px-2 text-[10px] text-zinc-400 hover:text-white">View chart <ArrowRight className="ml-1 h-3 w-3" /></Button>
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-2 xl:grid-cols-4">
+      <div className="mt-2 grid grid-cols-4 gap-1.5">
         {stats.map(({ label, start, current, suffix }) => {
-          if (start === null || current === null) return null;
-          const delta = current - start;
+          if (current === null) return null;
+          const delta = start === null ? null : current - start;
           return (
-            <div key={label} className="rounded-xl border border-white/[0.06] bg-black/20 p-3">
-              <p className="text-[9px] font-bold uppercase tracking-wide text-stone-500">{label}</p>
-              <p className="mt-1 font-heading text-2xl text-white">{current}{suffix}</p>
-              <p className={`mt-0.5 text-[10px] ${delta >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{delta >= 0 ? "+" : ""}{delta}{suffix === "%" ? " percentage points" : " points"}</p>
+            <div key={label} className="min-w-0 rounded-lg border border-white/[0.06] bg-black p-2">
+              <p className="truncate text-[8px] font-bold uppercase tracking-wide text-zinc-500">{label}</p>
+              <p className="mt-1 font-heading text-xl leading-none text-white">{current}{suffix}</p>
+              {delta !== null && <p className={`mt-1 truncate text-[8px] ${delta >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{delta >= 0 ? "+" : ""}{delta}{suffix === "%" ? " pts" : " pts"}</p>}
             </div>
           );
         })}
@@ -98,18 +102,17 @@ function ScheduleEditor({
   return (
     <section className="rounded-2xl border border-orange-300/20 bg-[#171411] p-4" aria-label="Edit training schedule">
       <div className="flex items-start justify-between gap-3">
-        <div><p className="font-mono text-[9px] uppercase tracking-[0.16em] text-orange-200">Your schedule</p><h3 className="mt-1 font-heading text-xl uppercase text-white">When do you train?</h3></div>
-        <Button variant="ghost" size="sm" onClick={onClose} className="text-stone-400">Close</Button>
+        <div><p className="font-mono text-[9px] uppercase tracking-[0.16em] text-orange-400">Your schedule</p><h3 className="mt-1 font-heading text-xl uppercase text-white">When do you train?</h3></div>
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
         {allDays.map((day) => {
           const selected = days.includes(day);
-          return <button key={day} type="button" aria-pressed={selected} onClick={() => toggleDay(day)} className={`rounded-full border px-3 py-2 text-[10px] font-semibold transition ${selected ? "border-orange-300/50 bg-orange-500/15 text-orange-100" : "border-white/10 bg-black/20 text-stone-400 hover:border-white/20"}`}>{day.slice(0, 3)}</button>;
+          return <button key={day} type="button" aria-pressed={selected} onClick={() => toggleDay(day)} className={`rounded-full border px-3 py-2 text-[10px] font-semibold transition ${selected ? "border-orange-400/60 bg-orange-500/15 text-orange-300" : "border-white/10 bg-black text-zinc-400 hover:border-white/20"}`}>{day.slice(0, 3)}</button>;
         })}
       </div>
       <label className="mt-4 block max-w-xs text-[9px] font-bold uppercase tracking-wide text-stone-500">
         Usual workout length
-        <select value={minutes} onChange={(event) => setMinutes(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-black px-3 text-sm text-white">
+        <select value={minutes} onChange={(event) => setMinutes(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-zinc-800 bg-black px-3 text-sm text-white">
           {[20, 30, 45, 60, 75, 90, 120].map((value) => <option key={value} value={value}>{value} minutes</option>)}
         </select>
       </label>
@@ -140,12 +143,15 @@ export function CohortHubPanel({
   answers,
   onEditProfile,
   onGoToWorkouts,
+  onGoToProgress,
 }: {
   answers: ShootingCohortApplicationAnswers;
   onEditProfile: () => void;
   onGoToWorkouts: () => void;
+  onGoToProgress: () => void;
 }) {
   const [editingSchedule, setEditingSchedule] = useState(false);
+  const [showFounderVideo, setShowFounderVideo] = useState(false);
   const workoutsQuery = useQuery<AssignmentsResponse>({
     queryKey: ["/api/custom-workout-requests"],
     refetchInterval: 30000,
@@ -164,101 +170,84 @@ export function CohortHubPanel({
       .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   }, [workoutsQuery.data?.assignments]);
   const schedule = formatUpcomingDays(answers.practiceDays);
-  const upcomingRows = schedule.slice(0, 7).map(({ day, date }, index) => ({
-    day,
-    date,
-    workout: assignments[index],
-  }));
+  const nextTrainingDay = schedule[0];
   const latestFounderVideo = [...(founderVideosQuery.data ?? [])].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   )[0];
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-4 px-4 py-5 sm:px-7 sm:py-7">
-      <header className="relative overflow-hidden rounded-[26px] border border-orange-300/15 bg-[radial-gradient(ellipse_at_85%_0%,rgba(235,120,62,0.18),transparent_46%),linear-gradient(145deg,#201914,#12110f_65%)] p-5 sm:p-7">
-        <div className="relative z-10 max-w-2xl">
-          <p className="font-mono text-[9px] font-bold uppercase tracking-[0.22em] text-orange-200">Your eight-week shooting plan</p>
-          <h2 className="mt-2 font-heading text-4xl uppercase leading-[0.96] text-white sm:text-5xl">Build an effortless shot</h2>
-          <p className="mt-3 max-w-xl text-xs leading-5 text-stone-300">One goal: bring your game three-point percentage toward 40% with weekly training, honest results, and coaching built around your shot.</p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <span className="rounded-full border border-orange-200/20 bg-black/20 px-3 py-1.5 text-[9px] font-semibold text-orange-100"><Target className="mr-1.5 inline h-3 w-3" />40% from three in games</span>
-            <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[9px] font-semibold text-stone-300"><Clock3 className="mr-1.5 inline h-3 w-3" />{answers.practiceDays.length} training days · {answers.sessionMinutes} min</span>
-          </div>
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col gap-2.5 overflow-hidden px-3 py-3 sm:gap-3 sm:px-6 sm:py-4">
+      <header className="shrink-0 rounded-2xl border border-zinc-800 bg-[#101010] px-4 py-3">
+        <p className="font-mono text-[8px] font-bold uppercase tracking-[0.2em] text-orange-400">8-week shooting cohort</p>
+        <div className="mt-1 flex flex-wrap items-end justify-between gap-2">
+          <h2 className="font-heading text-3xl uppercase leading-none text-white sm:text-4xl">Build an effortless shot</h2>
+          <span className="rounded-full border border-orange-500/30 bg-orange-500/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wide text-orange-300"><Target className="mr-1 inline h-3 w-3" />40% from three</span>
         </div>
+        <p className="mt-1.5 text-[10px] leading-4 text-zinc-400">Weekly training and coaching to build a reliable game shot.</p>
       </header>
 
-      <section className="rounded-2xl border border-white/[0.08] bg-[#151412] p-4 sm:p-5" aria-label="Your training schedule">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-xl border border-orange-300/15 bg-orange-500/[0.08] text-orange-200"><CalendarDays className="h-4 w-4" /></span>
-            <div><p className="font-mono text-[9px] uppercase tracking-[0.15em] text-stone-500">Training rhythm</p><h3 className="mt-0.5 font-heading text-lg uppercase text-white">{answers.practiceDays.length} days · {answers.sessionMinutes} minutes</h3></div>
+      <Dialog open={editingSchedule} onOpenChange={setEditingSchedule}>
+        <section className="flex shrink-0 items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-[#101010] px-3 py-2.5" aria-label="Your training schedule">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-orange-500/10 text-orange-400"><CalendarDays className="h-4 w-4" /></span>
+            <div className="min-w-0"><p className="text-[8px] font-bold uppercase tracking-[0.15em] text-zinc-500">Training schedule</p><p className="truncate text-xs font-semibold text-white">{answers.practiceDays.length} days · {answers.sessionMinutes} minutes</p></div>
           </div>
-          <Button type="button" variant="outline" onClick={() => setEditingSchedule((value) => !value)} className="border-white/10 bg-black/20 text-stone-200 hover:bg-white/[0.05]">{editingSchedule ? "Close schedule" : "Edit schedule"}</Button>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {allDays.map((day) => <span key={day} className={`rounded-full px-2.5 py-1 text-[9px] font-semibold ${answers.practiceDays.includes(day) ? "bg-orange-500/15 text-orange-100" : "bg-white/[0.03] text-stone-600"}`}>{day.slice(0, 3)}</span>)}
-        </div>
-        {editingSchedule && <div className="mt-4"><ScheduleEditor answers={answers} onClose={() => setEditingSchedule(false)} /></div>}
-      </section>
+          <Button type="button" variant="outline" onClick={() => setEditingSchedule(true)} className="h-8 shrink-0 border-zinc-700 bg-black px-3 text-[10px] text-zinc-200 hover:border-orange-500/50 hover:text-white">Edit schedule</Button>
+        </section>
+        <DialogContent className="max-w-md border-zinc-800 bg-[#101010] text-white">
+          <DialogHeader><DialogTitle className="font-heading text-2xl uppercase">Edit your schedule</DialogTitle><DialogDescription className="text-zinc-400">Choose your regular training days and session length.</DialogDescription></DialogHeader>
+          <ScheduleEditor answers={answers} onClose={() => setEditingSchedule(false)} />
+        </DialogContent>
+      </Dialog>
 
-      <WeekWins />
+      <div className="min-h-0 shrink-0">
+        <ProgressSnapshot onGoToProgress={onGoToProgress} />
+      </div>
 
-      <section className="rounded-2xl border border-white/[0.08] bg-[#151412] p-4 sm:p-5" aria-label="Next workout and upcoming sessions">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <div><p className="font-mono text-[9px] uppercase tracking-[0.16em] text-orange-200">Your training</p><h3 className="mt-1 font-heading text-xl uppercase text-white">Coming up this week</h3></div>
-          <Button type="button" variant="ghost" onClick={() => onEditProfile()} className="text-xs text-stone-400 hover:text-white">Edit goals <ArrowRight className="ml-1 h-3 w-3" /></Button>
+      <section className="min-h-0 shrink-0 rounded-2xl border border-zinc-800 bg-[#101010] p-3" aria-label="Next workout">
+        <div className="flex items-center justify-between gap-2">
+          <div><p className="font-mono text-[8px] font-bold uppercase tracking-[0.16em] text-orange-400">Your training</p><h3 className="mt-0.5 font-heading text-xl uppercase text-white">Next workout</h3></div>
+          <Button type="button" variant="ghost" onClick={onGoToWorkouts} className="h-8 px-2 text-[10px] text-zinc-400 hover:text-white">All workouts <ArrowRight className="ml-1 h-3 w-3" /></Button>
         </div>
-        {workoutsQuery.isLoading ? <div className="h-20 animate-pulse rounded-xl bg-white/[0.03]" /> : workoutsQuery.isError ? (
-          <p className="text-xs text-rose-200">Your assigned workouts couldn’t load. Try opening the Workouts tab.</p>
-        ) : assignments.length ? (
-          <div className="grid gap-2 md:grid-cols-2">
-            {assignments.slice(0, 4).map((assignment, index) => {
-              const scheduled = upcomingRows[index];
-              return (
-                <article key={assignment.id} className={`rounded-xl border p-3.5 ${index === 0 ? "border-orange-300/20 bg-orange-500/[0.045]" : "border-white/[0.06] bg-black/20"}`}>
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="font-mono text-[9px] font-bold uppercase tracking-wide text-orange-200">{index === 0 ? "Next workout" : "Upcoming"}</p>
-                    {scheduled && <span className="text-[9px] text-stone-500">{scheduled.date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</span>}
-                  </div>
-                  <h4 className="mt-1 text-sm font-semibold text-white">{assignment.workout?.workout?.name || "Assigned shooting workout"}</h4>
-                  <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-stone-400">{assignment.workout?.workout?.description || "A session selected for your current training focus."}</p>
-                  {assignment.workout?.workout?.estimatedDuration && <p className="mt-2 inline-flex items-center gap-1 text-[9px] text-stone-500"><Clock3 className="h-3 w-3" />{assignment.workout.workout.estimatedDuration} min</p>}
-                </article>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="rounded-xl border border-dashed border-white/10 bg-black/20 p-4 text-xs leading-5 text-stone-400">Your next workout will appear here when it’s assigned. Your training results and schedule help shape what comes next.</div>
-        )}
-        {!workoutsQuery.isLoading && assignments.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {schedule.slice(0, 7).map(({ day, date }, index) => <span key={`${day}-${date.toISOString()}`} className="rounded-lg border border-white/[0.06] bg-black/20 px-2 py-1 text-[9px] text-stone-500">{date.toLocaleDateString(undefined, { weekday: "short" })}{assignments[index] ? ` · ${assignments[index].workout?.workout?.name || "Workout"}` : " · Practice"}</span>)}
-          </div>
-        )}
-      </section>
-
-      <section className="rounded-2xl border border-white/[0.08] bg-[#151412] p-4 sm:p-5" aria-label="Videos from your Founder">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <div><p className="font-mono text-[9px] uppercase tracking-[0.16em] text-orange-200">Direct coaching</p><h3 className="mt-1 font-heading text-xl uppercase text-white">Videos from your Founder</h3></div>
-        </div>
-        {founderVideosQuery.isLoading ? <div className="aspect-video max-h-64 animate-pulse rounded-xl bg-white/[0.03]" /> : founderVideosQuery.isError ? (
-          <p className="text-xs text-rose-200">Founder videos couldn’t load.</p>
-        ) : latestFounderVideo ? (
-          <article className="overflow-hidden rounded-xl border border-white/[0.08] bg-black/20">
-            <video controls playsInline preload="metadata" src={latestFounderVideo.mediaUrl} className="aspect-video max-h-[420px] w-full bg-black" aria-label={latestFounderVideo.title} />
-            <div className="flex flex-wrap items-start justify-between gap-2 p-3">
-              <div><h4 className="text-sm font-semibold text-white">{latestFounderVideo.title}</h4>{latestFounderVideo.message !== "Shared a video" && <p className="mt-1 text-xs leading-5 text-stone-400">{latestFounderVideo.message}</p>}</div>
-              <span className="text-[9px] text-stone-500">{new Date(latestFounderVideo.createdAt).toLocaleDateString()}</span>
+        {workoutsQuery.isLoading ? <div className="mt-2 h-12 animate-pulse rounded-lg bg-white/[0.04]" /> : workoutsQuery.isError ? (
+          <p className="mt-1 text-[10px] text-rose-300">Workout assignments couldn’t load.</p>
+        ) : assignments[0] ? (
+          <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-orange-500/20 bg-orange-500/[0.04] px-3 py-2">
+            <div className="min-w-0">
+              <h4 className="truncate text-xs font-semibold text-white">{assignments[0].workout?.workout?.name || "Assigned shooting workout"}</h4>
+              <p className="mt-0.5 truncate text-[9px] text-zinc-500">
+                {nextTrainingDay ? `${nextTrainingDay.day} · ${nextTrainingDay.date.toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "Ready when you are"}
+                {assignments[0].workout?.workout?.estimatedDuration ? ` · ${assignments[0].workout.workout.estimatedDuration} min` : ""}
+                {assignments.length > 1 ? ` · ${assignments.length - 1} more` : ""}
+              </p>
             </div>
-          </article>
+            <Button type="button" onClick={onGoToWorkouts} className="h-8 shrink-0 bg-orange-500 px-3 text-[10px] font-bold text-black hover:bg-orange-400"><Play className="mr-1 h-3 w-3 fill-current" />Open</Button>
+          </div>
         ) : (
-          <p className="rounded-xl border border-dashed border-white/10 bg-black/20 p-4 text-xs leading-5 text-stone-400">When the Founder sends you a video in private messaging, the latest clip will appear here.</p>
+          <p className="mt-1 text-[10px] leading-4 text-zinc-500">Your next Founder-built workout will appear here.</p>
         )}
       </section>
 
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onEditProfile} className="border-white/10 bg-black/20 text-stone-300 hover:bg-white/[0.05]">Open profile & preferences</Button>
-        <Button type="button" onClick={onGoToWorkouts} className="bg-orange-500 font-bold text-black hover:bg-orange-400"><Play className="mr-1.5 h-3.5 w-3.5 fill-current" />Go to workouts</Button>
+      <section className="flex min-h-0 shrink-0 items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-[#101010] px-3 py-2.5" aria-label="Videos from your Founder">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-orange-500/10 text-orange-400"><Video className="h-4 w-4" /></span>
+          <div className="min-w-0"><p className="text-[8px] font-bold uppercase tracking-[0.15em] text-orange-400">Direct coaching</p><p className="truncate text-xs font-semibold text-white">{latestFounderVideo?.title || "Videos from your Founder"}</p></div>
+        </div>
+        {latestFounderVideo ? (
+          <Dialog open={showFounderVideo} onOpenChange={setShowFounderVideo}>
+            <Button type="button" onClick={() => setShowFounderVideo(true)} className="h-8 shrink-0 bg-orange-500 px-3 text-[10px] font-bold text-black hover:bg-orange-400"><Play className="mr-1 h-3 w-3 fill-current" />Watch</Button>
+            <DialogContent className="max-w-3xl border-zinc-800 bg-[#101010] text-white">
+              <DialogHeader><DialogTitle className="font-heading text-xl uppercase">{latestFounderVideo.title}</DialogTitle><DialogDescription className="text-zinc-400">{latestFounderVideo.message !== "Shared a video" ? latestFounderVideo.message : "Private video feedback from your Founder."}</DialogDescription></DialogHeader>
+              <video controls playsInline preload="metadata" src={latestFounderVideo.mediaUrl} className="aspect-video w-full rounded-xl bg-black" aria-label={latestFounderVideo.title} />
+            </DialogContent>
+          </Dialog>
+        ) : (
+          <span className="shrink-0 text-[9px] text-zinc-500">{founderVideosQuery.isLoading ? "Loading…" : founderVideosQuery.isError ? "Unavailable" : "No new video"}</span>
+        )}
+      </section>
+
+      <div className="mt-auto flex min-h-0 shrink-0 justify-end">
+        <Button type="button" variant="ghost" onClick={onEditProfile} className="h-7 px-2 text-[9px] text-zinc-500 hover:text-zinc-200">Profile &amp; preferences <ArrowRight className="ml-1 h-3 w-3" /></Button>
       </div>
     </div>
   );

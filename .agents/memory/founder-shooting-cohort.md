@@ -19,6 +19,8 @@ Active applicants and members may edit their interest-survey answers without cha
 
 Remove the active-status “You’re In” card and place “Edit Interest Survey” in the profile/preferences area. Keep member tools behind the active-membership check.
 
+Keep the shared PLAYR1 header visible above the member portal and pin its five-tab navigation to the bottom of the app viewport. Use the black-and-orange PLAYR1 style and keep each tab concise without page-level scrolling; put longer forms, history, and video management in focused dialogs.
+
 **Why:** The user specified these cohort access, navigation, messaging, privacy, video-review, survey-editing, and visual rules.
 
-**How to apply:** Preserve these choices when designing cohort intake, tabs, entitlements, assignments, messaging, video uploads, request access, and admin management. Do not change the general Pro boundary for players outside the cohort.
+**How to apply:** Preserve these choices when designing cohort intake, tabs, viewport layout, entitlements, assignments, messaging, video uploads, request access, and admin management. Do not change the general Pro boundary for players outside the cohort.

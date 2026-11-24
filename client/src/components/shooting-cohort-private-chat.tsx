@@ -132,7 +132,7 @@ export function ShootingCohortPrivateChat() {
   };
 
   return (
-    <section className="flex min-h-[400px] flex-1 flex-col" aria-label="Private conversation with the Founder" data-testid="shooting-cohort-private-chat">
+    <section className="flex min-h-0 flex-1 flex-col overflow-hidden" aria-label="Private conversation with the Founder" data-testid="shooting-cohort-private-chat">
       {supportQuery.isLoading ? (
         <div className="flex flex-1 items-center justify-center gap-3 text-sm text-zinc-500" data-testid="shooting-cohort-private-chat-loading">
           <Loader2 className="h-4 w-4 animate-spin text-orange-400" />Loading your private conversation…
@@ -161,7 +161,7 @@ export function ShootingCohortPrivateChat() {
             <span className="inline-flex shrink-0 items-center rounded-full border border-emerald-500/30 px-2.5 py-1 text-[10px] font-medium text-emerald-300"><ShieldCheck className="mr-1 h-3 w-3" />Private</span>
           </header>
 
-          <div className="min-h-[220px] flex-1 space-y-3 overflow-y-auto px-1 py-2" data-testid="shooting-cohort-private-messages">
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-1 py-2" data-testid="shooting-cohort-private-messages">
             {messages.length === 0 ? (
               <div className="flex h-full min-h-56 flex-col items-center justify-center text-center">
                 <MessageCircle className="mb-3 h-8 w-8 text-orange-400/70" />

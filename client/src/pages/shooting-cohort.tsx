@@ -16,6 +16,7 @@ import {
   YAxis,
 } from "recharts";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -980,6 +981,86 @@ function CohortWorkoutsSection({
   );
 }
 
+function CohortWorkoutsScreen({
+  answers,
+  requestFormOpen,
+  onRequestFormOpenChange,
+}: {
+  answers: ShootingCohortApplicationAnswers;
+  requestFormOpen: boolean;
+  onRequestFormOpenChange: (open: boolean) => void;
+}) {
+  const [, navigate] = useLocation();
+  const [showAll, setShowAll] = useState(false);
+  const workoutsQuery = useCohortWorkoutRequestsQuery();
+  const assignments = [...(workoutsQuery.data?.assignments ?? [])]
+    .filter((assignment) => !["completed", "cancelled"].includes(assignment.status))
+    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  const firstWorkout = assignments[0];
+  const pendingRequests = (workoutsQuery.data?.requests ?? []).filter((request) =>
+    !request.assignment && !["assigned", "completed"].includes(request.status),
+  ).length;
+
+  useEffect(() => {
+    if (requestFormOpen) setShowAll(true);
+  }, [requestFormOpen]);
+
+  return (
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col gap-3 overflow-hidden px-3 py-3 sm:px-6 sm:py-4">
+      <header className="flex shrink-0 items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-[#101010] px-3.5 py-3">
+        <div><p className="font-mono text-[8px] font-bold uppercase tracking-[0.18em] text-orange-400">Eight-week shooting plan</p><h2 className="mt-0.5 font-heading text-2xl uppercase leading-none text-white">Your workouts</h2></div>
+        <div className="flex shrink-0 gap-2">
+          <Button type="button" variant="outline" onClick={() => setShowAll(true)} className="h-8 border-zinc-700 bg-black px-2.5 text-[10px] text-zinc-200 hover:border-orange-500/50 hover:text-white">All {assignments.length + pendingRequests}</Button>
+          <Button type="button" onClick={() => { onRequestFormOpenChange(true); setShowAll(true); }} className="h-8 bg-orange-500 px-2.5 text-[10px] font-bold text-black hover:bg-orange-400">Request</Button>
+        </div>
+      </header>
+
+      <section className="flex min-h-0 flex-1 flex-col justify-center rounded-2xl border border-zinc-800 bg-[#101010] p-4" aria-label="Assigned shooting workouts">
+        <div className="flex items-center gap-2 text-orange-400"><Dumbbell className="h-4 w-4" /><p className="font-mono text-[9px] font-bold uppercase tracking-[0.16em]">Next assigned session</p></div>
+        {workoutsQuery.isLoading ? <div className="mt-4 h-28 animate-pulse rounded-xl bg-white/[0.04]" /> : workoutsQuery.isError ? (
+          <div className="mt-4 text-xs text-rose-300"><p>Your workouts couldn’t load.</p><Button type="button" variant="ghost" onClick={() => void workoutsQuery.refetch()} className="mt-1 h-7 px-0 text-rose-300">Try again</Button></div>
+        ) : firstWorkout ? (
+          <>
+            <article className="mt-3 rounded-xl border border-orange-500/25 bg-black p-4">
+              <p className="font-mono text-[8px] font-bold uppercase tracking-wide text-orange-400">{firstWorkout.status.replace(/_/g, " ")}</p>
+              <h3 className="mt-1 font-heading text-2xl uppercase leading-tight text-white">{firstWorkout.workout?.workout?.name || "Assigned shooting workout"}</h3>
+              {firstWorkout.workout?.workout?.description && <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-zinc-400">{firstWorkout.workout.workout.description}</p>}
+              <p className="mt-2 text-[9px] text-zinc-500">
+                Assigned {new Date(firstWorkout.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                {firstWorkout.workout?.workout?.estimatedDuration ? ` · ${firstWorkout.workout.workout.estimatedDuration} min` : ""}
+                {assignments.length > 1 ? ` · ${assignments.length - 1} more upcoming` : ""}
+              </p>
+            </article>
+            <Button type="button" onClick={() => navigate(`/log?workoutId=${encodeURIComponent(firstWorkout.workoutId)}`)} className="mt-3 h-10 w-full bg-orange-500 font-bold text-black hover:bg-orange-400">
+              Start workout <ArrowRight className="ml-2 h-4 w-4" />
+            </Button>
+          </>
+        ) : (
+          <div className="mt-3 rounded-xl border border-dashed border-zinc-700 bg-black p-4">
+            <p className="text-sm font-semibold text-white">No assigned workout yet</p>
+            <p className="mt-1 text-[10px] leading-4 text-zinc-500">Your next session will appear here after the Founder adds it to your plan.</p>
+            {pendingRequests > 0 && <p className="mt-2 text-[9px] font-semibold text-orange-300">{pendingRequests} workout request{pendingRequests === 1 ? "" : "s"} awaiting review</p>}
+          </div>
+        )}
+        {assignments.length > 1 && <Button type="button" variant="ghost" onClick={() => setShowAll(true)} className="mt-2 h-8 self-center text-[10px] text-zinc-400 hover:text-white">View upcoming workouts <ArrowRight className="ml-1 h-3 w-3" /></Button>}
+      </section>
+
+      <Dialog
+        open={showAll}
+        onOpenChange={(open) => {
+          setShowAll(open);
+          if (!open) onRequestFormOpenChange(false);
+        }}
+      >
+        <DialogContent className="max-h-[88dvh] max-w-3xl overflow-y-auto border-zinc-800 bg-[#101010] text-white">
+          <DialogHeader><DialogTitle className="font-heading text-2xl uppercase">Workouts &amp; requests</DialogTitle><DialogDescription className="text-zinc-400">Start assigned sessions or review your custom workout requests.</DialogDescription></DialogHeader>
+          <CohortWorkoutsSection answers={answers} requestFormOpen={requestFormOpen} onRequestFormOpenChange={onRequestFormOpenChange} />
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
 export default function ShootingCohortPage() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
@@ -994,6 +1075,7 @@ export default function ShootingCohortPage() {
   const [reapply, setReapply] = useState(false);
   const [activeTab, setActiveTab] = useState<CohortTab>("hub");
   const [showWorkoutRequestForm, setShowWorkoutRequestForm] = useState(false);
+  const [showProfileEditor, setShowProfileEditor] = useState(false);
   const application = playerQuery.data?.application;
   const closedApplicationStatus = ["withdrawn", "declined", "removed"].includes(application?.status ?? "");
   const canStartApplication = !application || closedApplicationStatus;
@@ -1063,50 +1145,56 @@ export default function ShootingCohortPage() {
             answers={application.answers}
             onEditProfile={() => setActiveTab("profile")}
             onGoToWorkouts={() => setActiveTab("workouts")}
+            onGoToProgress={() => setActiveTab("progress")}
           />
         )}
         {activeTab === "workouts" && (
-          <div className="mx-auto w-full max-w-5xl space-y-3 px-4 py-5 sm:px-7 sm:py-7">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#151412] p-4 sm:p-5">
-              <div><p className="font-mono text-[9px] uppercase tracking-[0.16em] text-orange-200">Your training plan</p><h2 className="mt-1 font-heading text-3xl uppercase text-white">Workouts</h2><p className="mt-1 text-xs text-stone-400">Start an assigned session here. Completed workout tracking also appears in your main PLAYR1 training history.</p></div>
-              <Button type="button" onClick={() => setShowWorkoutRequestForm((value) => !value)} className="bg-orange-500 font-bold text-black hover:bg-orange-400">
-                {showWorkoutRequestForm ? "Close request" : "Request a workout"} <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </div>
-            <CohortWorkoutsSection
-              answers={application.answers}
-              requestFormOpen={showWorkoutRequestForm}
-              onRequestFormOpenChange={setShowWorkoutRequestForm}
-            />
-          </div>
+          <CohortWorkoutsScreen
+            answers={application.answers}
+            requestFormOpen={showWorkoutRequestForm}
+            onRequestFormOpenChange={setShowWorkoutRequestForm}
+          />
         )}
         {activeTab === "progress" && <CohortProgressPanel />}
         {activeTab === "messaging" && (
-          <div className="mx-auto h-full w-full max-w-5xl px-2 py-3 sm:px-6 sm:py-5">
+          <div className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col overflow-hidden px-2 py-3 sm:px-6 sm:py-4">
             <ShootingCohortPrivateChat />
           </div>
         )}
         {activeTab === "profile" && (
-          <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-5 sm:px-7 sm:py-7">
-            <header className="rounded-2xl border border-white/[0.08] bg-[#151412] p-4 sm:p-5">
-              <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-orange-200">Your cohort account</p>
-              <h2 className="mt-1 font-heading text-3xl uppercase text-white">Profile &amp; preferences</h2>
-              <p className="mt-2 text-xs leading-5 text-stone-400">Update your training access, weekly schedule, shooting focus, and application answers. Your answers are private to you and cohort admins.</p>
-              <Button type="button" variant="outline" onClick={() => navigate("/settings")} className="mt-4 border-white/10 bg-black/20 text-stone-200 hover:bg-white/[0.05]">Account settings</Button>
+          <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col gap-3 overflow-hidden px-3 py-3 sm:px-6 sm:py-4">
+            <header className="shrink-0 rounded-xl border border-zinc-800 bg-[#101010] px-4 py-3">
+              <p className="font-mono text-[8px] font-bold uppercase tracking-[0.18em] text-orange-400">Your cohort account</p>
+              <h2 className="mt-0.5 font-heading text-2xl uppercase leading-none text-white">Profile &amp; preferences</h2>
             </header>
-            <ApplicationForm
-              initialAnswers={application.answers}
-              editing
-              onCancel={() => setActiveTab("hub")}
-              onSubmit={(answers) => void apply(answers)}
-              pending={updateApplication.isPending}
-              isOpen
-            />
-            <section className="rounded-2xl border border-white/[0.08] bg-[#151412] p-4">
-              <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-orange-200">Video permissions</p>
-              <p className="mt-2 text-xs leading-5 text-stone-400">Each video upload starts private. Public use is optional and controlled separately for every clip in the Progress tab; you can revoke permission later.</p>
-              <Button type="button" variant="outline" onClick={() => setActiveTab("progress")} className="mt-3 border-white/10 bg-black/20 text-stone-200 hover:bg-white/[0.05]">Review video permissions</Button>
+            <section className="min-h-0 flex-1 rounded-2xl border border-zinc-800 bg-[#101010] p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div><p className="font-mono text-[8px] font-bold uppercase tracking-wide text-zinc-500">Training profile</p><p className="mt-1 text-sm font-semibold text-white">{application.answers.practiceDays.length} days · {application.answers.sessionMinutes} min sessions</p></div>
+                <Button type="button" onClick={() => setShowProfileEditor(true)} className="h-8 shrink-0 bg-orange-500 px-3 text-[10px] font-bold text-black hover:bg-orange-400">Edit</Button>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-1.5">
+                {application.answers.focusAreas.map((focus) => <span key={focus} className="rounded-full border border-orange-500/20 bg-orange-500/10 px-2.5 py-1 text-[9px] font-semibold text-orange-300">{SHOOTING_COHORT_FOCUS_LABELS[focus]}</span>)}
+              </div>
+              <p className="mt-4 line-clamp-3 text-xs leading-5 text-zinc-400">{application.answers.goal}</p>
+              <div className="mt-5 grid gap-2 sm:grid-cols-2">
+                <Button type="button" variant="outline" onClick={() => navigate("/settings")} className="h-10 border-zinc-700 bg-black text-zinc-200 hover:border-orange-500/50 hover:text-white">Account settings</Button>
+                <Button type="button" variant="outline" onClick={() => setActiveTab("progress")} className="h-10 border-zinc-700 bg-black text-zinc-200 hover:border-orange-500/50 hover:text-white">Video privacy &amp; check-ins</Button>
+              </div>
+              <p className="mt-4 text-[9px] leading-4 text-zinc-600">Every upload is private by default. Public use is optional and managed separately for each clip.</p>
             </section>
+            <Dialog open={showProfileEditor} onOpenChange={setShowProfileEditor}>
+              <DialogContent className="max-h-[88dvh] max-w-3xl overflow-y-auto border-zinc-800 bg-[#101010] text-white">
+                <DialogHeader><DialogTitle className="font-heading text-2xl uppercase">Edit training profile</DialogTitle><DialogDescription className="text-zinc-400">Keep your schedule, goals, and shooting focus current.</DialogDescription></DialogHeader>
+                <ApplicationForm
+                  initialAnswers={application.answers}
+                  editing
+                  onCancel={() => setShowProfileEditor(false)}
+                  onSubmit={(answers) => void apply(answers)}
+                  pending={updateApplication.isPending}
+                  isOpen
+                />
+              </DialogContent>
+            </Dialog>
           </div>
         )}
       </CohortAppShell>
