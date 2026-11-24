@@ -39,11 +39,11 @@ function formatTime(value: string) {
   });
 }
 
-function FounderIcon() {
+function FounderIcon({ large = false }: { large?: boolean } = {}) {
   return (
-    <span className="relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-orange-200/70 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 text-zinc-950 shadow-[inset_0_1px_2px_rgba(255,255,255,0.7),0_5px_18px_rgba(249,115,22,0.25)]" aria-hidden="true">
+    <span className={`relative mt-0.5 flex shrink-0 items-center justify-center rounded-full border border-orange-200/70 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 text-zinc-950 shadow-[inset_0_1px_2px_rgba(255,255,255,0.7),0_5px_18px_rgba(249,115,22,0.25)] ${large ? "h-12 w-12" : "h-9 w-9"}`} aria-hidden="true">
       <span className="absolute inset-0 -z-10 rounded-full bg-orange-500/25 blur-md" />
-      <MessageCircle className="h-4 w-4" />
+      <MessageCircle className={large ? "h-5 w-5" : "h-4 w-4"} />
     </span>
   );
 }
@@ -167,13 +167,14 @@ export function ShootingCohortPrivateChat({ onBack }: { onBack?: () => void } = 
               <div className="grid h-12 w-12 place-items-center overflow-hidden rounded-full border border-orange-500/30 bg-zinc-900 shadow-[0_0_24px_rgba(249,115,22,0.12)]">
                 {recipient?.image
                   ? <img src={recipient.image} alt="" className="h-full w-full object-cover" />
-                  : <span className="grid h-full w-full place-items-center bg-gradient-to-br from-orange-400 to-orange-600 text-zinc-950"><MessageCircle className="h-5 w-5" /></span>}
+                  : <FounderIcon large />}
               </div>
               <h2 className="mt-1 flex items-center gap-0.5 text-base font-semibold text-white">
                 {recipient?.displayName || "Founder"}
                 <ChevronRight className="h-4 w-4 text-zinc-500" aria-hidden="true" />
               </h2>
-              <p className="mt-0.5 text-[10px] font-medium tracking-wide text-zinc-500">Shooting Cohort · Private</p>
+              <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-orange-300/80">Private 1:1 · Founder</p>
+              <span className="absolute right-0 top-1 inline-flex items-center gap-1 rounded-full border border-emerald-500/30 px-2 py-1 text-[9px] font-medium text-emerald-300"><ShieldCheck className="h-3 w-3" />Private</span>
             </header>
           ) : (
             <header className="mb-3 flex shrink-0 items-center justify-between gap-3 border-b border-zinc-800/80 pb-3">

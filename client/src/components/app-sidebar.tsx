@@ -270,6 +270,22 @@ export function AppSidebar() {
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   ))}
+                  {location.split("?")[0] === "/shooting-cohort" && (
+                    <SidebarMenuItem>
+                      <SidebarMenuButton
+                        asChild
+                        data-testid="link-nav-main-playr1-app"
+                        onMouseEnter={() => preloadRoute("/hub")}
+                        onTouchStart={() => preloadRoute("/hub")}
+                        onFocus={() => preloadRoute("/hub")}
+                      >
+                        <Link href="/hub" onClick={closeSidebar}>
+                          <ArrowLeftRight className="w-4 h-4" />
+                          <span className="flex-1">Main PLAYR1 App</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
