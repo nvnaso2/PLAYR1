@@ -119,13 +119,33 @@ export function RecommendedDrillCards({ drills }: { drills: RecommendedDrill[] }
           <div className="mt-2 space-y-4">
             <div className="space-y-5">
               {[
-                { icon: <Dumbbell className="h-5 w-5" aria-hidden="true" />, title: "Custom workouts for your goals", detail: "Build sessions around the parts of your game you want to improve." },
-                { icon: <BookOpen className="h-5 w-5" aria-hidden="true" />, title: "Courses that guide your progress", detail: "Follow structured training and know what to work on next." },
-                { icon: <DrillLibraryAppIcon className="h-7 w-7" />, title: "A full library of drills", detail: "Open drill videos, diagrams, and coaching details in one place." },
-                { icon: <BarChart3 className="h-5 w-5" aria-hidden="true" />, title: "Track reps and progress", detail: "Log your work and see your training add up over time." },
-              ].map(({ icon, title, detail }) => (
+                {
+                  icon: <Dumbbell className="h-5 w-5 text-zinc-950" aria-hidden="true" />,
+                  tile: "border border-white/80 bg-[linear-gradient(135deg,#fff,#f1f1ef_55%,#fff)] shadow-[0_0_0_1px_rgba(255,255,255,.24),0_0_18px_rgba(255,255,255,.18),0_0_34px_rgba(116,156,255,.16),0_0_42px_rgba(249,115,22,.10)]",
+                  title: "Custom workouts for your goals",
+                  detail: "Build sessions around the parts of your game you want to improve.",
+                },
+                {
+                  icon: <BookOpen className="h-5 w-5 text-zinc-950" aria-hidden="true" />,
+                  tile: "border border-sky-200/65 bg-gradient-to-br from-sky-300 via-sky-500 to-blue-700 shadow-[0_7px_22px_rgba(56,189,248,0.22)]",
+                  title: "Courses that guide your progress",
+                  detail: "Follow structured training and know what to work on next.",
+                },
+                {
+                  icon: <DrillLibraryAppIcon className="h-10 w-10" />,
+                  tile: "border border-orange-300/70 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 shadow-[0_7px_22px_rgba(249,115,22,0.24)]",
+                  title: "A full library of drills",
+                  detail: "Open drill videos, diagrams, and coaching details in one place.",
+                },
+                {
+                  icon: <BarChart3 className="h-5 w-5 text-zinc-950" aria-hidden="true" />,
+                  tile: "border border-orange-300/70 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 shadow-[0_7px_22px_rgba(249,115,22,0.24)]",
+                  title: "Track reps and progress",
+                  detail: "Log your work and see your training add up over time.",
+                },
+              ].map(({ icon, tile, title, detail }) => (
                 <div key={title} className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center text-orange-400">
+                  <span className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] ${tile}`}>
                     {icon}
                   </span>
                   <span>
