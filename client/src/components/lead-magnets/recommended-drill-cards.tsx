@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Dumbbell } from "lucide-react";
+import { Activity, Apple, BookOpen, ChevronRight, Dumbbell, Target } from "lucide-react";
 import { Link, useLocation, useSearch } from "wouter";
 import { Capacitor } from "@capacitor/core";
 import { Button } from "@/components/ui/button";
@@ -95,22 +95,53 @@ export function RecommendedDrillCards({ drills }: { drills: RecommendedDrill[] }
         );
       })}
       <Dialog open={downloadPromptOpen} onOpenChange={setDownloadPromptOpen}>
-        <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
+        <DialogContent className="max-h-[88dvh] overflow-y-auto border-white/10 bg-[#090909] text-white sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-xl font-black">Open {selectedDrillTitle} in PLAYR1</DialogTitle>
-            <DialogDescription className="text-zinc-300">
-              Download the PLAYR1 app to open drill details, videos, and diagrams.
+            <div className="flex items-center gap-4">
+              <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[1.2rem] bg-gradient-to-br from-orange-400 to-orange-700 shadow-lg shadow-orange-950/40">
+                <Dumbbell className="h-8 w-8 text-black" strokeWidth={2.5} />
+              </span>
+              <span className="min-w-0 text-left">
+                <span className="block text-lg font-black tracking-tight text-white">PLAYR1</span>
+                <span className="block text-sm text-zinc-300">Basketball training by HANDLZ</span>
+                <span className="mt-1 block text-xs text-zinc-500">Built around your game</span>
+              </span>
+            </div>
+            <DialogTitle className="pt-5 text-2xl font-black tracking-tight">
+              Keep building on your result
+            </DialogTitle>
+            <DialogDescription className="text-sm leading-relaxed text-zinc-300">
+              Start with <span className="font-semibold text-white">{selectedDrillTitle}</span>. Your quiz picked {uniqueDrills.length} drills for you—open them in PLAYR1 and build a custom training plan around what you want to improve.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3">
-            <Button asChild className="w-full bg-orange-500 font-bold text-black hover:bg-orange-400">
+          <div className="mt-2 space-y-4">
+            <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+              {[
+                { icon: Target, title: "Custom workouts for your goals", detail: "Build sessions around the parts of your game you want to improve." },
+                { icon: BookOpen, title: "Courses that guide your progress", detail: "Follow structured training and know what to work on next." },
+                { icon: Dumbbell, title: "A full library of drills", detail: "Open drill videos, diagrams, and coaching details in one place." },
+                { icon: Activity, title: "Track reps and progress", detail: "Log your work and see your training add up over time." },
+              ].map(({ icon: Icon, title, detail }) => (
+                <div key={title} className="flex items-start gap-3">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-500/10 text-orange-400">
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span>
+                    <span className="block text-sm font-semibold text-white">{title}</span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-zinc-400">{detail}</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+            <Button asChild className="h-auto w-full rounded-xl bg-white px-5 py-3 text-black hover:bg-zinc-200">
               <a href="https://apps.apple.com/uy/app/playr1/id6760975698" target="_blank" rel="noopener noreferrer">
-                Download on the App Store
+                <Apple className="mr-3 h-7 w-7 fill-black" aria-hidden="true" />
+                <span className="text-left">
+                  <span className="block text-[10px] font-medium leading-tight">Download on the</span>
+                  <span className="block text-lg font-bold leading-tight">App Store</span>
+                </span>
               </a>
             </Button>
-            <p className="text-center text-xs text-zinc-500">
-              The Android Google Play link isn’t available yet.
-            </p>
           </div>
         </DialogContent>
       </Dialog>

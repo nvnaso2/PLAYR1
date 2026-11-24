@@ -36,7 +36,7 @@ const guides: Guide[] = [
   },
   {
     id: "confidence-reality-check",
-    title: "Confidence Reality Check",
+    title: "Shooting Confidence Check",
     category: "Confidence",
     description: "Turn what you feel on court into a useful focus for your next reps.",
     coverLabel: "TRUST WHAT\nYOU'VE BUILT",

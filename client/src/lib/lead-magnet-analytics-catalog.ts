@@ -67,7 +67,7 @@ export const leadMagnetAnalyticsCatalog: LeadMagnetAnalyticsDefinition[] = [
   },
   {
     id: "confidence-reality-check",
-    title: "Confidence Reality Check",
+    title: "Shooting Confidence Check",
     questions: [
       {
         id: "q1",

@@ -5,7 +5,7 @@ import "./_group.css";
 const drills = [
   { id: "shooting-mechanics", title: "Shooting Mechanics", number: "01", tag: "FORM / RELEASE", Icon: Target },
   { id: "footwork-open-shots", title: "Footwork That Leads to Open Shots", number: "02", tag: "BASE / SEPARATION", Icon: Footprints },
-  { id: "confidence-reality-check", title: "Confidence Reality Check", number: "03", tag: "MINDSET / MOMENTUM", Icon: Brain },
+  { id: "confidence-reality-check", title: "Shooting Confidence Check", number: "03", tag: "MINDSET / MOMENTUM", Icon: Brain },
   { id: "game-speed-shooting", title: "Game-Speed Shooting", number: "04", tag: "PACE / PRESSURE", Icon: Activity },
 ] as const;
 

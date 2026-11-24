@@ -14,7 +14,7 @@ const quizzes: {
 }[] = [
   { id: "shooting-mechanics", title: "Shooting Mechanics", category: "Form / Release", Icon: Target },
   { id: "footwork-open-shots", title: "Footwork That Leads to Open Shots", category: "Base / Separation", Icon: Footprints },
-  { id: "confidence-reality-check", title: "Confidence Reality Check", category: "Mindset / Momentum", Icon: Brain },
+  { id: "confidence-reality-check", title: "Shooting Confidence Check", category: "Mindset / Momentum", Icon: Brain },
   { id: "game-speed-shooting", title: "Game-Speed Shooting", category: "Pace / Pressure", Icon: Activity },
 ];
 

@@ -31,7 +31,7 @@ export function selectRelevantCoachPLeadMagnetResults(
 const leadMagnetTitles: Record<string, string> = {
   "shooting-mechanics": "Shooting Mechanics",
   "footwork-open-shots": "Footwork That Leads to Open Shots",
-  "confidence-reality-check": "Confidence Reality Check",
+  "confidence-reality-check": "Shooting Confidence Check",
   "game-speed-shooting": "Game-Speed Shooting",
 };
 
