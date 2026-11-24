@@ -1038,6 +1038,8 @@ export const messages = pgTable("messages", {
   receiverId: varchar("receiver_id").notNull(),
   teamId: varchar("team_id"),
   content: text("content").notNull(),
+  attachmentUrl: varchar("attachment_url"),
+  attachmentTitle: varchar("attachment_title"),
   isRead: boolean("is_read").default(false),
   createdAt: timestamp("created_at").defaultNow()
 });

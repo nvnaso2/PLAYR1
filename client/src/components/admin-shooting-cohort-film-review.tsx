@@ -37,6 +37,9 @@ function FilmReviewCard({
           </time>
         </div>
         {submission.description && <p className="whitespace-pre-wrap text-xs leading-5 text-stone-400">{submission.description}</p>}
+        <p className={`text-[10px] ${submission.publicUseConsent ? "text-emerald-300" : "text-stone-500"}`}>
+          {submission.publicUseConsent ? "Player opted in to Founder video use" : "Coaching use only"}
+        </p>
         {submission.workoutRequestId && (
           <p className="rounded-lg border border-orange-300/10 bg-orange-300/[0.04] px-3 py-2 text-[10px] text-orange-100/80">
             Attached to a custom workout request

@@ -93,6 +93,14 @@ export type ShootingCohortChatMessage = {
   profilePhotoUrl?: string | null;
 };
 
+export type ShootingCohortFounderVideo = {
+  id: string;
+  title: string;
+  message: string;
+  createdAt: string;
+  mediaUrl: string;
+};
+
 export type ShootingCohortVideoSubmission = {
   id: string;
   userId: string;
@@ -214,6 +222,15 @@ export function useShootingCohortProgressQuery(enabled = true) {
   return useQuery<ShootingCohortAssessmentRecord[]>({
     queryKey: ["/api/shooting-cohort/progress"],
     enabled,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useShootingCohortFounderVideosQuery(enabled = true) {
+  return useQuery<ShootingCohortFounderVideo[]>({
+    queryKey: ["/api/shooting-cohort/founder-videos"],
+    enabled,
+    refetchInterval: 30000,
     refetchOnWindowFocus: true,
   });
 }

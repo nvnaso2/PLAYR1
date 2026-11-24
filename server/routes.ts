@@ -3861,6 +3861,33 @@ ${JSON.stringify(catalogForPrompt)}
     }
   });
 
+  app.get("/api/shooting-cohort/founder-videos", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      if (!(await hasActiveShootingCohortMembership(userId))) {
+        return res.status(403).json({ message: "Active cohort members only." });
+      }
+      const recipient = await resolveSupportAdmin();
+      if (!recipient) return res.json([]);
+      const messages = await storage.getSupportMessages(userId, recipient.id);
+      const objectStorage = new ObjectStorageService();
+      const videos = await Promise.all(messages
+        .filter((message) => message.senderId === recipient.id && message.attachmentUrl?.startsWith("/objects/cohort-private/"))
+        .map(async (message) => ({
+          id: message.id,
+          title: message.attachmentTitle || "Video from your coach",
+          message: message.content,
+          createdAt: message.createdAt,
+          mediaUrl: await objectStorage.getObjectEntityReadURL(message.attachmentUrl!, 600),
+        })));
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+      res.json(videos);
+    } catch (error) {
+      console.error("Error loading Founder videos for cohort Hub:", error);
+      res.status(500).json({ message: "Failed to load Founder videos" });
+    }
+  });
+
   app.post("/api/shooting-cohort/progress", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     const parsed = shootingCohortProgressCheckInSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -9397,10 +9424,19 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       if (playerId !== recipient.id) {
         await storage.markMessagesRead(playerId, recipient.id);
       }
+      const activeCohortMember = await hasActiveShootingCohortMembership(playerId);
+      const objectStorage = new ObjectStorageService();
+      const privateMessages = await Promise.all(supportMessages.map(async (message) => ({
+        ...message,
+        attachmentUrl: activeCohortMember && message.attachmentUrl?.startsWith("/objects/cohort-private/")
+          ? await objectStorage.getObjectEntityReadURL(message.attachmentUrl, 600)
+          : null,
+      })));
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
       res.json({
         available: true,
         recipient: { displayName: recipient.displayName, image: recipient.image },
-        messages: supportMessages,
+        messages: privateMessages,
       });
     } catch (error) {
       console.error("Error loading support messages:", error);
@@ -9478,6 +9514,15 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       if (!conversation) return res.status(404).json({ message: "Support conversation not found" });
       const supportMessages = await storage.getSupportMessages(conversation.playerId, recipient.id);
       await storage.markMessagesRead(recipient.id, conversation.playerId);
+      const cohortMember = await hasActiveShootingCohortMembership(conversation.playerId);
+      const objectStorage = new ObjectStorageService();
+      const privateMessages = await Promise.all(supportMessages.map(async (message) => ({
+        ...message,
+        attachmentUrl: cohortMember && message.attachmentUrl?.startsWith("/objects/cohort-private/")
+          ? await objectStorage.getObjectEntityReadURL(message.attachmentUrl, 600)
+          : null,
+      })));
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
       res.json({
         available: true,
         recipient: { displayName: recipient.displayName, image: recipient.image },
@@ -9486,7 +9531,8 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
           displayName: conversation.playerName,
           image: conversation.playerImage,
         },
-        messages: supportMessages,
+        cohortMember,
+        messages: privateMessages,
       });
     } catch (error) {
       console.error("Error loading support conversation:", error);
@@ -9497,7 +9543,11 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
   app.post("/api/admin/support-messages/:playerId", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
     try {
       const parsed = z.object({
-        content: z.string().trim().min(1, "Message cannot be empty").max(4000, "Message is too long"),
+        content: z.string().trim().max(4000, "Message is too long").optional().default(""),
+        attachmentUrl: z.string().trim().startsWith("/objects/cohort-private/").optional(),
+        attachmentTitle: z.string().trim().max(100).optional(),
+      }).refine((value) => Boolean(value.content || value.attachmentUrl), {
+        message: "Add a message or a video before sending.",
       }).safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid message" });
 
@@ -9507,19 +9557,24 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       if (!conversations.some((item) => item.playerId === req.params.playerId)) {
         return res.status(404).json({ message: "Support conversation not found" });
       }
+      if (parsed.data.attachmentUrl && !(await hasActiveShootingCohortMembership(req.params.playerId))) {
+        return res.status(403).json({ message: "Private video attachments are available to active cohort members only." });
+      }
 
       // Replies always use the designated support identity so every admin
       // sees and continues the same player conversation.
       const message = await storage.sendMessage({
         senderId: recipient.id,
         receiverId: req.params.playerId,
-        content: parsed.data.content,
+        content: parsed.data.content || (parsed.data.attachmentUrl ? "Shared a video" : ""),
+        attachmentUrl: parsed.data.attachmentUrl,
+        attachmentTitle: parsed.data.attachmentTitle,
         teamId: null,
         isRead: false,
       });
       sendPushNotification(req.params.playerId, {
         title: "New PLAYR1 Support Reply",
-        body: `${recipient.displayName}: ${parsed.data.content.substring(0, 100)}`,
+        body: `${recipient.displayName}: ${(parsed.data.content || parsed.data.attachmentTitle || "Shared a video").substring(0, 100)}`,
         url: "/contact",
       }, "support").catch(() => {});
       res.status(201).json(message);
@@ -9592,7 +9647,24 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       const partnerId = await resolveTrainerPlayerId(req.params.partnerId);
       const msgs = await storage.getMessages(userId, partnerId);
       await storage.markMessagesRead(userId, partnerId);
-      res.json(msgs);
+      const supportAdmin = await resolveSupportAdmin();
+      const cohortPlayerId = supportAdmin
+        ? userId === supportAdmin.id && partnerId !== supportAdmin.id
+          ? partnerId
+          : partnerId === supportAdmin.id
+            ? userId
+            : null
+        : null;
+      const canViewCohortAttachments = Boolean(cohortPlayerId && await hasActiveShootingCohortMembership(cohortPlayerId));
+      const objectStorage = new ObjectStorageService();
+      const safeMessages = await Promise.all(msgs.map(async (message) => ({
+        ...message,
+        attachmentUrl: canViewCohortAttachments && message.attachmentUrl?.startsWith("/objects/cohort-private/")
+          ? await objectStorage.getObjectEntityReadURL(message.attachmentUrl, 600)
+          : null,
+      })));
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+      res.json(safeMessages);
     } catch (error) {
       console.error("Error fetching messages:", error);
       res.status(500).json({ message: "Failed to fetch messages" });

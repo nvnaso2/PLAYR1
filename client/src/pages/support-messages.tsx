@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation, useSearch } from "wouter";
-import { ArrowLeft, ArrowUp, Inbox, Loader2, MessageCircle, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowUp, FileVideo, Inbox, Loader2, MessageCircle, ShieldCheck, X } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { EmojiPicker } from "@/components/emoji-picker";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, getObjectUrl, nativeFetch, queryClient } from "@/lib/queryClient";
+import { useUpload } from "@/hooks/use-upload";
 
 type SupportRecipient = {
   displayName: string;
@@ -24,6 +25,8 @@ type SupportMessage = {
   content: string;
   createdAt: string;
   isRead: boolean;
+  attachmentUrl?: string | null;
+  attachmentTitle?: string | null;
 };
 
 type PlayerSupportResponse = {
@@ -51,6 +54,7 @@ type AdminThreadResponse = {
   available: boolean;
   recipient: SupportRecipient | null;
   player: { id: string; displayName: string; image?: string };
+  cohortMember?: boolean;
   messages: SupportMessage[];
 };
 
@@ -86,6 +90,8 @@ function MessageBubble({ message, currentUserId, mine, assistantLabel = "Your ba
             <span className="h-px w-8 bg-orange-400/30" />
           </div>
           <div className="text-sm leading-[1.55] text-zinc-200">
+            {message.attachmentTitle && <p className="mb-1 text-xs font-semibold text-zinc-300">{message.attachmentTitle}</p>}
+            {message.attachmentUrl && <video controls playsInline preload="metadata" src={message.attachmentUrl} className="mb-2 aspect-video max-h-64 w-full rounded-xl bg-black" aria-label={message.attachmentTitle || "Video attachment"} />}
             <p className="whitespace-pre-wrap break-words">{message.content}</p>
             <p className="mt-1 max-h-0 overflow-hidden text-[9px] tracking-normal text-zinc-600 opacity-0 transition-all duration-200 group-hover:max-h-4 group-hover:opacity-100 group-focus-within:max-h-4 group-focus-within:opacity-100">
               {formatMessageTime(message.createdAt)}
@@ -98,6 +104,8 @@ function MessageBubble({ message, currentUserId, mine, assistantLabel = "Your ba
   return (
     <div className="group flex justify-end py-1" data-testid={`support-message-${message.id}`} tabIndex={0} title={formatMessageTime(message.createdAt)}>
       <div className="max-w-[88%] rounded-2xl rounded-tr-md bg-gradient-to-br from-orange-400 to-orange-600 px-3.5 py-2.5 text-sm font-medium leading-[1.55] text-zinc-950 shadow-[0_8px_28px_rgba(249,115,22,0.18)]">
+        {message.attachmentTitle && <p className="mb-1 text-xs font-bold">{message.attachmentTitle}</p>}
+        {message.attachmentUrl && <video controls playsInline preload="metadata" src={message.attachmentUrl} className="mb-2 aspect-video max-h-64 w-full rounded-xl bg-black" aria-label={message.attachmentTitle || "Video attachment"} />}
         <p className="whitespace-pre-wrap break-words">{message.content}</p>
         <p className="mt-0.5 max-h-0 overflow-hidden text-[9px] font-normal leading-normal text-orange-950/60 opacity-0 transition-all duration-200 group-hover:max-h-4 group-hover:opacity-100 group-focus-within:max-h-4 group-focus-within:opacity-100">
           {formatMessageTime(message.createdAt)}
@@ -114,6 +122,7 @@ function MessageComposer({
   isPending,
   placeholder,
   testId,
+  canSend = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -121,6 +130,7 @@ function MessageComposer({
   isPending: boolean;
   placeholder: string;
   testId: string;
+  canSend?: boolean;
 }) {
   return (
     <div className="relative flex min-h-[58px] items-center gap-2 rounded-full border border-orange-400/20 bg-zinc-950/95 px-3 py-2 shadow-[0_12px_44px_rgba(0,0,0,0.42),0_0_30px_rgba(249,115,22,0.08)] transition-colors focus-within:border-orange-400/45 focus-within:shadow-[0_12px_44px_rgba(0,0,0,0.42),0_0_34px_rgba(249,115,22,0.16)]">
@@ -143,7 +153,7 @@ function MessageComposer({
         size="icon"
         className="h-10 w-10 shrink-0 rounded-full bg-orange-500 text-black shadow-[0_0_20px_rgba(249,115,22,0.22)] hover:bg-orange-400"
         onClick={onSend}
-        disabled={!value.trim() || isPending}
+        disabled={(!value.trim() && !canSend) || isPending}
         aria-label="Send message"
         data-testid={`${testId}-send`}
       >
@@ -266,9 +276,27 @@ export default function SupportMessagesPage() {
 export function AdminSupportMessagesPage() {
   const { toast } = useToast();
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [messageText, setMessageText] = useState("");
+  const [selectedVideo, setSelectedVideo] = useState<File | null>(null);
+  const [uploadedVideoPath, setUploadedVideoPath] = useState<string | null>(null);
   const [, navigate] = useLocation();
+  const {
+    uploadFile,
+    cancelUpload,
+    isUploading: isVideoUploading,
+    progress: videoUploadProgress,
+    error: videoUploadError,
+    status: videoUploadStatus,
+  } = useUpload({
+    requestUrl: selectedPlayerId
+      ? `/api/admin/shooting-cohort/messages/upload-url?playerId=${encodeURIComponent(selectedPlayerId)}`
+      : "/api/admin/shooting-cohort/messages/upload-url",
+    finalizeVideo: false,
+    onSuccess: (response) => setUploadedVideoPath(response.objectPath),
+    onError: (error) => toast({ title: "Video upload failed", description: error.message, variant: "destructive" }),
+  });
 
   const inboxQuery = useQuery<AdminInboxResponse>({
     queryKey: ["/api/admin/support-messages"],
@@ -295,11 +323,14 @@ export function AdminSupportMessagesPage() {
   });
 
   const sendMutation = useMutation({
-    mutationFn: async (content: string) => {
-      await apiRequest("POST", `/api/admin/support-messages/${selectedPlayerId}`, { content });
+    mutationFn: async (payload: { content: string; attachmentUrl?: string; attachmentTitle?: string }) => {
+      await apiRequest("POST", `/api/admin/support-messages/${selectedPlayerId}`, payload);
     },
     onSuccess: () => {
       setMessageText("");
+      setSelectedVideo(null);
+      setUploadedVideoPath(null);
+      if (videoInputRef.current) videoInputRef.current.value = "";
       queryClient.invalidateQueries({ queryKey: ["/api/admin/support-messages", selectedPlayerId] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/support-messages"] });
     },
@@ -313,13 +344,44 @@ export function AdminSupportMessagesPage() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [threadMessages.length]);
+  const sendReply = () => {
+    if (sendMutation.isPending || (!messageText.trim() && !uploadedVideoPath)) return;
+    sendMutation.mutate({
+      content: messageText.trim(),
+      ...(uploadedVideoPath ? {
+        attachmentUrl: uploadedVideoPath,
+        attachmentTitle: selectedVideo?.name.replace(/\.[^/.]+$/, "").slice(0, 100) || "Video from the Founder",
+      } : {}),
+    });
+  };
+  const chooseMessageVideo = (file?: File) => {
+    if (!file) return;
+    const allowed = new Set(["video/mp4", "video/webm", "video/quicktime", "video/x-msvideo"]);
+    if (!allowed.has(file.type)) {
+      toast({ title: "Unsupported video", description: "Choose an MP4, WebM, QuickTime, or AVI file.", variant: "destructive" });
+      return;
+    }
+    if (file.size > 500 * 1024 * 1024) {
+      toast({ title: "Video is too large", description: "Cohort videos must be 500 MB or smaller.", variant: "destructive" });
+      return;
+    }
+    setSelectedVideo(file);
+    setUploadedVideoPath(null);
+    void uploadFile(file);
+  };
 
   if (selectedPlayerId) {
     const playerName = threadQuery.data?.player?.displayName ?? selectedConversation?.playerName ?? "Player";
     return (
       <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col bg-[#080808] p-4 pb-8 sm:p-6">
         <div className="mb-5 flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => { setSelectedPlayerId(null); setMessageText(""); }} aria-label="Back to inbox" data-testid="admin-support-back">
+          <Button variant="ghost" size="icon" onClick={() => {
+            cancelUpload();
+            setSelectedPlayerId(null);
+            setMessageText("");
+            setSelectedVideo(null);
+            setUploadedVideoPath(null);
+          }} aria-label="Back to inbox" data-testid="admin-support-back">
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div>
@@ -345,13 +407,42 @@ export function AdminSupportMessagesPage() {
                     <>{threadMessages.map((message) => <MessageBubble key={message.id} message={message} mine={message.receiverId === selectedPlayerId} assistantLabel={threadQuery.data?.recipient?.displayName} />)}<div ref={messagesEndRef} /></>
                   )}
                 </div>
+                {threadQuery.data?.cohortMember && (
+                  <div className="mb-2 rounded-xl border border-orange-400/15 bg-orange-500/[0.04] p-3">
+                    <input
+                      ref={videoInputRef}
+                      type="file"
+                      accept="video/mp4,video/webm,video/quicktime,video/x-msvideo"
+                      className="sr-only"
+                      aria-label="Choose a private video for this cohort player"
+                      onChange={(event) => chooseMessageVideo(event.target.files?.[0])}
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button type="button" variant="outline" size="sm" onClick={() => videoInputRef.current?.click()} disabled={isVideoUploading} className="border-orange-300/20 bg-black/20 text-orange-200 hover:bg-orange-500/10">
+                        <FileVideo className="mr-2 h-4 w-4" />{selectedVideo ? "Choose another video" : "Attach private video"}
+                      </Button>
+                      {selectedVideo && <span className="max-w-56 truncate text-xs text-zinc-400">{selectedVideo.name}</span>}
+                      {selectedVideo && <Button type="button" variant="ghost" size="icon" aria-label="Remove attached video" disabled={isVideoUploading} onClick={() => {
+                        cancelUpload();
+                        setSelectedVideo(null);
+                        setUploadedVideoPath(null);
+                        if (videoInputRef.current) videoInputRef.current.value = "";
+                      }} className="h-8 w-8 text-zinc-500 hover:text-white"><X className="h-4 w-4" /></Button>}
+                    </div>
+                    {isVideoUploading && <p className="mt-2 text-[10px] text-orange-200">Uploading private clip · {videoUploadProgress}%</p>}
+                    {videoUploadStatus === "error" && videoUploadError && <p className="mt-2 text-[10px] text-rose-300">{videoUploadError.message}</p>}
+                    {uploadedVideoPath && <p className="mt-2 text-[10px] text-emerald-200">Private clip ready to send.</p>}
+                    <p className="mt-1 text-[9px] text-zinc-500">Compressed MP4, up to 500 MB. Only this player and authorized cohort admins can view it.</p>
+                  </div>
+                )}
                 <MessageComposer
                   value={messageText}
                   onChange={setMessageText}
-                  onSend={() => messageText.trim() && sendMutation.mutate(messageText.trim())}
-                  isPending={sendMutation.isPending}
+                  onSend={sendReply}
+                  isPending={sendMutation.isPending || isVideoUploading}
                   placeholder="Write back personally..."
                   testId="admin-support-message-input"
+                  canSend={Boolean(uploadedVideoPath)}
                 />
               </>
             )}

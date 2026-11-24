@@ -3484,7 +3484,7 @@ export class DatabaseStorage {
       WITH support_messages AS (
         SELECT
           CASE WHEN sender_id = ${adminId} THEN receiver_id ELSE sender_id END AS player_id,
-          content,
+          COALESCE(NULLIF(attachment_title, ''), content) AS content,
           created_at,
           receiver_id,
           is_read

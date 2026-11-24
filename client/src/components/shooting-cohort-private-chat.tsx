@@ -20,6 +20,8 @@ type SupportMessage = {
   content: string;
   createdAt: string;
   isRead: boolean;
+  attachmentUrl?: string | null;
+  attachmentTitle?: string | null;
 };
 
 type PlayerSupportResponse = {
@@ -59,6 +61,8 @@ function FounderMessage({
     return (
       <div className="group flex justify-end py-1" data-testid={`cohort-founder-message-${message.id}`} title={formatTime(message.createdAt)} tabIndex={0}>
         <div className="max-w-[88%] rounded-2xl rounded-tr-md bg-gradient-to-br from-orange-400 to-orange-600 px-3.5 py-2.5 text-sm font-medium leading-[1.55] text-zinc-950 shadow-[0_8px_28px_rgba(249,115,22,0.18)]">
+        {message.attachmentTitle && <p className="mb-1 text-xs font-bold">{message.attachmentTitle}</p>}
+        {message.attachmentUrl && <video controls playsInline preload="metadata" src={message.attachmentUrl} className="mb-2 aspect-video max-h-64 w-full rounded-xl bg-black" aria-label={message.attachmentTitle || "Video attachment"} />}
           <p className="whitespace-pre-wrap break-words">{message.content}</p>
           <p className="mt-0.5 max-h-0 overflow-hidden text-[9px] font-normal leading-normal text-orange-950/60 opacity-0 transition-all group-hover:max-h-4 group-hover:opacity-100 group-focus-within:max-h-4 group-focus-within:opacity-100">
             {formatTime(message.createdAt)}
@@ -77,6 +81,8 @@ function FounderMessage({
           <span className="h-px w-8 bg-orange-400/30" />
         </div>
         <div className="text-sm leading-[1.55] text-zinc-200">
+          {message.attachmentTitle && <p className="mb-1 text-xs font-semibold text-zinc-300">{message.attachmentTitle}</p>}
+          {message.attachmentUrl && <video controls playsInline preload="metadata" src={message.attachmentUrl} className="mb-2 aspect-video max-h-64 w-full rounded-xl bg-black" aria-label={message.attachmentTitle || "Video from the Founder"} />}
           <p className="whitespace-pre-wrap break-words">{message.content}</p>
           <p className="mt-1 max-h-0 overflow-hidden text-[9px] text-zinc-600 opacity-0 transition-all group-hover:max-h-4 group-hover:opacity-100 group-focus-within:max-h-4 group-focus-within:opacity-100">
             {formatTime(message.createdAt)}

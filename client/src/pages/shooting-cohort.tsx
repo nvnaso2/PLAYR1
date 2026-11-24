@@ -25,6 +25,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmojiPicker } from "@/components/emoji-picker";
 import { ShootingCohortVideos } from "@/components/shooting-cohort-videos";
 import { ShootingCohortPrivateChat } from "@/components/shooting-cohort-private-chat";
+import { CohortAppShell, type CohortTab } from "@/components/cohort/cohort-app-shell";
+import { CohortHubPanel } from "@/components/cohort/cohort-hub";
+import { CohortProgressPanel } from "@/components/cohort/cohort-progress";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useUpload } from "@/hooks/use-upload";
@@ -680,7 +683,7 @@ function CohortRequestsSection() {
   );
 }
 
-const MAX_COHORT_REQUEST_VIDEO_BYTES = 4 * 1024 * 1024 * 1024;
+const MAX_COHORT_REQUEST_VIDEO_BYTES = 500 * 1024 * 1024;
 const COHORT_REQUEST_VIDEO_TYPES = new Set(["video/mp4", "video/webm", "video/quicktime", "video/x-msvideo"]);
 
 function CohortWorkoutRequestForm({
@@ -752,7 +755,7 @@ function CohortWorkoutRequestForm({
       return;
     }
     if (file.size > MAX_COHORT_REQUEST_VIDEO_BYTES) {
-      toast({ title: "Video is too large", description: "Cohort videos must be under 4GB.", variant: "destructive" });
+      toast({ title: "Video is too large", description: "Cohort videos must be 500 MB or smaller. A compressed MP4 is recommended.", variant: "destructive" });
       return;
     }
     setSelectedVideo(file);
@@ -989,7 +992,7 @@ export default function ShootingCohortPage() {
   const [showAssessmentForm, setShowAssessmentForm] = useState(false);
   const [showInterestSurvey, setShowInterestSurvey] = useState(false);
   const [reapply, setReapply] = useState(false);
-  const [activeTab, setActiveTab] = useState("workouts");
+  const [activeTab, setActiveTab] = useState<CohortTab>("hub");
   const [showWorkoutRequestForm, setShowWorkoutRequestForm] = useState(false);
   const application = playerQuery.data?.application;
   const closedApplicationStatus = ["withdrawn", "declined", "removed"].includes(application?.status ?? "");
@@ -1003,6 +1006,11 @@ export default function ShootingCohortPage() {
   const retestDue = nextRetest ? nextRetest <= new Date() : false;
   const invitationBusy = respondInvitation.isPending;
   const settings = playerQuery.data?.settings;
+  const supportUnreadQuery = useQuery<{ unreadCount: number }>({
+    queryKey: ["/api/support/unread"],
+    refetchInterval: 10000,
+    refetchOnWindowFocus: true,
+  });
   const toggleInterestSurvey = () => {
     const nextOpen = !showInterestSurvey;
     setShowInterestSurvey(nextOpen);
@@ -1043,6 +1051,67 @@ export default function ShootingCohortPage() {
       toast({ title: "Assessment not saved", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" });
     }
   };
+  if (isMember && application?.answers) {
+    return (
+      <CohortAppShell
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        unreadCount={supportUnreadQuery.data?.unreadCount ?? 0}
+      >
+        {activeTab === "hub" && (
+          <CohortHubPanel
+            answers={application.answers}
+            onEditProfile={() => setActiveTab("profile")}
+            onGoToWorkouts={() => setActiveTab("workouts")}
+          />
+        )}
+        {activeTab === "workouts" && (
+          <div className="mx-auto w-full max-w-5xl space-y-3 px-4 py-5 sm:px-7 sm:py-7">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#151412] p-4 sm:p-5">
+              <div><p className="font-mono text-[9px] uppercase tracking-[0.16em] text-orange-200">Your training plan</p><h2 className="mt-1 font-heading text-3xl uppercase text-white">Workouts</h2><p className="mt-1 text-xs text-stone-400">Start an assigned session here. Completed workout tracking also appears in your main PLAYR1 training history.</p></div>
+              <Button type="button" onClick={() => setShowWorkoutRequestForm((value) => !value)} className="bg-orange-500 font-bold text-black hover:bg-orange-400">
+                {showWorkoutRequestForm ? "Close request" : "Request a workout"} <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </div>
+            <CohortWorkoutsSection
+              answers={application.answers}
+              requestFormOpen={showWorkoutRequestForm}
+              onRequestFormOpenChange={setShowWorkoutRequestForm}
+            />
+          </div>
+        )}
+        {activeTab === "progress" && <CohortProgressPanel />}
+        {activeTab === "messaging" && (
+          <div className="mx-auto h-full w-full max-w-5xl px-2 py-3 sm:px-6 sm:py-5">
+            <ShootingCohortPrivateChat />
+          </div>
+        )}
+        {activeTab === "profile" && (
+          <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-5 sm:px-7 sm:py-7">
+            <header className="rounded-2xl border border-white/[0.08] bg-[#151412] p-4 sm:p-5">
+              <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-orange-200">Your cohort account</p>
+              <h2 className="mt-1 font-heading text-3xl uppercase text-white">Profile &amp; preferences</h2>
+              <p className="mt-2 text-xs leading-5 text-stone-400">Update your training access, weekly schedule, shooting focus, and application answers. Your answers are private to you and cohort admins.</p>
+              <Button type="button" variant="outline" onClick={() => navigate("/settings")} className="mt-4 border-white/10 bg-black/20 text-stone-200 hover:bg-white/[0.05]">Account settings</Button>
+            </header>
+            <ApplicationForm
+              initialAnswers={application.answers}
+              editing
+              onCancel={() => setActiveTab("hub")}
+              onSubmit={(answers) => void apply(answers)}
+              pending={updateApplication.isPending}
+              isOpen
+            />
+            <section className="rounded-2xl border border-white/[0.08] bg-[#151412] p-4">
+              <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-orange-200">Video permissions</p>
+              <p className="mt-2 text-xs leading-5 text-stone-400">Each video upload starts private. Public use is optional and controlled separately for every clip in the Progress tab; you can revoke permission later.</p>
+              <Button type="button" variant="outline" onClick={() => setActiveTab("progress")} className="mt-3 border-white/10 bg-black/20 text-stone-200 hover:bg-white/[0.05]">Review video permissions</Button>
+            </section>
+          </div>
+        )}
+      </CohortAppShell>
+    );
+  }
   if (playerQuery.isLoading) return <main className="shooting-cohort-page min-h-full bg-[#100e0b] px-4 py-8 sm:px-8"><div className="mx-auto max-w-6xl space-y-5"><Skeleton className="h-8 w-32 bg-[#29231c]" /><Skeleton className="h-44 rounded-[28px] bg-[#29231c]" /><Skeleton className="h-72 rounded-[28px] bg-[#29231c]" /></div></main>;
   if (playerQuery.isError || !playerQuery.data) return <main className="shooting-cohort-page min-h-full bg-[#100e0b] px-4 py-12 sm:px-8"><section className="mx-auto max-w-xl rounded-3xl border border-[#493a2c] bg-[#17130f] p-8 text-center"><CircleHelp className="mx-auto h-8 w-8 text-[#e09457]" /><h1 className="mt-4 font-heading text-3xl uppercase text-[#fff1de]">Couldn’t load your cohort</h1><p className="mt-2 text-sm text-[#a99b89]">Your application and member access are still safe. Try loading them again.</p><Button onClick={() => playerQuery.refetch()} className="mt-5 bg-primary font-bold text-black hover:bg-primary/90">Retry</Button></section></main>;
   const status = application ? statusCopy[application.status] : null;
@@ -1101,7 +1170,7 @@ export default function ShootingCohortPage() {
         )}
 
         {isMember && (
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6">
+          <Tabs value={activeTab} onValueChange={(tab) => setActiveTab(tab as CohortTab)} className="mt-6">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <TabsList aria-label="Shooting Cohort player sections" className="grid h-auto w-full min-w-0 flex-1 grid-cols-2 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-950 p-1.5 sm:grid-cols-4">
                 <TabsTrigger value="workouts" className="flex h-auto min-h-12 min-w-0 items-center justify-center gap-2 whitespace-normal rounded-xl border border-transparent px-2 py-2 text-center text-[10px] font-semibold leading-tight text-zinc-400 transition-colors hover:bg-white/[0.04] hover:text-white data-[state=active]:border-primary/40 data-[state=active]:bg-primary/[0.08] data-[state=active]:!text-primary data-[state=active]:shadow-none sm:text-xs"><Dumbbell className="h-4 w-4 shrink-0" /><span>Workouts</span></TabsTrigger>

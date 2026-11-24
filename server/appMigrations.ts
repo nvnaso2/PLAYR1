@@ -242,6 +242,8 @@ export async function runApplicationMigrations(): Promise<void> {
        ALTER TABLE shooting_cohort_video_submissions ADD COLUMN IF NOT EXISTS feedback_updated_by varchar;
         ALTER TABLE shooting_cohort_video_submissions ADD COLUMN IF NOT EXISTS public_use_consent boolean NOT NULL DEFAULT false;
         ALTER TABLE shooting_cohort_video_submissions ADD COLUMN IF NOT EXISTS public_use_consent_at timestamp;
+        ALTER TABLE messages ADD COLUMN IF NOT EXISTS attachment_url varchar;
+        ALTER TABLE messages ADD COLUMN IF NOT EXISTS attachment_title varchar;
       CREATE TABLE IF NOT EXISTS notification_preferences (
         id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
         user_id varchar NOT NULL UNIQUE,

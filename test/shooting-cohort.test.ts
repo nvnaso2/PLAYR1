@@ -7,6 +7,7 @@ import {
   getShootingCohortSenderDisplayName,
   shootingCohortApplicationSchema,
   shootingCohortAssessmentSchema,
+  shootingCohortProgressCheckInSchema,
   shootingCohortVideoSubmissionSchema,
   shootingCohortWorkoutRequestSchema,
 } from "../shared/shooting-cohort";
@@ -100,6 +101,38 @@ test("shooting cohort assessment rejects makes above the attempts for any catego
   }).success, false);
 });
 
+test("cohort progress check-ins validate all four measures and the eight-week schedule", () => {
+  const baseline = {
+    type: "baseline",
+    weekNumber: 0,
+    metrics: {
+      catchAndShoot: { made: 32, attempts: 100 },
+      onTheMove: { made: 18, attempts: 60 },
+      freeThrows: { made: 41, attempts: 50 },
+      confidence: 7,
+    },
+  };
+  assert.equal(shootingCohortProgressCheckInSchema.safeParse(baseline).success, true);
+  assert.equal(shootingCohortProgressCheckInSchema.safeParse({
+    ...baseline,
+    type: "retest",
+    weekNumber: 8,
+  }).success, true);
+  assert.equal(shootingCohortProgressCheckInSchema.safeParse({
+    ...baseline,
+    metrics: { ...baseline.metrics, confidence: 11 },
+  }).success, false);
+  assert.equal(shootingCohortProgressCheckInSchema.safeParse({
+    ...baseline,
+    metrics: { ...baseline.metrics, catchAndShoot: { made: 101, attempts: 100 } },
+  }).success, false);
+  assert.equal(shootingCohortProgressCheckInSchema.safeParse({
+    ...baseline,
+    type: "retest",
+    weekNumber: 9,
+  }).success, false);
+});
+
 test("cohort workout requests require a skill, duration, details, and optional private video", () => {
   const request = {
     skills: ["catch-and-shoot", "free-throws"],
@@ -130,6 +163,11 @@ test("cohort video submissions accept only private cohort object paths", () => {
     description: "Check my footwork on the catch.",
   };
   assert.equal(shootingCohortVideoSubmissionSchema.safeParse(validSubmission).success, true);
+  assert.equal(shootingCohortVideoSubmissionSchema.parse(validSubmission).publicUseConsent, false);
+  assert.equal(shootingCohortVideoSubmissionSchema.safeParse({
+    ...validSubmission,
+    publicUseConsent: true,
+  }).success, true);
   assert.equal(shootingCohortVideoSubmissionSchema.safeParse({
     ...validSubmission,
     videoUrl: "/objects/uploads/public-library-video",

@@ -152,6 +152,7 @@ const ALLOWED_CONTENT_TYPES = [...ALLOWED_VIDEO_TYPES, ...ALLOWED_IMAGE_TYPES, .
 
 // Max file sizes in bytes (4GB for videos, 50MB for PDFs, 10MB for images)
 const MAX_VIDEO_SIZE = 4 * 1024 * 1024 * 1024;
+const MAX_COHORT_VIDEO_SIZE = 500 * 1024 * 1024;
 const MAX_PDF_SIZE = 50 * 1024 * 1024;
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 
@@ -338,8 +339,8 @@ export function registerObjectStorageRoutes(app: Express): void {
       if (!ALLOWED_VIDEO_TYPES.includes(contentType)) {
         return res.status(400).json({ error: `Invalid content type. Allowed types: ${ALLOWED_VIDEO_TYPES.join(", ")}` });
       }
-      if (!Number.isFinite(size) || size <= 0 || size > MAX_VIDEO_SIZE) {
-        return res.status(400).json({ error: "Video must be larger than 0 bytes and under 4GB." });
+      if (!Number.isFinite(size) || size <= 0 || size > MAX_COHORT_VIDEO_SIZE) {
+        return res.status(400).json({ error: "Cohort videos must be larger than 0 bytes and 500 MB or smaller." });
       }
 
       const uploadURL = await objectStorageService.getObjectEntityUploadURL(`cohort-private/${randomUUID()}`);
@@ -348,6 +349,32 @@ export function registerObjectStorageRoutes(app: Express): void {
     } catch (error) {
       console.error("Error generating shooting cohort video upload URL:", error);
       res.status(500).json({ error: "Failed to generate cohort video upload URL" });
+    }
+  });
+
+  app.post("/api/admin/shooting-cohort/messages/upload-url", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const playerId = typeof req.query.playerId === "string" ? req.query.playerId : "";
+      if (!playerId || !(await hasActiveShootingCohortMembership(playerId))) {
+        return res.status(404).json({ error: "Active cohort player not found." });
+      }
+      const { name, size, contentType } = req.body;
+      if (!name || typeof size !== "number" || !contentType) {
+        return res.status(400).json({ error: "Missing required video upload details." });
+      }
+      if (!ALLOWED_VIDEO_TYPES.includes(contentType)) {
+        return res.status(400).json({ error: `Invalid content type. Allowed types: ${ALLOWED_VIDEO_TYPES.join(", ")}` });
+      }
+      if (!Number.isFinite(size) || size <= 0 || size > MAX_COHORT_VIDEO_SIZE) {
+        return res.status(400).json({ error: "Cohort videos must be larger than 0 bytes and 500 MB or smaller." });
+      }
+
+      const uploadURL = await objectStorageService.getObjectEntityUploadURL(`cohort-private/${randomUUID()}`);
+      const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
+      res.json({ uploadURL, objectPath, metadata: { name, size, contentType } });
+    } catch (error) {
+      console.error("Error generating founder cohort message video upload URL:", error);
+      res.status(500).json({ error: "Failed to generate private message video upload URL" });
     }
   });
 

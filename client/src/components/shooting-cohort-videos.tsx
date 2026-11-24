@@ -9,9 +9,10 @@ import { nativeFetch } from "@/lib/queryClient";
 import {
   useCreateShootingCohortVideoSubmission,
   useShootingCohortVideoSubmissionsQuery,
+  useUpdateShootingCohortVideoConsent,
 } from "@/lib/shooting-cohort-api";
 
-const MAX_VIDEO_BYTES = 4 * 1024 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
 const ALLOWED_VIDEO_TYPES = new Set(["video/mp4", "video/webm", "video/quicktime", "video/x-msvideo"]);
 
 export function ShootingCohortVideos() {
@@ -21,8 +22,10 @@ export function ShootingCohortVideos() {
   const [notes, setNotes] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadedPath, setUploadedPath] = useState<string | null>(null);
+  const [publicUseConsent, setPublicUseConsent] = useState(false);
   const videosQuery = useShootingCohortVideoSubmissionsQuery();
   const createSubmission = useCreateShootingCohortVideoSubmission();
+  const updateVideoConsent = useUpdateShootingCohortVideoConsent();
   const {
     uploadFile,
     cancelUpload,
@@ -61,7 +64,7 @@ export function ShootingCohortVideos() {
     if (file.size > MAX_VIDEO_BYTES) {
       toast({
         title: "Video is too large",
-        description: "Cohort videos must be under 4GB.",
+      description: "Cohort videos must be 500 MB or smaller. A compressed MP4 is recommended.",
         variant: "destructive",
       });
       return;
@@ -79,9 +82,11 @@ export function ShootingCohortVideos() {
         title: title.trim(),
         videoUrl: uploadedPath,
         description: notes.trim(),
+        publicUseConsent,
       });
       setTitle("");
       setNotes("");
+      setPublicUseConsent(false);
       resetUpload();
       toast({ title: "Video sent to the founder", description: "Your private cohort submission is saved." });
       void nativeFetch(`/api/shooting-cohort/videos/${encodeURIComponent(saved.id)}/process`, {
@@ -91,6 +96,24 @@ export function ShootingCohortVideos() {
     } catch (error) {
       toast({
         title: "Could not submit video",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const changeConsent = async (videoId: string, nextConsent: boolean) => {
+    try {
+      await updateVideoConsent.mutateAsync({ videoId, publicUseConsent: nextConsent });
+      toast({
+        title: nextConsent ? "Video use approved" : "Public-use consent removed",
+        description: nextConsent
+          ? "This clip may be used in PLAYR1 content."
+          : "This clip is now coaching-only.",
+      });
+    } catch (error) {
+      toast({
+        title: "Consent not updated",
         description: error instanceof Error ? error.message : "Please try again.",
         variant: "destructive",
       });
@@ -111,7 +134,7 @@ export function ShootingCohortVideos() {
           <LockKeyhole className="h-3 w-3" />Private to you and the founder
         </span>
       </div>
-      <p className="mt-3 max-w-2xl text-xs leading-5 text-[#9d8f7e]">Upload a shooting clip for founder feedback. Cohort submissions are private and separate from your public player video library.</p>
+      <p className="mt-3 max-w-2xl text-xs leading-5 text-[#9d8f7e]">Upload a shooting clip for founder feedback. Clips stay private unless you opt in to public use for that specific video. Compressed MP4 clips up to 500 MB help keep uploads quick and storage lean.</p>
 
       <div className="mt-4 rounded-2xl border border-[#493e32] bg-[#100e0b] p-3.5 sm:p-4">
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
@@ -136,6 +159,18 @@ export function ShootingCohortVideos() {
             />
           </label>
         </div>
+        <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#493e32] bg-[#17130f] p-3 text-xs leading-5 text-[#c9bba9]">
+          <input
+            type="checkbox"
+            checked={publicUseConsent}
+            onChange={(event) => setPublicUseConsent(event.target.checked)}
+            className="mt-1 h-4 w-4 accent-orange-500"
+          />
+          <span>
+            I give the PLAYR1 Founder permission to use this video in public content.
+            <span className="mt-0.5 block text-[10px] text-[#817567]">Optional. Leave unchecked to keep it private for coaching only. You can change this choice later.</span>
+          </span>
+        </label>
         <input
           ref={fileInputRef}
           type="file"
@@ -183,6 +218,21 @@ export function ShootingCohortVideos() {
                         <span className="shrink-0 font-mono text-[9px] text-[#817567]">{new Date(video.createdAt).toLocaleDateString()}</span>
                       </div>
                       {video.description && <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-[#9d8f7e]">{video.description}</p>}
+                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#342c24] pt-3">
+                         <p className={`text-[10px] ${video.publicUseConsent ? "text-emerald-200" : "text-[#817567]"}`}>
+                           {video.publicUseConsent ? "Approved for Founder videos" : "Private for coaching"}
+                         </p>
+                         <Button
+                           type="button"
+                           variant="ghost"
+                           size="sm"
+                           disabled={updateVideoConsent.isPending && updateVideoConsent.variables?.videoId === video.id}
+                           onClick={() => void changeConsent(video.id, !video.publicUseConsent)}
+                           className="h-8 px-2 text-[10px] text-[#c9bba9] hover:text-white"
+                         >
+                           {video.publicUseConsent ? "Remove permission" : "Allow public use"}
+                         </Button>
+                       </div>
                       {video.founderFeedback && (
                         <div className="mt-3 rounded-lg border border-[#bf753f]/25 bg-[#bf753f]/[0.08] p-3">
                           <p className="font-mono text-[9px] font-bold uppercase tracking-[0.13em] text-[#f0a367]">Founder feedback</p>
