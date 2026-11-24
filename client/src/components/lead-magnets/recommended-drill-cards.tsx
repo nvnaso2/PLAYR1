@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Apple, BookOpen, ChevronRight, Dumbbell, Target } from "lucide-react";
+import { BarChart3, BookOpen, ChevronRight, Dumbbell } from "lucide-react";
 import { Link, useLocation, useSearch } from "wouter";
 import { Capacitor } from "@capacitor/core";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DrillCard } from "@/components/drill-card";
+import { DrillLibraryAppIcon } from "@/components/drill-library-app-icon";
 import { DRILL_TAG_CATALOG_IDS } from "@/lib/drill-tag-catalog";
 import { dedupeRecommendedDrills, findRecommendedDrill } from "@/lib/lead-magnet-drill-matching";
 import type { Drill } from "@shared/schema";
@@ -98,33 +99,34 @@ export function RecommendedDrillCards({ drills }: { drills: RecommendedDrill[] }
         <DialogContent className="max-h-[88dvh] overflow-y-auto border-white/10 bg-[#090909] text-white sm:max-w-md">
           <DialogHeader>
             <div className="flex items-center gap-4">
-              <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[1.2rem] bg-gradient-to-br from-orange-400 to-orange-700 shadow-lg shadow-orange-950/40">
-                <Dumbbell className="h-8 w-8 text-black" strokeWidth={2.5} />
-              </span>
+              <img
+                src="/icons/icon-512x512.png"
+                alt="PLAYR1 app icon"
+                className="h-16 w-16 shrink-0 rounded-[1.2rem] border border-white/10 object-cover shadow-lg shadow-black/40"
+              />
               <span className="min-w-0 text-left">
                 <span className="block text-lg font-black tracking-tight text-white">PLAYR1</span>
-                <span className="block text-sm text-zinc-300">Basketball training by HANDLZ</span>
-                <span className="mt-1 block text-xs text-zinc-500">Built around your game</span>
+                <span className="block text-sm text-zinc-400">Built by The PLAYR1 Project</span>
               </span>
             </div>
             <DialogTitle className="pt-5 text-2xl font-black tracking-tight">
               Keep building on your result
             </DialogTitle>
             <DialogDescription className="text-sm leading-relaxed text-zinc-300">
-              Start with <span className="font-semibold text-white">{selectedDrillTitle}</span>. Your quiz picked {uniqueDrills.length} drills for you—open them in PLAYR1 and build a custom training plan around what you want to improve.
+              Start with <span className="font-semibold text-white">{selectedDrillTitle}</span>. Your quiz picked {uniqueDrills.length} drills for you to open in PLAYR1 and try, plus so much more in the app to help you keep improving.
             </DialogDescription>
           </DialogHeader>
           <div className="mt-2 space-y-4">
-            <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+            <div className="space-y-5">
               {[
-                { icon: Target, title: "Custom workouts for your goals", detail: "Build sessions around the parts of your game you want to improve." },
-                { icon: BookOpen, title: "Courses that guide your progress", detail: "Follow structured training and know what to work on next." },
-                { icon: Dumbbell, title: "A full library of drills", detail: "Open drill videos, diagrams, and coaching details in one place." },
-                { icon: Activity, title: "Track reps and progress", detail: "Log your work and see your training add up over time." },
-              ].map(({ icon: Icon, title, detail }) => (
+                { icon: <Dumbbell className="h-5 w-5" aria-hidden="true" />, title: "Custom workouts for your goals", detail: "Build sessions around the parts of your game you want to improve." },
+                { icon: <BookOpen className="h-5 w-5" aria-hidden="true" />, title: "Courses that guide your progress", detail: "Follow structured training and know what to work on next." },
+                { icon: <DrillLibraryAppIcon className="h-7 w-7" />, title: "A full library of drills", detail: "Open drill videos, diagrams, and coaching details in one place." },
+                { icon: <BarChart3 className="h-5 w-5" aria-hidden="true" />, title: "Track reps and progress", detail: "Log your work and see your training add up over time." },
+              ].map(({ icon, title, detail }) => (
                 <div key={title} className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-500/10 text-orange-400">
-                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center text-orange-400">
+                    {icon}
                   </span>
                   <span>
                     <span className="block text-sm font-semibold text-white">{title}</span>
@@ -133,9 +135,11 @@ export function RecommendedDrillCards({ drills }: { drills: RecommendedDrill[] }
                 </div>
               ))}
             </div>
-            <Button asChild className="h-auto w-full rounded-xl bg-white px-5 py-3 text-black hover:bg-zinc-200">
+            <Button asChild variant="ghost" className="h-auto w-full rounded-xl bg-white px-5 py-3 text-black shadow-none hover:bg-zinc-200">
               <a href="https://apps.apple.com/uy/app/playr1/id6760975698" target="_blank" rel="noopener noreferrer">
-                <Apple className="mr-3 h-7 w-7 fill-black" aria-hidden="true" />
+                <svg className="mr-3 h-7 w-7 fill-current" viewBox="0 0 384 512" aria-hidden="true">
+                  <path d="M318.7 268.7c-.2-36.7 16.4-64.3 50-84.7-18.8-26.9-47.2-41.7-85-44.6-36-2.8-75.1 20.9-89.9 20.9-15.6 0-50.2-19.9-77.7-19.9C59.3 141.3 0 183.1 0 268.6c0 25.3 4.6 51.5 13.8 78.5 12.3 36.7 56.6 126.7 102.9 125.2 24.2-.6 41.2-17.2 75.2-17.2 33 0 48.6 17.2 75.7 17.2 46.7-.7 86.8-82.5 98.5-119.2-62.6-29.5-47.4-82.8-47.4-84.4zM262.5 104.5c27.7-32.9 25.2-62.9 24.4-73.5-24.5 1.4-52.8 16.7-68.9 34.9-17.7 19.6-28.1 43.8-25.9 70.9 26.5 2 50.7-11.5 70.4-32.3z" />
+                </svg>
                 <span className="text-left">
                   <span className="block text-[10px] font-medium leading-tight">Download on the</span>
                   <span className="block text-lg font-bold leading-tight">App Store</span>
