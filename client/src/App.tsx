@@ -18,7 +18,7 @@ import { useAdmin } from "@/hooks/use-admin";
 import { useRole, RoleProvider } from "@/hooks/use-role";
 import { pageLoaders, preloadCommonPages } from "@/lib/pageLoaders";
 import { usePageViewTracking } from "@/lib/track";
-import { MessageSquarePlus } from "lucide-react";
+import { ArrowLeft, MessageSquarePlus } from "lucide-react";
 
 // Critical path — load immediately
 import Landing from "@/pages/landing";
@@ -257,7 +257,22 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
               paddingTop: "env(safe-area-inset-top, 0px)",
             } : { height: "3.5rem" }}
           >
-            <SidebarTrigger data-testid="button-sidebar-toggle" className="-ml-1" />
+            {isShootingCohortRoute ? (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setLocation("/hub")}
+                aria-label="Return to the main PLAYR1 app"
+                title="Return to the main PLAYR1 app"
+                className="-ml-2 h-10 shrink-0 gap-1.5 px-2 text-[10px] text-zinc-300 hover:bg-orange-500/10 hover:text-orange-300 sm:text-xs"
+                data-testid="button-return-to-main-app"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span className="font-semibold">Main App</span>
+              </Button>
+            ) : (
+              <SidebarTrigger data-testid="button-sidebar-toggle" className="-ml-1" />
+            )}
             <div className="flex-1 flex items-center justify-center">
               <Playr1Logo className="h-8 w-auto" />
             </div>
