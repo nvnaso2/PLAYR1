@@ -125,17 +125,9 @@ export function ConfidenceRealityCheckQuiz({ onBack }: { onBack?: () => void } =
             <h3 id="confidence-question" className="text-xl font-black leading-snug sm:text-2xl">
               {question}
             </h3>
-            {step === 3 && (
-              <div className="mt-4 rounded-xl border border-orange-500/25 bg-orange-500/5 px-4 py-3">
-                <p className="text-xs font-black uppercase tracking-[0.16em] text-orange-300">
-                  The True Confidence Bottleneck
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-zinc-400">
-                  Your reps are in place. Identify where confidence leaks when pressure rises.
-                </p>
-              </div>
-            )}
-            <p className="mt-2 text-sm text-zinc-500">Choose the answer that feels most honest.</p>
+            <p className="mt-2 text-sm text-zinc-500">
+              {step === 3 ? "Choose the answer that best describes you." : "Choose the answer that feels most honest."}
+            </p>
             <div className="mt-5 space-y-2">
               {step === 1 && confidenceRealityQuestions.q1.answers.map((answer, index) => (
                 <button

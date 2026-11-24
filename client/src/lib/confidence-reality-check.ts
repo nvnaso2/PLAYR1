@@ -7,7 +7,7 @@ export const confidenceRealityQuestions = {
     ],
   },
   q2: {
-    question: "Be honest with yourself: have you actually put in the serious hours and deliberate reps to expect the ball to go in every time?",
+    question: "Be Honest with yourself: Have you put in the serious hours and deliberate practice to expect the ball to go in every time?",
     answers: [
       {
         id: "no",
@@ -17,7 +17,7 @@ export const confidenceRealityQuestions = {
       {
         id: "yes",
         label: "Yes",
-        description: "Yes. I’ve put in the reps, spent hundreds of hours in the gym, and knock down shots in empty gyms, but I still get in my head and lose it when it matters.",
+        description: "I’ve put in the reps, spent hundreds of hours in the gym, and knock down shots in empty gyms, but I still get in my head and lose it in the games.",
       },
     ],
   },
@@ -26,17 +26,17 @@ export const confidenceRealityQuestions = {
     answers: [
       {
         id: "pre-game-nerves",
-        text: "Before games or big runs, my stomach drops, my hands feel cold, my heart races, and my muscles feel stiff before I even take a shot.",
+        text: "Before games or big moments my stomach drops, I get nervous and feel stiff before taking a shot.",
         outcome: "pre-game-nerves",
       },
       {
         id: "external-factors",
-        text: "I’m terrified of making mistakes in front of the coach, getting benched, getting judged by teammates or family, or getting thrown off by refs and trash talk.",
+        text: "I'm scared of making mistakes in front of my coach, getting benched or being judged by teammates or other people in the stands.",
         outcome: "external-factors",
       },
       {
         id: "outcome-obsession",
-        text: "If I miss two shots in a row, my rhythm falls apart. I start obsessing over percentages, and my jumper feels completely broken.",
+        text: "If I miss two shots in a row, my confidence falls apart and I start overthinking.",
         outcome: "outcome-obsession",
       },
     ],
@@ -51,89 +51,81 @@ export type ConfidenceRealityAnswerId =
 
 export const confidenceRealityResults = {
   "unearned-confidence": {
-    title: "Haven’t Earned It",
-    diagnosis: "You Haven’t Earned the Right to Be Confident Yet. You don't have a mental block; you have a volume deficit.",
-    coreLesson:
-      "Confidence is not a mindset hack or a motivational quote; confidence is a byproduct of proof. If you haven't put in thousands of reps, your subconscious knows it, and it will panic under live game speed.",
+    title: "Keep Practicing",
+    coreLesson: "Confidence is built from evidence. Keep putting in the reps and the confidence will slowly build.",
     drills: [
       {
-        title: "The 100-3's Structured Make",
-        description: "Take 20 makes from each of 5 spots around the perimeter. Track clean makes instead of attempts.",
+        title: "Catch & Shoot 3's",
+        description: "Build confidence with consistent catch-and-shoot reps from around the arc.",
       },
       {
-        title: "40 Mid-Range Pull-Up Ladder",
-        description: "Take 20 going right and 20 going left, focusing strictly on stopping on balance.",
+        title: "Mid Range Pull-ups",
+        description: "Build repeatable balance and rhythm on mid-range pull-ups.",
       },
       {
-        title: "Handlz 15-Minute Daily Ball-Handling Workout",
-        description: "Use a heavy finger-pad pound series to build automatic ball control.",
+        title: "Masterclass Volume Shooting",
+        description: "Build reliable shooting through focused, high-volume repetitions.",
       },
     ],
   },
   "pre-game-nerves": {
-    title: "Pre-Game Nerves & Arousal Control",
+    title: "Pre-Game Nerves Protocol",
     coreLesson:
-      "The cold water doesn't get warmer the longer you wait. You don't eliminate nerves by sitting in the locker room hoping they go away; you lean directly into the physical discomfort. Hold the fear in one hand, take the step forward with the other.",
-    protocol: [
-      {
-        title: "Audio Anchor",
-        description: "Put your headphones on and play the music that locks you into your zone, whether blaring or calming.",
-      },
-      {
-        title: "Active Sweat",
-        description: "You must be sweating before you take your first official shot. Cold nerves lead to tight jumpers.",
-      },
-      {
-        title: "Physical Reset",
-        description: "Drop and hit 10 crisp pushups to pull nervous energy into your chest and shoulders.",
-      },
-      {
-        title: "Box Breathing",
-        description: "Take 4 deep belly breaths: 4 seconds in, 4 seconds holding, 4 seconds out, and 4 seconds holding to calm the vagus nerve.",
-      },
-    ],
+      "The best way I've found to eliminate pre-game nerves is to get a sweat going and a proper warm-up. Make sure your shot feels natural and your body is warm. Other tactics that work for me include listening to music and interacting with close teammates or friends before the game.",
     drills: [
       {
-        title: "Sprints into 2 Pressure Free Throws",
-        description:
-          "Sprint from baseline to baseline, run straight to the free-throw line with your chest heaving, control your breathing, and make 2 consecutive free throws. Miss one, repeat the sprint.",
+        title: "The Warmup",
+        description: "Warm up your body and find a natural, comfortable shooting rhythm.",
+      },
+      {
+        title: "Top of the Key 3's",
+        description: "Get comfortable shooting threes from the top of the key.",
+      },
+      {
+        title: "Conditioning Free Throws",
+        description: "Practice free throws while your body is working and your heart rate is up.",
       },
     ],
   },
   "external-factors": {
     title: "External vs. Internal Overload",
     coreLesson:
-      "You cannot control when the coach puts you in, how long you play, what the defense does, or what the ref calls. When you step on the court worried about external factors, you are comparing apples to oranges. Put the blinders on and retreat into your own internal world. When you play with close friends, you play loose and fearless because you don't care about looking bad. Teleport into that exact frame of mind no matter who is sitting in the stands.",
-    masterCue: "Put the blinders on—control the breath, trust the reps, stay in your world.",
+      "In basketball, you have to separate apples from oranges. External things you can't control include how long you play, what coaches or other people think, and what the refs call on the court. Internal things you can control include how well you prepared, what you think of yourself, how you play, and how fun or loose your attitude is. I call it putting on the blinders. All that matters is what's happening in the bubble of the game.",
     drills: [
       {
-        title: "The “Blinders-On” 1v1 or Pickup Test Rep",
-        description:
-          "In a pickup run or 1v1, hunt discomfort. Don't pass out of open shots or hide in the corner to avoid mistakes. When the ball touches your hands, shoot without hesitation and let the result go.",
+        title: "1-2-3-5 Shooting Game",
+        description: "Use a competitive shooting game to practice staying focused on your next shot.",
+      },
+      {
+        title: "Dame Drill",
+        description: "Practice game-like shooting reps while keeping your focus on execution.",
+      },
+      {
+        title: "Ball Screen Drill #1",
+        description: "Get game-speed reps out of a ball screen and focus on your decisions.",
       },
     ],
   },
   "outcome-obsession": {
-    title: "Outcome-Focused Fragility",
-    subtitle: "The Ghost Slump",
+    title: "Outcome Focused Shooting",
     coreLesson:
-      "I’d rather be 0 for 10 feeling like I'm shooting the ball great with a chance at a game winner, than 9 for 10 feeling like my jump shot is garbage. Amateurs judge a shot purely by whether the net moved. Elite shooters judge a shot strictly by rhythm, release, and physical feel. If the release felt clean and pure, an in-and-out miss is irrelevant—trust the practice and shoot the next one with identical form.",
-    masterCue: "Execution over outcome—judge the feeling, not the rim.",
+      "If given one shot for a game winner, I'd rather be 0 for 10 with my shot feeling great than 9/10 with my shot feeling like trash. In basketball, we can't make every shot, so to keep your confidence, focus on how your shot feels rather than the outcome. Judge each shot by its feel, rhythm, and shot selection—not just whether it went in. This helps build the mindset of keeping your focus on making the next shot.",
     drills: [
       {
-        title: "Feel-Based Warmup (Swish Feedback)",
-        description:
-          "Start from 5 feet. Count only swishes, completely ignoring banked makes or ugly rim rolls. Swishes are immediate physical proof that your kinetic line was pure.",
+        title: "Form Shots",
+        description: "Build a consistent, comfortable shooting motion with close-range reps.",
       },
       {
-        title: "Mid-Range 2-Dribble Pull-Up (Feel Scoring)",
-        description:
-          "Shoot 10 mid-range pull-ups going left and 10 going right. Do not count makes or misses; score each shot from 1 to 5 based purely on how smooth the momentum and release felt.",
+        title: "Side Step 2nd Hash — Hold Follow-Through",
+        description: "Shoot side-step threes from the second hash and hold your follow-through.",
       },
       {
-        title: "Follow-Through Threes (Freeze the Frame)",
-        description:
-          "Shoot 20 threes and freeze your wrist in the follow-through for 3 full seconds after every release, whether the shot goes in or misses.",
+        title: "Make X 3's in a Row",
+        description: "Practice making the target number of threes consecutively.",
+      },
+      {
+        title: "2 in a Row to Move On",
+        description: "Make two shots in a row before advancing to the next spot.",
       },
     ],
   },

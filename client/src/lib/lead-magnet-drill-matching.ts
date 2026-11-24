@@ -5,14 +5,14 @@ function normalizeTitle(value: string) {
 }
 
 const recommendationTargets: Array<{ drillId: string; recommendationTitles: string[] }> = [
-  { drillId: "4995b77f-dbe9-400a-8fcb-941f4a451398", recommendationTitles: ["The 100-3's Structured Make"] }, // Catch & Shoot 3's
-  { drillId: "9b68fc0a-91de-4ed5-9033-6e6b60a9299e", recommendationTitles: ["40 Mid-Range Pull-Up Ladder"] }, // Mid Range Pull-ups
+  { drillId: "4995b77f-dbe9-400a-8fcb-941f4a451398", recommendationTitles: ["The 100-3's Structured Make", "Catch & Shoot 3's"] }, // Catch & Shoot 3's
+  { drillId: "9b68fc0a-91de-4ed5-9033-6e6b60a9299e", recommendationTitles: ["40 Mid-Range Pull-Up Ladder", "Mid Range Pull-ups"] }, // Mid Range Pull-ups
   { drillId: "f460f721-91ba-40c9-a40f-85f1f6b71e19", recommendationTitles: ["Handlz 15-Minute Daily Ball-Handling Workout"] }, // Pound Dribbles
-  { drillId: "ae248998-ecac-4ff5-8ff2-bb563322c127", recommendationTitles: ["Sprints into 2 Pressure Free Throws"] }, // Conditioning Free Throws
+  { drillId: "ae248998-ecac-4ff5-8ff2-bb563322c127", recommendationTitles: ["Sprints into 2 Pressure Free Throws", "Conditioning Free Throws"] }, // Conditioning Free Throws
   { drillId: "ca7c7b90-7da3-4c7f-a5da-f6ff0f9d5df6", recommendationTitles: ["The “Blinders-On” 1v1 or Pickup Test Rep", "2 In a Row to Move on"] }, // 2 in a Row to Move On
   { drillId: "f74eb037-d6be-42e1-a1b3-b31a873807d9", recommendationTitles: ["Feel-Based Warmup (Swish Feedback)", "Form Shots", "Form Shots 2 Handed"] }, // Form Shots
   { drillId: "6231dcfa-53ea-4123-a545-5c28c429def7", recommendationTitles: ["Mid-Range 2-Dribble Pull-Up (Feel Scoring)"] }, // 2 Dribble Pull Ups
-  { drillId: "dee9676f-64b7-466e-a3f9-915a97aa701b", recommendationTitles: ["Follow-Through Threes (Freeze the Frame)", "C&S Follow Through"] }, // Side Step 2nd Hash — Hold Follow-Through
+  { drillId: "dee9676f-64b7-466e-a3f9-915a97aa701b", recommendationTitles: ["Follow-Through Threes (Freeze the Frame)", "C&S Follow Through", "Side Step 2nd Hash — Hold Follow-Through"] }, // Side Step 2nd Hash — Hold Follow-Through
   { drillId: "dd20e737-bdf5-45b2-b9f9-f36c6681cd90", recommendationTitles: ["Side Step"] }, // Side Step 3's
   { drillId: "a7c49200-c516-4459-ab2f-ae16ddd48548", recommendationTitles: ["Step Back"] }, // Step Back 3's
   { drillId: "24432828-caf4-41a6-91e2-ce8405e6833a", recommendationTitles: ["1 Dribble Pull Up", "1 Dribble Pull-Ups"] }, // 1 Dribble Elbow Pull Ups
@@ -26,8 +26,8 @@ const recommendationTargets: Array<{ drillId: string; recommendationTitles: stri
   { drillId: "898b30a3-1ef6-4f6b-a3e4-e0e42785aabc", recommendationTitles: ["Transition 3's Top of Key", "Transition 3's"] }, // Transition 3's
   { drillId: "9695e0ae-3a20-44ae-894e-26cfdeda76d1", recommendationTitles: ["Corner to Corner 3's"] }, // Corner to Corner 3's
   { drillId: "d8ff2c9b-6686-4588-949e-dfabcd65ee01", recommendationTitles: ["Combo Move High Ball Screen Down Hill Attack 2 Dribble MR & Pop 3"] }, // Combo Move High Ball Screen Down Hill Attack 2 Dribble MR
-  { drillId: "807bb61c-1400-4b33-9773-f6da14d3c72e", recommendationTitles: ["1-2-3-5 Score Shooting Game"] }, // 1-2-3-5 Shooting Game
-  { drillId: "b6893568-6b5c-4408-8e01-5c79bba8536a", recommendationTitles: ["Set Goal Streak Shooting"] }, // Make X 3's in a Row
+  { drillId: "807bb61c-1400-4b33-9773-f6da14d3c72e", recommendationTitles: ["1-2-3-5 Score Shooting Game", "1-2-3-5 Shooting Game"] }, // 1-2-3-5 Shooting Game
+  { drillId: "b6893568-6b5c-4408-8e01-5c79bba8536a", recommendationTitles: ["Set Goal Streak Shooting", "Make X 3's in a Row"] }, // Make X 3's in a Row
   { drillId: "0d0d362f-e7e1-435f-bc6d-58feb29dea1e", recommendationTitles: ["Gentle Guide Hand", "Guide Hand Leaves Early"] }, // Form Shots — Guide Hand Off
   { drillId: "e87d1c6b-2f5b-4415-885d-cb338e9be3ed", recommendationTitles: ["Jab Return"] }, // Jab Return
   { drillId: "a8a7f18e-4236-4b04-90f8-7d070d88478b", recommendationTitles: ["Triple Threat Jab and Attack MR"] }, // Triple Threat Jab and Attack MR
@@ -60,6 +60,11 @@ const recommendationTargets: Array<{ drillId: string; recommendationTitles: stri
   { drillId: "51e0bbc9-c8c2-4bf5-93c2-566528fda3d0", recommendationTitles: ["Star Drill"] }, // Star Drill
   { drillId: "756cf02d-5ed3-41b4-96a5-b7d48733a73d", recommendationTitles: ["3 Dribbles Attacking"] }, // 3 Dribbles Attacking
   { drillId: "b89ccb1d-034c-4a1a-b4f2-5cd972a0b8f0", recommendationTitles: ["1 Leg 2 Foot Shot"] }, // 1 Leg 2 Foot Balance Shots
+  { drillId: "42326ed2-e245-43c8-83d9-a41e429b8b13", recommendationTitles: ["The Warmup"] }, // The Warmup
+  { drillId: "dd59c7f0-a669-45b2-945b-a72a4e7a77cc", recommendationTitles: ["Top of the Key 3's"] }, // Top of the Key 3's
+  { drillId: "25e83ad1-e32c-4b71-952e-fc60024ad881", recommendationTitles: ["Masterclass Volume Shooting"] }, // Masterclass Volume Shooting
+  { drillId: "ede48d4c-6796-4a0e-b7bc-c41aeada45b1", recommendationTitles: ["Dame Drill"] }, // Dame Drill
+  { drillId: "18094142-943d-4a94-bd52-ea3f9e926734", recommendationTitles: ["Ball Screen Drill #1"] }, // Ball Screen Drill #1
 ];
 
 const recommendationIdByTitle = new Map<string, string>();

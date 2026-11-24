@@ -705,8 +705,9 @@ main.lm-page:has(.lm-recommended-drills) .mx-auto.max-w-2xl {
 
   .lm-question-panel button.group {
     min-height: 4.1rem;
-    border-radius: 9999px !important;
-    padding: 1rem 1.25rem !important;
+    align-items: flex-start !important;
+    border-radius: 1.25rem !important;
+    padding: .85rem 1rem !important;
     box-shadow: 0 5px 16px rgb(243 106 43 / 7%);
     transition: transform 160ms ease, border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
   }
@@ -722,6 +723,8 @@ main.lm-page:has(.lm-recommended-drills) .mx-auto.max-w-2xl {
   }
 
   .lm-question-panel button.group > span:nth-child(2) {
+    min-width: 0;
+    overflow-wrap: anywhere;
     padding: 0;
     text-align: left;
   }
