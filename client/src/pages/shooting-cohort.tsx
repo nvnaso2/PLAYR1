@@ -29,11 +29,13 @@ import { ShootingCohortPrivateChat } from "@/components/shooting-cohort-private-
 import { CohortAppShell, type CohortTab } from "@/components/cohort/cohort-app-shell";
 import { CohortHubPanel } from "@/components/cohort/cohort-hub";
 import { CohortProgressPanel } from "@/components/cohort/cohort-progress";
+import { WorkoutLibraryBrowser, type WorkoutLibraryItem, type WorkoutWeekGroup } from "@/components/workout-library-browser";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useUpload } from "@/hooks/use-upload";
 import { getObjectUrl } from "@/lib/queryClient";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { Drill } from "@shared/schema";
 import {
   getAssessmentTotals,
   SHOOTING_COHORT_FOCUS_AREAS,
@@ -629,9 +631,13 @@ type CohortDirectWorkoutAssignment = {
   id: string;
   workoutId: string;
   requestId?: string | null;
+  cohortWeek?: number | null;
   status: string;
   createdAt: string;
-  workout?: { workout?: { id: string; name: string; description?: string | null; estimatedDuration?: number | null } } | null;
+  workout?: {
+    workout?: { id: string; name: string; description?: string | null; estimatedDuration?: number | null };
+    drills?: Array<{ drill: Drill }>;
+  } | null;
 };
 
 function useCohortWorkoutRequestsQuery() {
@@ -993,57 +999,73 @@ function CohortWorkoutsScreen({
   const [, navigate] = useLocation();
   const [showAll, setShowAll] = useState(false);
   const workoutsQuery = useCohortWorkoutRequestsQuery();
-  const assignments = [...(workoutsQuery.data?.assignments ?? [])]
-    .filter((assignment) => !["completed", "cancelled"].includes(assignment.status))
-    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-  const firstWorkout = assignments[0];
+  const assignments = workoutsQuery.data?.assignments ?? [];
   const pendingRequests = (workoutsQuery.data?.requests ?? []).filter((request) =>
     !request.assignment && !["assigned", "completed"].includes(request.status),
   ).length;
+  const uniqueAssignments = new Map<string, CohortDirectWorkoutAssignment>();
+  assignments.forEach((assignment) => {
+    if (!uniqueAssignments.has(assignment.workoutId)) uniqueAssignments.set(assignment.workoutId, assignment);
+  });
+  const workoutItems: WorkoutLibraryItem[] = [...uniqueAssignments.values()].map((assignment) => ({
+    id: assignment.workoutId,
+    name: assignment.workout?.workout?.name || "Assigned workout",
+    description: assignment.workout?.workout?.description,
+    estimatedDuration: assignment.workout?.workout?.estimatedDuration,
+    status: assignment.status === "completed" ? "Completed" : "Assigned",
+    drills: assignment.workout?.drills ?? [],
+  }));
+  const weekGroups: WorkoutWeekGroup[] = Array.from({ length: 8 }, (_, index) => {
+    const week = index + 1;
+    const weekAssignments = [...uniqueAssignments.values()]
+      .filter((assignment) => assignment.cohortWeek === week)
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    return {
+      week,
+      label: `Week ${week}`,
+      items: weekAssignments.map((assignment) => workoutItems.find((item) => item.id === assignment.workoutId)).filter((item): item is WorkoutLibraryItem => Boolean(item)),
+    };
+  });
+  const unassigned = [...uniqueAssignments.values()]
+    .filter((assignment) => assignment.cohortWeek == null)
+    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  if (unassigned.length) {
+    weekGroups.push({
+      week: null,
+      label: "Unscheduled",
+      items: unassigned.map((assignment) => workoutItems.find((item) => item.id === assignment.workoutId)).filter((item): item is WorkoutLibraryItem => Boolean(item)),
+    });
+  }
 
   useEffect(() => {
     if (requestFormOpen) setShowAll(true);
   }, [requestFormOpen]);
 
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col gap-3 overflow-hidden px-3 py-3 sm:px-6 sm:py-4">
-      <header className="flex shrink-0 items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-[#101010] px-3.5 py-3">
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col gap-2 overflow-hidden px-3 py-3 sm:px-6 sm:py-4">
+      <header className="flex shrink-0 items-center justify-between gap-2">
         <div><p className="font-mono text-[8px] font-bold uppercase tracking-[0.18em] text-orange-400">Eight-week shooting plan</p><h2 className="mt-0.5 font-heading text-2xl uppercase leading-none text-white">Your workouts</h2></div>
         <div className="flex shrink-0 gap-2">
-          <Button type="button" variant="outline" onClick={() => setShowAll(true)} className="h-8 border-zinc-700 bg-black px-2.5 text-[10px] text-zinc-200 hover:border-orange-500/50 hover:text-white">All {assignments.length + pendingRequests}</Button>
+          <Button type="button" variant="outline" onClick={() => setShowAll(true)} className="h-8 border-zinc-700 bg-black px-2.5 text-[10px] text-zinc-200 hover:border-orange-500/50 hover:text-white">Requests{pendingRequests ? ` · ${pendingRequests}` : ""}</Button>
           <Button type="button" onClick={() => { onRequestFormOpenChange(true); setShowAll(true); }} className="h-8 bg-orange-500 px-2.5 text-[10px] font-bold text-black hover:bg-orange-400">Request</Button>
         </div>
       </header>
 
-      <section className="flex min-h-0 flex-1 flex-col justify-center rounded-2xl border border-zinc-800 bg-[#101010] p-4" aria-label="Assigned shooting workouts">
-        <div className="flex items-center gap-2 text-orange-400"><Dumbbell className="h-4 w-4" /><p className="font-mono text-[9px] font-bold uppercase tracking-[0.16em]">Next assigned session</p></div>
-        {workoutsQuery.isLoading ? <div className="mt-4 h-28 animate-pulse rounded-xl bg-white/[0.04]" /> : workoutsQuery.isError ? (
-          <div className="mt-4 text-xs text-rose-300"><p>Your workouts couldn’t load.</p><Button type="button" variant="ghost" onClick={() => void workoutsQuery.refetch()} className="mt-1 h-7 px-0 text-rose-300">Try again</Button></div>
-        ) : firstWorkout ? (
-          <>
-            <article className="mt-3 rounded-xl border border-orange-500/25 bg-black p-4">
-              <p className="font-mono text-[8px] font-bold uppercase tracking-wide text-orange-400">{firstWorkout.status.replace(/_/g, " ")}</p>
-              <h3 className="mt-1 font-heading text-2xl uppercase leading-tight text-white">{firstWorkout.workout?.workout?.name || "Assigned shooting workout"}</h3>
-              {firstWorkout.workout?.workout?.description && <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-zinc-400">{firstWorkout.workout.workout.description}</p>}
-              <p className="mt-2 text-[9px] text-zinc-500">
-                Assigned {new Date(firstWorkout.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
-                {firstWorkout.workout?.workout?.estimatedDuration ? ` · ${firstWorkout.workout.workout.estimatedDuration} min` : ""}
-                {assignments.length > 1 ? ` · ${assignments.length - 1} more upcoming` : ""}
-              </p>
-            </article>
-            <Button type="button" onClick={() => navigate(`/log?workoutId=${encodeURIComponent(firstWorkout.workoutId)}`)} className="mt-3 h-10 w-full bg-orange-500 font-bold text-black hover:bg-orange-400">
-              Start workout <ArrowRight className="ml-2 h-4 w-4" />
-            </Button>
-          </>
-        ) : (
-          <div className="mt-3 rounded-xl border border-dashed border-zinc-700 bg-black p-4">
-            <p className="text-sm font-semibold text-white">No assigned workout yet</p>
-            <p className="mt-1 text-[10px] leading-4 text-zinc-500">Your next session will appear here after the Founder adds it to your plan.</p>
-            {pendingRequests > 0 && <p className="mt-2 text-[9px] font-semibold text-orange-300">{pendingRequests} workout request{pendingRequests === 1 ? "" : "s"} awaiting review</p>}
-          </div>
-        )}
-        {assignments.length > 1 && <Button type="button" variant="ghost" onClick={() => setShowAll(true)} className="mt-2 h-8 self-center text-[10px] text-zinc-400 hover:text-white">View upcoming workouts <ArrowRight className="ml-1 h-3 w-3" /></Button>}
-      </section>
+      {workoutsQuery.isError ? (
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-center text-xs text-rose-300">
+          <p>Your workouts couldn’t load.</p>
+          <Button type="button" variant="ghost" onClick={() => void workoutsQuery.refetch()} className="h-7 px-2 text-rose-300">Try again</Button>
+        </div>
+      ) : (
+        <WorkoutLibraryBrowser
+          items={workoutItems}
+          groups={weekGroups}
+          title="Your workouts"
+          showTitle={false}
+          isLoading={workoutsQuery.isLoading}
+          onStartWorkout={(workoutId) => navigate(`/log?workoutId=${encodeURIComponent(workoutId)}`)}
+        />
+      )}
 
       <Dialog
         open={showAll}

@@ -677,6 +677,7 @@ export const customWorkoutAssignments = pgTable("custom_workout_assignments", {
   playerId: varchar("player_id").notNull(),
   assignedBy: varchar("assigned_by").notNull(),
   workoutId: varchar("workout_id").notNull(),
+  cohortWeek: integer("cohort_week"),
   notes: text("notes"),
   status: varchar("status").notNull().default("assigned"),
   completedAt: timestamp("completed_at"),

@@ -4285,6 +4285,7 @@ ${JSON.stringify(catalogForPrompt)}
         description: z.string().trim().max(2000).optional().nullable(),
         category: z.string().trim().max(80).optional().nullable(),
         estimatedDuration: z.number().int().min(1).max(240).optional().nullable(),
+        cohortWeek: z.number().int().min(1).max(8).optional().nullable(),
         drills: z.array(z.object({
           drillId: z.string().min(1),
           sortOrder: z.number().int().min(0).optional(),
@@ -4305,10 +4306,15 @@ ${JSON.stringify(catalogForPrompt)}
       if (catalogDrills.some((drill) => !isPlayr1CatalogDrill(drill))) {
         return res.status(400).json({ message: "Assignments may only use existing PLAYR1 drills." });
       }
+      const cohortMember = await hasActiveShootingCohortMembership(request.userId);
+      if (cohortMember && !parsed.data.cohortWeek) {
+        return res.status(400).json({ message: "Choose a cohort week for this workout assignment." });
+      }
       const result = await storage.createCustomWorkoutAssignment({
         requestId: request.id,
         playerId: request.userId,
         assignedBy: adminId,
+        cohortWeek: parsed.data.cohortWeek ?? null,
         workout: {
           name: parsed.data.name,
           description: parsed.data.description || null,
@@ -4340,6 +4346,7 @@ ${JSON.stringify(catalogForPrompt)}
         name: z.string().trim().min(1).max(120),
         description: z.string().trim().max(2000).optional().nullable(),
         estimatedDuration: z.number().int().min(1).max(240).optional().nullable(),
+        cohortWeek: z.number().int().min(1).max(8).optional().nullable(),
         notes: z.string().trim().max(2000).optional().nullable(),
         drills: z.array(z.object({
           drillId: z.string().min(1),
@@ -4354,6 +4361,10 @@ ${JSON.stringify(catalogForPrompt)}
 
       const player = await storage.getUser(parsed.data.playerId);
       if (!player) return res.status(404).json({ message: "Player not found." });
+      const cohortMember = await hasActiveShootingCohortMembership(player.id);
+      if (cohortMember && !parsed.data.cohortWeek) {
+        return res.status(400).json({ message: "Choose a cohort week for this workout assignment." });
+      }
       const drillIds = parsed.data.drills.map((drill) => drill.drillId);
       if (!hasUniqueDrillIds(drillIds)) {
         return res.status(400).json({ message: "A workout cannot contain the same drill twice." });
@@ -4366,6 +4377,7 @@ ${JSON.stringify(catalogForPrompt)}
       const result = await storage.createDirectCustomWorkoutAssignment({
         playerId: player.id,
         assignedBy: adminId,
+        cohortWeek: parsed.data.cohortWeek ?? null,
         workout: {
           name: parsed.data.name,
           description: parsed.data.description || null,
@@ -4415,6 +4427,15 @@ ${JSON.stringify(catalogForPrompt)}
     } catch (error) {
       console.error("Error fetching user workouts:", error);
       res.status(500).json({ message: "Failed to fetch workouts" });
+    }
+  });
+
+  app.get("/api/workouts/library", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    try {
+      res.json(await storage.getWorkoutLibraryForUser(req.user.claims.sub));
+    } catch (error) {
+      console.error("Error fetching workout library:", error);
+      res.status(500).json({ message: "Failed to fetch workout library" });
     }
   });
 

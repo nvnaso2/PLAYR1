@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { SHOOTING_COHORT_NOTIFICATION_COUNTS_QUERY_KEY } from "@/lib/shooting-cohort-api";
+import { SHOOTING_COHORT_NOTIFICATION_COUNTS_QUERY_KEY, useShootingCohortAdminQuery } from "@/lib/shooting-cohort-api";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -46,13 +46,14 @@ type Request = {
   additionalNotes?: string | null;
   createdAt: string;
   player?: {
+    id?: string;
     firstName?: string | null;
     lastName?: string | null;
     email?: string | null;
     profile?: { age?: number | null };
     career?: { gradeLevel?: string | null };
   } | null;
-  assignment?: { id?: string; workoutId?: string; notes?: string | null; status: string } | null;
+  assignment?: { id?: string; workoutId?: string; cohortWeek?: number | null; notes?: string | null; status: string } | null;
   workout?: {
     workout?: { name?: string | null; description?: string | null; estimatedDuration?: number | null };
     drills?: Array<{
@@ -86,6 +87,7 @@ type DirectAssignment = {
   id: string;
   playerId: string;
   workoutId: string;
+  cohortWeek?: number | null;
   status: string;
   notes?: string | null;
   createdAt: string;
@@ -124,11 +126,13 @@ export function AdminCustomWorkoutRequests() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [duration, setDuration] = useState("");
+  const [cohortWeek, setCohortWeek] = useState("");
   const [notes, setNotes] = useState("");
   const { data: requests = [], isLoading } = useQuery<Request[]>({ queryKey: ["/api/admin/custom-workout-requests"] });
   const { data: directAssignments = [] } = useQuery<DirectAssignment[]>({ queryKey: ["/api/admin/custom-workout-assignments"] });
   const { data: drills = [] } = useQuery<Drill[]>({ queryKey: ["/api/drills"] });
   const { data: players = [] } = useQuery<AdminPlayer[]>({ queryKey: ["/api/admin/users"] });
+  const { data: cohortAdminData, isLoading: cohortAdminLoading } = useShootingCohortAdminQuery();
   const directPlayer = players.find((player) => player.id === directPlayerId);
   const selectedRequest = requests.find((request) => request.id === selectedId) || null;
   const selected = selectedRequest || (directBuildOpen ? {
@@ -144,6 +148,9 @@ export function AdminCustomWorkoutRequests() {
     assignment: null,
     workout: null,
   } : null);
+  const selectedPlayerIsCohortMember = Boolean(selected?.player?.id && cohortAdminData?.applications.some(
+    (application) => application.userId === selected.player?.id && application.status === "active",
+  ));
   const catalog = useMemo(() => drills.filter((drill) => drill.userId === null && !drill.isAiGenerated), [drills]);
   const catalogByCategory = useMemo(() => {
     return catalog.reduce<Record<string, Drill[]>>((groups, drill) => {
@@ -155,7 +162,7 @@ export function AdminCustomWorkoutRequests() {
   const directQueueItems: Request[] = directAssignments.map((assignment) => ({
     id: `direct-${assignment.id}`,
     status: assignment.status === "completed" ? "completed" : "assigned",
-    improvementFocus: "Direct PLAYR1 assignment",
+    improvementFocus: assignment.cohortWeek ? `Cohort · Week ${assignment.cohortWeek}` : "Direct PLAYR1 assignment",
     desiredOutcome: assignment.workout?.workout?.name || "Custom workout",
     availableTime: assignment.workout?.workout?.estimatedDuration || 0,
     equipmentConstraints: "PLAYR1 catalog",
@@ -181,6 +188,7 @@ export function AdminCustomWorkoutRequests() {
     setDescription(request.workout?.workout?.description || "");
     setDuration(request.workout?.workout?.estimatedDuration ? String(request.workout.workout.estimatedDuration) : "");
     setNotes(request.assignment?.notes || "");
+    setCohortWeek(request.assignment?.cohortWeek ? String(request.assignment.cohortWeek) : "");
     setExpandedCategories(new Set());
   };
 
@@ -197,6 +205,7 @@ export function AdminCustomWorkoutRequests() {
     setName("");
     setDescription("");
     setDuration("45");
+    setCohortWeek("");
     setNotes("");
     setExpandedCategories(new Set());
   };
@@ -219,6 +228,7 @@ export function AdminCustomWorkoutRequests() {
         name,
         description,
         estimatedDuration: duration ? Number(duration) : null,
+        cohortWeek: selectedPlayerIsCohortMember ? Number(cohortWeek) : null,
         notes,
         drills: entries.map((entry, index) => ({
           drillId: entry.drillId,
@@ -299,12 +309,13 @@ export function AdminCustomWorkoutRequests() {
               {directBuildOpen ? <div className="rounded-2xl border border-orange-400/20 bg-orange-400/[0.07] p-4"><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-orange-300">Direct assignment</p><p className="mt-2 text-sm text-zinc-300">Build a workout for a player without waiting for a request.</p></div> : <div className="grid gap-3 sm:grid-cols-2"><InfoBlock label="Improvement focus" value={selected.improvementFocus} accent /><InfoBlock label="Desired outcome" value={selected.desiredOutcome} /><InfoBlock label="Equipment / access" value={selected.equipmentConstraints} /><InfoBlock label="Additional notes" value={selected.additionalNotes || "None"} /></div>}
               {!selected.assignment && ["submitted", "in_progress"].includes(selected.status) ? <div className="space-y-6">
                 <div className="flex flex-wrap gap-2 border-b border-white/10 pb-5"><Button type="button" size="sm" variant="outline" disabled={selected.status !== "submitted" || statusMutation.isPending} onClick={() => statusMutation.mutate({ id: selected.id, status: "in_progress" })}><Clock3 className="mr-2 h-4 w-4" />Start review</Button><Button type="button" size="sm" variant="outline" className="border-red-400/20 text-red-200 hover:bg-red-400/10" disabled={statusMutation.isPending} onClick={() => statusMutation.mutate({ id: selected.id, status: "declined", declineReason: "This request needs more information before a safe workout can be built." })}><XCircle className="mr-2 h-4 w-4" />Decline</Button></div>
-                <div className="grid gap-4 sm:grid-cols-2">{directBuildOpen && <div className="space-y-2 sm:col-span-2"><Label className="text-xs font-semibold uppercase tracking-wide text-zinc-300">Send to player</Label><select value={directPlayerId} onChange={(event) => setDirectPlayerId(event.target.value)} className="h-10 w-full rounded-md border border-white/10 bg-black/30 px-3 text-sm text-white"><option value="">Choose a player...</option>{players.map((player) => <option key={player.id} value={player.id}>{player.firstName || player.lastName ? `${player.firstName || ""} ${player.lastName || ""}`.trim() : player.email || player.id}</option>)}</select></div>}<div className="space-y-2 sm:col-span-2"><Label className="text-xs font-semibold uppercase tracking-wide text-zinc-300">Session name</Label><Input value={name} onChange={(e) => setName(e.target.value)} className="border-white/10 bg-black/30 text-white" /></div><div className="space-y-2"><Label className="text-xs font-semibold uppercase tracking-wide text-zinc-300">Estimated minutes</Label><Input type="number" min={1} max={240} value={duration} onChange={(e) => setDuration(e.target.value)} className="border-white/10 bg-black/30 text-white" /></div><div className="space-y-2 sm:col-span-2"><Label className="text-xs font-semibold uppercase tracking-wide text-zinc-300">Coach guidance</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} className="min-h-20 resize-none border-white/10 bg-black/30 text-white" placeholder="What should the player feel, notice, or focus on?" /></div><div className="space-y-2 sm:col-span-2"><Label className="text-xs font-semibold uppercase tracking-wide text-zinc-300">Player notes</Label><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} className="min-h-16 resize-none border-white/10 bg-black/30 text-white" placeholder="Optional context to send with the assignment" /></div></div>
+                <div className="grid gap-4 sm:grid-cols-2">{directBuildOpen && <div className="space-y-2 sm:col-span-2"><Label className="text-xs font-semibold uppercase tracking-wide text-zinc-300">Send to player</Label><select value={directPlayerId} onChange={(event) => { setDirectPlayerId(event.target.value); setCohortWeek(""); }} className="h-10 w-full rounded-md border border-white/10 bg-black/30 px-3 text-sm text-white"><option value="">Choose a player...</option>{players.map((player) => <option key={player.id} value={player.id}>{player.firstName || player.lastName ? `${player.firstName || ""} ${player.lastName || ""}`.trim() : player.email || player.id}</option>)}</select></div>}<div className="space-y-2 sm:col-span-2"><Label className="text-xs font-semibold uppercase tracking-wide text-zinc-300">Session name</Label><Input value={name} onChange={(e) => setName(e.target.value)} className="border-white/10 bg-black/30 text-white" /></div><div className="space-y-2"><Label className="text-xs font-semibold uppercase tracking-wide text-zinc-300">Estimated minutes</Label><Input type="number" min={1} max={240} value={duration} onChange={(e) => setDuration(e.target.value)} className="border-white/10 bg-black/30 text-white" /></div><div className="space-y-2 sm:col-span-2"><Label className="text-xs font-semibold uppercase tracking-wide text-zinc-300">Coach guidance</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} className="min-h-20 resize-none border-white/10 bg-black/30 text-white" placeholder="What should the player feel, notice, or focus on?" /></div><div className="space-y-2 sm:col-span-2"><Label className="text-xs font-semibold uppercase tracking-wide text-zinc-300">Player notes</Label><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} className="min-h-16 resize-none border-white/10 bg-black/30 text-white" placeholder="Optional context to send with the assignment" /></div></div>
+                {selectedPlayerIsCohortMember && <div className="space-y-2"><Label className="text-xs font-semibold uppercase tracking-wide text-zinc-300">Cohort week</Label><select required value={cohortWeek} onChange={(event) => setCohortWeek(event.target.value)} className="h-10 w-full rounded-md border border-white/10 bg-black/30 px-3 text-sm text-white"><option value="">Choose a week...</option>{Array.from({ length: 8 }, (_, index) => index + 1).map((week) => <option key={week} value={week}>Week {week}</option>)}</select></div>}
                 <div className="space-y-3"><div><Label className="text-xs font-semibold uppercase tracking-wide text-zinc-300">PLAYR1 drill library</Label><p className="mt-1 text-xs text-zinc-500">Open a category, then select drills just like the workout builder.</p></div><div className="space-y-2">{Object.entries(catalogByCategory).map(([category, categoryDrills]) => { const open = expandedCategories.has(category); const selectedCount = categoryDrills.filter((drill) => entries.some((entry) => entry.drillId === drill.id)).length; return <Collapsible key={category} open={open} onOpenChange={() => toggleCategory(category)}><div className="overflow-hidden rounded-2xl border border-white/10 bg-black/20"><CollapsibleTrigger asChild><button type="button" className="flex w-full items-center justify-between gap-3 p-3 text-left hover:bg-white/[0.04]"><span className="flex items-center gap-2">{open ? <ChevronDown className="h-4 w-4 text-zinc-500" /> : <ChevronRight className="h-4 w-4 text-zinc-500" />}<span className="text-sm font-semibold text-white">{formatCategory(category)}</span><Badge variant="outline" className="border-white/10 text-[10px]">{categoryDrills.length}</Badge></span>{selectedCount > 0 && <Badge className="bg-orange-500 text-[10px] text-black">{selectedCount} selected</Badge>}</button></CollapsibleTrigger><CollapsibleContent className="border-t border-white/10 p-3"><div className="grid gap-2 sm:grid-cols-2">{categoryDrills.map((drill) => { const isSelected = entries.some((entry) => entry.drillId === drill.id); return <label key={drill.id} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${isSelected ? "border-orange-400/40 bg-orange-400/10" : "border-white/10 bg-white/[0.02] hover:border-white/20"}`}><Checkbox checked={isSelected} onCheckedChange={(checked) => checked ? addDrill(drill.id) : setEntries((current) => current.filter((entry) => entry.drillId !== drill.id))} className="mt-0.5" /><span className="min-w-0"><span className="block text-sm font-medium text-white">{drill.title}</span>{drill.description && <span className="mt-1 block line-clamp-2 text-xs leading-5 text-zinc-500">{drill.description}</span>}<span className="mt-2 block text-[10px] uppercase tracking-wide text-zinc-600">{drill.difficulty}</span></span></label>; })}</div></CollapsibleContent></div></Collapsible>; })}</div></div>
                 <div className="space-y-3"><div className="flex items-center justify-between"><Label className="text-xs font-semibold uppercase tracking-wide text-zinc-300">Selected session</Label><span className="text-xs text-zinc-500">{entries.length} drill{entries.length === 1 ? "" : "s"}</span></div>{entries.length === 0 ? <p className="rounded-xl border border-dashed border-white/10 p-4 text-sm text-zinc-500">Select at least one drill above.</p> : entries.map((entry, index) => { const drill = catalog.find((item) => item.id === entry.drillId); return <div key={entry.drillId} className="rounded-2xl border border-white/10 bg-black/20 p-3"><div className="flex items-center gap-2"><GripVertical className="h-4 w-4 text-zinc-600" /><span className="flex-1 text-sm font-semibold text-white"><span className="mr-2 text-orange-300">{String(index + 1).padStart(2, "0")}</span>{drill?.title || entry.drillId}</span><Button type="button" size="icon" variant="ghost" disabled={index === 0} onClick={() => moveEntry(index, -1)} className="h-7 w-7 text-zinc-400" aria-label="Move drill up"><ArrowUp className="h-3.5 w-3.5" /></Button><Button type="button" size="icon" variant="ghost" disabled={index === entries.length - 1} onClick={() => moveEntry(index, 1)} className="h-7 w-7 text-zinc-400" aria-label="Move drill down"><ArrowDown className="h-3.5 w-3.5" /></Button><Button type="button" size="sm" variant="ghost" onClick={() => setEntries((current) => current.filter((item) => item.drillId !== entry.drillId))} className="text-xs text-zinc-500 hover:text-red-300">Remove</Button></div><div className="mt-3 grid gap-2 sm:grid-cols-3"><Input placeholder="Minutes" value={entry.defaultDuration} onChange={(e) => updateEntry(index, "defaultDuration", e.target.value)} className="border-white/10 bg-black/30 text-white" /><Input placeholder="Sets" value={entry.defaultSets} onChange={(e) => updateEntry(index, "defaultSets", e.target.value)} className="border-white/10 bg-black/30 text-white" /><Input placeholder="Reps" value={entry.defaultReps} onChange={(e) => updateEntry(index, "defaultReps", e.target.value)} className="border-white/10 bg-black/30 text-white" /></div><Input placeholder="Coaching note for this drill" value={entry.coachingNotes} onChange={(e) => updateEntry(index, "coachingNotes", e.target.value)} className="mt-2 border-white/10 bg-black/30 text-white" /></div>; })}</div>
               </div> : <div className="flex items-start gap-3 rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.07] p-4 text-sm text-emerald-100"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300" /><div><p className="font-semibold">Session {selected.assignment ? (selected.assignment.status === "completed" ? "completed" : "assigned") : "closed"}</p><p className="mt-1 text-emerald-100/70">{selected.workout?.workout?.name || "This request has already been handled."}</p></div></div>}
             </div>
-            {selected && !selected.assignment && ["submitted", "in_progress"].includes(selected.status) && <DialogFooter className="border-t border-white/10 bg-white/[0.02] p-5 sm:p-7"><Button type="button" variant="outline" onClick={closeDialog} className="border-white/10 text-zinc-300">Cancel</Button><Button type="submit" disabled={!name.trim() || entries.length === 0 || (directBuildOpen && !directPlayerId) || assignmentMutation.isPending} className="bg-orange-500 font-bold text-black hover:bg-orange-400">{assignmentMutation.isPending ? "Assigning..." : directBuildOpen ? "Build & send workout" : "Save & assign workout"}<CheckCircle2 className="ml-2 h-4 w-4" /></Button></DialogFooter>}
+            {selected && !selected.assignment && ["submitted", "in_progress"].includes(selected.status) && <DialogFooter className="border-t border-white/10 bg-white/[0.02] p-5 sm:p-7"><Button type="button" variant="outline" onClick={closeDialog} className="border-white/10 text-zinc-300">Cancel</Button><Button type="submit" disabled={!name.trim() || entries.length === 0 || (directBuildOpen && !directPlayerId) || cohortAdminLoading || (selectedPlayerIsCohortMember && !cohortWeek) || assignmentMutation.isPending} className="bg-orange-500 font-bold text-black hover:bg-orange-400">{assignmentMutation.isPending ? "Assigning..." : directBuildOpen ? "Build & send workout" : "Save & assign workout"}<CheckCircle2 className="ml-2 h-4 w-4" /></Button></DialogFooter>}
           </form>}
         </DialogContent>
       </Dialog>

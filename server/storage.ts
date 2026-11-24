@@ -273,6 +273,7 @@ export interface IStorage {
   getWorkouts(): Promise<Workout[]>;
   getHandlzWorkouts(): Promise<Workout[]>; // Admin-created workouts (userId is null)
   getUserWorkouts(userId: string): Promise<Workout[]>; // User's own workouts
+  getWorkoutLibraryForUser(userId: string): Promise<Array<{ workout: Workout; drills: Array<WorkoutDrill & { drill: Drill }> }>>;
   getUserAssignedWorkoutIds(userId: string): Promise<string[]>;
   getWorkoutById(id: string): Promise<Workout | undefined>;
   getWorkoutWithDrills(id: string): Promise<{ workout: Workout; drills: Array<WorkoutDrill & { drill: Drill }> } | undefined>;
@@ -1282,6 +1283,7 @@ export class DatabaseStorage {
     requestId: string;
     playerId: string;
     assignedBy: string;
+    cohortWeek?: number | null;
     workout: InsertWorkout;
     drills: WorkoutDrillInput[];
     notes?: string | null;
@@ -1303,6 +1305,7 @@ export class DatabaseStorage {
         playerId: input.playerId,
         assignedBy: input.assignedBy,
         workoutId: workout.id,
+        cohortWeek: input.cohortWeek ?? null,
         notes: input.notes ?? null,
         status: "assigned",
       }).returning();
@@ -1317,6 +1320,7 @@ export class DatabaseStorage {
   async createDirectCustomWorkoutAssignment(input: {
     playerId: string;
     assignedBy: string;
+    cohortWeek?: number | null;
     workout: InsertWorkout;
     drills: WorkoutDrillInput[];
     notes?: string | null;
@@ -1338,6 +1342,7 @@ export class DatabaseStorage {
         playerId: input.playerId,
         assignedBy: input.assignedBy,
         workoutId: workout.id,
+        cohortWeek: input.cohortWeek ?? null,
         notes: input.notes ?? null,
         status: "assigned",
       }).returning();
@@ -2221,6 +2226,32 @@ export class DatabaseStorage {
     return await db.select().from(workouts)
       .where(eq(workouts.userId, userId))
       .orderBy(desc(workouts.createdAt));
+  }
+
+  async getWorkoutLibraryForUser(userId: string): Promise<Array<{ workout: Workout; drills: Array<WorkoutDrill & { drill: Drill }> }>> {
+    const rows = await db.select({
+      workout: workouts,
+      workoutDrill: workoutDrills,
+      drill: drills,
+    })
+      .from(workouts)
+      .leftJoin(workoutDrills, eq(workoutDrills.workoutId, workouts.id))
+      .leftJoin(drills, eq(workoutDrills.drillId, drills.id))
+      .where(or(isNull(workouts.userId), eq(workouts.userId, userId)))
+      .orderBy(asc(workouts.name), asc(workoutDrills.sortOrder));
+
+    const grouped = new Map<string, { workout: Workout; drills: Array<WorkoutDrill & { drill: Drill }> }>();
+    for (const row of rows) {
+      let entry = grouped.get(row.workout.id);
+      if (!entry) {
+        entry = { workout: row.workout, drills: [] };
+        grouped.set(row.workout.id, entry);
+      }
+      if (row.workoutDrill && row.drill) {
+        entry.drills.push({ ...row.workoutDrill, drill: row.drill });
+      }
+    }
+    return [...grouped.values()];
   }
 
   async getUserAssignedWorkoutIds(userId: string): Promise<string[]> {

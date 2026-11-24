@@ -224,6 +224,7 @@ export async function runApplicationMigrations(): Promise<void> {
         ON custom_workout_assignments (workout_id);
        ALTER TABLE custom_workout_requests DROP COLUMN IF EXISTS preferred_schedule;
        ALTER TABLE custom_workout_assignments DROP COLUMN IF EXISTS due_date;
+       ALTER TABLE custom_workout_assignments ADD COLUMN IF NOT EXISTS cohort_week integer;
        ALTER TABLE custom_workout_assignments ALTER COLUMN request_id DROP NOT NULL;
        ALTER TABLE shooting_cohort_settings ADD COLUMN IF NOT EXISTS goal_three_point_percent integer;
        ALTER TABLE shooting_cohort_settings ADD COLUMN IF NOT EXISTS goal_mid_range_percent integer;
