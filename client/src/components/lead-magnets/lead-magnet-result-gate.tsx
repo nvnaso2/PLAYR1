@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, LockKeyhole } from "lucide-react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, clearAuthToken } from "@/lib/queryClient";
 import {
   markLeadMagnetDraftSaved,
   readLeadMagnetDraft,
@@ -26,6 +27,7 @@ export function LeadMagnetResultGate({
   children,
 }: LeadMagnetResultGateProps) {
   const { user, isLoading, isAuthenticated } = useAuth();
+  const queryClient = useQueryClient();
   const [, navigate] = useLocation();
   const day4Preview = new URLSearchParams(window.location.search).get("day4Preview") === "1";
   const answersJson = useMemo(() => JSON.stringify(answers), [answers]);
@@ -78,14 +80,21 @@ export function LeadMagnetResultGate({
         setDraft(savedDraft);
         setStatus("saved");
       })
-      .catch(() => {
-        if (!cancelled) setStatus("error");
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        if (error instanceof Error && error.message.startsWith("401:")) {
+          clearAuthToken();
+          queryClient.setQueryData(["/api/auth/user"], null);
+          setStatus("idle");
+          return;
+        }
+        setStatus("error");
       });
 
     return () => {
       cancelled = true;
     };
-  }, [answersJson, day4Preview, isAuthenticated, isLoading, leadMagnetId, resultId, retryNonce, user]);
+  }, [answersJson, day4Preview, isAuthenticated, isLoading, leadMagnetId, queryClient, resultId, retryNonce, user]);
 
   const openAuth = () => {
     const existing = readLeadMagnetDraft(leadMagnetId);
