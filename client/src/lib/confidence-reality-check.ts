@@ -50,6 +50,16 @@ export type ConfidenceRealityAnswerId =
   | (typeof confidenceRealityQuestions.q3.answers)[number]["id"];
 
 export const confidenceRealityResults = {
+  "develop-skills": {
+    title: "Develop Your Skills",
+    coreLesson:
+      "You already mastered the hardest part of basketball. Now use your confidence as an advantage by developing elite skills to become unstoppable.",
+    drills: [
+      { title: "Jimmy Butler Drill" },
+      { title: "10 Creative Layup Series" },
+      { title: "Combo Move High Ball Screen Down Hill Attack 2 Dribble MR" },
+    ],
+  },
   "unearned-confidence": {
     title: "Keep Practicing",
     coreLesson: "Confidence is built from evidence. Keep putting in the reps and the confidence will slowly build.",
@@ -88,7 +98,7 @@ export const confidenceRealityResults = {
     ],
   },
   "external-factors": {
-    title: "External vs. Internal Overload",
+    title: "External vs. Internal Thoughts",
     coreLesson:
       "In basketball, you have to separate apples from oranges. External things you can't control include how long you play, what coaches or other people think, and what the refs call on the court. Internal things you can control include how well you prepared, what you think of yourself, how you play, and how fun or loose your attitude is. I call it putting on the blinders. All that matters is what's happening in the bubble of the game.",
     drills: [
@@ -109,7 +119,7 @@ export const confidenceRealityResults = {
   "outcome-obsession": {
     title: "Outcome Focused Shooting",
     coreLesson:
-      "If given one shot for a game winner, I'd rather be 0 for 10 with my shot feeling great than 9/10 with my shot feeling like trash. In basketball, we can't make every shot, so to keep your confidence, focus on how your shot feels rather than the outcome. Judge each shot by its feel, rhythm, and shot selection—not just whether it went in. This helps build the mindset of keeping your focus on making the next shot.",
+      "If given one shot for a game winner, I'd rather be 0 for 10 with my shot feeling great than 9/10 with my shot feeling like trash. In basketball, we can't make every shot, so to keep your confidence, focus on how your shot feels rather than the outcome. Judge each shot by its feel, rhythm, and shot selection, not just whether it went in. This helps build the mindset of keeping your focus on making the next shot.",
     drills: [
       {
         title: "Form Shots",
@@ -139,7 +149,7 @@ export function getConfidenceRealityNextQuestion(
 ): "q2" | "q3" | null {
   if (
     questionId === "q1" &&
-    confidenceRealityQuestions.q1.answers.some((answer) => answer.id === answerId)
+    answerId === "yes"
   ) {
     return "q2";
   }
@@ -148,10 +158,12 @@ export function getConfidenceRealityNextQuestion(
 }
 
 export function getConfidenceRealityOutcome(
-  questionId: "q2" | "q3",
+  questionId: "q1" | "q2" | "q3",
   answerId: string,
 ): ConfidenceRealityOutcome | null {
+  if (questionId === "q1" && answerId === "no") return "develop-skills";
   if (questionId === "q2" && answerId === "no") return "unearned-confidence";
+  if (questionId === "q1") return null;
   if (questionId === "q2") return null;
 
   const answer = confidenceRealityQuestions.q3.answers.find((item) => item.id === answerId);

@@ -20,9 +20,10 @@ export function ConfidenceRealityCheckQuiz({ onBack }: { onBack?: () => void } =
   const [restored] = useState(() => {
     const draft = readLeadMagnetDraft("confidence-reality-check");
     const answers = draft?.answers ?? {};
+    const q1Outcome = answers.q1 ? getConfidenceRealityOutcome("q1", answers.q1) : null;
     const q2Outcome = answers.q2 ? getConfidenceRealityOutcome("q2", answers.q2) : null;
     const q3Outcome = answers.q3 ? getConfidenceRealityOutcome("q3", answers.q3) : null;
-    const outcome = q2Outcome ?? q3Outcome;
+    const outcome = q2Outcome ?? q3Outcome ?? q1Outcome;
     return {
       answers,
       outcome,
@@ -36,10 +37,17 @@ export function ConfidenceRealityCheckQuiz({ onBack }: { onBack?: () => void } =
   const progressValue = step === 4 ? 100 : Math.round((step / 3) * 100);
 
   const chooseConfidenceAnswer = (answerId: string) => {
-    if (getConfidenceRealityNextQuestion("q1", answerId) !== "q2") return;
+    const selectedOutcome = getConfidenceRealityOutcome("q1", answerId);
     setAnswers({ q1: answerId });
-    setOutcome(null);
-    setStep(2);
+    if (selectedOutcome) {
+      setOutcome(selectedOutcome);
+      setStep(4);
+      return;
+    }
+    if (getConfidenceRealityNextQuestion("q1", answerId) === "q2") {
+      setOutcome(null);
+      setStep(2);
+    }
   };
 
   const chooseRepsAnswer = (answerId: string) => {
@@ -65,7 +73,7 @@ export function ConfidenceRealityCheckQuiz({ onBack }: { onBack?: () => void } =
   const goBack = () => {
     if (step === 4) {
       setOutcome(null);
-      setStep(outcome === "unearned-confidence" ? 2 : 3);
+      setStep(outcome === "develop-skills" ? 1 : outcome === "unearned-confidence" ? 2 : 3);
     } else if (step === 3) {
       setStep(2);
     } else if (step === 2) {
@@ -87,7 +95,7 @@ export function ConfidenceRealityCheckQuiz({ onBack }: { onBack?: () => void } =
       : confidenceRealityQuestions.q3.question;
 
   return (
-    <div className={!result ? "lm-quiz lm-question-flow" : "lm-quiz"}>
+    <div className={!result ? "lm-quiz lm-question-flow" : "lm-quiz lm-result-scroll"}>
       <LeadMagnetPageHeader
         onBack={onBack}
         onRetake={result ? resetQuiz : undefined}
@@ -226,7 +234,10 @@ export function ConfidenceRealityCheckQuiz({ onBack }: { onBack?: () => void } =
             >
             <div className="mt-6">
               <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">Recommended drills</p>
-              <RecommendedDrillCards drills={result.drills.map((drill) => ({ title: drill.title, description: drill.description }))} />
+              <RecommendedDrillCards drills={result.drills.map((drill) => ({
+                title: drill.title,
+                description: "description" in drill ? drill.description : undefined,
+              }))} />
             </div>
             </LeadMagnetResultGate>
           </div>

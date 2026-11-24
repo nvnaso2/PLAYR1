@@ -5,6 +5,8 @@ function normalizeTitle(value: string) {
 }
 
 const recommendationTargets: Array<{ drillId: string; recommendationTitles: string[] }> = [
+  { drillId: "f61f5c97-379a-4dbe-a4fc-56e41bc69320", recommendationTitles: ["Jimmy Butler Drill"] },
+  { drillId: "08919e4a-de23-496f-8c24-48fbd15a7346", recommendationTitles: ["10 Creative Layup Series"] },
   { drillId: "4995b77f-dbe9-400a-8fcb-941f4a451398", recommendationTitles: ["The 100-3's Structured Make", "Catch & Shoot 3's"] }, // Catch & Shoot 3's
   { drillId: "9b68fc0a-91de-4ed5-9033-6e6b60a9299e", recommendationTitles: ["40 Mid-Range Pull-Up Ladder", "Mid Range Pull-ups"] }, // Mid Range Pull-ups
   { drillId: "f460f721-91ba-40c9-a40f-85f1f6b71e19", recommendationTitles: ["Handlz 15-Minute Daily Ball-Handling Workout"] }, // Pound Dribbles
@@ -26,6 +28,7 @@ const recommendationTargets: Array<{ drillId: string; recommendationTitles: stri
   { drillId: "898b30a3-1ef6-4f6b-a3e4-e0e42785aabc", recommendationTitles: ["Transition 3's Top of Key", "Transition 3's"] }, // Transition 3's
   { drillId: "9695e0ae-3a20-44ae-894e-26cfdeda76d1", recommendationTitles: ["Corner to Corner 3's"] }, // Corner to Corner 3's
   { drillId: "d8ff2c9b-6686-4588-949e-dfabcd65ee01", recommendationTitles: ["Combo Move High Ball Screen Down Hill Attack 2 Dribble MR & Pop 3"] }, // Combo Move High Ball Screen Down Hill Attack 2 Dribble MR
+  { drillId: "d8ff2c9b-6686-4588-949e-dfabcd65ee01", recommendationTitles: ["Combo Move High Ball Screen Down Hill Attack 2 Dribble MR"] },
   { drillId: "807bb61c-1400-4b33-9773-f6da14d3c72e", recommendationTitles: ["1-2-3-5 Score Shooting Game", "1-2-3-5 Shooting Game"] }, // 1-2-3-5 Shooting Game
   { drillId: "b6893568-6b5c-4408-8e01-5c79bba8536a", recommendationTitles: ["Set Goal Streak Shooting", "Make X 3's in a Row"] }, // Make X 3's in a Row
   { drillId: "0d0d362f-e7e1-435f-bc6d-58feb29dea1e", recommendationTitles: ["Gentle Guide Hand", "Guide Hand Leaves Early"] }, // Form Shots — Guide Hand Off

@@ -171,6 +171,16 @@ main.lm-page {
   background: #000 !important;
 }
 
+main[data-app-scroll-container]:has(.lm-result-scroll) {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+main.lm-page:has(.lm-result-scroll) {
+  min-height: 0 !important;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom)) !important;
+}
+
 main.lm-page:has(.lm-question-flow) {
   height: 100%;
   min-height: 0 !important;

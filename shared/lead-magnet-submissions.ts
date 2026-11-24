@@ -112,10 +112,14 @@ export function validateAndScoreLeadMagnetSubmission(
       break;
     }
     case "confidence-reality-check": {
-      if (!["yes", "no"].includes(answers.q1) || !["yes", "no"].includes(answers.q2)) {
+      if (!["yes", "no"].includes(answers.q1)) {
         throw new Error("Invalid confidence answers");
       }
-      if (answers.q2 === "no") {
+      if (answers.q1 === "no" && exactKeys(answers, ["q1"])) {
+        resultId = "develop-skills";
+      } else if (!["yes", "no"].includes(answers.q2)) {
+        throw new Error("Invalid confidence answers");
+      } else if (answers.q2 === "no") {
         if (!exactKeys(answers, ["q1", "q2"])) throw new Error("Invalid confidence answers");
         resultId = "unearned-confidence";
       } else {

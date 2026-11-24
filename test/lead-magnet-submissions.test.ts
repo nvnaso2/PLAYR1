@@ -53,6 +53,9 @@ describe("validateAndScoreLeadMagnetSubmission", () => {
   it("preserves the confidence reflection answer and scores the selected leak", () => {
     assert.equal(submit("confidence-reality-check", {
       q1: "no",
+    }).resultId, "develop-skills");
+    assert.equal(submit("confidence-reality-check", {
+      q1: "no",
       q2: "yes",
       q3: "pre-game-nerves",
     }).resultId, "pre-game-nerves");

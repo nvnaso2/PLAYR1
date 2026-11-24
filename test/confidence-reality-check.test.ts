@@ -21,13 +21,15 @@ describe("confidence reality check", () => {
     );
   });
 
-  it("keeps the first yes/no answer as self-reflection, not a route decision", () => {
+  it("routes confident players to skills and sends others to the reps question", () => {
     assert.deepEqual(
       confidenceRealityQuestions.q1.answers.map((answer) => answer.id),
       ["yes", "no"],
     );
     assert.equal(getConfidenceRealityNextQuestion("q1", "yes"), "q2");
-    assert.equal(getConfidenceRealityNextQuestion("q1", "no"), "q2");
+    assert.equal(getConfidenceRealityNextQuestion("q1", "no"), null);
+    assert.equal(getConfidenceRealityOutcome("q1", "no"), "develop-skills");
+    assert.equal(getConfidenceRealityOutcome("q1", "yes"), null);
     assert.equal(getConfidenceRealityOutcome("q2", "yes"), null);
     assert.equal(getConfidenceRealityOutcome("q2", "no"), "unearned-confidence");
   });
@@ -40,12 +42,26 @@ describe("confidence reality check", () => {
     });
 
     assert.deepEqual(outcomes, ["pre-game-nerves", "external-factors", "outcome-obsession"]);
-    assert.equal(Object.keys(confidenceRealityResults).length, 4);
+    assert.equal(Object.keys(confidenceRealityResults).length, 5);
     for (const result of Object.values(confidenceRealityResults)) {
       assert.ok(result.title.length > 0);
       assert.ok(result.coreLesson.length > 0);
       assert.ok(result.drills.length > 0);
     }
+  });
+
+  it("recommends skill-development drills to players who already feel confident", () => {
+    const result = confidenceRealityResults["develop-skills"];
+    assert.equal(result.title, "Develop Your Skills");
+    assert.equal(
+      result.coreLesson,
+      "You already mastered the hardest part of basketball. Now use your confidence as an advantage by developing elite skills to become unstoppable.",
+    );
+    assert.deepEqual(result.drills.map((drill) => drill.title), [
+      "Jimmy Butler Drill",
+      "10 Creative Layup Series",
+      "Combo Move High Ball Screen Down Hill Attack 2 Dribble MR",
+    ]);
   });
 
   it("uses the requested keep-practicing result and shooting drills", () => {
@@ -76,11 +92,14 @@ describe("confidence reality check", () => {
       "Dame Drill",
       "Ball Screen Drill #1",
     ]);
+    assert.equal(confidenceRealityResults["external-factors"].title, "External vs. Internal Thoughts");
     assert.ok(confidenceRealityResults["external-factors"].coreLesson.includes("separate apples from oranges"));
 
     const outcomeFocus = confidenceRealityResults["outcome-obsession"];
     assert.equal(outcomeFocus.title, "Outcome Focused Shooting");
     assert.ok(outcomeFocus.coreLesson.includes("focus on how your shot feels rather than the outcome"));
+    assert.ok(outcomeFocus.coreLesson.includes("shot selection, not just whether"));
+    assert.ok(!outcomeFocus.coreLesson.includes("— not"));
     assert.deepEqual(outcomeFocus.drills.map((drill) => drill.title), [
       "Form Shots",
       "Side Step 2nd Hash — Hold Follow-Through",
