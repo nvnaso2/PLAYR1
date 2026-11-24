@@ -61,8 +61,8 @@ export const gameSpeedCategoryResults = {
     summary: "Practice drills shooting under game pressure so you can keep your focus and mechanics intact in the 4th quarter.",
   },
   mixed: {
-    title: "Multiple Conversion Leaks",
-    summary: "Your answers point to more than one friction point. Use the three answer-matched drills below to train each one.",
+    title: "All Around Shooting",
+    summary: "Your answers point to wanting to work on a little bit of everything. Below is 1 drill each to work on pressure, conditioning, and game like shots.",
   },
 } as const;
 

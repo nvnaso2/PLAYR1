@@ -34,6 +34,11 @@ describe("game-speed shooting diagnostic", () => {
       ["fatigue", "simulation", "pressure"],
     );
     assert.equal(result?.drills.length, 3);
+    assert.equal(gameSpeedCategoryResults.mixed.title, "All Around Shooting");
+    assert.equal(
+      gameSpeedCategoryResults.mixed.summary,
+      "Your answers point to wanting to work on a little bit of everything. Below is 1 drill each to work on pressure, conditioning, and game like shots.",
+    );
   });
 
   it("uses the most frequent category for two-to-one answer splits", () => {

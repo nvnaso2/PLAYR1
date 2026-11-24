@@ -341,9 +341,14 @@ function ShareDrillDialog({
 export function DrillDetailScreen({ drill: suppliedDrill, onClose }: { drill?: Drill; onClose?: () => void } = {}) {
   const { id: routeId } = useParams<{ id: string }>();
   const search = useSearch();
-  const from = new URLSearchParams(search).get("from");
+  const searchParams = new URLSearchParams(search);
+  const from = searchParams.get("from");
   const id = suppliedDrill?.id ?? routeId;
-  const returnHref = from === "admin-ball-handling-basics"
+  const requestedReturnTo = searchParams.get("returnTo");
+  const isLeadMagnetReturn = /^\/lead-magnets\/(shooting-mechanics|confidence-reality-check|footwork-open-shots|game-speed-shooting)$/.test(requestedReturnTo ?? "");
+  const returnHref = isLeadMagnetReturn
+    ? requestedReturnTo!
+    : from === "admin-ball-handling-basics"
     ? "/admin/drill-tags/ball-handling-basics"
     : from === "admin-ball-handling-combo-moves"
       ? "/admin/drill-tags/ball-handling-combo-moves"

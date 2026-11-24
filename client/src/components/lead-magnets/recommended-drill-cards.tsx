@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Dumbbell } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { DrillCard } from "@/components/drill-card";
 import { DRILL_TAG_CATALOG_IDS } from "@/lib/drill-tag-catalog";
 import { dedupeRecommendedDrills, findRecommendedDrill } from "@/lib/lead-magnet-drill-matching";
@@ -12,6 +12,9 @@ export type RecommendedDrill = {
 };
 
 export function RecommendedDrillCards({ drills }: { drills: RecommendedDrill[] }) {
+  const [pathname] = useLocation();
+  const search = useSearch();
+  const returnTo = `${pathname}${search ? `?${search}` : ""}`;
   const { data: catalogDrills = [] } = useQuery<Drill[]>({
     queryKey: ["/api/drills"],
   });
@@ -25,7 +28,11 @@ export function RecommendedDrillCards({ drills }: { drills: RecommendedDrill[] }
 
         return catalogMatch ? (
           <div key={drill.title}>
-            <DrillCard drill={catalogMatch} viewMode="list" />
+            <DrillCard
+              drill={catalogMatch}
+              viewMode="list"
+              href={`/drill/${catalogMatch.id}?returnTo=${encodeURIComponent(returnTo)}`}
+            />
           </div>
         ) : (
           <Link
