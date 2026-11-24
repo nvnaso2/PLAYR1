@@ -25,7 +25,19 @@ describe("validateAndScoreLeadMagnetSubmission", () => {
     });
   });
 
-  it("validates and scores footwork answers", () => {
+  it("validates and scores the new two-question footwork flow", () => {
+    assert.deepEqual(submit("footwork-open-shots", {
+      q2: "off-ball",
+      "q3-off-ball": "curls-and-screens",
+    }), {
+      leadMagnetId: "footwork-open-shots",
+      clientSubmissionId,
+      answers: { q2: "off-ball", "q3-off-ball": "curls-and-screens" },
+      resultId: "wings",
+    });
+  });
+
+  it("continues to accept saved footwork results from the former role question", () => {
     assert.deepEqual(submit("footwork-open-shots", {
       q1: "guard",
       q2: "on-ball",
@@ -68,6 +80,11 @@ describe("validateAndScoreLeadMagnetSubmission", () => {
       "q2-spray": "release-friction",
       "q2-short": "dead-disconnected",
     }), /Invalid shooting mechanics answers/);
+    assert.throws(() => submit("footwork-open-shots", {
+      q1: "center",
+      q2: "on-ball",
+      "q3-on-ball": "quick-lateral-separation",
+    }), /Invalid footwork answers/);
     assert.throws(() => submit("confidence-reality-check", {
       q1: "yes",
       q2: "no",

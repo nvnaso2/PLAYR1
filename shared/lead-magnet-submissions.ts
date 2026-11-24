@@ -98,10 +98,13 @@ export function validateAndScoreLeadMagnetSubmission(
       break;
     }
     case "footwork-open-shots": {
+      const validLegacyCourtRole = ["guard", "wing", "big"].includes(answers.q1);
+      const currentAnswers = exactKeys(answers, ["q2", `q3-${answers.q2}`]);
+      const legacyAnswers = validLegacyCourtRole &&
+        exactKeys(answers, ["q1", "q2", `q3-${answers.q2}`]);
       if (
-        !["guard", "wing", "big"].includes(answers.q1) ||
         !Object.hasOwn(footworkOutcomes, answers.q2) ||
-        !exactKeys(answers, ["q1", "q2", `q3-${answers.q2}`])
+        (!currentAnswers && !legacyAnswers)
       ) {
         throw new Error("Invalid footwork answers");
       }
