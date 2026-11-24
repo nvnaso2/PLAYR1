@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowUp, Loader2, MessageCircle, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowUp, ChevronRight, Loader2, MessageCircle, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { EmojiPicker } from "@/components/emoji-picker";
@@ -93,7 +93,7 @@ function FounderMessage({
   );
 }
 
-export function ShootingCohortPrivateChat() {
+export function ShootingCohortPrivateChat({ onBack }: { onBack?: () => void } = {}) {
   const { user } = useAuth();
   const { toast } = useToast();
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -150,16 +150,43 @@ export function ShootingCohortPrivateChat() {
         </div>
       ) : (
         <>
-          <header className="mb-3 flex items-center justify-between gap-3 border-b border-zinc-800/80 pb-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <FounderIcon />
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-white">{recipient?.displayName || "Founder"}</p>
-                <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-orange-300/80">Private 1:1 · Founder</p>
+          {onBack ? (
+            <header className="relative mb-2 flex shrink-0 flex-col items-center border-b border-zinc-800/80 pb-3 pt-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={onBack}
+                aria-label="Back to Shooting Cohort Hub"
+                title="Back to Shooting Cohort Hub"
+                className="absolute left-0 top-1 h-10 w-10 rounded-full border border-zinc-800 bg-zinc-950 text-zinc-200 hover:border-orange-500/40 hover:bg-zinc-900 hover:text-orange-300"
+                data-testid="cohort-message-back"
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </Button>
+              <div className="grid h-12 w-12 place-items-center overflow-hidden rounded-full border border-orange-500/30 bg-zinc-900 shadow-[0_0_24px_rgba(249,115,22,0.12)]">
+                {recipient?.image
+                  ? <img src={recipient.image} alt="" className="h-full w-full object-cover" />
+                  : <span className="grid h-full w-full place-items-center bg-gradient-to-br from-orange-400 to-orange-600 text-zinc-950"><MessageCircle className="h-5 w-5" /></span>}
               </div>
-            </div>
-            <span className="inline-flex shrink-0 items-center rounded-full border border-emerald-500/30 px-2.5 py-1 text-[10px] font-medium text-emerald-300"><ShieldCheck className="mr-1 h-3 w-3" />Private</span>
-          </header>
+              <h2 className="mt-1 flex items-center gap-0.5 text-base font-semibold text-white">
+                {recipient?.displayName || "Founder"}
+                <ChevronRight className="h-4 w-4 text-zinc-500" aria-hidden="true" />
+              </h2>
+              <p className="mt-0.5 text-[10px] font-medium tracking-wide text-zinc-500">Shooting Cohort · Private</p>
+            </header>
+          ) : (
+            <header className="mb-3 flex shrink-0 items-center justify-between gap-3 border-b border-zinc-800/80 pb-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <FounderIcon />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-white">{recipient?.displayName || "Founder"}</p>
+                  <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-orange-300/80">Private 1:1 · Founder</p>
+                </div>
+              </div>
+              <span className="inline-flex shrink-0 items-center rounded-full border border-emerald-500/30 px-2.5 py-1 text-[10px] font-medium text-emerald-300"><ShieldCheck className="mr-1 h-3 w-3" />Private</span>
+            </header>
+          )}
 
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-1 py-2" data-testid="shooting-cohort-private-messages">
             {messages.length === 0 ? (

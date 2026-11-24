@@ -1158,7 +1158,7 @@ export default function ShootingCohortPage() {
         {activeTab === "progress" && <CohortProgressPanel />}
         {activeTab === "messaging" && (
           <div className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col overflow-hidden px-2 py-3 sm:px-6 sm:py-4">
-            <ShootingCohortPrivateChat />
+            <ShootingCohortPrivateChat onBack={() => setActiveTab("hub")} />
           </div>
         )}
         {activeTab === "profile" && (
