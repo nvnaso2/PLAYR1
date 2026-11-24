@@ -21,7 +21,7 @@ Remove the active-status “You’re In” card and place “Edit Interest Surve
 
 Keep the shared PLAYR1 header visible above the member portal, with a direct route back to the main app. Reuse the standard PLAYR1 bottom-tab styling exactly; change only the cohort tab labels and use a messaging icon. Pin the five tabs to the bottom of the app viewport, remove decorative orange top glow, and keep each tab concise without page-level scrolling; put longer forms, history, and video management in focused dialogs.
 
-For the private Messaging tab, use a clean, centered contact avatar and name at the top with a back control, while retaining the Founder icon treatment, “Private 1:1 · Founder” label, privacy badge, message history, and composer.
+Keep the private Messaging tab on its original left-aligned Founder icon/name header with the “Private 1:1 · Founder” label and privacy badge; do not use the centered Apple Messages-style header or an in-chat back control.
 
 **Why:** The user specified these cohort access, navigation, messaging, privacy, video-review, survey-editing, and visual rules.
 
