@@ -81,15 +81,18 @@ import {
   ADMIN_SHOOTING_COHORT_STATUSES,
   shootingCohortApplicationSchema,
   shootingCohortAssessmentSchema,
+  shootingCohortProgressCheckInSchema,
   shootingCohortVideoSubmissionSchema,
   shootingCohortWorkoutRequestSchema,
 } from "@shared/shooting-cohort";
 import {
   createShootingCohortVideoSubmission,
   createShootingCohortAssessment,
+  createShootingCohortProgressCheckIn,
   createShootingCohortWorkoutRequest,
   getAllActiveShootingCohortVideoSubmissionsForAdmin,
   getPlayerShootingCohortAssessments,
+  getPlayerShootingCohortProgress,
   getShootingCohortAdminOverview,
   getShootingCohortNotificationCounts,
   getShootingCohortStatus,
@@ -105,6 +108,7 @@ import {
   updateShootingCohortApplication,
   updateShootingCohortApplicationStatus,
   updateShootingCohortVideoFeedback,
+  updateShootingCohortVideoPublicUseConsent,
   updateShootingCohortSettings,
 } from "./shooting-cohort";
 
@@ -3843,6 +3847,37 @@ ${JSON.stringify(catalogForPrompt)}
     }
   });
 
+  app.get("/api/shooting-cohort/progress", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      if (!(await hasActiveShootingCohortMembership(userId))) {
+        return res.status(403).json({ message: "Active cohort members only." });
+      }
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+      res.json(await getPlayerShootingCohortProgress(userId));
+    } catch (error) {
+      console.error("Error loading shooting cohort progress:", error);
+      res.status(500).json({ message: "Failed to load shooting cohort progress" });
+    }
+  });
+
+  app.post("/api/shooting-cohort/progress", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    const parsed = shootingCohortProgressCheckInSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: "Check the results and confidence score for this week.", errors: parsed.error.flatten() });
+    }
+    try {
+      const checkIn = await createShootingCohortProgressCheckIn(req.user.claims.sub, parsed.data);
+      res.status(201).json({ checkIn });
+    } catch (error) {
+      if (error instanceof ShootingCohortError) {
+        return res.status(error.statusCode).json({ message: error.message });
+      }
+      console.error("Error saving shooting cohort progress:", error);
+      res.status(500).json({ message: "Failed to save shooting cohort progress" });
+    }
+  });
+
   app.get("/api/shooting-cohort/videos", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user.claims.sub;
@@ -3878,6 +3913,23 @@ ${JSON.stringify(catalogForPrompt)}
     } catch (error) {
       console.error("Error saving shooting cohort video:", error);
       res.status(500).json({ message: "Failed to save cohort video submission" });
+    }
+  });
+
+  app.patch("/api/shooting-cohort/videos/:id/public-use-consent", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    const parsed = z.object({ publicUseConsent: z.boolean() }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Choose whether this video may be used publicly." });
+    try {
+      const userId = req.user.claims.sub;
+      if (!(await hasActiveShootingCohortMembership(userId))) {
+        return res.status(403).json({ message: "Active cohort members only." });
+      }
+      await updateShootingCohortVideoPublicUseConsent(req.params.id, userId, parsed.data.publicUseConsent);
+      res.json({ ok: true, publicUseConsent: parsed.data.publicUseConsent });
+    } catch (error) {
+      if (error instanceof ShootingCohortError) return res.status(error.statusCode).json({ message: error.message });
+      console.error("Error updating shooting cohort video consent:", error);
+      res.status(500).json({ message: "Failed to update video consent" });
     }
   });
 

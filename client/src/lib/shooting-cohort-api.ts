@@ -3,6 +3,8 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import type {
   ShootingCohortApplicationAnswers,
   ShootingCohortAssessmentInput,
+  ShootingCohortProgressCheckInInput,
+  ShootingCohortProgressMetrics,
   ShootingCohortAssessmentType,
   ShootingCohortThreePointResults,
   ShootingCohortMidRangeResults,
@@ -36,6 +38,8 @@ export type ShootingCohortAssessmentRecord = {
   offDribbleResults?: ShootingCohortOffDribbleResults | null;
   threePointResults?: ShootingCohortThreePointResults | null;
   midRangeResults?: ShootingCohortMidRangeResults | null;
+  cohortMetrics?: ShootingCohortProgressMetrics | null;
+  weekNumber?: number | null;
   notes?: string | null;
   createdAt: string;
 };
@@ -100,6 +104,8 @@ export type ShootingCohortVideoSubmission = {
   workoutRequestId?: string | null;
   founderFeedback?: string | null;
   feedbackUpdatedAt?: string | null;
+  publicUseConsent?: boolean;
+  publicUseConsentAt?: string | null;
   displayName?: string | null;
   email?: string | null;
 };
@@ -204,6 +210,27 @@ export function useShootingCohortAssessmentsQuery() {
   });
 }
 
+export function useShootingCohortProgressQuery(enabled = true) {
+  return useQuery<ShootingCohortAssessmentRecord[]>({
+    queryKey: ["/api/shooting-cohort/progress"],
+    enabled,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useSubmitShootingCohortProgressCheckIn() {
+  return useMutation({
+    mutationFn: (checkIn: ShootingCohortProgressCheckInInput) =>
+      requestJson<{ checkIn: ShootingCohortAssessmentRecord }>("POST", "/api/shooting-cohort/progress", checkIn),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["/api/shooting-cohort/progress"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/shooting-cohort"] }),
+      ]);
+    },
+  });
+}
+
 export function useShootingCohortVideoSubmissionsQuery() {
   return useQuery<ShootingCohortVideoSubmission[]>({
     queryKey: ["/api/shooting-cohort/videos"],
@@ -251,6 +278,23 @@ export function useCreateShootingCohortVideoSubmission() {
       requestJson<{ id: string }>("POST", "/api/shooting-cohort/videos", submission),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["/api/shooting-cohort/videos"] });
+    },
+  });
+}
+
+export function useUpdateShootingCohortVideoConsent() {
+  return useMutation({
+    mutationFn: ({ videoId, publicUseConsent }: { videoId: string; publicUseConsent: boolean }) =>
+      requestJson<{ ok: true; publicUseConsent: boolean }>(
+        "PATCH",
+        `/api/shooting-cohort/videos/${encodeURIComponent(videoId)}/public-use-consent`,
+        { publicUseConsent },
+      ),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["/api/shooting-cohort/videos"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/shooting-cohort/videos"] }),
+      ]);
     },
   });
 }

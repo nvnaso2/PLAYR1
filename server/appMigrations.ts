@@ -231,6 +231,8 @@ export async function runApplicationMigrations(): Promise<void> {
        ALTER TABLE shooting_cohort_assessments ADD COLUMN IF NOT EXISTS protocol_version integer NOT NULL DEFAULT 1;
        ALTER TABLE shooting_cohort_assessments ADD COLUMN IF NOT EXISTS three_point_results jsonb;
        ALTER TABLE shooting_cohort_assessments ADD COLUMN IF NOT EXISTS mid_range_results jsonb;
+        ALTER TABLE shooting_cohort_assessments ADD COLUMN IF NOT EXISTS cohort_metrics jsonb;
+        ALTER TABLE shooting_cohort_assessments ADD COLUMN IF NOT EXISTS week_number integer;
        ALTER TABLE shooting_cohort_assessments ALTER COLUMN distance_feet DROP NOT NULL;
        ALTER TABLE shooting_cohort_assessments ALTER COLUMN spot_up_results DROP NOT NULL;
        ALTER TABLE shooting_cohort_assessments ALTER COLUMN off_dribble_results DROP NOT NULL;
@@ -238,6 +240,8 @@ export async function runApplicationMigrations(): Promise<void> {
        ALTER TABLE shooting_cohort_video_submissions ADD COLUMN IF NOT EXISTS founder_feedback text;
        ALTER TABLE shooting_cohort_video_submissions ADD COLUMN IF NOT EXISTS feedback_updated_at timestamp;
        ALTER TABLE shooting_cohort_video_submissions ADD COLUMN IF NOT EXISTS feedback_updated_by varchar;
+        ALTER TABLE shooting_cohort_video_submissions ADD COLUMN IF NOT EXISTS public_use_consent boolean NOT NULL DEFAULT false;
+        ALTER TABLE shooting_cohort_video_submissions ADD COLUMN IF NOT EXISTS public_use_consent_at timestamp;
       CREATE TABLE IF NOT EXISTS notification_preferences (
         id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
         user_id varchar NOT NULL UNIQUE,

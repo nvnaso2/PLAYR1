@@ -94,11 +94,48 @@ export type ShootingCohortMidRangeResults = ShootingCohortAssessmentInput["midRa
 export type ShootingCohortSpotUpResults = Record<string, number>;
 export type ShootingCohortOffDribbleResults = Record<string, number>;
 
+export const shootingCohortProgressMetricsSchema = z.object({
+  catchAndShoot: z.object({
+    made: z.number().int().min(0),
+    attempts: z.number().int().min(1),
+  }),
+  onTheMove: z.object({
+    made: z.number().int().min(0),
+    attempts: z.number().int().min(1),
+  }),
+  freeThrows: z.object({
+    made: z.number().int().min(0),
+    attempts: z.number().int().min(1),
+  }),
+  confidence: z.number().int().min(1).max(10),
+}).superRefine((metrics, context) => {
+  for (const key of ["catchAndShoot", "onTheMove", "freeThrows"] as const) {
+    if (metrics[key].made > metrics[key].attempts) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [key, "made"],
+        message: "Makes cannot exceed attempts.",
+      });
+    }
+  }
+});
+
+export const shootingCohortProgressCheckInSchema = z.object({
+  type: z.enum(["baseline", "retest"]),
+  weekNumber: z.number().int().min(0).max(8),
+  metrics: shootingCohortProgressMetricsSchema,
+  notes: z.string().trim().max(1000).optional().default(""),
+});
+
+export type ShootingCohortProgressMetrics = z.infer<typeof shootingCohortProgressMetricsSchema>;
+export type ShootingCohortProgressCheckInInput = z.infer<typeof shootingCohortProgressCheckInSchema>;
+
 export const shootingCohortVideoSubmissionSchema = z.object({
   title: z.string().trim().min(1).max(100),
   videoUrl: z.string().trim().min(1).max(2048).startsWith("/objects/cohort-private/"),
   thumbnailUrl: z.string().trim().max(2048).startsWith("/objects/cohort-private/").optional().nullable(),
   description: z.string().trim().max(1000).optional().default(""),
+  publicUseConsent: z.boolean().optional().default(false),
 });
 
 export type ShootingCohortVideoSubmissionInput = z.infer<typeof shootingCohortVideoSubmissionSchema>;

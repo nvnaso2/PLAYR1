@@ -11,6 +11,7 @@ import type {
   ShootingCohortSpotUpResults,
   ShootingCohortThreePointResults,
   ShootingCohortMidRangeResults,
+  ShootingCohortProgressMetrics,
   ShootingCohortStatus,
 } from "./shooting-cohort";
 
@@ -721,6 +722,8 @@ export const shootingCohortAssessments = pgTable("shooting_cohort_assessments", 
   offDribbleResults: jsonb("off_dribble_results").$type<ShootingCohortOffDribbleResults>(),
   threePointResults: jsonb("three_point_results").$type<ShootingCohortThreePointResults>(),
   midRangeResults: jsonb("mid_range_results").$type<ShootingCohortMidRangeResults>(),
+  cohortMetrics: jsonb("cohort_metrics").$type<ShootingCohortProgressMetrics>(),
+  weekNumber: integer("week_number"),
   notes: text("notes"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => ({
@@ -780,6 +783,8 @@ export const shootingCohortVideoSubmissions = pgTable("shooting_cohort_video_sub
   founderFeedback: text("founder_feedback"),
   feedbackUpdatedAt: timestamp("feedback_updated_at"),
   feedbackUpdatedBy: varchar("feedback_updated_by"),
+  publicUseConsent: boolean("public_use_consent").notNull().default(false),
+  publicUseConsentAt: timestamp("public_use_consent_at"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

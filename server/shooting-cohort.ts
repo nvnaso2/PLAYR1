@@ -13,6 +13,7 @@ import type {
   AdminShootingCohortStatus,
   ShootingCohortApplicationAnswers,
   ShootingCohortAssessmentInput,
+  ShootingCohortProgressCheckInInput,
   ShootingCohortStatus,
   ShootingCohortVideoSubmissionInput,
   ShootingCohortWorkoutRequestInput,
@@ -185,7 +186,11 @@ export async function createShootingCohortVideoSubmission(
   submission: ShootingCohortVideoSubmissionInput,
 ) {
   const [created] = await db.insert(shootingCohortVideoSubmissions)
-    .values({ ...submission, userId })
+    .values({
+      ...submission,
+      userId,
+      publicUseConsentAt: submission.publicUseConsent ? new Date() : null,
+    })
     .returning();
   return created;
 }
@@ -231,6 +236,8 @@ export async function getAllActiveShootingCohortVideoSubmissionsForAdmin() {
     workoutRequestId: shootingCohortVideoSubmissions.workoutRequestId,
     founderFeedback: shootingCohortVideoSubmissions.founderFeedback,
     feedbackUpdatedAt: shootingCohortVideoSubmissions.feedbackUpdatedAt,
+    publicUseConsent: shootingCohortVideoSubmissions.publicUseConsent,
+    publicUseConsentAt: shootingCohortVideoSubmissions.publicUseConsentAt,
     createdAt: shootingCohortVideoSubmissions.createdAt,
     displayName: userProfiles.displayName,
     email: userProfiles.email,
@@ -468,7 +475,7 @@ export async function getShootingCohortAdminOverview() {
     ? await db.select().from(shootingCohortAssessments)
       .where(and(
         inArray(shootingCohortAssessments.userId, cohortUserIds),
-        eq(shootingCohortAssessments.protocolVersion, 2),
+        inArray(shootingCohortAssessments.protocolVersion, [2, 3]),
       ))
       .orderBy(desc(shootingCohortAssessments.createdAt))
     : [];
@@ -614,6 +621,82 @@ export async function createShootingCohortAssessment(
     }).returning();
     return created;
   });
+}
+
+export async function createShootingCohortProgressCheckIn(
+  userId: string,
+  checkIn: ShootingCohortProgressCheckInInput,
+) {
+  return db.transaction(async (tx) => {
+    const [application] = await tx.select().from(shootingCohortApplications)
+      .where(eq(shootingCohortApplications.userId, userId))
+      .for("update");
+    if (!application || application.status !== "active") {
+      throw new ShootingCohortError("Only active cohort members can submit progress check-ins.", 403);
+    }
+
+    const existing = await tx.select({
+      id: shootingCohortAssessments.id,
+      type: shootingCohortAssessments.type,
+      weekNumber: shootingCohortAssessments.weekNumber,
+    }).from(shootingCohortAssessments)
+      .where(and(
+        eq(shootingCohortAssessments.userId, userId),
+        eq(shootingCohortAssessments.protocolVersion, 3),
+      ));
+
+    if (checkIn.type === "baseline" && existing.some((entry) => entry.type === "baseline")) {
+      throw new ShootingCohortError("Your cohort baseline is already saved. Submit a weekly check-in instead.", 409);
+    }
+    if (checkIn.type === "retest" && !existing.some((entry) => entry.type === "baseline")) {
+      throw new ShootingCohortError("Submit your baseline before recording a weekly check-in.", 409);
+    }
+    if (checkIn.type === "baseline" && checkIn.weekNumber !== 0) {
+      throw new ShootingCohortError("A baseline must be recorded as week 0.", 400);
+    }
+    if (checkIn.type === "retest" && checkIn.weekNumber === 0) {
+      throw new ShootingCohortError("Weekly check-ins must be recorded for weeks 1–8.", 400);
+    }
+
+    const [created] = await tx.insert(shootingCohortAssessments).values({
+      userId,
+      type: checkIn.type,
+      protocolVersion: 3,
+      weekNumber: checkIn.weekNumber,
+      cohortMetrics: checkIn.metrics,
+      freeThrowsMade: checkIn.metrics.freeThrows.made,
+      notes: checkIn.notes || null,
+    }).returning();
+    return created;
+  });
+}
+
+export async function getPlayerShootingCohortProgress(userId: string) {
+  return db.select().from(shootingCohortAssessments)
+    .where(and(
+      eq(shootingCohortAssessments.userId, userId),
+      eq(shootingCohortAssessments.protocolVersion, 3),
+    ))
+    .orderBy(asc(shootingCohortAssessments.weekNumber), asc(shootingCohortAssessments.createdAt));
+}
+
+export async function updateShootingCohortVideoPublicUseConsent(
+  videoId: string,
+  userId: string,
+  publicUseConsent: boolean,
+) {
+  const [updated] = await db.update(shootingCohortVideoSubmissions)
+    .set({
+      publicUseConsent,
+      publicUseConsentAt: publicUseConsent ? new Date() : null,
+    })
+    .where(and(
+      eq(shootingCohortVideoSubmissions.id, videoId),
+      eq(shootingCohortVideoSubmissions.userId, userId),
+    ))
+    .returning({ id: shootingCohortVideoSubmissions.id });
+  if (!updated) throw new ShootingCohortError("Video submission not found.", 404);
+  return updated;
 }
 
 export async function getPlayerShootingCohortAssessments(userId: string) {
