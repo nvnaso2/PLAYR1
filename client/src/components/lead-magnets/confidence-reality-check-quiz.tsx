@@ -16,7 +16,7 @@ import type { LeadMagnetAnswers } from "@shared/lead-magnet-submissions";
 
 type QuizStep = 1 | 2 | 3 | 4;
 
-export function ConfidenceRealityCheckQuiz({ onBack }: { onBack?: () => void } = {}) {
+export function ConfidenceRealityCheckQuiz({ onBack, active = true }: { onBack?: () => void; active?: boolean } = {}) {
   const [restored] = useState(() => {
     const draft = readLeadMagnetDraft("confidence-reality-check");
     const answers = draft?.answers ?? {};
@@ -225,6 +225,7 @@ export function ConfidenceRealityCheckQuiz({ onBack }: { onBack?: () => void } =
               leadMagnetId="confidence-reality-check"
               resultId={outcome!}
               answers={answers}
+              autoOpenAccount={active}
             >
             <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-zinc-500">Your insight</p>
             <h3 id="confidence-result" className="mt-2 text-2xl font-black leading-tight text-white sm:text-3xl">

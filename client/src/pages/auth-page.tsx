@@ -176,10 +176,12 @@ function LoginForm({
 function RegisterForm({
   onSwitch,
   previewMode = false,
+  leadMagnetFlow = false,
   onPreviewRegister,
 }: {
   onSwitch: () => void;
   previewMode?: boolean;
+  leadMagnetFlow?: boolean;
   onPreviewRegister?: () => void;
 }) {
   const { toast } = useToast();
@@ -221,7 +223,13 @@ function RegisterForm({
           Start with the fundamentals
         </div>}
         <CardTitle className="font-heading text-4xl font-bold uppercase leading-none tracking-[0.04em] text-[#f5f2eb] sm:text-5xl" data-testid="text-register-title">Create Account</CardTitle>
-        {!previewMode && <CardDescription className="mt-2 text-sm text-[#a6a39c]">Make your work count. Your player profile begins now.</CardDescription>}
+        {!previewMode && (
+          <CardDescription className="mt-2 text-sm text-[#a6a39c]">
+            {leadMagnetFlow
+              ? "Create an account to save your quiz results and see your personalized drills."
+              : "Make your work count. Your player profile begins now."}
+          </CardDescription>
+        )}
       </CardHeader>
       <CardContent className="px-0 pb-0">
         <Form {...form}>
@@ -352,6 +360,7 @@ export default function AuthPage({
     initialMode ?? (new URLSearchParams(window.location.search).get("mode") === "register" ? "register" : "login")
   );
   const [, navigate] = useLocation();
+  const leadMagnetFlow = new URLSearchParams(window.location.search).get("flow") === "lead-magnet";
 
   return (
     <div
@@ -369,9 +378,9 @@ export default function AuthPage({
           {mode === "login" ? (
             <LoginForm
               onSwitch={() => {
-                if (previewMode) {
+                if (previewMode || leadMagnetFlow) {
                   setMode("register");
-                  onPreviewModeChange?.("register");
+                  if (previewMode) onPreviewModeChange?.("register");
                 } else {
                   navigate("/app-setup");
                 }
@@ -386,6 +395,7 @@ export default function AuthPage({
                 if (previewMode) onPreviewModeChange?.("login");
               }}
               previewMode={previewMode}
+              leadMagnetFlow={leadMagnetFlow}
               onPreviewRegister={onPreviewRegister}
             />
           )}

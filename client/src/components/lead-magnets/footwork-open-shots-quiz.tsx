@@ -18,7 +18,7 @@ type QuizStep = 1 | 2 | 3;
 
 const shotSourceQuestion = "Where do the majority of your shots come from?";
 
-export function FootworkOpenShotsQuiz({ onBack }: { onBack?: () => void } = {}) {
+export function FootworkOpenShotsQuiz({ onBack, active = true }: { onBack?: () => void; active?: boolean } = {}) {
   const [restored] = useState(() => {
     const draft = readLeadMagnetDraft("footwork-open-shots");
     const answers = draft?.answers;
@@ -192,6 +192,7 @@ export function FootworkOpenShotsQuiz({ onBack }: { onBack?: () => void } = {}) 
             <LeadMagnetResultGate
               leadMagnetId="footwork-open-shots"
               resultId={outcome!}
+              autoOpenAccount={active}
               answers={{
                 ...(legacyRole ? { q1: legacyRole } : {}),
                 q2: shotSource!,

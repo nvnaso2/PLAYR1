@@ -21,7 +21,7 @@ const CATEGORY_LABELS: Record<GameSpeedCategory, string> = {
   pressure: "Pressure",
 };
 
-export function GameSpeedShootingQuiz({ onBack }: { onBack?: () => void } = {}) {
+export function GameSpeedShootingQuiz({ onBack, active = true }: { onBack?: () => void; active?: boolean } = {}) {
   const [restored] = useState(() => {
     const draft = readLeadMagnetDraft("game-speed-shooting");
     const answers = (draft?.answers ?? {}) as GameSpeedAnswers;
@@ -155,6 +155,7 @@ export function GameSpeedShootingQuiz({ onBack }: { onBack?: () => void } = {}) 
             <LeadMagnetResultGate
               leadMagnetId="game-speed-shooting"
               resultId={result.outcome}
+              autoOpenAccount={active}
               answers={{ q1: answers.q1!, q2: answers.q2!, q3: answers.q3! }}
             >
               <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-zinc-500">Your insight</p>

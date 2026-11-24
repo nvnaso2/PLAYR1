@@ -315,6 +315,7 @@ export default function LeadMagnetsPage({
               <LeadMagnetResultGate
                 leadMagnetId="shooting-mechanics"
                 resultId={outcome!}
+                autoOpenAccount={activeLeadMagnet === "shooting-mechanics"}
                 answers={{ q1: branch!, [`q2-${branch}`]: secondAnswerId! }}
               >
               <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-zinc-500">Your insight</p>
@@ -332,13 +333,13 @@ export default function LeadMagnetsPage({
             )}
             </div>
             <div id="footwork-open-shots" hidden={activeLeadMagnet !== "footwork-open-shots"}>
-              <FootworkOpenShotsQuiz onBack={onboardingPreview ? onPreviewBack : undefined} />
+              <FootworkOpenShotsQuiz onBack={onboardingPreview ? onPreviewBack : undefined} active={activeLeadMagnet === "footwork-open-shots"} />
             </div>
             <div id="confidence-reality-check" hidden={activeLeadMagnet !== "confidence-reality-check"}>
-              <ConfidenceRealityCheckQuiz onBack={onboardingPreview ? onPreviewBack : undefined} />
+              <ConfidenceRealityCheckQuiz onBack={onboardingPreview ? onPreviewBack : undefined} active={activeLeadMagnet === "confidence-reality-check"} />
             </div>
             <div id="game-speed-shooting" hidden={activeLeadMagnet !== "game-speed-shooting"}>
-              <GameSpeedShootingQuiz onBack={onboardingPreview ? onPreviewBack : undefined} />
+              <GameSpeedShootingQuiz onBack={onboardingPreview ? onPreviewBack : undefined} active={activeLeadMagnet === "game-speed-shooting"} />
             </div>
           </div>
         </div>

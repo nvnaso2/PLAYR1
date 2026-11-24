@@ -34,6 +34,12 @@ The public lead-magnet quiz happens outside the PLAYR1 app. New accounts created
 
 **How to apply:** apply this bypass only to accounts with a saved lead-magnet submission; keep quiz answers and onboarding completion separate, and keep the ordinary setup gate for everyone else.
 
+The lead-magnet account screen may explain that an account saves quiz results. Do not show this copy on the regular seven-day onboarding account screen; these are separate signup paths.
+
+**Why:** the user asked to keep the two account-creation versions distinct.
+
+**How to apply:** show quiz-result copy only when the signup route is explicitly marked as a lead-magnet flow; preserve the regular onboarding screen.
+
 Day 2 should open the linked shooting workout in Quick Complete so players learn the no-numbers completion path. Keep that completion screen in the white workout-template visual language, use the original supplied drill graphics rather than redraws or substitutes, show drill descriptions, and let the info control open drill details. The system-workout endpoint should recover if its seeded row is missing and avoid stale HTTP caching.
 
 **Why:** the user wants Day 2 to teach Quick Complete and emphasized that the original court graphics are the intended artwork; a missing system workout row caused the preview to fail despite successful local seeding.

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, LockKeyhole } from "lucide-react";
 import { useLocation } from "wouter";
@@ -17,6 +17,7 @@ interface LeadMagnetResultGateProps {
   leadMagnetId: LeadMagnetId;
   resultId: string;
   answers: LeadMagnetAnswers;
+  autoOpenAccount?: boolean;
   children: React.ReactNode;
 }
 
@@ -24,6 +25,7 @@ export function LeadMagnetResultGate({
   leadMagnetId,
   resultId,
   answers,
+  autoOpenAccount = true,
   children,
 }: LeadMagnetResultGateProps) {
   const { user, isLoading, isAuthenticated } = useAuth();
@@ -34,6 +36,7 @@ export function LeadMagnetResultGate({
   const [draft, setDraft] = useState<LeadMagnetDraft | null>(() => readLeadMagnetDraft(leadMagnetId));
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error" | "account-mismatch">("idle");
   const [retryNonce, setRetryNonce] = useState(0);
+  const authRedirectStarted = useRef(false);
 
   useEffect(() => {
     if (day4Preview) {
@@ -45,8 +48,25 @@ export function LeadMagnetResultGate({
     const matchingDraft = matchesResult ? current : null;
     setDraft(matchingDraft);
 
-    if (isLoading || !isAuthenticated || !user) {
+    if (isLoading) {
       setStatus("idle");
+      return;
+    }
+
+    if (!isAuthenticated || !user) {
+      const submission = matchingDraft ?? writeLeadMagnetDraft(
+        leadMagnetId,
+        JSON.parse(answersJson) as LeadMagnetAnswers,
+        resultId,
+      );
+      setDraft(submission);
+      setStatus("idle");
+      if (autoOpenAccount && !authRedirectStarted.current) {
+        authRedirectStarted.current = true;
+        const returnTo = `${window.location.pathname}${window.location.search}`;
+        const mode = submission.userId ? "login" : "register";
+        navigate(`/auth?mode=${mode}&flow=lead-magnet&returnTo=${encodeURIComponent(returnTo)}`);
+      }
       return;
     }
 
@@ -94,24 +114,7 @@ export function LeadMagnetResultGate({
     return () => {
       cancelled = true;
     };
-  }, [answersJson, day4Preview, isAuthenticated, isLoading, leadMagnetId, queryClient, resultId, retryNonce, user]);
-
-  const openAuth = () => {
-    const existing = readLeadMagnetDraft(leadMagnetId);
-    const matchingDraft = existing?.resultId === resultId && JSON.stringify(existing.answers) === answersJson
-      ? existing
-      : null;
-    const savedDraft = writeLeadMagnetDraft(
-      leadMagnetId,
-      JSON.parse(answersJson) as LeadMagnetAnswers,
-      resultId,
-      matchingDraft,
-    );
-    setDraft(savedDraft);
-    const returnTo = `${window.location.pathname}${window.location.search}`;
-    const mode = savedDraft.userId ? "login" : "register";
-    navigate(`/auth?mode=${mode}&flow=lead-magnet&returnTo=${encodeURIComponent(returnTo)}`);
-  };
+  }, [answersJson, autoOpenAccount, day4Preview, isAuthenticated, isLoading, leadMagnetId, navigate, queryClient, resultId, retryNonce, user]);
 
   const retrySave = () => {
     const current = readLeadMagnetDraft(leadMagnetId);
@@ -121,6 +124,8 @@ export function LeadMagnetResultGate({
   };
 
   const unlocked = day4Preview || (!!user && status === "saved" && draft?.userId === user.id);
+
+  if (!day4Preview && !isLoading && !isAuthenticated) return null;
 
   return (
     <div className="mt-6">
@@ -167,17 +172,6 @@ export function LeadMagnetResultGate({
                 <p className="mt-3 text-xs font-semibold text-amber-200">
                   This result is saved to a different PLAYR1 account. Sign in to that account, or retake the quiz.
                 </p>
-              )}
-              {!isAuthenticated && (
-                <Button
-                  type="button"
-                  onClick={openAuth}
-                  disabled={isLoading}
-                  className="mt-4 bg-orange-500 font-black text-black hover:bg-orange-400"
-                >
-                  {draft?.userId ? "Sign in to view result" : "Create your account"}
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
               )}
               {isAuthenticated && status === "error" && (
                 <Button type="button" onClick={retrySave} className="mt-4 bg-orange-500 font-black text-black hover:bg-orange-400">

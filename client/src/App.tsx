@@ -455,6 +455,7 @@ function Router() {
   const leadMagnetResumeCheck = useRef<string | null>(null);
   const isQuizDeepLink = currentPath === "/quiz" || currentPath.startsWith("/quiz/");
   const isLeadMagnetDeepLink = currentPath === "/lead-magnets" || currentPath.startsWith("/lead-magnets/");
+  const isLeadMagnetAuthRoute = currentPath === "/auth" && new URLSearchParams(window.location.search).get("flow") === "lead-magnet";
   const isPublicPlayerCardDeepLink = /^\/player\/[^/]+\/card\/?$/.test(currentPath);
 
   useEffect(() => {
@@ -495,7 +496,7 @@ function Router() {
       : <Suspense fallback={<LoadingScreen />}><LeadMagnets /></Suspense>;
   }
 
-  if (!splashDone && !isQuizDeepLink && !isPublicPlayerCardDeepLink) {
+  if (!splashDone && !isQuizDeepLink && !isLeadMagnetAuthRoute && !isPublicPlayerCardDeepLink) {
     return (
       <SplashScreen
         isAuthLoading={isLoading}
