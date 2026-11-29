@@ -277,7 +277,10 @@ export function AdminSupportMessagesPage() {
   const { toast } = useToast();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
-  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
+  const search = useSearch();
+  const requestedPlayerId = new URLSearchParams(search).get("playerId");
+  const returnToCohortProfile = new URLSearchParams(search).get("from") === "cohort-profile";
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(requestedPlayerId);
   const [messageText, setMessageText] = useState("");
   const [selectedVideo, setSelectedVideo] = useState<File | null>(null);
   const [uploadedVideoPath, setUploadedVideoPath] = useState<string | null>(null);
@@ -321,6 +324,9 @@ export function AdminSupportMessagesPage() {
     enabled: !!selectedPlayerId,
     refetchInterval: 5000,
   });
+  useEffect(() => {
+    if (requestedPlayerId) setSelectedPlayerId(requestedPlayerId);
+  }, [requestedPlayerId]);
 
   const sendMutation = useMutation({
     mutationFn: async (payload: { content: string; attachmentUrl?: string; attachmentTitle?: string }) => {
@@ -377,11 +383,15 @@ export function AdminSupportMessagesPage() {
         <div className="mb-5 flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={() => {
             cancelUpload();
-            setSelectedPlayerId(null);
-            setMessageText("");
-            setSelectedVideo(null);
-            setUploadedVideoPath(null);
-          }} aria-label="Back to inbox" data-testid="admin-support-back">
+            if (returnToCohortProfile) {
+              navigate("/admin/shooting-cohort?view=profiles");
+            } else {
+              setSelectedPlayerId(null);
+              setMessageText("");
+              setSelectedVideo(null);
+              setUploadedVideoPath(null);
+            }
+          }} aria-label={returnToCohortProfile ? "Back to cohort profiles" : "Back to inbox"} data-testid="admin-support-back">
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div>

@@ -9532,10 +9532,14 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       if (!recipient) return res.status(503).json({ message: "PLAYR1 support is temporarily unavailable" });
       const conversations = await storage.getSupportInbox(recipient.id);
       const conversation = conversations.find((item) => item.playerId === req.params.playerId);
-      if (!conversation) return res.status(404).json({ message: "Support conversation not found" });
-      const supportMessages = await storage.getSupportMessages(conversation.playerId, recipient.id);
-      await storage.markMessagesRead(recipient.id, conversation.playerId);
-      const cohortMember = await hasActiveShootingCohortMembership(conversation.playerId);
+      const cohortMember = await hasActiveShootingCohortMembership(req.params.playerId);
+      if (!conversation && !cohortMember) return res.status(404).json({ message: "Support conversation not found" });
+      const [playerProfile] = await db.select({
+        displayName: userProfiles.displayName,
+        profilePhotoUrl: userProfiles.profilePhotoUrl,
+      }).from(userProfiles).where(eq(userProfiles.userId, req.params.playerId)).limit(1);
+      const supportMessages = await storage.getSupportMessages(req.params.playerId, recipient.id);
+      await storage.markMessagesRead(recipient.id, req.params.playerId);
       const objectStorage = new ObjectStorageService();
       const privateMessages = await Promise.all(supportMessages.map(async (message) => ({
         ...message,
@@ -9548,9 +9552,9 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
         available: true,
         recipient: { displayName: recipient.displayName, image: recipient.image },
         player: {
-          id: conversation.playerId,
-          displayName: conversation.playerName,
-          image: conversation.playerImage,
+          id: req.params.playerId,
+          displayName: conversation?.playerName || playerProfile?.displayName || "Cohort player",
+          image: conversation?.playerImage || playerProfile?.profilePhotoUrl || undefined,
         },
         cohortMember,
         messages: privateMessages,
@@ -9575,10 +9579,12 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       const recipient = await resolveSupportAdmin();
       if (!recipient) return res.status(503).json({ message: "PLAYR1 support is temporarily unavailable" });
       const conversations = await storage.getSupportInbox(recipient.id);
-      if (!conversations.some((item) => item.playerId === req.params.playerId)) {
+      const hasConversation = conversations.some((item) => item.playerId === req.params.playerId);
+      const cohortMember = await hasActiveShootingCohortMembership(req.params.playerId);
+      if (!hasConversation && !cohortMember) {
         return res.status(404).json({ message: "Support conversation not found" });
       }
-      if (parsed.data.attachmentUrl && !(await hasActiveShootingCohortMembership(req.params.playerId))) {
+      if (parsed.data.attachmentUrl && !cohortMember) {
         return res.status(403).json({ message: "Private video attachments are available to active cohort members only." });
       }
 

@@ -77,10 +77,17 @@ function FilmReviewCard({
   );
 }
 
-export default function AdminShootingCohortFilmReview() {
+export default function AdminShootingCohortFilmReview({
+  playerId,
+  compact = false,
+}: {
+  playerId?: string;
+  compact?: boolean;
+} = {}) {
   const { toast } = useToast();
   const query = useAllAdminShootingCohortVideoSubmissionsQuery();
   const updateFeedback = useUpdateShootingCohortVideoFeedback();
+  const submissions = (query.data ?? []).filter((submission) => !playerId || submission.userId === playerId);
 
   const saveFeedback = async (videoId: string, feedback: string) => {
     try {
@@ -97,16 +104,17 @@ export default function AdminShootingCohortFilmReview() {
 
   return (
     <section className="space-y-4" aria-label="Shooting Cohort film review">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      {!compact && <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="flex items-center gap-2 font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-orange-200"><Film className="h-3.5 w-3.5" />Private cohort submissions</p>
           <h2 className="mt-1 font-heading text-2xl font-bold text-stone-100">Film Review</h2>
           <p className="mt-1 text-xs text-stone-500">Review active members’ clips and leave feedback visible only to that player.</p>
         </div>
         <span className="rounded-full border border-white/[0.08] px-3 py-1.5 font-mono text-[9px] text-stone-500">
-          {query.data?.length ?? 0} clips
+          {submissions.length} clips
         </span>
-      </header>
+      </header>}
+      {compact && <div className="flex items-center justify-between gap-3"><div><p className="flex items-center gap-2 font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-orange-200"><Film className="h-3.5 w-3.5" />Player submissions</p><h3 className="mt-1 font-heading text-xl font-bold text-stone-100">Film Review</h3></div><span className="rounded-full border border-white/[0.08] px-2.5 py-1 font-mono text-[9px] text-stone-500">{submissions.length} clips</span></div>}
       {query.isLoading ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Loading cohort video submissions">
           {[0, 1, 2].map((item) => <div key={item} className="aspect-video animate-pulse rounded-2xl border border-white/[0.07] bg-[#151411]" />)}
@@ -116,15 +124,15 @@ export default function AdminShootingCohortFilmReview() {
           <p className="text-sm font-semibold text-rose-200">Film submissions could not load.</p>
           <Button variant="ghost" onClick={() => void query.refetch()} className="mt-1 text-rose-200">Retry</Button>
         </div>
-      ) : !query.data?.length ? (
+      ) : !submissions.length ? (
         <div className="rounded-2xl border border-dashed border-white/[0.12] bg-[#131310] px-5 py-12 text-center">
           <Video className="mx-auto h-6 w-6 text-orange-200/70" />
-          <p className="mt-3 font-heading text-lg font-semibold text-stone-200">No active member clips yet</p>
+          <p className="mt-3 font-heading text-lg font-semibold text-stone-200">{playerId ? "No clips from this player yet" : "No active member clips yet"}</p>
           <p className="mt-1 text-xs text-stone-600">New Film Room submissions will appear here.</p>
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {query.data.map((submission) => (
+        <div className={`grid gap-3 ${compact ? "lg:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3"}`}>
+          {submissions.map((submission) => (
             <FilmReviewCard
               key={submission.id}
               submission={submission}

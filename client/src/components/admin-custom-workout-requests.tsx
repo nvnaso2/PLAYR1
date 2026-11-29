@@ -115,18 +115,31 @@ const statusStyles: Record<Request["status"], string> = {
 
 const formatCategory = (category: string) => category.replace(/-/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 
-export function AdminCustomWorkoutRequests() {
+type AdminCustomWorkoutRequestsProps = {
+  profilePlayerId?: string;
+  profilePlayerName?: string;
+  initialCohortWeek?: number;
+  onExitProfileBuilder?: () => void;
+};
+
+export function AdminCustomWorkoutRequests({
+  profilePlayerId,
+  profilePlayerName,
+  initialCohortWeek,
+  onExitProfileBuilder,
+}: AdminCustomWorkoutRequestsProps = {}) {
+  const profileBuilder = Boolean(profilePlayerId);
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<QueueTab>("needs_review");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [directBuildOpen, setDirectBuildOpen] = useState(false);
-  const [directPlayerId, setDirectPlayerId] = useState("");
+  const [directBuildOpen, setDirectBuildOpen] = useState(profileBuilder);
+  const [directPlayerId, setDirectPlayerId] = useState(profilePlayerId ?? "");
   const [entries, setEntries] = useState<Entry[]>([]);
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [duration, setDuration] = useState("");
-  const [cohortWeek, setCohortWeek] = useState("");
+  const [cohortWeek, setCohortWeek] = useState(initialCohortWeek ? String(initialCohortWeek) : "");
   const [notes, setNotes] = useState("");
   const { data: requests = [], isLoading } = useQuery<Request[]>({ queryKey: ["/api/admin/custom-workout-requests"] });
   const { data: directAssignments = [] } = useQuery<DirectAssignment[]>({ queryKey: ["/api/admin/custom-workout-assignments"] });
@@ -144,7 +157,7 @@ export function AdminCustomWorkoutRequests() {
     equipmentConstraints: "PLAYR1 catalog",
     additionalNotes: null,
     createdAt: new Date().toISOString(),
-    player: directPlayer || null,
+    player: directPlayer || (profilePlayerId ? { id: profilePlayerId, firstName: profilePlayerName } : null),
     assignment: null,
     workout: null,
   } : null);
@@ -195,6 +208,7 @@ export function AdminCustomWorkoutRequests() {
   const closeDialog = () => {
     setSelectedId(null);
     setDirectBuildOpen(false);
+    if (profileBuilder) onExitProfileBuilder?.();
   };
 
   const openDirectBuilder = () => {
@@ -281,6 +295,7 @@ export function AdminCustomWorkoutRequests() {
 
   return (
     <div className="space-y-5">
+      {!profileBuilder && <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div><div className="mb-2 flex items-center gap-2 text-orange-300"><ClipboardList className="h-4 w-4" /><span className="text-[10px] font-bold uppercase tracking-[0.2em]">Coach workspace</span></div><h2 className="text-2xl font-bold text-white">Custom requests</h2><p className="mt-1 text-sm text-zinc-400">Review the ask, choose the drills, and assign one focused session.</p></div>
         <div className="flex items-center gap-3"><Button onClick={openDirectBuilder} className="bg-orange-500 font-bold text-black hover:bg-orange-400"><Plus className="mr-2 h-4 w-4" />Build workout</Button><div className="rounded-2xl border border-orange-400/20 bg-orange-400/[0.06] px-4 py-3 text-right"><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-orange-300">Needs attention</p><p className="mt-1 text-2xl font-bold text-white">{needsReview.length}</p></div></div>
@@ -298,12 +313,13 @@ export function AdminCustomWorkoutRequests() {
           <TabsContent value="completed" className="m-0">{renderQueue(completed, "No workouts completed yet")}</TabsContent>
         </Card>
       </Tabs>
+      </>}
 
       <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open) closeDialog(); }}>
         <DialogContent className="max-h-[92vh] w-[96vw] max-w-4xl overflow-y-auto border-white/10 bg-[#101010] p-0 text-white">
           {selected && <form onSubmit={(event) => { event.preventDefault(); if (!selected.assignment && ["submitted", "in_progress"].includes(selected.status)) assignmentMutation.mutate(); }}>
             <DialogHeader className="border-b border-white/10 bg-[radial-gradient(circle_at_85%_0%,rgba(249,115,22,0.2),transparent_35%),#151515] p-5 text-left sm:p-7">
-              <div className="flex flex-wrap items-start justify-between gap-4 pr-6"><div><div className="mb-2 flex items-center gap-2 text-orange-300"><ClipboardList className="h-4 w-4" /><span className="text-[10px] font-bold uppercase tracking-[0.2em]">Request review</span></div><DialogTitle className="text-2xl text-white">{selected.player?.firstName || "Unknown"} {selected.player?.lastName || "player"}</DialogTitle><DialogDescription className="mt-1 text-zinc-400">{selected.player?.email || "No email"}{selected.player?.profile?.age ? ` · ${selected.player.profile.age} years old` : ""}{selected.player?.career?.gradeLevel ? ` · ${selected.player.career.gradeLevel}` : ""}</DialogDescription></div><Badge className={`border ${statusStyles[selected.status]}`}>{statusLabel[selected.status]}</Badge></div>
+              <div className="flex flex-wrap items-start justify-between gap-4 pr-6"><div><div className="mb-2 flex items-center gap-2 text-orange-300"><ClipboardList className="h-4 w-4" /><span className="text-[10px] font-bold uppercase tracking-[0.2em]">{directBuildOpen ? "Build cohort workout" : "Request review"}</span></div><DialogTitle className="text-2xl text-white">{profileBuilder ? profilePlayerName : `${selected.player?.firstName || "Unknown"} ${selected.player?.lastName || "player"}`}</DialogTitle><DialogDescription className="mt-1 text-zinc-400">{selected.player?.email || (profileBuilder ? "Active cohort member" : "No email")}{selected.player?.profile?.age ? ` · ${selected.player.profile.age} years old` : ""}{selected.player?.career?.gradeLevel ? ` · ${selected.player.career.gradeLevel}` : ""}</DialogDescription></div><Badge className={`border ${statusStyles[selected.status]}`}>{directBuildOpen ? `Week ${cohortWeek || "—"}` : statusLabel[selected.status]}</Badge></div>
             </DialogHeader>
             <div className="space-y-6 p-5 sm:p-7">
               {directBuildOpen ? <div className="rounded-2xl border border-orange-400/20 bg-orange-400/[0.07] p-4"><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-orange-300">Direct assignment</p><p className="mt-2 text-sm text-zinc-300">Build a workout for a player without waiting for a request.</p></div> : <div className="grid gap-3 sm:grid-cols-2"><InfoBlock label="Improvement focus" value={selected.improvementFocus} accent /><InfoBlock label="Desired outcome" value={selected.desiredOutcome} /><InfoBlock label="Equipment / access" value={selected.equipmentConstraints} /><InfoBlock label="Additional notes" value={selected.additionalNotes || "None"} /></div>}
