@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   canAssignShootingCohortSeat,
+  getShootingCohortProjectionRanges,
   getAssessmentTotals,
   getNextShootingCohortProgressCheckpoint,
   projectShootingCohortProgress,
@@ -103,7 +104,7 @@ test("shooting cohort assessment rejects makes above the attempts for any catego
   }).success, false);
 });
 
-test("cohort progress check-ins validate all four measures and the eight-week schedule", () => {
+test("cohort progress check-ins validate shooting measures and optional confidence quiz data", () => {
   const baseline = {
     type: "baseline",
     weekNumber: 0,
@@ -115,6 +116,10 @@ test("cohort progress check-ins validate all four measures and the eight-week sc
     },
   };
   assert.equal(shootingCohortProgressCheckInSchema.safeParse(baseline).success, true);
+  assert.equal(shootingCohortProgressCheckInSchema.safeParse({
+    ...baseline,
+    metrics: { ...baseline.metrics, confidence: null },
+  }).success, true);
   assert.equal(shootingCohortProgressCheckInSchema.safeParse({
     ...baseline,
     type: "retest",
@@ -151,9 +156,11 @@ test("cohort progress checkpoints advance only after Day 1, Day 28, and Day 56 a
 });
 
 test("cohort projections use the player's schedule, taper gains, and stay within realistic ceilings", () => {
-  const baseline = { catchAndShoot: 54, onTheMove: 42, freeThrows: 76, confidence: 70 };
+  const baseline = { catchAndShoot: 54, onTheMove: 42, freeThrows: 76, confidence: null };
   const fourWeek = projectShootingCohortProgress(baseline, validApplication, 28);
   const eightWeek = projectShootingCohortProgress(baseline, validApplication, 56);
+  const fourWeekRanges = getShootingCohortProjectionRanges(baseline, validApplication, 28);
+  const eightWeekRanges = getShootingCohortProjectionRanges(baseline, validApplication, 56);
   const intensiveSchedule = projectShootingCohortProgress(baseline, {
     ...validApplication,
     practiceDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
@@ -168,17 +175,22 @@ test("cohort projections use the player's schedule, taper gains, and stay within
   assert.ok(eightWeek.catchAndShoot < 95);
   assert.ok(eightWeek.onTheMove < 90);
   assert.ok(eightWeek.freeThrows < 99);
-  assert.ok(eightWeek.confidence < 100);
+  assert.equal(eightWeek.confidence, null);
+  assert.ok(fourWeekRanges.catchAndShoot);
+  assert.ok(eightWeekRanges.catchAndShoot);
+  assert.ok(eightWeekRanges.catchAndShoot!.high - eightWeekRanges.catchAndShoot!.low
+    > fourWeekRanges.catchAndShoot!.high - fourWeekRanges.catchAndShoot!.low);
+  assert.equal(fourWeekRanges.confidence, null);
   assert.deepEqual(projectShootingCohortProgress({
     catchAndShoot: 95,
     onTheMove: 90,
     freeThrows: 99,
-    confidence: 100,
+    confidence: null,
   }, validApplication, 56), {
     catchAndShoot: 95,
     onTheMove: 90,
     freeThrows: 99,
-    confidence: 100,
+    confidence: null,
   });
 });
 

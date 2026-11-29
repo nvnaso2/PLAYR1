@@ -136,6 +136,7 @@ type WorkoutDrillEntry = {
   plannedReps?: number | null;
   plannedMetricTargets?: Record<string, number>;
   coachingNotes?: string | null;
+  cohortMetricCategory?: "catchAndShoot" | "onTheMove" | "freeThrows";
   notes: string;
   metrics: Record<string, number>;
   drillMetrics: DrillMetricWithTemplate[];
@@ -1227,17 +1228,23 @@ export default function TrainingLogPage() {
   // be auto-completed once the workout is saved.
   const [lastAutoStartKey, setLastAutoStartKey] = useState<string | null>(null);
   const [pendingProgramCompletion, setPendingProgramCompletion] = useState<{ enrollmentId: string; programItemId: string } | null>(null);
+  const [pendingCohortCheckIn, setPendingCohortCheckIn] = useState<number | null>(null);
   useEffect(() => {
     if (!allDrills || allDrills.length === 0) return;
     const params = new URLSearchParams(searchParams);
     const list = params.get("startDrills");
     const courseWorkoutParam = params.get("courseWorkout");
+    const cohortBaseline = params.get("cohortBaseline") === "1";
+    const cohortWeek = Number(params.get("cohortWeek"));
+    const validCohortWeek = [0, 4, 8].includes(cohortWeek) ? cohortWeek : null;
     if (!list && !courseWorkoutParam) return;
     const programItemId = params.get("programItemId");
     const enrollmentId = params.get("enrollmentId");
     const saveTemplate = params.get("saveTemplate") === "1";
-    const mode: WorkoutMode = params.get("mode") === "complete" ? "complete" : params.get("mode") === "track" ? "track" : preferredWorkoutMode;
-    const dedupKey = [courseWorkoutParam ?? list, programItemId, enrollmentId, mode, saveTemplate ? "save" : ""].filter(Boolean).join("|");
+    const mode: WorkoutMode = cohortBaseline
+      ? "track"
+      : params.get("mode") === "complete" ? "complete" : params.get("mode") === "track" ? "track" : preferredWorkoutMode;
+    const dedupKey = [courseWorkoutParam ?? list, programItemId, enrollmentId, mode, saveTemplate ? "save" : "", cohortBaseline ? String(validCohortWeek) : ""].filter(Boolean).join("|");
     if (dedupKey === lastAutoStartKey) return;
     let courseItems: Array<{
       drillId?: string;
@@ -1245,6 +1252,8 @@ export default function TrainingLogPage() {
       reps?: number;
       durationSec?: number;
       notes?: string;
+      shotLocation?: string;
+      cohortMetricCategory?: "catchAndShoot" | "onTheMove" | "freeThrows";
       variationLabel?: string;
       variationIds?: string[];
       entryType?: "check" | "custom-shooting";
@@ -1266,12 +1275,19 @@ export default function TrainingLogPage() {
       setPendingProgramCompletion(null);
       return;
     }
+    if (cohortBaseline && validCohortWeek === null) {
+      setLastAutoStartKey(dedupKey);
+      setPendingCohortCheckIn(null);
+      toast({ title: "Couldn't open this cohort workout", description: "The checkpoint details were invalid. Reopen Log Shooting from the cohort page.", variant: "destructive" });
+      return;
+    }
     setLastAutoStartKey(dedupKey);
     if (programItemId && enrollmentId) {
       setPendingProgramCompletion({ enrollmentId, programItemId });
     } else {
       setPendingProgramCompletion(null);
     }
+    setPendingCohortCheckIn(cohortBaseline ? validCohortWeek : null);
     (async () => {
       const entries: WorkoutDrillEntry[] = [];
       if (courseItems) {
@@ -1333,10 +1349,21 @@ export default function TrainingLogPage() {
             ...(item.variationIds?.length ? { courseVariationIds: item.variationIds } : {}),
             ...(item.variationLabel ? { courseVariationLabel: item.variationLabel } : {}),
             ...(item.notes ? { coachingNotes: item.notes } : {}),
+            ...(item.shotLocation ? { shotLocation: item.shotLocation } : {}),
+            ...(item.cohortMetricCategory ? { cohortMetricCategory: item.cohortMetricCategory } : {}),
             ...(item.durationSec !== undefined ? { duration: Math.round(item.durationSec / 60) } : {}),
           })));
         }
         if (missingTitles.length) {
+          if (cohortBaseline) {
+            setPendingCohortCheckIn(null);
+            toast({
+              title: "Cohort workout is missing a drill",
+              description: `Couldn't load: ${missingTitles.join(", ")}. Reopen Log Shooting after the library issue is fixed.`,
+              variant: "destructive",
+            });
+            return;
+          }
           toast({
             title: "Some course drills are unavailable",
             description: `Couldn't load: ${missingTitles.join(", ")}.`,
@@ -1358,11 +1385,14 @@ export default function TrainingLogPage() {
       }
       if (entries.length === 0) {
         setPendingProgramCompletion(null);
+        setPendingCohortCheckIn(null);
         toast({ title: "Couldn't find those drills", variant: "destructive" });
         return;
       }
       setWorkoutMode(mode);
-      setActiveWorkoutName(entries.length === 1 ? entries[0].drill.title : "Training session");
+      setActiveWorkoutName(cohortBaseline
+        ? "Shooting Cohort Check-In"
+        : entries.length === 1 ? entries[0].drill.title : "Training session");
       setQuickCompletedDrillIds(new Set());
       setWorkoutEntries(entries);
       setWorkoutInProgress(true);
@@ -1549,6 +1579,54 @@ export default function TrainingLogPage() {
       return;
     }
     if (workoutMode === "track" && !validateRequiredMetrics()) return;
+    const cohortCheckIn = pendingCohortCheckIn === null ? null : {
+      type: pendingCohortCheckIn === 0 ? "baseline" as const : "retest" as const,
+      weekNumber: pendingCohortCheckIn,
+      metrics: {
+        catchAndShoot: { made: 0, attempts: 0 },
+        onTheMove: { made: 0, attempts: 0 },
+        freeThrows: { made: 0, attempts: 0 },
+        confidence: null,
+      },
+    };
+    if (cohortCheckIn) {
+      const totalsFor = (category: "catchAndShoot" | "onTheMove" | "freeThrows") =>
+        entriesToSave
+          .filter((entry) => entry.cohortMetricCategory === category)
+          .reduce((total, entry) => {
+            const attemptsMetric = entry.drillMetrics.find((metric) =>
+              /attempt/i.test(`${metric.template.name} ${metric.template.label}`),
+            );
+            const madeMetric = entry.drillMetrics.find((metric) => {
+              const name = `${metric.template.name} ${metric.template.label}`.toLowerCase();
+              return name.includes("made") && !name.includes("attempt");
+            });
+            const attempts = attemptsMetric
+              ? Number(entry.metrics[attemptsMetric.metricTemplateId] ?? 0)
+              : Number(entry.shotsAttempted ?? 0);
+            const made = madeMetric
+              ? Number(entry.metrics[madeMetric.metricTemplateId] ?? 0)
+              : Number(entry.shotsMade ?? 0);
+            return { made: total.made + made, attempts: total.attempts + attempts };
+          }, { made: 0, attempts: 0 });
+      cohortCheckIn.metrics.catchAndShoot = totalsFor("catchAndShoot");
+      cohortCheckIn.metrics.onTheMove = totalsFor("onTheMove");
+      cohortCheckIn.metrics.freeThrows = totalsFor("freeThrows");
+      const invalidCategory = Object.entries(cohortCheckIn.metrics)
+        .filter(([key]) => key !== "confidence")
+        .some(([, metric]) => {
+          const shootingMetric = metric as { made: number; attempts: number };
+          return shootingMetric.attempts < 1 || shootingMetric.made < 0 || shootingMetric.made > shootingMetric.attempts;
+        });
+      if (invalidCategory) {
+        toast({
+          title: "Finish the shooting results",
+          description: "Enter makes and attempts for Catch & Shoot, On the Move, and Free Throws before saving this checkpoint.",
+          variant: "destructive",
+        });
+        return;
+      }
+    }
     if (isSavingWorkout) return;
     setIsSavingWorkout(true);
 
@@ -1671,6 +1749,26 @@ export default function TrainingLogPage() {
       const bulkRes = await apiRequest("POST", "/api/training-logs/bulk", { entries: bulkEntries, clientDate, workoutId: activeWorkoutTemplateId || undefined });
       void Promise.all(challengeRequests).catch((error) => console.error("Challenge progress update failed:", error));
 
+      if (bulkRes.ok && cohortCheckIn) {
+        try {
+          const progressRes = await apiRequest("POST", "/api/shooting-cohort/progress", cohortCheckIn);
+          if (!progressRes.ok) throw new Error("The cohort checkpoint could not be saved.");
+          queryClient.invalidateQueries({ queryKey: ["/api/shooting-cohort/progress"] });
+          queryClient.invalidateQueries({ queryKey: ["/api/shooting-cohort"] });
+          toast({
+            title: cohortCheckIn.type === "baseline" ? "Shooting baseline saved" : `${cohortCheckIn.weekNumber === 4 ? "Day 28" : "Day 56"} results saved`,
+            description: "The workout is also saved in Training History.",
+          });
+        } catch (error) {
+          console.error("Cohort shooting checkpoint save failed:", error);
+          toast({
+            title: "Workout saved; cohort progress did not sync",
+            description: "Your Training History is saved. Retry Log Shooting to submit the cohort checkpoint.",
+            variant: "destructive",
+          });
+        }
+      }
+
       // Immediately invalidate only what the user sees next
       queryClient.invalidateQueries({ queryKey: ['/api/training-logs'] });
       queryClient.invalidateQueries({ queryKey: ['/api/assigned-drills'] });
@@ -1691,6 +1789,7 @@ export default function TrainingLogPage() {
         setWorkoutInProgress(false);
         setActiveWorkoutTemplateId(null);
         setActiveWorkoutName("Training session");
+        setPendingCohortCheckIn(null);
         setWorkoutStartTime(null);
         setDrillStartTimes({});
         setQuickCompletedDrillIds(new Set());
@@ -1811,6 +1910,7 @@ export default function TrainingLogPage() {
     setActiveWorkoutTemplateId(null);
     setActiveWorkoutName("Training session");
     setPendingProgramCompletion(null);
+    setPendingCohortCheckIn(null);
     setActiveView("library");
   };
 

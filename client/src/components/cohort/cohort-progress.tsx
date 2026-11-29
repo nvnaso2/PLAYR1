@@ -70,7 +70,7 @@ function CohortMetricChart({ records }: { records: ShootingCohortAssessmentRecor
         catchAndShoot: metricValue(record, "catchAndShoot"),
         onTheMove: metricValue(record, "onTheMove"),
         freeThrows: metricValue(record, "freeThrows"),
-        confidence: record.cohortMetrics ? record.cohortMetrics.confidence * 10 : null,
+        confidence: record.cohortMetrics?.confidence == null ? null : record.cohortMetrics.confidence * 10,
         confidenceScore: record.cohortMetrics?.confidence ?? null,
       }));
   }, [records]);
@@ -266,19 +266,22 @@ function ProgressWins({ records }: { records: ShootingCohortAssessmentRecord[] }
     ["Catch & Shoot", metricValue(first, "catchAndShoot"), metricValue(latest, "catchAndShoot")],
     ["On the Move", metricValue(first, "onTheMove"), metricValue(latest, "onTheMove")],
     ["Free Throws", metricValue(first, "freeThrows"), metricValue(latest, "freeThrows")],
-    ["Confidence", first.cohortMetrics!.confidence * 10, latest.cohortMetrics!.confidence * 10],
+    ["Confidence",
+      first.cohortMetrics!.confidence == null ? null : first.cohortMetrics!.confidence * 10,
+      latest.cohortMetrics!.confidence == null ? null : latest.cohortMetrics!.confidence * 10],
   ] as const;
   return (
     <div className="grid grid-cols-4 gap-1.5">
       {items.map(([label, start, current]) => {
         const delta = (current ?? 0) - (start ?? 0);
+        const confidencePending = label === "Confidence" && current === null;
         return (
           <article key={label} className="min-w-0 rounded-lg border border-zinc-800 bg-black p-2">
             <p className="truncate text-[8px] font-bold uppercase tracking-wide text-zinc-500">{label}</p>
             <div className="mt-1">
-              <span className="font-heading text-lg leading-none text-white">{label === "Confidence" ? `${latest.cohortMetrics!.confidence}/10` : `${current ?? 0}%`}</span>
-              <span className={`mt-0.5 flex items-center truncate text-[8px] ${delta >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
-                <ArrowUpRight className="mr-0.5 h-2.5 w-2.5 shrink-0" />{delta >= 0 ? "+" : ""}{label === "Confidence" ? `${(delta / 10).toFixed(1)} pts` : `${delta} pts`}
+              <span className="font-heading text-lg leading-none text-white">{label === "Confidence" ? (latest.cohortMetrics!.confidence == null ? "Quiz pending" : `${latest.cohortMetrics!.confidence}/10`) : `${current ?? 0}%`}</span>
+              <span className={`mt-0.5 flex items-center truncate text-[8px] ${confidencePending ? "text-zinc-500" : delta >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
+                {!confidencePending && <ArrowUpRight className="mr-0.5 h-2.5 w-2.5 shrink-0" />}{confidencePending ? "Quiz coming next" : `${delta >= 0 ? "+" : ""}${label === "Confidence" ? `${(delta / 10).toFixed(1)} pts` : `${delta} pts`}`}
               </span>
             </div>
           </article>

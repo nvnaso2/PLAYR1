@@ -107,7 +107,7 @@ export const shootingCohortProgressMetricsSchema = z.object({
     made: z.number().int().min(0),
     attempts: z.number().int().min(1),
   }),
-  confidence: z.number().int().min(1).max(10),
+  confidence: z.number().int().min(1).max(10).nullable().optional(),
 }).superRefine((metrics, context) => {
   for (const key of ["catchAndShoot", "onTheMove", "freeThrows"] as const) {
     if (metrics[key].made > metrics[key].attempts) {
@@ -152,7 +152,7 @@ export type ShootingCohortProjectedMetricValues = {
   catchAndShoot: number;
   onTheMove: number;
   freeThrows: number;
-  confidence: number;
+  confidence: number | null;
 };
 
 export type ShootingCohortProjectionSchedule = Pick<
@@ -160,7 +160,7 @@ export type ShootingCohortProjectionSchedule = Pick<
   "practiceDays" | "sessionMinutes" | "weeklyShots" | "focusAreas"
 >;
 
-const SHOOTING_COHORT_PROJECTION_CEILINGS: ShootingCohortProjectedMetricValues = {
+const SHOOTING_COHORT_PROJECTION_CEILINGS: Record<keyof ShootingCohortProjectedMetricValues, number> = {
   catchAndShoot: 95,
   onTheMove: 90,
   freeThrows: 99,
@@ -179,7 +179,8 @@ const SHOOTING_COHORT_FOCUS_BY_METRIC: Record<
 
 /**
  * Produces a modest, diminishing-return forecast on the chart's 0–100 scale.
- * Confidence is supplied on that same scale (e.g. 7/10 => 70).
+ * Confidence is supplied on that same scale (e.g. 7/10 => 70); when it has not
+ * been measured yet, it remains absent instead of receiving a fabricated score.
  */
 export function projectShootingCohortProgress(
   from: ShootingCohortProjectedMetricValues,
@@ -192,18 +193,62 @@ export function projectShootingCohortProgress(
   const trainingDose = Math.pow(sessionsPerWeek, 0.7) * sessionDurationFactor * shotVolumeFactor;
   const weeks = Math.max(0, elapsedDays) / 7;
 
+  const projectMetric = (metric: keyof ShootingCohortProjectedMetricValues, value: number) => {
+    const current = Math.max(0, Math.min(100, value));
+    const ceiling = Math.max(current, SHOOTING_COHORT_PROJECTION_CEILINGS[metric]);
+    const focused = SHOOTING_COHORT_FOCUS_BY_METRIC[metric].some((focus) => schedule.focusAreas.includes(focus));
+    const focusFactor = focused ? 1.08 : 1;
+    const confidenceFactor = metric === "confidence" ? 0.65 : 1;
+    const progress = 1 - Math.exp(-0.012 * trainingDose * focusFactor * confidenceFactor * weeks);
+    return Math.round((current + (ceiling - current) * progress) * 10) / 10;
+  };
+
+  return {
+    catchAndShoot: projectMetric("catchAndShoot", from.catchAndShoot),
+    onTheMove: projectMetric("onTheMove", from.onTheMove),
+    freeThrows: projectMetric("freeThrows", from.freeThrows),
+    confidence: from.confidence === null ? null : projectMetric("confidence", from.confidence),
+  };
+}
+
+export type ShootingCohortProjectionRange = {
+  low: number;
+  high: number;
+};
+
+/**
+ * Returns a schedule-sensitive uncertainty band around the forecast. The band
+ * widens with time and training dose so future checkpoints are shown as a range,
+ * not as a promised point result.
+ */
+export function getShootingCohortProjectionRanges(
+  from: ShootingCohortProjectedMetricValues,
+  schedule: ShootingCohortProjectionSchedule,
+  elapsedDays: number,
+): Record<keyof ShootingCohortProjectedMetricValues, ShootingCohortProjectionRange | null> {
+  const center = projectShootingCohortProgress(from, schedule, elapsedDays);
+  const weeks = Math.max(0, elapsedDays) / 7;
+  const sessionsPerWeek = Math.max(1, Math.min(7, schedule.practiceDays.length));
+  const scheduleSpread = 1.2 + sessionsPerWeek * 0.35
+    + Math.max(10, Math.min(180, schedule.sessionMinutes)) / 240
+    + Math.max(0, Math.min(10000, schedule.weeklyShots)) / 4500;
+  const uncertainty = Math.min(18, Math.sqrt(weeks) * scheduleSpread);
+
   return (Object.keys(from) as Array<keyof ShootingCohortProjectedMetricValues>).reduce(
-    (forecast, metric) => {
-      const current = Math.max(0, Math.min(100, from[metric]));
-      const ceiling = Math.max(current, SHOOTING_COHORT_PROJECTION_CEILINGS[metric]);
-      const focused = SHOOTING_COHORT_FOCUS_BY_METRIC[metric].some((focus) => schedule.focusAreas.includes(focus));
-      const focusFactor = focused ? 1.08 : 1;
-      const confidenceFactor = metric === "confidence" ? 0.65 : 1;
-      const progress = 1 - Math.exp(-0.012 * trainingDose * focusFactor * confidenceFactor * weeks);
-      forecast[metric] = Math.round((current + (ceiling - current) * progress) * 10) / 10;
-      return forecast;
+    (ranges, metric) => {
+      const forecast = center[metric];
+      if (forecast === null || forecast === undefined) {
+        ranges[metric] = null;
+        return ranges;
+      }
+      const ceiling = SHOOTING_COHORT_PROJECTION_CEILINGS[metric];
+      ranges[metric] = {
+        low: Math.round(Math.max(0, forecast - uncertainty) * 10) / 10,
+        high: Math.round(Math.min(ceiling, forecast + uncertainty) * 10) / 10,
+      };
+      return ranges;
     },
-    { ...from },
+    {} as Record<keyof ShootingCohortProjectedMetricValues, ShootingCohortProjectionRange | null>,
   );
 }
 

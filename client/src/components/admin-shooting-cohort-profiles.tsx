@@ -73,7 +73,7 @@ function percent(metric: { made: number; attempts: number } | undefined) {
 
 function metricValue(metrics: ShootingCohortProgressMetrics | null | undefined, key: keyof ShootingCohortProgressMetrics) {
   if (!metrics) return null;
-  return key === "confidence" ? metrics.confidence : percent(metrics[key]);
+  return key === "confidence" ? metrics.confidence ?? null : percent(metrics[key]);
 }
 
 function orderedAssessments(records: ShootingCohortAssessmentRecord[]) {
@@ -134,7 +134,7 @@ function MetricProgress({ application }: { application: ShootingCohortAdminAppli
                 <div key={record.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px]">
                   <span className="w-11 shrink-0 font-mono text-orange-200">{record.weekNumber ? `Week ${record.weekNumber}` : record.type === "baseline" ? "Baseline" : "Check-in"}</span>
                   <span className="text-zinc-500">{formatDate(record.createdAt)}</span>
-                  {metrics && <span className="text-zinc-300">C&S {percent(metrics.catchAndShoot) ?? "—"}% · Move {percent(metrics.onTheMove) ?? "—"}% · FT {percent(metrics.freeThrows) ?? "—"}% · Conf {metrics.confidence}/10</span>}
+                  {metrics && <span className="text-zinc-300">C&S {percent(metrics.catchAndShoot) ?? "—"}% · Move {percent(metrics.onTheMove) ?? "—"}% · FT {percent(metrics.freeThrows) ?? "—"}% · Conf {metrics.confidence == null ? "Quiz pending" : `${metrics.confidence}/10`}</span>}
                 </div>
               );
             })}

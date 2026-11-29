@@ -106,7 +106,7 @@ function AssessmentReview({ application }: { application: ShootingCohortAdminApp
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><Target className="h-4 w-4" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs font-semibold text-stone-100">{assessment.type === "baseline" ? "Program baseline" : `Week ${assessment.weekNumber ?? "—"}`} · {formatDate(assessment.createdAt)}</span>
-                  <span className="mt-0.5 block font-mono text-[10px] text-stone-500">C&amp;S {Math.round((metrics.catchAndShoot.made / metrics.catchAndShoot.attempts) * 100)}% · On move {Math.round((metrics.onTheMove.made / metrics.onTheMove.attempts) * 100)}% · FT {Math.round((metrics.freeThrows.made / metrics.freeThrows.attempts) * 100)}% · Confidence {metrics.confidence}/10</span>
+                  <span className="mt-0.5 block font-mono text-[10px] text-stone-500">C&amp;S {Math.round((metrics.catchAndShoot.made / metrics.catchAndShoot.attempts) * 100)}% · On move {Math.round((metrics.onTheMove.made / metrics.onTheMove.attempts) * 100)}% · FT {Math.round((metrics.freeThrows.made / metrics.freeThrows.attempts) * 100)}% · Confidence {metrics.confidence == null ? "quiz pending" : `${metrics.confidence}/10`}</span>
                 </span>
                 <ChevronDown className="h-4 w-4 text-stone-500 transition group-open:rotate-180" />
               </summary>
@@ -114,7 +114,7 @@ function AssessmentReview({ application }: { application: ShootingCohortAdminApp
                 <AdminResult title="Catch & Shoot" made={metrics.catchAndShoot.made} attempted={metrics.catchAndShoot.attempts} />
                 <AdminResult title="On the Move" made={metrics.onTheMove.made} attempted={metrics.onTheMove.attempts} />
                 <AdminResult title="Free Throws" made={metrics.freeThrows.made} attempted={metrics.freeThrows.attempts} />
-                <p className="flex justify-between gap-2 text-xs text-stone-400"><span>Player confidence</span><span className="font-mono text-orange-300">{metrics.confidence}/10</span></p>
+                <p className="flex justify-between gap-2 text-xs text-stone-400"><span>Player confidence</span><span className="font-mono text-orange-300">{metrics.confidence == null ? "Quiz pending" : `${metrics.confidence}/10`}</span></p>
                 {assessment.notes && <p className="whitespace-pre-wrap text-xs leading-5 text-stone-400 sm:col-span-2">{assessment.notes}</p>}
               </div>
             </details>
