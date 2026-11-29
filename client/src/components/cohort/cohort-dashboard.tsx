@@ -395,8 +395,8 @@ export function CohortDashboard({
       className="h-full min-h-0 overflow-hidden bg-[#080808] text-white"
       data-testid="shooting-cohort-dashboard"
     >
-      <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col gap-2 overflow-hidden px-4 pb-1 pt-2 sm:gap-3 sm:px-7 sm:py-4">
-        <header className="shrink-0 px-1 pb-1">
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col gap-2 overflow-hidden px-4 pb-1 pt-4 sm:gap-3 sm:px-7 sm:pb-4 sm:pt-5">
+        <header className="shrink-0 px-1 pb-2">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               <div className="h-12 w-12 shrink-0 rounded-full border border-white/65 bg-white/5 p-[2px] shadow-[0_0_8px_rgba(255,255,255,.25)]">
@@ -413,7 +413,7 @@ export function CohortDashboard({
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
-              <span className="rounded-full border border-orange-400/25 bg-orange-500/[0.07] px-3 py-2 font-mono text-[9px] font-bold uppercase tracking-wide text-orange-200">Week {program.week} / 8</span>
+              <span className="rounded-full border border-white/10 bg-black px-3 py-2 font-mono text-[9px] font-bold uppercase tracking-wide text-zinc-200">Week {program.week} / 8</span>
               <Button
                 type="button"
                 variant="outline"
@@ -427,16 +427,16 @@ export function CohortDashboard({
               </Button>
             </div>
           </div>
-          <div className="mt-3 grid grid-cols-8 gap-2" role="list" aria-label="Eight-week cohort timeline">
+          <div className="mt-4 grid grid-cols-8 gap-2" role="list" aria-label="Eight-week cohort timeline">
             {cohortWeeks.map((week) => (
               <div key={week.number} role="listitem" className="min-w-0 text-center">
                 <p className={`truncate font-mono text-[9px] tabular-nums ${week.active ? "text-orange-200" : "text-zinc-500"}`}>{week.date}</p>
-                <div className={`mt-1.5 h-1.5 rounded-full ${week.complete ? "bg-orange-500" : week.active ? "bg-gradient-to-r from-orange-500 to-amber-300" : "bg-white/10"}`} aria-hidden="true" />
-                <p className={`mt-1 font-mono text-[9px] ${week.active ? "font-bold text-orange-300" : "text-zinc-600"}`}>{week.number}</p>
+                <div className={`mt-2 h-1.5 rounded-full ${week.complete ? "bg-orange-500" : week.active ? "bg-gradient-to-r from-orange-500 to-amber-300" : "bg-white/10"}`} aria-hidden="true" />
+                <p className={`mt-1.5 font-mono text-[9px] ${week.active ? "font-bold text-orange-300" : "text-zinc-600"}`}>{week.number}</p>
               </div>
             ))}
           </div>
-          <div className="mt-2 flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-[0.1em] text-zinc-500">
+          <div className="mt-3 flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-[0.1em] text-zinc-500">
             <span>Week {program.week} of 8 · Day {Math.min(program.dayNumber, 56)} of 56</span>
             <span>{isSamplePreview ? "Sample preview" : program.nextCheckInDay ? `Next check-in · day ${program.nextCheckInDay}` : "Eight-week block complete"}</span>
           </div>

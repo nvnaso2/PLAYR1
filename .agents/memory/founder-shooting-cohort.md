@@ -15,6 +15,8 @@ The Hub tool is named “Shooting Cohort.” The player-facing title is “Build
 
 Keep the four top section choices as compact text tabs on the dark cohort background. All remain visible; only the selected label is bright with a small orange underline, not a large filled pill or light-colored navigation panel.
 
+Keep the Week X / 8 indicator black and neutral without an orange glow. Give the cohort header and eight-week timeline enough vertical spacing to breathe.
+
 Keep the “Request a workout” action visible from the Hub, including while another request is active. Opening it should show the cohort request form. Schedule preferences are editable from the Hub.
 
 Active applicants and members may edit their interest-survey answers without changing their application status. Keep cohort video submissions separate from the general Film Room; playback is limited to the active member and authorized admin reviewer through short-lived URLs. Founder feedback must only be visible to the submitting player. Each member video defaults to coaching-only; public use requires a separate opt-in per video that can later be revoked. Founder videos are sent as private message attachments and the latest is highlighted on the Hub. Keep cohort uploads reasonably sized and encourage compressed MP4 rather than adding a separate paid video host by default. Call timing remains undecided.
@@ -25,6 +27,6 @@ Keep the shared PLAYR1 header visible above the member portal, with a direct rou
 
 Keep the private Founder messaging view on its original left-aligned Founder icon/name header with the “Private 1:1 · Founder” label and privacy badge; do not use the centered Apple Messages-style header or an in-chat back control.
 
-**Why:** The user split the crowded player Hub into four dedicated sections for more room, while keeping the regular PLAYR1 tabs and week-three development preview without fake production data. They prefer the top section choices compact and text-only on the dark background, with only the selected label highlighted.
+**Why:** The user split the crowded player Hub into four dedicated sections for more room, while keeping the regular PLAYR1 tabs and week-three development preview without fake production data. They prefer the top section choices compact and text-only on the dark background, with only the selected label highlighted, and want the week indicator black with more breathing room above the tabs.
 
 **How to apply:** Preserve the four top sections and regular PLAYR1 bottom tabs when changing the player portal; never add cohort-specific bottom tabs or change the general Pro boundary for players outside the cohort.
