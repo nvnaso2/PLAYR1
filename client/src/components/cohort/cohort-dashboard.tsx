@@ -1,6 +1,5 @@
 import { useMemo, type KeyboardEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation } from "wouter";
 import {
   ArrowRight,
   CalendarDays,
@@ -213,7 +212,6 @@ export function CohortDashboard({
   activeSection,
   onSectionChange,
   onOpenSettings,
-  onOpenRequests,
   workoutsContent,
   filmContent,
   messagingContent,
@@ -224,12 +222,10 @@ export function CohortDashboard({
   activeSection: CohortDashboardSection;
   onSectionChange: (section: CohortDashboardSection) => void;
   onOpenSettings: () => void;
-  onOpenRequests: () => void;
   workoutsContent: ReactNode;
   filmContent: ReactNode;
   messagingContent: ReactNode;
 }) {
-  const [, navigate] = useLocation();
   const { user } = useAuth();
   const isSamplePreview = import.meta.env.DEV;
   const cohortStartDate = isSamplePreview
@@ -362,18 +358,11 @@ export function CohortDashboard({
           role="tabpanel"
           aria-labelledby="cohort-tab-workouts"
           hidden={activeSection !== "workouts"}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+          className="min-h-0 flex-1 overflow-hidden"
           data-testid="cohort-section-workouts"
         >
-          <div className="space-y-4 pb-3">
-            <ThisWeekWorkouts
-              week={program.week}
-              practiceDays={sortedPracticeDays}
-              onStart={(workoutId) => navigate(`/log?workoutId=${encodeURIComponent(workoutId)}`)}
-              onOpenSchedule={onOpenSettings}
-              onSeeRequests={onOpenRequests}
-            />
-            {workoutsContent}
+          <div className="flex h-full min-h-0 flex-col pb-3">
+            {activeSection === "workouts" && workoutsContent}
           </div>
         </div>
         <div
@@ -394,7 +383,7 @@ export function CohortDashboard({
           className="min-h-0 flex-1 overflow-hidden"
           data-testid="cohort-section-messaging"
         >
-          <div className="h-full min-h-[340px] pb-1">{messagingContent}</div>
+          <div className="flex h-full min-h-0 flex-col pb-1">{messagingContent}</div>
         </div>
       </div>
     </main>

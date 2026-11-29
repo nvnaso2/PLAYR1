@@ -25,13 +25,20 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmojiPicker } from "@/components/emoji-picker";
 import { ShootingCohortVideos } from "@/components/shooting-cohort-videos";
 import { ShootingCohortPrivateChat } from "@/components/shooting-cohort-private-chat";
+import { WorkoutLibraryBrowser, type WorkoutLibraryItem } from "@/components/workout-library-browser";
 import { CohortDashboard, type CohortDashboardSection } from "@/components/cohort/cohort-dashboard";
+import workoutOneCover from "@/assets/onboarding-workout-covers/workout-1-cover-cropped.png";
+import workoutTwoCover from "@/assets/onboarding-workout-covers/workout-2-cover-cropped.png";
+import workoutThreeCover from "@/assets/onboarding-workout-covers/workout-3-cover-cropped.png";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useUpload } from "@/hooks/use-upload";
 import { getObjectUrl } from "@/lib/queryClient";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { DAY_TWO_RANGE_WORKOUT_ID } from "@/lib/day-two-workout-art";
+import { DAY_THREE_VOLUME_WORKOUT_ID } from "@/lib/day-three-workout-art";
 import type { Drill } from "@shared/schema";
+import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
 import {
   getAssessmentTotals,
   SHOOTING_COHORT_FOCUS_AREAS,
@@ -821,127 +828,110 @@ function CohortWorkoutRequestForm({
 }
 
 function CohortWorkoutsSection({
-  answers,
-  requestFormOpen,
-  onRequestFormOpenChange,
-  active = true,
+  startDate,
+  practiceDays: scheduledPracticeDays,
+  onOpenSchedule,
 }: {
-  answers?: ShootingCohortApplicationAnswers;
-  requestFormOpen: boolean;
-  onRequestFormOpenChange: (open: boolean) => void;
-  active?: boolean;
+  startDate: string;
+  practiceDays: ShootingCohortApplicationAnswers["practiceDays"];
+  onOpenSchedule: () => void;
 }) {
   const [, navigate] = useLocation();
   const workoutsQuery = useCohortWorkoutRequestsQuery();
-  const requestFormRef = useRef<HTMLDivElement>(null);
-  const requests = workoutsQuery.data?.requests ?? [];
-  const assignments = workoutsQuery.data?.assignments ?? [];
-  const assignedRequestIds = new Set(assignments.map((assignment) => assignment.requestId).filter((id): id is string => Boolean(id)));
-  const requestedWorkouts = requests.filter((request) =>
-    !request.assignment &&
-    !assignedRequestIds.has(request.id) &&
-    !["assigned", "completed"].includes(request.status),
-  );
-  useEffect(() => {
-    if (requestFormOpen && active) requestFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [active, requestFormOpen]);
-  const uniqueAssignments = new Map<string, CohortDirectWorkoutAssignment>();
-  assignments.forEach((assignment) => {
-    if (!uniqueAssignments.has(assignment.workoutId)) uniqueAssignments.set(assignment.workoutId, assignment);
-  });
-  const assignedWorkouts = [...uniqueAssignments.values()]
-    .map((assignment) => ({
-      id: assignment.id,
-      workoutId: assignment.workoutId,
+  const elapsedDays = Math.max(0, Math.floor((Date.now() - new Date(startDate).getTime()) / 86_400_000));
+  const week = Math.min(8, Math.floor(elapsedDays / 7) + 1);
+  const assigned = workoutsQuery.data?.assignments ?? [];
+  const thisWeek = assigned.filter((assignment) => assignment.cohortWeek === week && assignment.status !== "cancelled");
+  const unscheduled = assigned.filter((assignment) => assignment.cohortWeek == null && assignment.status !== "cancelled");
+  const displayedAssignments = thisWeek.length ? thisWeek : unscheduled;
+  const orderedDays = [...scheduledPracticeDays].sort((a, b) => practiceDays.indexOf(a) - practiceDays.indexOf(b));
+
+  const items = useMemo(() => {
+    const seen = new Set<string>();
+    const unique = [...displayedAssignments]
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+      .filter((assignment) => {
+        if (seen.has(assignment.workoutId)) return false;
+        seen.add(assignment.workoutId);
+        return true;
+      });
+    return unique.map((assignment, index): WorkoutLibraryItem => ({
+      id: assignment.workoutId,
       name: assignment.workout?.workout?.name || "Assigned workout",
-      detail: assignment.workout?.workout?.description || "Built for your training plan.",
-      status: assignment.status,
-      createdAt: assignment.createdAt,
-    }))
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      description: assignment.workout?.workout?.description,
+      estimatedDuration: assignment.workout?.workout?.estimatedDuration,
+      status: orderedDays.length ? orderedDays[index % orderedDays.length] : "Unscheduled",
+      drills: assignment.workout?.drills ?? [],
+    }));
+  }, [displayedAssignments, orderedDays]);
+
+  const sampleItems: WorkoutLibraryItem[] = import.meta.env.DEV ? [
+    {
+      id: DAY_THREE_VOLUME_WORKOUT_ID,
+      name: "Volume Workout",
+      summary: "200 shots",
+      number: "1",
+      estimatedDuration: 45,
+      coverUrl: workoutOneCover,
+      status: orderedDays[0] ?? "Monday",
+      drills: [],
+    },
+    {
+      id: DAY_TWO_RANGE_WORKOUT_ID,
+      name: "Find Your Shooting Range",
+      summary: "125 shots",
+      number: "2",
+      estimatedDuration: 35,
+      coverUrl: workoutTwoCover,
+      status: orderedDays[1] ?? "Wednesday",
+      drills: [],
+    },
+    {
+      id: DAY_FIVE_GAME_LIKE_WORKOUT_ID,
+      name: "Game-Like Reps",
+      summary: "140 shots",
+      number: "3",
+      estimatedDuration: 40,
+      coverUrl: workoutThreeCover,
+      status: orderedDays[2] ?? "Friday",
+      drills: [],
+    },
+  ] : [];
+  const displayedItems = items.length ? items : sampleItems;
 
   return (
-    <div className="space-y-4">
-      <section className="rounded-[24px] border border-[#493a2c] bg-[#17130f] p-4 sm:p-5" aria-label="Your workouts and requests">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#bf753f]/25 bg-[#bf753f]/10 text-[#e79960]"><Dumbbell className="h-4 w-4" /></span>
-            <div><p className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#d89156]">Your training</p><h2 className="mt-1 font-heading text-2xl uppercase text-[#fff1de]">Workouts &amp; requests</h2></div>
-          </div>
-        </div>
-      </section>
+    <section className="flex h-full min-h-0 flex-1 flex-col gap-3" aria-label="Assigned shooting workouts">
+      <header className="flex shrink-0 items-center justify-between gap-3">
+        <h2 className="font-heading text-xl uppercase text-white sm:text-2xl">Your Workouts</h2>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onOpenSchedule}
+          className="h-9 shrink-0 border-white/15 bg-black px-3 text-xs text-zinc-300 hover:border-white/40 hover:bg-white/[0.04] hover:text-white"
+        >
+          <CalendarDays className="mr-1.5 h-3.5 w-3.5" />
+          Edit schedule
+        </Button>
+      </header>
 
-      {requestFormOpen && (
-        <div ref={requestFormRef}>
-          <CohortWorkoutRequestForm
-            hoopAccess={answers?.hoopAccess}
-            onCancel={() => onRequestFormOpenChange(false)}
-            onSubmitted={() => onRequestFormOpenChange(false)}
-          />
+      {workoutsQuery.isError ? (
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-center text-sm text-red-200">
+          <p>Your assigned workouts could not load.</p>
+          <Button variant="ghost" onClick={() => void workoutsQuery.refetch()} className="text-red-200">Try again</Button>
         </div>
+      ) : !displayedItems.length && !workoutsQuery.isLoading ? (
+        <div className="flex min-h-0 flex-1 items-center justify-center rounded-xl border border-dashed border-white/15 text-sm text-zinc-500">
+          No workouts have been assigned yet.
+        </div>
+      ) : (
+        <WorkoutLibraryBrowser
+          items={displayedItems}
+          onStartWorkout={(workoutId) => navigate(`/log?workoutId=${encodeURIComponent(workoutId)}`)}
+          showTitle={false}
+          isLoading={workoutsQuery.isLoading}
+        />
       )}
-
-      <section className="rounded-[24px] border border-[#493a2c] bg-[#17130f] p-4 sm:p-5" aria-label="Workout request history">
-        <div className="mb-4 flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary"><ClipboardList className="h-4 w-4" /></span>
-          <div><p className="font-mono text-[9px] uppercase tracking-[0.18em] text-primary">Custom training</p><h2 className="mt-1 font-heading text-2xl uppercase text-[#fff1de]">Requested workouts</h2></div>
-        </div>
-        {workoutsQuery.isLoading
-          ? <p className="text-xs text-[#887c6e]">Loading your requests…</p>
-          : workoutsQuery.isError
-            ? <div className="text-xs text-red-200"><p>Your requests could not load.</p><Button variant="ghost" onClick={() => workoutsQuery.refetch()} className="mt-1 h-auto px-0 text-red-200">Retry</Button></div>
-            : !requestedWorkouts.length
-              ? <p className="rounded-xl border border-dashed border-[#514333] bg-[#100e0b] p-4 text-xs leading-5 text-[#817567]">Your custom workout requests will appear here.</p>
-              : <div className="space-y-2">
-                {requestedWorkouts.map((request) => (
-                  <article key={request.id} className="rounded-xl border border-[#3e3329] bg-[#100e0b] p-3.5">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <h3 className="font-semibold text-sm text-[#e7dac8]">{request.improvementFocus}</h3>
-                      <span className="rounded-full border border-[#68482e] bg-[#21180f] px-2 py-1 font-mono text-[8px] uppercase tracking-[0.08em] text-[#e8a16a]">{request.status.replace(/_/g, " ")}</span>
-                    </div>
-                    <p className="mt-2 text-xs leading-5 text-[#8f8274]">{request.desiredOutcome}</p>
-                    <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.1em] text-[#756b60]">{request.availableTime} min · Requested {new Date(request.createdAt).toLocaleDateString()}</p>
-                  </article>
-                ))}
-              </div>}
-      </section>
-
-      <section className="rounded-[24px] border border-[#493a2c] bg-[#17130f] p-4 sm:p-5" aria-label="Assigned workouts">
-        <div className="mb-4 flex items-center gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-primary/25 bg-primary/10 text-primary"><Dumbbell className="block h-4 w-4" /></span>
-          <div><p className="font-mono text-[9px] uppercase tracking-[0.18em] text-primary">Your training</p><h2 className="mt-1 font-heading text-2xl uppercase text-[#fff1de]">Assigned workouts</h2></div>
-        </div>
-        {workoutsQuery.isLoading
-          ? <p className="text-xs text-[#887c6e]">Loading your workouts…</p>
-          : workoutsQuery.isError
-            ? <div className="text-xs text-red-200"><p>Assigned workouts could not load.</p><Button variant="ghost" onClick={() => workoutsQuery.refetch()} className="mt-1 h-auto px-0 text-red-200">Retry</Button></div>
-            : assignedWorkouts.length === 0
-              ? <p className="rounded-xl border border-dashed border-[#514333] bg-[#100e0b] p-4 text-xs leading-5 text-[#817567]">Workouts assigned by the founder will appear here.</p>
-              : <div className="space-y-2">
-                {assignedWorkouts.map((workout) => (
-                  <article key={workout.id} className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-3 rounded-xl border border-[#3e3329] bg-[#100e0b] p-3.5 sm:grid-cols-[2.75rem_minmax(0,1fr)_auto]">
-                    <span aria-hidden="true" className="grid h-10 w-10 place-items-center self-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
-                      <Dumbbell className="block h-4 w-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex items-start justify-between gap-3">
-                        <h3 className="min-w-0 font-semibold text-sm text-[#e7dac8]">{workout.name}</h3>
-                        <span className="shrink-0 rounded-full border border-[#68482e] bg-[#21180f] px-2 py-1 font-mono text-[8px] uppercase tracking-[0.08em] text-[#e8a16a]">{workout.status.replace(/_/g, " ")}</span>
-                      </div>
-                      <p className="mt-1 text-xs leading-5 text-[#8f8274]">{workout.detail}</p>
-                    </div>
-                    <Button
-                      type="button"
-                      onClick={() => navigate(`/log?workoutId=${encodeURIComponent(workout.workoutId)}`)}
-                      className="col-span-2 h-9 w-full bg-primary px-3 text-xs font-bold text-primary-foreground hover:bg-primary/90 sm:col-span-1 sm:w-auto"
-                    >
-                      Start workout <ArrowRight className="ml-2 h-3.5 w-3.5" />
-                    </Button>
-                  </article>
-                ))}
-              </div>}
-      </section>
-    </div>
+    </section>
   );
 }
 
@@ -954,7 +944,6 @@ export default function ShootingCohortPage() {
   const respondInvitation = useRespondToShootingCohortInvitation();
   const [showInterestSurvey, setShowInterestSurvey] = useState(false);
   const [reapply, setReapply] = useState(false);
-  const [showWorkoutRequestForm, setShowWorkoutRequestForm] = useState(false);
   const [showProfileEditor, setShowProfileEditor] = useState(false);
   const [showCohortSettings, setShowCohortSettings] = useState(false);
   const [activeCohortSection, setActiveCohortSection] = useState<CohortDashboardSection>("progress");
@@ -1013,16 +1002,11 @@ export default function ShootingCohortPage() {
           activeSection={activeCohortSection}
           onSectionChange={setActiveCohortSection}
           onOpenSettings={() => setShowCohortSettings(true)}
-          onOpenRequests={() => {
-            setActiveCohortSection("workouts");
-            setShowWorkoutRequestForm(true);
-          }}
           workoutsContent={
             <CohortWorkoutsSection
-              answers={application.answers}
-              requestFormOpen={showWorkoutRequestForm}
-              onRequestFormOpenChange={setShowWorkoutRequestForm}
-              active={activeCohortSection === "workouts"}
+              startDate={application.acceptedAt || application.appliedAt}
+              practiceDays={application.answers.practiceDays}
+              onOpenSchedule={() => setShowCohortSettings(true)}
             />
           }
           filmContent={<ShootingCohortVideos />}
@@ -1058,14 +1042,6 @@ export default function ShootingCohortPage() {
                 className="flex items-center justify-between rounded-xl border border-white/10 bg-black px-3.5 py-3 text-left transition hover:border-orange-400/40"
               >
                 <span><span className="block text-sm font-semibold">Video uploads &amp; privacy</span><span className="mt-0.5 block text-[10px] text-zinc-500">Send a clip and manage use permission</span></span>
-                <ChevronRight className="h-4 w-4 text-zinc-500" />
-              </button>
-              <button
-                type="button"
-                onClick={() => { setShowCohortSettings(false); setActiveCohortSection("workouts"); setShowWorkoutRequestForm(true); }}
-                className="flex items-center justify-between rounded-xl border border-white/10 bg-black px-3.5 py-3 text-left transition hover:border-orange-400/40"
-              >
-                <span><span className="block text-sm font-semibold">Custom workout requests</span><span className="mt-0.5 block text-[10px] text-zinc-500">Request training built around your goals</span></span>
                 <ChevronRight className="h-4 w-4 text-zinc-500" />
               </button>
               <button
