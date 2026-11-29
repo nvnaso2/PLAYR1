@@ -42,14 +42,63 @@ export const SHOOTING_COHORT_FOCUS_LABELS: Record<typeof SHOOTING_COHORT_FOCUS_A
 };
 
 export const shootingCohortApplicationSchema = z.object({
+  fullName: z.string().trim().min(1).max(100),
+  age: z.number().int().min(0).max(120),
+  gradeLevel: z.string().trim().min(1).max(60),
+  teams: z.array(z.object({
+    name: z.string().trim().min(1).max(120),
+    role: z.string().trim().min(1).max(120),
+  })).max(8),
+  positions: z.array(z.enum(["Point Guard", "Shooting Guard", "Small Forward", "Power Forward", "Center", "Combo"])).min(1).max(3),
+  trainingFrequency: z.number().int().min(1).max(99),
+  trainingFrequencyUnit: z.enum(["week", "month"]),
   practiceDays: z.array(z.enum(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"])).min(1).max(7),
   sessionMinutes: z.number().int().min(10).max(180),
+  nextTrainingAt: z.string().trim().min(1).max(40).refine((value) => !Number.isNaN(new Date(value).getTime()), "Choose a valid date and time."),
   hoopAccess: z.enum(["indoor", "outdoor", "both", "limited"]),
   weeklyShots: z.number().int().min(0).max(10000),
   focusAreas: z.array(z.enum(SHOOTING_COHORT_FOCUS_AREAS)).min(1).max(2),
-  confidence: z.number().int().min(1).max(5),
-  goal: z.string().trim().min(8).max(1000),
-  currentRoutine: z.string().trim().max(1000).optional().default(""),
+  shootingFocus: z.string().trim().min(8).max(1000),
+  livesInGeorgia: z.boolean(),
+  georgiaCity: z.string().trim().max(120).optional().default(""),
+  wantsInPersonTraining: z.boolean().nullable().optional().default(null),
+  wantsVideoOrPhoneCall: z.boolean().nullable().optional().default(null),
+  currentThreePointPercent: z.number().min(0).max(100).nullable(),
+  currentThreePointContext: z.enum(["practice", "game"]).nullable(),
+  goalThreePointPercent: z.number().min(0).max(100).nullable(),
+  goalThreePointContext: z.enum(["practice", "game"]).nullable(),
+  currentFreeThrowPercent: z.number().min(0).max(100).nullable(),
+  currentFreeThrowContext: z.enum(["practice", "game"]).nullable(),
+  goalFreeThrowPercent: z.number().min(0).max(100).nullable(),
+  goalFreeThrowContext: z.enum(["practice", "game"]).nullable(),
+  basketballGoals: z.array(z.enum(["have-fun", "get-better", "play-varsity", "make-team", "play-college", "other"])).min(1).max(6),
+  otherBasketballGoal: z.string().trim().max(300).optional().default(""),
+  confidence: z.number().int().min(1).max(5).optional(),
+  goal: z.string().trim().max(1000).optional(),
+  currentRoutine: z.string().trim().max(1000).optional(),
+}).superRefine((answers, context) => {
+  if (answers.livesInGeorgia && !answers.georgiaCity.trim()) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["georgiaCity"], message: "Enter your Georgia city." });
+  }
+  if (answers.livesInGeorgia && answers.wantsInPersonTraining === null) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["wantsInPersonTraining"], message: "Choose yes or no." });
+  }
+  if (!answers.livesInGeorgia && answers.wantsVideoOrPhoneCall === null) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["wantsVideoOrPhoneCall"], message: "Choose yes or no." });
+  }
+  if (answers.basketballGoals.includes("other") && !answers.otherBasketballGoal.trim()) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["otherBasketballGoal"], message: "Add your basketball goal." });
+  }
+  for (const [valueKey, contextKey] of [
+    ["currentThreePointPercent", "currentThreePointContext"],
+    ["goalThreePointPercent", "goalThreePointContext"],
+    ["currentFreeThrowPercent", "currentFreeThrowContext"],
+    ["goalFreeThrowPercent", "goalFreeThrowContext"],
+  ] as const) {
+    if (answers[valueKey] !== null && answers[contextKey] === null) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: [contextKey], message: "Choose practice or game." });
+    }
+  }
 });
 
 export type ShootingCohortApplicationAnswers = z.infer<typeof shootingCohortApplicationSchema>;

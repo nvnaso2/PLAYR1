@@ -58,8 +58,17 @@ const metricRows: Array<{ key: keyof ShootingCohortProgressMetrics; label: strin
 ];
 
 function displayName(application: ShootingCohortAdminApplication) {
-  return application.displayName?.trim() || application.email || "PLAYR1 player";
+  return application.answers.fullName?.trim() || application.displayName?.trim() || application.email || "PLAYR1 player";
 }
+
+const basketballGoalLabels: Record<string, string> = {
+  "have-fun": "Have fun",
+  "get-better": "Get better",
+  "play-varsity": "Play varsity",
+  "make-team": "Make a team",
+  "play-college": "Play in college",
+  other: "Other",
+};
 
 function getCohortWeek(application: ShootingCohortAdminApplication) {
   const accepted = new Date(application.acceptedAt || application.appliedAt);
@@ -84,6 +93,10 @@ function orderedAssessments(records: ShootingCohortAssessmentRecord[]) {
 
 function formatDate(date: string) {
   return new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
+
+function formatDateTime(date: string) {
+  return new Date(date).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 function MetricProgress({ application }: { application: ShootingCohortAdminApplication }) {
@@ -289,7 +302,7 @@ export default function AdminShootingCohortProfiles() {
                   : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-orange-300/20 bg-orange-300/[0.08] text-orange-100"><UserRound className="h-4 w-4" /></span>}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-xs font-semibold text-white">{displayName(member)}</span>
-                  <span className="mt-0.5 block truncate text-[9px] text-zinc-500">Week {getCohortWeek(member)} · {member.answers.practiceDays.length} training days</span>
+                  <span className="mt-0.5 block truncate text-[9px] text-zinc-500">Week {getCohortWeek(member)} · {member.answers.trainingFrequency ? `${member.answers.trainingFrequency} per ${member.answers.trainingFrequencyUnit}` : `${member.answers.practiceDays.length} training days`}</span>
                 </span>
                 <ChevronRight className={`h-4 w-4 shrink-0 ${selectedUserId === member.userId ? "text-orange-300" : "text-zinc-700"}`} />
               </button>
@@ -326,9 +339,14 @@ export default function AdminShootingCohortProfiles() {
                 </div>
               </div>
               <div className="mt-4 grid gap-2 border-t border-white/[0.07] pt-4 sm:grid-cols-3">
+                <ProfileField label="Age / grade" value={`${selected.answers.age ?? "—"}${selected.answers.gradeLevel ? ` · ${selected.answers.gradeLevel}` : ""}`} />
+                <ProfileField label="Position" value={(selected.answers.positions ?? []).join(", ")} />
+                <ProfileField label="Teams and roles" value={(selected.answers.teams ?? []).map((team) => `${team.name} — ${team.role}`).join(", ")} />
                 <ProfileField label="Training schedule" value={`${selected.answers.practiceDays.join(", ")} · ${selected.answers.sessionMinutes} min`} />
+                <ProfileField label="Training frequency" value={selected.answers.trainingFrequency ? `${selected.answers.trainingFrequency} per ${selected.answers.trainingFrequencyUnit}` : "Not provided"} />
+                <ProfileField label="Next planned training" value={selected.answers.nextTrainingAt ? formatDateTime(selected.answers.nextTrainingAt) : "Not provided"} />
                 <ProfileField label="Hoop access" value={selected.answers.hoopAccess} />
-                <ProfileField label="Weekly shot volume" value={`${selected.answers.weeklyShots.toLocaleString()} shots`} />
+                <ProfileField label="Weekly shot volume" value={`${(selected.answers.weeklyShots ?? 0).toLocaleString()} shots`} />
               </div>
             </section>
 
@@ -343,12 +361,18 @@ export default function AdminShootingCohortProfiles() {
                 <h3 className="font-heading text-xl font-bold text-white">Player training profile</h3>
               </div>
               <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                <ProfileField label="Focus areas" value={selected.answers.focusAreas.map((focus) => SHOOTING_COHORT_FOCUS_LABELS[focus]).join(", ")} />
-                <ProfileField label="Confidence at application" value={`${selected.answers.confidence}/5`} />
-                <ProfileField label="Practice routine" value={selected.answers.currentRoutine || "Not provided"} />
+                <ProfileField label="Georgia" value={selected.answers.livesInGeorgia == null ? "Not provided" : selected.answers.livesInGeorgia ? `${selected.answers.georgiaCity || "Georgia"}${selected.answers.wantsInPersonTraining == null ? "" : selected.answers.wantsInPersonTraining ? " · Interested in in-person training" : " · No in-person training"}` : selected.answers.wantsVideoOrPhoneCall == null ? "Outside Georgia" : `Outside Georgia · ${selected.answers.wantsVideoOrPhoneCall ? "open to a video or phone call" : "no call requested"}`} />
+                <ProfileField label="Current 3-point" value={selected.answers.currentThreePointPercent == null ? "Not provided" : `${selected.answers.currentThreePointPercent}%${selected.answers.currentThreePointContext ? ` · ${selected.answers.currentThreePointContext}` : ""}`} />
+                <ProfileField label="3-point goal" value={selected.answers.goalThreePointPercent == null ? "Not set" : `${selected.answers.goalThreePointPercent}%${selected.answers.goalThreePointContext ? ` · ${selected.answers.goalThreePointContext}` : ""}`} />
+                <ProfileField label="Current free throw" value={selected.answers.currentFreeThrowPercent == null ? "Not provided" : `${selected.answers.currentFreeThrowPercent}%${selected.answers.currentFreeThrowContext ? ` · ${selected.answers.currentFreeThrowContext}` : ""}`} />
+                <ProfileField label="Free-throw goal" value={selected.answers.goalFreeThrowPercent == null ? "Not set" : `${selected.answers.goalFreeThrowPercent}%${selected.answers.goalFreeThrowContext ? ` · ${selected.answers.goalFreeThrowContext}` : ""}`} />
+                <ProfileField label="Basketball goals" value={(selected.answers.basketballGoals ?? []).map((goal) => goal === "other" ? selected.answers.otherBasketballGoal || basketballGoalLabels.other : basketballGoalLabels[goal] ?? goal).join(", ")} />
+                {selected.answers.focusAreas?.length ? <ProfileField label="Previous focus areas" value={selected.answers.focusAreas.map((focus) => SHOOTING_COHORT_FOCUS_LABELS[focus]).join(", ")} /> : null}
+                {selected.answers.confidence != null ? <ProfileField label="Previous confidence rating" value={`${selected.answers.confidence}/5`} /> : null}
+                {selected.answers.currentRoutine ? <ProfileField label="Previous routine" value={selected.answers.currentRoutine} /> : null}
                 <div className="rounded-xl border border-orange-300/15 bg-orange-300/[0.04] p-3 sm:col-span-2 xl:col-span-3">
-                  <p className="font-mono text-[8px] font-bold uppercase tracking-[0.14em] text-orange-200/70">Player’s eight-week goal</p>
-                  <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-zinc-200">{selected.answers.goal}</p>
+                  <p className="font-mono text-[8px] font-bold uppercase tracking-[0.14em] text-orange-200/70">Shooting focus</p>
+                  <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-zinc-200">{selected.answers.shootingFocus || selected.answers.goal || "Not provided"}</p>
                 </div>
               </div>
               <div className="mt-4 flex items-center gap-2 border-t border-white/[0.07] pt-3 text-[10px] text-zinc-500">

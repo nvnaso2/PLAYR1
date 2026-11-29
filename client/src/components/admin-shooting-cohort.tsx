@@ -206,6 +206,20 @@ function ApplicantVideoReview({ applicant }: { applicant: ShootingCohortAdminApp
   );
 }
 
+const basketballGoalLabels: Record<string, string> = {
+  "have-fun": "Have fun",
+  "get-better": "Get better",
+  "play-varsity": "Play varsity",
+  "make-team": "Make a team",
+  "play-college": "Play in college",
+  other: "Other",
+};
+
+function shootingPercentAnswer(value: number | null | undefined, context: "practice" | "game" | null | undefined) {
+  if (value == null) return "Not provided";
+  return `${value}%${context ? ` · ${context === "game" ? "in game" : "practice"}` : ""}`;
+}
+
 function ApplicantCard({
   applicant,
   occupiedSeats,
@@ -224,7 +238,9 @@ function ApplicantCard({
   const [expanded, setExpanded] = useState(false);
   const reservesSeat = applicant.status === "active" || applicant.status === "invited";
   const hasSeatRoom = reservesSeat || occupiedSeats < capacity;
-  const focusLabels = applicant.answers.focusAreas.map((focus) => SHOOTING_COHORT_FOCUS_LABELS[focus]);
+  const answers = applicant.answers;
+  const applicantName = answers.fullName?.trim() || applicant.displayName || "PLAYR1 player";
+  const focusLabels = (answers.focusAreas ?? []).map((focus) => SHOOTING_COHORT_FOCUS_LABELS[focus]);
 
   return (
     <article className="rounded-2xl border border-white/[0.08] bg-[#151411] p-4 sm:p-5" data-testid={`shooting-cohort-applicant-${applicant.id}`}>
@@ -232,18 +248,19 @@ function ApplicantCard({
         <div className="flex min-w-0 gap-3">
           {applicant.profilePhotoUrl
             ? <img src={applicant.profilePhotoUrl} alt="" className="h-11 w-11 shrink-0 rounded-full border border-white/10 object-cover" />
-            : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-orange-300/15 bg-orange-300/[0.07] font-heading text-lg text-orange-200">{(applicant.displayName || "P").trim().slice(0, 1).toUpperCase()}</span>}
+            : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-orange-300/15 bg-orange-300/[0.07] font-heading text-lg text-orange-200">{applicantName.trim().slice(0, 1).toUpperCase()}</span>}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="truncate font-heading text-lg font-bold text-stone-100">{applicant.displayName || "PLAYR1 player"}</h3>
+              <h3 className="truncate font-heading text-lg font-bold text-stone-100">{applicantName}</h3>
               <span className={`rounded-full border px-2 py-1 font-mono text-[9px] uppercase tracking-[0.09em] ${statusClasses[applicant.status as ApplicationStatus] ?? "border-white/10 text-stone-400"}`}>
                 {statusLabels[applicant.status as ApplicationStatus] ?? applicant.status}
               </span>
             </div>
             <p className="mt-1 break-all text-xs text-stone-500">{applicant.email || "No email on file"} <span className="px-1 text-stone-700">/</span> Applied {formatDate(applicant.appliedAt)}</p>
             <div className="mt-3 flex flex-wrap gap-1.5">
+              {answers.age != null && <span className="rounded-md border border-white/[0.08] px-2 py-1 font-mono text-[10px] text-stone-400">Age {answers.age}{answers.gradeLevel ? ` · ${answers.gradeLevel}` : ""}</span>}
+              {(answers.positions ?? []).map((position) => <span key={position} className="rounded-md border border-white/[0.08] px-2 py-1 text-[10px] text-stone-300">{position}</span>)}
               {focusLabels.map((focus) => <span key={focus} className="rounded-md border border-orange-300/15 bg-orange-300/[0.04] px-2 py-1 text-[10px] text-orange-100/90">{focus}</span>)}
-              <span className="rounded-md border border-white/[0.08] px-2 py-1 font-mono text-[10px] text-stone-400">Confidence {applicant.answers.confidence}/5</span>
             </div>
           </div>
         </div>
@@ -303,15 +320,29 @@ function ApplicantCard({
           <section className="space-y-3 rounded-xl border border-white/[0.07] bg-[#10100e] p-3.5">
             <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-orange-200">Application answers · admin only</p>
             <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
-              <ReviewField label="Practice days" value={applicant.answers.practiceDays.join(", ")} />
-              <ReviewField label="Session" value={`${applicant.answers.sessionMinutes} min`} />
-              <ReviewField label="Hoop access" value={applicant.answers.hoopAccess} />
-              <ReviewField label="Weekly shots" value={applicant.answers.weeklyShots.toLocaleString()} />
-              <ReviewField label="Confidence" value={`${applicant.answers.confidence}/5`} />
-              <ReviewField label="Focus" value={focusLabels.join(", ")} />
+              <ReviewField label="Name" value={answers.fullName} />
+              <ReviewField label="Age / grade" value={`${answers.age ?? "—"}${answers.gradeLevel ? ` · ${answers.gradeLevel}` : ""}`} />
+              <ReviewField label="Position" value={(answers.positions ?? []).join(", ")} />
+              <ReviewField label="Teams and roles" value={(answers.teams ?? []).map((team) => `${team.name} — ${team.role}`).join("\n")} />
+              <ReviewField label="Training frequency" value={answers.trainingFrequency ? `${answers.trainingFrequency} per ${answers.trainingFrequencyUnit}` : "Not provided"} />
+              <ReviewField label="Next training" value={answers.nextTrainingAt ? formatDate(answers.nextTrainingAt, true) : "Not provided"} />
+              <ReviewField label="Practice days" value={(answers.practiceDays ?? []).join(", ")} />
+              <ReviewField label="Session" value={`${answers.sessionMinutes} min`} />
+              <ReviewField label="Hoop access" value={answers.hoopAccess} />
+              <ReviewField label="Weekly shots" value={(answers.weeklyShots ?? 0).toLocaleString()} />
+              <ReviewField label="Lives in Georgia" value={answers.livesInGeorgia == null ? "Not provided" : answers.livesInGeorgia ? `Yes · ${answers.georgiaCity || "city not provided"}` : "No"} />
+              {answers.livesInGeorgia && <ReviewField label="In-person training" value={answers.wantsInPersonTraining == null ? "Not provided" : answers.wantsInPersonTraining ? "Interested" : "Not interested"} />}
+              {!answers.livesInGeorgia && answers.livesInGeorgia != null && <ReviewField label="Video / phone call" value={answers.wantsVideoOrPhoneCall == null ? "Not provided" : answers.wantsVideoOrPhoneCall ? "Interested" : "Not interested"} />}
+              <ReviewField label="Current 3-point" value={shootingPercentAnswer(answers.currentThreePointPercent, answers.currentThreePointContext)} />
+              <ReviewField label="3-point goal" value={shootingPercentAnswer(answers.goalThreePointPercent, answers.goalThreePointContext)} />
+              <ReviewField label="Current free throw" value={shootingPercentAnswer(answers.currentFreeThrowPercent, answers.currentFreeThrowContext)} />
+              <ReviewField label="Free-throw goal" value={shootingPercentAnswer(answers.goalFreeThrowPercent, answers.goalFreeThrowContext)} />
+              <ReviewField label="Basketball goals" value={(answers.basketballGoals ?? []).map((goal) => goal === "other" ? answers.otherBasketballGoal || basketballGoalLabels.other : basketballGoalLabels[goal] ?? goal).join(", ")} />
             </div>
-            <ReviewField label="Goal" value={applicant.answers.goal} />
-            {applicant.answers.currentRoutine && <ReviewField label="Current routine" value={applicant.answers.currentRoutine} />}
+            <ReviewField label="Shooting focus" value={answers.shootingFocus || answers.goal || ""} />
+            {focusLabels.length > 0 && <ReviewField label="Previous focus answers" value={focusLabels.join(", ")} />}
+            {answers.confidence != null && <ReviewField label="Previous confidence rating" value={`${answers.confidence}/5`} />}
+            {answers.currentRoutine && <ReviewField label="Previous routine answer" value={answers.currentRoutine} />}
           </section>
           <section className="space-y-3 rounded-xl border border-white/[0.07] bg-[#10100e] p-3.5">
             <p className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.16em] text-orange-200"><ShieldCheck className="h-3 w-3" />Admin-only test results</p>

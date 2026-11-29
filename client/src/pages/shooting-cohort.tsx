@@ -69,38 +69,107 @@ const spotLocations = [
 const dribbleLocations = [["left", "Left"], ["center", "Center"], ["right", "Right"]] as const;
 
 type ApplicationDraft = {
+  fullName: string;
+  age: string;
+  gradeLevel: string;
+  teams: ShootingCohortApplicationAnswers["teams"];
+  positions: ShootingCohortApplicationAnswers["positions"];
+  trainingFrequency: string;
+  trainingFrequencyUnit: ShootingCohortApplicationAnswers["trainingFrequencyUnit"];
   practiceDays: ShootingCohortApplicationAnswers["practiceDays"];
   sessionMinutes: string;
   hoopAccess: ShootingCohortApplicationAnswers["hoopAccess"] | "";
   weeklyShots: string;
   focusAreas: ShootingCohortApplicationAnswers["focusAreas"];
-  confidence: number | null;
-  goal: string;
-  currentRoutine: string;
+  nextTrainingAt: string;
+  shootingFocus: string;
+  livesInGeorgia: boolean | null;
+  georgiaCity: string;
+  wantsInPersonTraining: boolean | null;
+  wantsVideoOrPhoneCall: boolean | null;
+  currentThreePointPercent: string;
+  currentThreePointContext: "" | "practice" | "game";
+  goalThreePointPercent: string;
+  goalThreePointContext: "" | "practice" | "game";
+  currentFreeThrowPercent: string;
+  currentFreeThrowContext: "" | "practice" | "game";
+  goalFreeThrowPercent: string;
+  goalFreeThrowContext: "" | "practice" | "game";
+  basketballGoals: ShootingCohortApplicationAnswers["basketballGoals"];
+  otherBasketballGoal: string;
 };
 
+function getDefaultNextTrainingAt() {
+  const next = new Date();
+  next.setDate(next.getDate() + 1);
+  next.setHours(17, 0, 0, 0);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}T${pad(next.getHours())}:${pad(next.getMinutes())}`;
+}
+
 const initialAnswers: ApplicationDraft = {
+  fullName: "",
+  age: "",
+  gradeLevel: "",
+  teams: [],
+  positions: [],
+  trainingFrequency: "",
+  trainingFrequencyUnit: "week",
   practiceDays: [],
   sessionMinutes: "",
   hoopAccess: "",
   weeklyShots: "",
   focusAreas: [],
-  confidence: null,
-  goal: "",
-  currentRoutine: "",
+  nextTrainingAt: getDefaultNextTrainingAt(),
+  shootingFocus: "",
+  livesInGeorgia: null,
+  georgiaCity: "",
+  wantsInPersonTraining: null,
+  wantsVideoOrPhoneCall: null,
+  currentThreePointPercent: "",
+  currentThreePointContext: "",
+  goalThreePointPercent: "",
+  goalThreePointContext: "",
+  currentFreeThrowPercent: "",
+  currentFreeThrowContext: "",
+  goalFreeThrowPercent: "",
+  goalFreeThrowContext: "",
+  basketballGoals: [],
+  otherBasketballGoal: "",
 };
 
 function toApplicationDraft(answers?: ShootingCohortApplicationAnswers): ApplicationDraft {
   if (!answers) return initialAnswers;
   return {
-    practiceDays: [...answers.practiceDays],
-    sessionMinutes: String(answers.sessionMinutes),
-    hoopAccess: answers.hoopAccess,
-    weeklyShots: String(answers.weeklyShots),
-    focusAreas: [...answers.focusAreas],
-    confidence: answers.confidence,
-    goal: answers.goal,
-    currentRoutine: answers.currentRoutine ?? "",
+    ...initialAnswers,
+    fullName: answers.fullName ?? "",
+    age: answers.age == null ? "" : String(answers.age),
+    gradeLevel: answers.gradeLevel ?? "",
+    teams: answers.teams?.map((team) => ({ ...team })) ?? [],
+    positions: answers.positions ? [...answers.positions] : [],
+    trainingFrequency: answers.trainingFrequency == null ? "" : String(answers.trainingFrequency),
+    trainingFrequencyUnit: answers.trainingFrequencyUnit ?? "week",
+    practiceDays: answers.practiceDays ? [...answers.practiceDays] : [],
+    sessionMinutes: answers.sessionMinutes == null ? "" : String(answers.sessionMinutes),
+    hoopAccess: answers.hoopAccess ?? "",
+    weeklyShots: answers.weeklyShots == null ? "" : String(answers.weeklyShots),
+    focusAreas: answers.focusAreas ? [...answers.focusAreas] : [],
+    nextTrainingAt: answers.nextTrainingAt ?? getDefaultNextTrainingAt(),
+    shootingFocus: answers.shootingFocus ?? answers.goal ?? "",
+    livesInGeorgia: answers.livesInGeorgia ?? null,
+    georgiaCity: answers.georgiaCity ?? "",
+    wantsInPersonTraining: answers.wantsInPersonTraining ?? null,
+    wantsVideoOrPhoneCall: answers.wantsVideoOrPhoneCall ?? null,
+    currentThreePointPercent: answers.currentThreePointPercent == null ? "" : String(answers.currentThreePointPercent),
+    currentThreePointContext: answers.currentThreePointContext ?? "",
+    goalThreePointPercent: answers.goalThreePointPercent == null ? "" : String(answers.goalThreePointPercent),
+    goalThreePointContext: answers.goalThreePointContext ?? "",
+    currentFreeThrowPercent: answers.currentFreeThrowPercent == null ? "" : String(answers.currentFreeThrowPercent),
+    currentFreeThrowContext: answers.currentFreeThrowContext ?? "",
+    goalFreeThrowPercent: answers.goalFreeThrowPercent == null ? "" : String(answers.goalFreeThrowPercent),
+    goalFreeThrowContext: answers.goalFreeThrowContext ?? "",
+    basketballGoals: answers.basketballGoals ? [...answers.basketballGoals] : [],
+    otherBasketballGoal: answers.otherBasketballGoal ?? "",
   };
 }
 
@@ -249,9 +318,24 @@ function ApplicationForm({ onSubmit, pending, isOpen, initialAnswers, editing = 
   onCancel?: () => void;
 }) {
   const [answers, setAnswers] = useState<ApplicationDraft>(() => toApplicationDraft(initialAnswers));
+  const positions = ["Point Guard", "Shooting Guard", "Small Forward", "Power Forward", "Center", "Combo"] as const;
+  const basketballGoals = [
+    ["have-fun", "Have fun"],
+    ["get-better", "Get better"],
+    ["play-varsity", "Play varsity"],
+    ["make-team", "Make a team"],
+    ["play-college", "Play in college"],
+    ["other", "Other"],
+  ] as const;
   const toggleDay = (day: typeof practiceDays[number]) => setAnswers((current) => ({
     ...current,
     practiceDays: current.practiceDays.includes(day) ? current.practiceDays.filter((item) => item !== day) : [...current.practiceDays, day],
+  }));
+  const togglePosition = (position: typeof positions[number]) => setAnswers((current) => ({
+    ...current,
+    positions: current.positions.includes(position)
+      ? current.positions.filter((item) => item !== position)
+      : current.positions.length < 3 ? [...current.positions, position] : current.positions,
   }));
   const toggleFocus = (focus: typeof SHOOTING_COHORT_FOCUS_AREAS[number]) => setAnswers((current) => ({
     ...current,
@@ -259,60 +343,253 @@ function ApplicationForm({ onSubmit, pending, isOpen, initialAnswers, editing = 
       ? current.focusAreas.filter((item) => item !== focus)
       : current.focusAreas.length < 2 ? [...current.focusAreas, focus] : current.focusAreas,
   }));
-  const canSubmit = answers.practiceDays.length > 0 &&
-    answers.focusAreas.length > 0 &&
-    answers.goal.trim().length >= 8 &&
+  const toggleBasketballGoal = (goal: ShootingCohortApplicationAnswers["basketballGoals"][number]) => setAnswers((current) => ({
+    ...current,
+    basketballGoals: current.basketballGoals.includes(goal)
+      ? current.basketballGoals.filter((item) => item !== goal)
+      : [...current.basketballGoals, goal],
+  }));
+  const updateTeam = (index: number, key: "name" | "role", value: string) => setAnswers((current) => ({
+    ...current,
+    teams: current.teams.map((team, teamIndex) => teamIndex === index ? { ...team, [key]: value } : team),
+  }));
+  const addTeam = () => setAnswers((current) => current.teams.length >= 8
+    ? current
+    : { ...current, teams: [...current.teams, { name: "", role: "" }] });
+  const removeTeam = (index: number) => setAnswers((current) => ({
+    ...current,
+    teams: current.teams.filter((_, teamIndex) => teamIndex !== index),
+  }));
+  const validPercent = (value: string) => value === "" || (Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 100);
+  const percentNeedsContext = (value: string, context: string) => value === "" || context !== "";
+  const completeTeams = answers.teams.every((team) => team.name.trim() && team.role.trim());
+  const canSubmit = answers.fullName.trim().length > 0 &&
+    Number.isInteger(Number(answers.age)) && Number(answers.age) >= 0 && Number(answers.age) <= 120 &&
+    answers.gradeLevel.trim().length > 0 &&
+    completeTeams &&
+    answers.positions.length > 0 &&
+    Number.isInteger(Number(answers.trainingFrequency)) && Number(answers.trainingFrequency) >= 1 && Number(answers.trainingFrequency) <= 99 &&
+    answers.practiceDays.length > 0 &&
     answers.sessionMinutes !== "" &&
+    Boolean(answers.nextTrainingAt) &&
     answers.hoopAccess !== "" &&
-    answers.confidence !== null &&
     answers.weeklyShots !== "" &&
     Number.isInteger(Number(answers.weeklyShots)) &&
     Number(answers.weeklyShots) >= 0 &&
-    Number(answers.weeklyShots) <= 10000;
+    Number(answers.weeklyShots) <= 10000 &&
+    answers.focusAreas.length > 0 &&
+    answers.shootingFocus.trim().length >= 8 &&
+    answers.livesInGeorgia !== null &&
+    (!answers.livesInGeorgia || (answers.georgiaCity.trim().length > 0 && answers.wantsInPersonTraining !== null)) &&
+    (answers.livesInGeorgia || answers.wantsVideoOrPhoneCall !== null) &&
+    answers.basketballGoals.length > 0 &&
+    (!answers.basketballGoals.includes("other") || answers.otherBasketballGoal.trim().length > 0) &&
+    validPercent(answers.currentThreePointPercent) &&
+    validPercent(answers.goalThreePointPercent) &&
+    validPercent(answers.currentFreeThrowPercent) &&
+    validPercent(answers.goalFreeThrowPercent) &&
+    percentNeedsContext(answers.currentThreePointPercent, answers.currentThreePointContext) &&
+    percentNeedsContext(answers.goalThreePointPercent, answers.goalThreePointContext) &&
+    percentNeedsContext(answers.currentFreeThrowPercent, answers.currentFreeThrowContext) &&
+    percentNeedsContext(answers.goalFreeThrowPercent, answers.goalFreeThrowContext);
+  const pillInputClass = "auth-pill-input h-[58px] w-full min-w-0 px-5 text-[15px] text-[#f5f2eb] placeholder:text-[#88837e] outline-none focus-visible:ring-0 focus-visible:ring-offset-0";
+  const labelClass = "text-[11px] font-semibold uppercase tracking-[0.16em] text-[#d7d3cb]";
+  const choiceClass = (selected: boolean) => `rounded-full border px-4 py-2.5 text-xs font-semibold transition ${selected ? "border-primary bg-primary text-black" : "border-white/15 bg-[#0a0a0a] text-zinc-300 hover:border-orange-400/60"}`;
+  const toPercent = (value: string) => value === "" ? null : Number(value);
+  const toContext = (value: string) => value === "" ? null : value as "practice" | "game";
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!canSubmit) return;
+    onSubmit({
+      fullName: answers.fullName.trim(),
+      age: Number(answers.age),
+      gradeLevel: answers.gradeLevel.trim(),
+      teams: answers.teams.map((team) => ({ name: team.name.trim(), role: team.role.trim() })),
+      positions: answers.positions,
+      trainingFrequency: Number(answers.trainingFrequency),
+      trainingFrequencyUnit: answers.trainingFrequencyUnit,
+      practiceDays: answers.practiceDays,
+      sessionMinutes: Number(answers.sessionMinutes),
+      nextTrainingAt: answers.nextTrainingAt,
+      hoopAccess: answers.hoopAccess as ShootingCohortApplicationAnswers["hoopAccess"],
+      weeklyShots: Number(answers.weeklyShots),
+      focusAreas: answers.focusAreas,
+      shootingFocus: answers.shootingFocus.trim(),
+      livesInGeorgia: answers.livesInGeorgia as boolean,
+      georgiaCity: answers.georgiaCity.trim(),
+      wantsInPersonTraining: answers.livesInGeorgia ? answers.wantsInPersonTraining : null,
+      wantsVideoOrPhoneCall: answers.livesInGeorgia ? null : answers.wantsVideoOrPhoneCall,
+      currentThreePointPercent: toPercent(answers.currentThreePointPercent),
+      currentThreePointContext: toContext(answers.currentThreePointContext),
+      goalThreePointPercent: toPercent(answers.goalThreePointPercent),
+      goalThreePointContext: toContext(answers.goalThreePointContext),
+      currentFreeThrowPercent: toPercent(answers.currentFreeThrowPercent),
+      currentFreeThrowContext: toContext(answers.currentFreeThrowContext),
+      goalFreeThrowPercent: toPercent(answers.goalFreeThrowPercent),
+      goalFreeThrowContext: toContext(answers.goalFreeThrowContext),
+      basketballGoals: answers.basketballGoals,
+      otherBasketballGoal: answers.otherBasketballGoal.trim(),
+      ...(initialAnswers?.confidence == null ? {} : { confidence: initialAnswers.confidence }),
+      ...(initialAnswers?.goal ? { goal: initialAnswers.goal } : {}),
+      ...(initialAnswers?.currentRoutine ? { currentRoutine: initialAnswers.currentRoutine } : {}),
+    });
+  };
   return (
-    <section className="overflow-hidden rounded-[26px] border border-[#493a2c] bg-[#17130f]">
-      <div className="border-b border-[#382e24] px-5 py-5 sm:px-7">
-        <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#df965c]">{editing ? "Your cohort profile" : "Player interest survey · 3 minutes"}</p>
-        <h2 className="mt-2 font-heading text-3xl uppercase leading-none text-[#fff1de]">{editing ? "Update how you train." : "Tell us how you train."}</h2>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#a99b89]">{editing ? "Keep your practice details, goals, and focus areas current. Saving changes will not alter your cohort status." : "This helps the founder coach your shot, not sort players by a number. Every player can apply."}</p>
-      </div>
-      <div className="grid gap-x-7 gap-y-6 p-5 sm:grid-cols-2 sm:p-7">
-        <fieldset className="space-y-3 sm:col-span-2">
-          <legend className="mb-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#d2c2ae]">When do you usually practice?</legend>
-          <div className="flex flex-wrap gap-2">{practiceDays.map((day) => <button key={day} type="button" aria-pressed={answers.practiceDays.includes(day)} onClick={() => toggleDay(day)} className={`rounded-full border px-3 py-2 text-xs font-semibold transition ${answers.practiceDays.includes(day) ? "border-primary bg-primary text-black" : "border-[#473b30] bg-[#100e0b] text-[#b8ab9c] hover:border-[#ad7449]"}`}>{day.slice(0, 3)}</button>)}</div>
-        </fieldset>
-        <div className="space-y-2"><Label className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#d2c2ae]">Typical session length</Label><select value={answers.sessionMinutes} onChange={(event) => setAnswers({ ...answers, sessionMinutes: event.target.value })} className="h-11 w-full rounded-md border border-[#493e32] bg-[#100e0b] px-3 text-sm text-[#f3e6d5] focus:outline-none focus:ring-2 focus:ring-primary"><option value="" disabled>Choose a length</option>{[20, 30, 45, 60, 75, 90, 120].map((minute) => <option key={minute} value={minute}>{minute} minutes</option>)}</select></div>
-        <div className="space-y-2"><Label className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#d2c2ae]">Hoop access</Label><select value={answers.hoopAccess} onChange={(event) => setAnswers({ ...answers, hoopAccess: event.target.value as ApplicationDraft["hoopAccess"] })} className="h-11 w-full rounded-md border border-[#493e32] bg-[#100e0b] px-3 text-sm text-[#f3e6d5] focus:outline-none focus:ring-2 focus:ring-primary"><option value="" disabled>Choose access</option><option value="indoor">Indoor</option><option value="outdoor">Outdoor</option><option value="both">Both</option><option value="limited">Limited / shared access</option></select></div>
-        <div className="space-y-2"><Label htmlFor="weekly-shots" className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#d2c2ae]">Approx. shots per week</Label><Input id="weekly-shots" type="number" min="0" max="10000" value={answers.weeklyShots} onChange={(event) => setAnswers({ ...answers, weeklyShots: event.target.value })} className="h-11 border-[#493e32] bg-[#100e0b] text-[#f3e6d5]" /></div>
-        <fieldset className="space-y-3">
-          <legend className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#d2c2ae]">What do you want to work on? <span className="normal-case tracking-normal text-[#817567]">choose 1 or 2</span></legend>
-          <div className="grid gap-2">{SHOOTING_COHORT_FOCUS_AREAS.map((focus) => <button key={focus} type="button" aria-pressed={answers.focusAreas.includes(focus)} onClick={() => toggleFocus(focus)} className={`flex items-center justify-between rounded-lg border px-3 py-2.5 text-left text-xs transition ${answers.focusAreas.includes(focus) ? "border-[#b86c35]/70 bg-[#b86c35]/10 text-[#f4b27c]" : "border-[#3c332a] bg-[#100e0b] text-[#b8ab9c] hover:border-[#70533d]"}`}>{SHOOTING_COHORT_FOCUS_LABELS[focus]}{answers.focusAreas.includes(focus) && <Check className="h-3.5 w-3.5" />}</button>)}</div>
-        </fieldset>
-        <fieldset className="space-y-3">
-          <legend className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#d2c2ae]">How confident are you in your shot today?</legend>
-          <div className="mt-2 flex gap-2">{[1, 2, 3, 4, 5].map((value) => <button key={value} type="button" aria-label={`Confidence ${value} out of 5`} aria-pressed={answers.confidence === value} onClick={() => setAnswers({ ...answers, confidence: value })} className={`flex h-11 flex-1 items-center justify-center rounded-lg border font-mono text-sm transition ${answers.confidence === value ? "border-primary bg-primary font-bold text-black" : "border-[#473b30] bg-[#100e0b] text-[#b8ab9c] hover:border-[#ad7449]"}`}>{value}</button>)}</div>
-          <p className="text-[10px] text-[#817567]">1 · still finding it <span className="float-right">5 · ready to let it fly</span></p>
-        </fieldset>
-        <div className="space-y-2 sm:col-span-2"><Label htmlFor="cohort-goal" className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#d2c2ae]">What’s one shooting goal you care about?</Label><Textarea id="cohort-goal" maxLength={1000} value={answers.goal} onChange={(event) => setAnswers({ ...answers, goal: event.target.value })} placeholder="Be specific about what you want to change in your game." className="min-h-24 border-[#493e32] bg-[#100e0b] text-[#f3e6d5] placeholder:text-[#675d51]" /><p className="text-right font-mono text-[10px] text-[#74695d]">{answers.goal.length}/1000</p></div>
-        <div className="space-y-2 sm:col-span-2"><Label htmlFor="routine" className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#d2c2ae]">What does your current routine look like? <span className="normal-case tracking-normal text-[#817567]">optional</span></Label><Textarea id="routine" maxLength={1000} value={answers.currentRoutine ?? ""} onChange={(event) => setAnswers({ ...answers, currentRoutine: event.target.value })} placeholder="Any details about drills, feedback, or what you have tried." className="min-h-20 border-[#493e32] bg-[#100e0b] text-[#f3e6d5] placeholder:text-[#675d51]" /></div>
-        <div className="flex flex-col gap-3 border-t border-[#382e24] pt-5 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
-          <p className="max-w-xl text-xs leading-5 text-[#8f8274]">{editing ? "Only the answers on this survey will change." : "Initial applications become active until capacity is full; remaining players join the waitlist in application order. No age or guardian check is required."}</p>
+    <form onSubmit={submit} className="mx-auto w-full max-w-3xl bg-black text-[#f5f2eb]" aria-label="Shooting Cohort application">
+      <header className="mb-8">
+        <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-orange-400">{editing ? "Your cohort profile" : "Shooting Cohort application"}</p>
+        <h2 className="mt-2 font-heading text-3xl uppercase leading-none sm:text-4xl">{editing ? "Update your application" : "Tell us about your game"}</h2>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">{editing ? "Keep your player, training, and shooting details current. Saving changes will not alter your cohort status." : "Your answers help the Founder tailor workouts, shooting feedback, and optional conversations to you."}</p>
+      </header>
+
+      <div className="space-y-10">
+        <section className="space-y-5" aria-labelledby="cohort-application-player">
+          <h3 id="cohort-application-player" className="border-b border-white/10 pb-2 font-heading text-xl uppercase tracking-wide">Player</h3>
+          <label className={`grid gap-2 ${labelClass}`}>Name
+            <Input required autoComplete="name" value={answers.fullName} onChange={(event) => setAnswers({ ...answers, fullName: event.target.value })} placeholder="Your name" className={pillInputClass} />
+          </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className={`grid gap-2 ${labelClass}`}>Age
+              <Input required type="number" min="0" max="120" value={answers.age} onChange={(event) => setAnswers({ ...answers, age: event.target.value })} placeholder="Age" className={`${pillInputClass} text-center`} />
+            </label>
+            <label className={`grid gap-2 ${labelClass}`}>Grade level
+              <Input required value={answers.gradeLevel} onChange={(event) => setAnswers({ ...answers, gradeLevel: event.target.value })} placeholder="e.g. 10th grade, college" className={pillInputClass} />
+            </label>
+          </div>
+          <fieldset className="space-y-3">
+            <legend className={labelClass}>What position do you play? <span className="text-zinc-500">Choose up to 3</span></legend>
+            <div className="flex flex-wrap gap-2">{positions.map((position) => <button key={position} type="button" aria-pressed={answers.positions.includes(position)} onClick={() => togglePosition(position)} className={choiceClass(answers.positions.includes(position))}>{position}</button>)}</div>
+          </fieldset>
+          <fieldset className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <legend className={labelClass}>Teams and your role on each</legend>
+              <button type="button" onClick={addTeam} disabled={answers.teams.length >= 8} className="text-xs font-semibold text-orange-300 hover:text-orange-200 disabled:opacity-40">+ Add a team</button>
+            </div>
+            {answers.teams.length === 0
+              ? <p className="text-xs text-zinc-500">Optional · Add current or previous teams if applicable.</p>
+              : <div className="space-y-3">{answers.teams.map((team, index) => (
+                <div key={index} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+                  <Input value={team.name} onChange={(event) => updateTeam(index, "name", event.target.value)} placeholder="Team name" aria-label={`Team ${index + 1} name`} className={pillInputClass} />
+                  <Input value={team.role} onChange={(event) => updateTeam(index, "role", event.target.value)} placeholder="Role on team" aria-label={`Team ${index + 1} role`} className={pillInputClass} />
+                  <button type="button" onClick={() => removeTeam(index)} aria-label={`Remove team ${index + 1}`} className="h-[58px] px-4 text-xs text-zinc-500 hover:text-white">Remove</button>
+                </div>
+              ))}</div>}
+          </fieldset>
+        </section>
+
+        <section className="space-y-5" aria-labelledby="cohort-application-training">
+          <h3 id="cohort-application-training" className="border-b border-white/10 pb-2 font-heading text-xl uppercase tracking-wide">Training</h3>
+          <div className="grid gap-2">
+            <label htmlFor="cohort-training-frequency" className={labelClass}>How often do you train outside of practice?</label>
+            <div className="grid grid-cols-[0.7fr_1.3fr] gap-3">
+              <Input required id="cohort-training-frequency" type="number" min="1" max="99" value={answers.trainingFrequency} onChange={(event) => setAnswers({ ...answers, trainingFrequency: event.target.value })} placeholder="2" className={`${pillInputClass} text-center`} />
+              <select value={answers.trainingFrequencyUnit} onChange={(event) => setAnswers({ ...answers, trainingFrequencyUnit: event.target.value as ApplicationDraft["trainingFrequencyUnit"] })} aria-label="Training frequency unit" className={`${pillInputClass} appearance-none bg-[#0a0a0a]`}>
+                <option value="week">per week</option><option value="month">per month</option>
+              </select>
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className={`grid gap-2 ${labelClass}`}>How long do you usually train for?
+              <select required value={answers.sessionMinutes} onChange={(event) => setAnswers({ ...answers, sessionMinutes: event.target.value })} className={`${pillInputClass} appearance-none bg-[#0a0a0a]`}>
+                <option value="">Choose session length</option>{[20, 30, 45, 60, 75, 90, 120].map((minute) => <option key={minute} value={minute}>{minute} minutes</option>)}
+              </select>
+            </label>
+            <label className={`grid gap-2 ${labelClass}`}>When do you plan on training next?
+              <Input required type="datetime-local" value={answers.nextTrainingAt} onChange={(event) => setAnswers({ ...answers, nextTrainingAt: event.target.value })} className={pillInputClass} />
+            </label>
+          </div>
+          <fieldset className="space-y-3">
+            <legend className={labelClass}>Which days can you usually train?</legend>
+            <div className="flex flex-wrap gap-2">{practiceDays.map((day) => <button key={day} type="button" aria-pressed={answers.practiceDays.includes(day)} onClick={() => toggleDay(day)} className={choiceClass(answers.practiceDays.includes(day))}>{day.slice(0, 3)}</button>)}</div>
+          </fieldset>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className={`grid gap-2 ${labelClass}`}>Where can you shoot?
+              <select required value={answers.hoopAccess} onChange={(event) => setAnswers({ ...answers, hoopAccess: event.target.value as ApplicationDraft["hoopAccess"] })} className={`${pillInputClass} appearance-none bg-[#0a0a0a]`}>
+                <option value="">Choose hoop access</option><option value="indoor">Indoor</option><option value="outdoor">Outdoor</option><option value="both">Indoor and outdoor</option><option value="limited">Limited / shared access</option>
+              </select>
+            </label>
+            <label className={`grid gap-2 ${labelClass}`}>Approximate shots per week
+              <Input required type="number" min="0" max="10000" value={answers.weeklyShots} onChange={(event) => setAnswers({ ...answers, weeklyShots: event.target.value })} placeholder="e.g. 300" className={pillInputClass} />
+            </label>
+          </div>
+        </section>
+
+        <section className="space-y-5" aria-labelledby="cohort-application-shooting">
+          <h3 id="cohort-application-shooting" className="border-b border-white/10 pb-2 font-heading text-xl uppercase tracking-wide">Shooting</h3>
+          <label className={`grid gap-2 ${labelClass}`}>What specifically do you want to improve in your shooting?
+            <Textarea required minLength={8} maxLength={1000} value={answers.shootingFocus} onChange={(event) => setAnswers({ ...answers, shootingFocus: event.target.value })} placeholder="What would you most like to get better at?" className="min-h-28 rounded-[24px] border-orange-500/40 bg-[#0a0a0a] px-5 py-4 text-sm normal-case tracking-normal text-white placeholder:text-zinc-500 focus-visible:ring-orange-400" />
+          </label>
+          <fieldset className="space-y-3">
+            <legend className={labelClass}>Choose up to two shooting areas</legend>
+            <div className="flex flex-wrap gap-2">{SHOOTING_COHORT_FOCUS_AREAS.map((focus) => <button key={focus} type="button" aria-pressed={answers.focusAreas.includes(focus)} onClick={() => toggleFocus(focus)} className={choiceClass(answers.focusAreas.includes(focus))}>{SHOOTING_COHORT_FOCUS_LABELS[focus]}</button>)}</div>
+          </fieldset>
+          <fieldset className="space-y-4">
+            <legend className={labelClass}>Do you know your current percentages or have goals in mind?</legend>
+            <p className="text-xs text-zinc-500">Enter any numbers you know. Leave a field blank if you’re unsure or haven’t set a goal.</p>
+            {([
+              ["3-point", "currentThreePointPercent", "currentThreePointContext", "goalThreePointPercent", "goalThreePointContext"],
+              ["Free throw", "currentFreeThrowPercent", "currentFreeThrowContext", "goalFreeThrowPercent", "goalFreeThrowContext"],
+            ] as const).map(([label, currentKey, currentContextKey, goalKey, goalContextKey]) => (
+              <div key={label} className="space-y-3 border-b border-white/10 pb-4 last:border-0">
+                <h4 className="font-heading text-lg uppercase">{label}</h4>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {([
+                    ["Current", currentKey, currentContextKey],
+                    ["Goal", goalKey, goalContextKey],
+                  ] as const).map(([title, valueKey, contextKey]) => (
+                    <div key={title} className="grid grid-cols-[minmax(0,1fr)_minmax(120px,0.75fr)] items-end gap-3">
+                      <label className={`grid gap-2 ${labelClass}`}>{title} %
+                        <div className="relative"><Input type="number" inputMode="decimal" min="0" max="100" step="0.1" value={answers[valueKey]} onChange={(event) => setAnswers({ ...answers, [valueKey]: event.target.value })} placeholder="Not sure yet" className={`${pillInputClass} pr-9`} /><span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-zinc-500">%</span></div>
+                      </label>
+                      {answers[valueKey] !== "" && <label className={`grid gap-2 ${labelClass}`}>For
+                        <select value={answers[contextKey]} onChange={(event) => setAnswers({ ...answers, [contextKey]: event.target.value as "practice" | "game" | "" })} className={`${pillInputClass} appearance-none bg-[#0a0a0a] px-4`}>
+                          <option value="">Choose</option><option value="practice">Practice</option><option value="game">In game</option>
+                        </select>
+                      </label>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </fieldset>
+        </section>
+
+        <section className="space-y-5" aria-labelledby="cohort-application-coaching">
+          <h3 id="cohort-application-coaching" className="border-b border-white/10 pb-2 font-heading text-xl uppercase tracking-wide">Coaching and goals</h3>
+          <fieldset className="space-y-3">
+            <legend className={labelClass}>Do you live in Georgia?</legend>
+            <div className="flex gap-2">{[true, false].map((value) => <button key={String(value)} type="button" aria-pressed={answers.livesInGeorgia === value} onClick={() => setAnswers({ ...answers, livesInGeorgia: value, georgiaCity: value ? answers.georgiaCity : "", wantsInPersonTraining: value ? answers.wantsInPersonTraining : null, wantsVideoOrPhoneCall: value ? null : answers.wantsVideoOrPhoneCall })} className={choiceClass(answers.livesInGeorgia === value)}>{value ? "Yes" : "No"}</button>)}</div>
+          </fieldset>
+          {answers.livesInGeorgia === true && <>
+            <label className={`grid gap-2 ${labelClass}`}>What city?
+              <Input value={answers.georgiaCity} onChange={(event) => setAnswers({ ...answers, georgiaCity: event.target.value })} placeholder="City, Georgia" className={pillInputClass} />
+            </label>
+            <fieldset className="space-y-3">
+              <legend className={labelClass}>Would you like to do some in-person training?</legend>
+              <div className="flex gap-2">{[true, false].map((value) => <button key={String(value)} type="button" aria-pressed={answers.wantsInPersonTraining === value} onClick={() => setAnswers({ ...answers, wantsInPersonTraining: value })} className={choiceClass(answers.wantsInPersonTraining === value)}>{value ? "Yes" : "No"}</button>)}</div>
+            </fieldset>
+          </>}
+          {answers.livesInGeorgia === false && <fieldset className="space-y-3">
+            <legend className={labelClass}>Would a video meeting or phone call be helpful at any point?</legend>
+            <div className="flex gap-2">{[true, false].map((value) => <button key={String(value)} type="button" aria-pressed={answers.wantsVideoOrPhoneCall === value} onClick={() => setAnswers({ ...answers, wantsVideoOrPhoneCall: value })} className={choiceClass(answers.wantsVideoOrPhoneCall === value)}>{value ? "Yes" : "No"}</button>)}</div>
+          </fieldset>}
+          <p className="text-xs leading-5 text-zinc-500">The Founder will send coaching videos periodically, and you can message at any time. Calls and in-person sessions are optional.</p>
+          <fieldset className="space-y-3">
+            <legend className={labelClass}>What is your goal in basketball?</legend>
+            <div className="flex flex-wrap gap-2">{basketballGoals.map(([value, label]) => <button key={value} type="button" aria-pressed={answers.basketballGoals.includes(value)} onClick={() => toggleBasketballGoal(value)} className={choiceClass(answers.basketballGoals.includes(value))}>{label}</button>)}</div>
+            {answers.basketballGoals.includes("other") && <Input value={answers.otherBasketballGoal} onChange={(event) => setAnswers({ ...answers, otherBasketballGoal: event.target.value })} placeholder="Tell us your goal" className={pillInputClass} />}
+          </fieldset>
+        </section>
+
+        <div className="flex flex-col gap-3 border-t border-white/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="max-w-xl text-xs leading-5 text-zinc-500">{editing ? "Only your application answers change. Your cohort status stays the same." : "Your application details are private to the player and cohort admins."}</p>
           <div className="flex flex-wrap justify-end gap-2">
-          {onCancel && <Button variant="ghost" onClick={onCancel} className="text-[#a99b89] hover:text-white">Cancel</Button>}
-          <Button onClick={() => {
-            if (!canSubmit || answers.confidence === null || answers.hoopAccess === "") return;
-            onSubmit({
-              ...answers,
-              sessionMinutes: Number(answers.sessionMinutes),
-              hoopAccess: answers.hoopAccess,
-              weeklyShots: Number(answers.weeklyShots),
-              confidence: answers.confidence,
-            });
-          }} disabled={!canSubmit || (!editing && !isOpen) || pending} className="shrink-0 bg-primary px-5 font-bold text-black hover:bg-primary/90">{pending ? (editing ? "Saving changes…" : "Sending application…") : (editing ? "Save survey" : "Apply to the cohort")} <ArrowRight className="ml-2 h-4 w-4" /></Button>
+            {onCancel && <Button type="button" variant="ghost" onClick={onCancel} className="text-zinc-400 hover:text-white">Cancel</Button>}
+            <Button type="submit" disabled={!canSubmit || (!editing && !isOpen) || pending} className="h-[54px] shrink-0 rounded-full bg-primary px-6 font-bold text-black hover:bg-primary/90">{pending ? (editing ? "Saving application…" : "Sending application…") : (editing ? "Save application" : "Apply to the cohort")} <ArrowRight className="ml-2 h-4 w-4" /></Button>
           </div>
         </div>
       </div>
-    </section>
+    </form>
   );
 }
 

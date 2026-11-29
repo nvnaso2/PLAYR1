@@ -18,11 +18,34 @@ import {
 } from "../shared/shooting-cohort";
 
 const validApplication = {
+  fullName: "Taylor Brooks",
+  age: 16,
+  gradeLevel: "10th grade",
+  teams: [{ name: "Metro Storm", role: "Starting guard" }],
+  positions: ["Point Guard", "Shooting Guard"],
+  trainingFrequency: 3,
+  trainingFrequencyUnit: "week",
   practiceDays: ["Tuesday", "Saturday"],
   sessionMinutes: 45,
+  nextTrainingAt: "2026-11-30T17:00",
   hoopAccess: "outdoor",
   weeklyShots: 250,
   focusAreas: ["catch-and-shoot", "off-the-dribble"],
+  shootingFocus: "Improve my balance and make more catch-and-shoot threes.",
+  livesInGeorgia: true,
+  georgiaCity: "Atlanta",
+  wantsInPersonTraining: true,
+  wantsVideoOrPhoneCall: null,
+  currentThreePointPercent: 32,
+  currentThreePointContext: "game",
+  goalThreePointPercent: 40,
+  goalThreePointContext: "game",
+  currentFreeThrowPercent: null,
+  currentFreeThrowContext: null,
+  goalFreeThrowPercent: 80,
+  goalFreeThrowContext: "practice",
+  basketballGoals: ["play-varsity", "get-better"],
+  otherBasketballGoal: "",
   confidence: 3,
   goal: "Get more consistent on open shots late in games.",
   currentRoutine: "Two short sessions each week.",
@@ -57,6 +80,24 @@ test("shooting cohort applications validate the approved survey fields", () => {
     ...validApplication,
     confidence: 6,
   }).success, false);
+});
+
+test("shooting cohort intake requires context for known percentages and details for conditional answers", () => {
+  assert.equal(shootingCohortApplicationSchema.safeParse({
+    ...validApplication,
+    currentThreePointContext: null,
+  }).success, false);
+  assert.equal(shootingCohortApplicationSchema.safeParse({
+    ...validApplication,
+    georgiaCity: "",
+  }).success, false);
+  assert.equal(shootingCohortApplicationSchema.safeParse({
+    ...validApplication,
+    livesInGeorgia: false,
+    georgiaCity: "",
+    wantsInPersonTraining: null,
+    wantsVideoOrPhoneCall: true,
+  }).success, true);
 });
 
 test("cohort film submissions accept YouTube video links and reject other hosts", () => {
