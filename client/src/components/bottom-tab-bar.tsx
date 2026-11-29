@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { nativeFetch } from "@/lib/queryClient";
-import { BarChart3, BotMessageSquare, Dumbbell, Home, Users, UserCircle, CalendarDays, MessageCircle, type LucideIcon } from "lucide-react";
+import { BarChart3, BotMessageSquare, Dumbbell, Home, Users, UserCircle, CalendarDays, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRole } from "@/hooks/use-role";
 
@@ -84,12 +84,6 @@ const trainerTabs = [
   },
 ];
 
-type CohortTabId = "workouts" | "progress" | "hub" | "messaging" | "profile";
-type CohortNavigation = {
-  activeTab: CohortTabId;
-  onTabChange: (tab: CohortTabId) => void;
-  unreadCount: number;
-};
 type TabConfig = {
   id: string;
   label: string;
@@ -99,15 +93,7 @@ type TabConfig = {
   center?: boolean;
 };
 
-const cohortTabs = [
-  { id: "workouts", label: "Workouts", icon: Dumbbell, path: "", activePatterns: [] },
-  { id: "progress", label: "Progress", icon: BarChart3, path: "", activePatterns: [] },
-  { id: "hub", label: "Hub", icon: Home, path: "", center: true, activePatterns: [] },
-  { id: "messaging", label: "Messaging", icon: MessageCircle, path: "", activePatterns: [] },
-  { id: "profile", label: "Profile", icon: UserCircle, path: "", activePatterns: [] },
-] as const;
-
-export function BottomTabBar({ previewMode = false, cohort }: { previewMode?: boolean; cohort?: CohortNavigation }) {
+export function BottomTabBar({ previewMode = false }: { previewMode?: boolean }) {
   const [location, navigate] = useLocation();
   const { user } = useAuth();
   const { activeView } = useRole();
@@ -118,7 +104,7 @@ export function BottomTabBar({ previewMode = false, cohort }: { previewMode?: bo
       if (!response.ok) throw new Error("Failed to load message notifications");
       return response.json();
     },
-    enabled: !previewMode && !cohort && !!user,
+    enabled: !previewMode && !!user,
     staleTime: 0,
     refetchInterval: 3000,
     refetchIntervalInBackground: true,
@@ -129,10 +115,9 @@ export function BottomTabBar({ previewMode = false, cohort }: { previewMode?: bo
   // Keep trainer navigation code available without exposing trainer mode in
   // the current player-facing app.
   const isTrainerView = false;
-  const tabs: TabConfig[] = cohort ? [...cohortTabs] : isTrainerView ? trainerTabs : playerTabs;
+  const tabs: TabConfig[] = isTrainerView ? trainerTabs : playerTabs;
 
   function isTabActive(tab: TabConfig): boolean {
-    if (cohort) return cohort.activeTab === tab.id;
     if (previewMode && location.startsWith("/admin/onboarding-preview")) {
       const previewPage = new URLSearchParams(window.location.search).get("page");
       if (previewPage === "day5-profile" || previewPage === "day5-profile-edit") return tab.id === "profile";
@@ -156,20 +141,17 @@ export function BottomTabBar({ previewMode = false, cohort }: { previewMode?: bo
   return (
     <nav
       data-testid="bottom-tab-bar"
-      aria-label={cohort ? "Shooting Cohort navigation" : previewMode ? "Main app navigation preview" : "Main app navigation"}
+      aria-label={previewMode ? "Main app navigation preview" : "Main app navigation"}
       className="shrink-0 w-full z-50 flex items-end justify-around border-t border-zinc-800 bg-[#080808]"
       style={{ paddingBottom: "max(env(safe-area-inset-bottom, 0px), 8px)" }}
     >
       {tabs.map((tab) => {
         const active = isTabActive(tab);
         const Icon = tab.icon;
-        const currentUnreadCount = cohort ? cohort.unreadCount : supportUnread?.unreadCount || 0;
-        const unreadTabId = cohort ? "messaging" : "profile";
+        const currentUnreadCount = supportUnread?.unreadCount || 0;
+        const unreadTabId = "profile";
         const showUnread = tab.id === unreadTabId && currentUnreadCount > 0;
-        const selectTab = () => {
-          if (cohort) cohort.onTabChange(tab.id as CohortTabId);
-          else navigate(tab.path);
-        };
+        const selectTab = () => navigate(tab.path);
 
         if (tab.center) {
           return (
@@ -221,7 +203,7 @@ export function BottomTabBar({ previewMode = false, cohort }: { previewMode?: bo
                 <span
                   className="absolute -right-3 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-zinc-950 bg-red-500 px-1 text-[9px] font-bold leading-none text-white"
                   aria-label={`${currentUnreadCount} new messages`}
-                  data-testid={cohort ? "badge-cohort-messaging-unread" : "badge-bottom-profile-unread"}
+                  data-testid="badge-bottom-profile-unread"
                 >
                   {currentUnreadCount > 99 ? "99+" : currentUnreadCount}
                 </span>

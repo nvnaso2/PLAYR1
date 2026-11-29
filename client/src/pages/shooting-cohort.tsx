@@ -21,15 +21,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmojiPicker } from "@/components/emoji-picker";
 import { ShootingCohortVideos } from "@/components/shooting-cohort-videos";
 import { ShootingCohortPrivateChat } from "@/components/shooting-cohort-private-chat";
-import { CohortAppShell, type CohortTab } from "@/components/cohort/cohort-app-shell";
-import { CohortHubPanel } from "@/components/cohort/cohort-hub";
+import { CohortDashboard } from "@/components/cohort/cohort-dashboard";
 import { CohortProgressPanel } from "@/components/cohort/cohort-progress";
-import { WorkoutLibraryBrowser, type WorkoutLibraryItem, type WorkoutWeekGroup } from "@/components/workout-library-browser";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useUpload } from "@/hooks/use-upload";
@@ -46,11 +43,9 @@ import {
 import {
   useRespondToShootingCohortInvitation,
   useSendShootingCohortMessage,
-  useShootingCohortAssessmentsQuery,
   useShootingCohortMessagesQuery,
   useShootingCohortQuery,
   useSubmitShootingCohortApplication,
-  useSubmitShootingCohortAssessment,
   useUpdateShootingCohortApplication,
   type ShootingCohortAssessmentRecord,
   type ShootingCohortSettings,
@@ -652,44 +647,6 @@ function useCohortWorkoutRequestsQuery() {
   });
 }
 
-function CohortRequestsSection() {
-  const [, navigate] = useLocation();
-  const workoutsQuery = useCohortWorkoutRequestsQuery();
-  const requests = workoutsQuery.data?.requests ?? [];
-
-  return (
-    <section className="rounded-[24px] border border-[#493a2c] bg-[#17130f] p-4 sm:p-5" aria-label="Cohort workout requests">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#bf753f]/25 bg-[#bf753f]/10 text-[#e79960]"><ClipboardList className="h-4 w-4" /></span>
-          <div><p className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#d89156]">Your training</p><h2 className="mt-1 font-heading text-2xl uppercase text-[#fff1de]">Workout requests</h2></div>
-        </div>
-        <Button onClick={() => navigate("/custom-workouts")} className="bg-primary font-bold text-black hover:bg-primary/90">Request a workout <ArrowRight className="ml-2 h-4 w-4" /></Button>
-      </div>
-
-      {workoutsQuery.isLoading
-        ? <p className="mt-4 rounded-xl border border-[#3e3329] bg-[#100e0b] p-4 text-xs text-[#887c6e]">Loading your workout requests…</p>
-        : workoutsQuery.isError
-          ? <div className="mt-4 rounded-xl border border-red-300/20 bg-red-300/[0.05] p-4 text-xs text-red-200"><p>Workout requests could not load.</p><Button variant="ghost" onClick={() => workoutsQuery.refetch()} className="mt-1 h-auto px-0 text-red-200">Retry</Button></div>
-          : requests.length === 0
-            ? <p className="mt-4 rounded-xl border border-dashed border-[#514333] bg-[#100e0b] p-5 text-center text-xs leading-5 text-[#817567]">No requests yet. Tell the founder what you want to work on and get a custom session built for you.</p>
-            : <div className="mt-4 space-y-2">
-              {requests.map((request) => (
-                <article key={request.id} className="rounded-xl border border-[#3e3329] bg-[#100e0b] p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <h3 className="font-semibold text-sm text-[#e7dac8]">{request.improvementFocus}</h3>
-                    <span className="rounded-full border border-[#68482e] bg-[#21180f] px-2 py-1 font-mono text-[8px] uppercase tracking-[0.08em] text-[#e8a16a]">{request.status.replace(/_/g, " ")}</span>
-                  </div>
-                  <p className="mt-2 text-xs leading-5 text-[#8f8274]">{request.desiredOutcome}</p>
-                  {request.workout?.workout?.name && <p className="mt-2 border-t border-[#342c24] pt-2 text-xs text-[#e8a16a]">Workout assigned: {request.workout.workout.name}</p>}
-                  <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.1em] text-[#756b60]">Requested {new Date(request.createdAt).toLocaleDateString()}</p>
-                </article>
-              ))}
-            </div>}
-    </section>
-  );
-}
-
 const MAX_COHORT_REQUEST_VIDEO_BYTES = 500 * 1024 * 1024;
 const COHORT_REQUEST_VIDEO_TYPES = new Set(["video/mp4", "video/webm", "video/quicktime", "video/x-msvideo"]);
 
@@ -987,127 +944,27 @@ function CohortWorkoutsSection({
   );
 }
 
-function CohortWorkoutsScreen({
-  answers,
-  requestFormOpen,
-  onRequestFormOpenChange,
-}: {
-  answers: ShootingCohortApplicationAnswers;
-  requestFormOpen: boolean;
-  onRequestFormOpenChange: (open: boolean) => void;
-}) {
-  const [, navigate] = useLocation();
-  const [showAll, setShowAll] = useState(false);
-  const workoutsQuery = useCohortWorkoutRequestsQuery();
-  const assignments = workoutsQuery.data?.assignments ?? [];
-  const pendingRequests = (workoutsQuery.data?.requests ?? []).filter((request) =>
-    !request.assignment && !["assigned", "completed"].includes(request.status),
-  ).length;
-  const uniqueAssignments = new Map<string, CohortDirectWorkoutAssignment>();
-  assignments.forEach((assignment) => {
-    if (!uniqueAssignments.has(assignment.workoutId)) uniqueAssignments.set(assignment.workoutId, assignment);
-  });
-  const workoutItems: WorkoutLibraryItem[] = [...uniqueAssignments.values()].map((assignment) => ({
-    id: assignment.workoutId,
-    name: assignment.workout?.workout?.name || "Assigned workout",
-    description: assignment.workout?.workout?.description,
-    estimatedDuration: assignment.workout?.workout?.estimatedDuration,
-    status: assignment.status === "completed" ? "Completed" : "Assigned",
-    drills: assignment.workout?.drills ?? [],
-  }));
-  const weekGroups: WorkoutWeekGroup[] = Array.from({ length: 8 }, (_, index) => {
-    const week = index + 1;
-    const weekAssignments = [...uniqueAssignments.values()]
-      .filter((assignment) => assignment.cohortWeek === week)
-      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-    return {
-      week,
-      label: `Week ${week}`,
-      items: weekAssignments.map((assignment) => workoutItems.find((item) => item.id === assignment.workoutId)).filter((item): item is WorkoutLibraryItem => Boolean(item)),
-    };
-  });
-  const unassigned = [...uniqueAssignments.values()]
-    .filter((assignment) => assignment.cohortWeek == null)
-    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-  if (unassigned.length) {
-    weekGroups.push({
-      week: null,
-      label: "Unscheduled",
-      items: unassigned.map((assignment) => workoutItems.find((item) => item.id === assignment.workoutId)).filter((item): item is WorkoutLibraryItem => Boolean(item)),
-    });
-  }
-
-  useEffect(() => {
-    if (requestFormOpen) setShowAll(true);
-  }, [requestFormOpen]);
-
-  return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col gap-2 overflow-hidden px-3 py-3 sm:px-6 sm:py-4">
-      <header className="flex shrink-0 items-center justify-between gap-2">
-        <div><p className="font-mono text-[8px] font-bold uppercase tracking-[0.18em] text-orange-400">Eight-week shooting plan</p><h2 className="mt-0.5 font-heading text-2xl uppercase leading-none text-white">Your workouts</h2></div>
-        <div className="flex shrink-0 gap-2">
-          <Button type="button" variant="outline" onClick={() => setShowAll(true)} className="h-8 border-zinc-700 bg-black px-2.5 text-[10px] text-zinc-200 hover:border-orange-500/50 hover:text-white">Requests{pendingRequests ? ` · ${pendingRequests}` : ""}</Button>
-          <Button type="button" onClick={() => { onRequestFormOpenChange(true); setShowAll(true); }} className="h-8 bg-orange-500 px-2.5 text-[10px] font-bold text-black hover:bg-orange-400">Request</Button>
-        </div>
-      </header>
-
-      {workoutsQuery.isError ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-center text-xs text-rose-300">
-          <p>Your workouts couldn’t load.</p>
-          <Button type="button" variant="ghost" onClick={() => void workoutsQuery.refetch()} className="h-7 px-2 text-rose-300">Try again</Button>
-        </div>
-      ) : (
-        <WorkoutLibraryBrowser
-          items={workoutItems}
-          groups={weekGroups}
-          title="Your workouts"
-          showTitle={false}
-          isLoading={workoutsQuery.isLoading}
-          onStartWorkout={(workoutId) => navigate(`/log?workoutId=${encodeURIComponent(workoutId)}`)}
-        />
-      )}
-
-      <Dialog
-        open={showAll}
-        onOpenChange={(open) => {
-          setShowAll(open);
-          if (!open) onRequestFormOpenChange(false);
-        }}
-      >
-        <DialogContent className="max-h-[88dvh] max-w-3xl overflow-y-auto border-zinc-800 bg-[#101010] text-white">
-          <DialogHeader><DialogTitle className="font-heading text-2xl uppercase">Workouts &amp; requests</DialogTitle><DialogDescription className="text-zinc-400">Start assigned sessions or review your custom workout requests.</DialogDescription></DialogHeader>
-          <CohortWorkoutsSection answers={answers} requestFormOpen={requestFormOpen} onRequestFormOpenChange={onRequestFormOpenChange} />
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
-}
-
 export default function ShootingCohortPage() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
   const playerQuery = useShootingCohortQuery();
-  const assessmentQuery = useShootingCohortAssessmentsQuery();
   const submitApplication = useSubmitShootingCohortApplication();
   const updateApplication = useUpdateShootingCohortApplication();
   const respondInvitation = useRespondToShootingCohortInvitation();
-  const submitAssessment = useSubmitShootingCohortAssessment();
-  const [showAssessmentForm, setShowAssessmentForm] = useState(false);
   const [showInterestSurvey, setShowInterestSurvey] = useState(false);
   const [reapply, setReapply] = useState(false);
-  const [activeTab, setActiveTab] = useState<CohortTab>("hub");
   const [showWorkoutRequestForm, setShowWorkoutRequestForm] = useState(false);
   const [showProfileEditor, setShowProfileEditor] = useState(false);
+  const [showCohortSettings, setShowCohortSettings] = useState(false);
+  const [showCohortMessaging, setShowCohortMessaging] = useState(false);
+  const [showCohortVideos, setShowCohortVideos] = useState(false);
+  const [showCohortRequests, setShowCohortRequests] = useState(false);
+  const [showCohortProgress, setShowCohortProgress] = useState(false);
   const application = playerQuery.data?.application;
   const closedApplicationStatus = ["withdrawn", "declined", "removed"].includes(application?.status ?? "");
   const canStartApplication = !application || closedApplicationStatus;
-  const ownAssessments = assessmentQuery.data ?? playerQuery.data?.assessments ?? [];
-  const orderedAssessments = useMemo(() => [...ownAssessments].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()), [ownAssessments]);
-  const latestAssessment = orderedAssessments[0];
   const isMember = application?.status === "active";
   const isEditingSurvey = Boolean(application && !closedApplicationStatus);
-  const nextRetest = latestAssessment ? new Date(new Date(latestAssessment.createdAt).getTime() + 28 * 24 * 60 * 60 * 1000) : null;
-  const retestDue = nextRetest ? nextRetest <= new Date() : false;
   const invitationBusy = respondInvitation.isPending;
   const settings = playerQuery.data?.settings;
   const supportUnreadQuery = useQuery<{ unreadCount: number }>({
@@ -1131,6 +988,7 @@ export default function ShootingCohortPage() {
       else await submitApplication.mutateAsync(answers);
       setShowInterestSurvey(false);
       setReapply(false);
+      setShowProfileEditor(false);
       toast(editing
         ? { title: "Survey updated", description: "Your answers are saved without changing your cohort status." }
         : { title: "Application received", description: "Your place is now reflected in your cohort status." });
@@ -1146,86 +1004,129 @@ export default function ShootingCohortPage() {
       toast({ title: "Could not update invitation", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" });
     }
   };
-  const saveAssessment = async (assessment: ShootingCohortAssessmentInput) => {
-    try {
-      await submitAssessment.mutateAsync(assessment);
-      setShowAssessmentForm(false);
-      toast({ title: assessment.type === "baseline" ? "Baseline saved" : "Retest saved", description: "Your private shooting history has been updated." });
-    } catch (error) {
-      toast({ title: "Assessment not saved", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" });
-    }
-  };
   if (isMember && application?.answers) {
     return (
-      <CohortAppShell
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        unreadCount={supportUnreadQuery.data?.unreadCount ?? 0}
-      >
-        {activeTab === "hub" && (
-          <CohortHubPanel
-            answers={application.answers}
-            onEditProfile={() => setActiveTab("profile")}
-            onGoToWorkouts={() => setActiveTab("workouts")}
-            onGoToProgress={() => setActiveTab("progress")}
-          />
-        )}
-        {activeTab === "workouts" && (
-          <CohortWorkoutsScreen
-            answers={application.answers}
-            requestFormOpen={showWorkoutRequestForm}
-            onRequestFormOpenChange={setShowWorkoutRequestForm}
-          />
-        )}
-        {activeTab === "progress" && <CohortProgressPanel />}
-        {activeTab === "messaging" && (
-          <div className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col overflow-hidden px-2 py-3 sm:px-6 sm:py-4">
+      <>
+        <CohortDashboard
+          answers={application.answers}
+          startDate={application.acceptedAt || application.appliedAt}
+          settings={settings ?? { capacity: 0, applicationsOpen: false }}
+          unreadCount={supportUnreadQuery.data?.unreadCount ?? 0}
+          onOpenSettings={() => setShowCohortSettings(true)}
+          onOpenMessaging={() => setShowCohortMessaging(true)}
+          onOpenVideos={() => setShowCohortVideos(true)}
+          onOpenRequests={() => {
+            setShowWorkoutRequestForm(true);
+            setShowCohortRequests(true);
+          }}
+          onOpenProgress={() => setShowCohortProgress(true)}
+        />
+
+        <Dialog open={showCohortSettings} onOpenChange={setShowCohortSettings}>
+          <DialogContent className="max-h-[88dvh] max-w-md overflow-y-auto border-zinc-800 bg-[#101010] text-white">
+            <DialogHeader>
+              <DialogTitle className="font-heading text-2xl uppercase">Cohort settings</DialogTitle>
+              <DialogDescription className="text-zinc-400">Manage your schedule, progress, and coaching tools.</DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-2">
+              <button
+                type="button"
+                onClick={() => { setShowCohortSettings(false); setShowProfileEditor(true); }}
+                className="flex items-center justify-between rounded-xl border border-white/10 bg-black px-3.5 py-3 text-left transition hover:border-orange-400/40"
+              >
+                <span><span className="block text-sm font-semibold">Schedule &amp; training profile</span><span className="mt-0.5 block text-[10px] text-zinc-500">{application.answers.practiceDays.length} days · {application.answers.sessionMinutes} minutes</span></span>
+                <ChevronRight className="h-4 w-4 text-zinc-500" />
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShowCohortSettings(false); setShowCohortProgress(true); }}
+                className="flex items-center justify-between rounded-xl border border-white/10 bg-black px-3.5 py-3 text-left transition hover:border-orange-400/40"
+              >
+                <span><span className="block text-sm font-semibold">Progress &amp; check-ins</span><span className="mt-0.5 block text-[10px] text-zinc-500">Review history and enter a shooting update</span></span>
+                <ChevronRight className="h-4 w-4 text-zinc-500" />
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShowCohortSettings(false); setShowCohortVideos(true); }}
+                className="flex items-center justify-between rounded-xl border border-white/10 bg-black px-3.5 py-3 text-left transition hover:border-orange-400/40"
+              >
+                <span><span className="block text-sm font-semibold">Video uploads &amp; privacy</span><span className="mt-0.5 block text-[10px] text-zinc-500">Send a clip and manage use permission</span></span>
+                <ChevronRight className="h-4 w-4 text-zinc-500" />
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShowCohortSettings(false); setShowWorkoutRequestForm(true); setShowCohortRequests(true); }}
+                className="flex items-center justify-between rounded-xl border border-white/10 bg-black px-3.5 py-3 text-left transition hover:border-orange-400/40"
+              >
+                <span><span className="block text-sm font-semibold">Custom workout requests</span><span className="mt-0.5 block text-[10px] text-zinc-500">Request training built around your goals</span></span>
+                <ChevronRight className="h-4 w-4 text-zinc-500" />
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShowCohortSettings(false); navigate("/settings"); }}
+                className="flex items-center justify-between rounded-xl border border-white/10 bg-black px-3.5 py-3 text-left transition hover:border-orange-400/40"
+              >
+                <span><span className="block text-sm font-semibold">PLAYR1 account settings</span><span className="mt-0.5 block text-[10px] text-zinc-500">Account and app preferences</span></span>
+                <ChevronRight className="h-4 w-4 text-zinc-500" />
+              </button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={showProfileEditor} onOpenChange={setShowProfileEditor}>
+          <DialogContent className="max-h-[88dvh] max-w-3xl overflow-y-auto border-zinc-800 bg-[#101010] text-white">
+            <DialogHeader><DialogTitle className="font-heading text-2xl uppercase">Edit training profile</DialogTitle><DialogDescription className="text-zinc-400">Keep your schedule, goals, and shooting focus current.</DialogDescription></DialogHeader>
+            <ApplicationForm
+              initialAnswers={application.answers}
+              editing
+              onCancel={() => setShowProfileEditor(false)}
+              onSubmit={(answers) => void apply(answers)}
+              pending={updateApplication.isPending}
+              isOpen
+            />
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={showCohortProgress} onOpenChange={setShowCohortProgress}>
+          <DialogContent className="max-h-[90dvh] max-w-4xl overflow-y-auto border-zinc-800 bg-[#101010] text-white">
+            <DialogHeader><DialogTitle className="font-heading text-2xl uppercase">Progress &amp; check-ins</DialogTitle><DialogDescription className="text-zinc-400">Your shooting records stay private to you and the cohort team.</DialogDescription></DialogHeader>
+            <CohortProgressPanel />
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={showCohortVideos} onOpenChange={setShowCohortVideos}>
+          <DialogContent className="max-h-[90dvh] max-w-4xl overflow-y-auto border-zinc-800 bg-[#101010] text-white">
+            <DialogHeader><DialogTitle className="font-heading text-2xl uppercase">Video feedback</DialogTitle><DialogDescription className="text-zinc-400">Upload a private clip and review the Founder’s feedback.</DialogDescription></DialogHeader>
+            <ShootingCohortVideos />
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={showCohortMessaging} onOpenChange={setShowCohortMessaging}>
+          <DialogContent className="h-[80dvh] max-h-[820px] max-w-3xl overflow-hidden border-zinc-800 bg-[#101010] p-3 text-white sm:p-5">
+            <DialogHeader className="sr-only"><DialogTitle>Private Founder messaging</DialogTitle><DialogDescription>Private one-to-one messages with your Founder.</DialogDescription></DialogHeader>
             <ShootingCohortPrivateChat />
-          </div>
-        )}
-        {activeTab === "profile" && (
-          <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col gap-3 overflow-hidden px-3 py-3 sm:px-6 sm:py-4">
-            <header className="shrink-0 rounded-xl border border-zinc-800 bg-[#101010] px-4 py-3">
-              <p className="font-mono text-[8px] font-bold uppercase tracking-[0.18em] text-orange-400">Your cohort account</p>
-              <h2 className="mt-0.5 font-heading text-2xl uppercase leading-none text-white">Profile &amp; preferences</h2>
-            </header>
-            <section className="min-h-0 flex-1 rounded-2xl border border-zinc-800 bg-[#101010] p-4">
-              <div className="flex items-center justify-between gap-3">
-                <div><p className="font-mono text-[8px] font-bold uppercase tracking-wide text-zinc-500">Training profile</p><p className="mt-1 text-sm font-semibold text-white">{application.answers.practiceDays.length} days · {application.answers.sessionMinutes} min sessions</p></div>
-                <Button type="button" onClick={() => setShowProfileEditor(true)} className="h-8 shrink-0 bg-orange-500 px-3 text-[10px] font-bold text-black hover:bg-orange-400">Edit</Button>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-1.5">
-                {application.answers.focusAreas.map((focus) => <span key={focus} className="rounded-full border border-orange-500/20 bg-orange-500/10 px-2.5 py-1 text-[9px] font-semibold text-orange-300">{SHOOTING_COHORT_FOCUS_LABELS[focus]}</span>)}
-              </div>
-              <p className="mt-4 line-clamp-3 text-xs leading-5 text-zinc-400">{application.answers.goal}</p>
-              <div className="mt-5 grid gap-2 sm:grid-cols-2">
-                <Button type="button" variant="outline" onClick={() => navigate("/settings")} className="h-10 border-zinc-700 bg-black text-zinc-200 hover:border-orange-500/50 hover:text-white">Account settings</Button>
-                <Button type="button" variant="outline" onClick={() => setActiveTab("progress")} className="h-10 border-zinc-700 bg-black text-zinc-200 hover:border-orange-500/50 hover:text-white">Video privacy &amp; check-ins</Button>
-              </div>
-              <p className="mt-4 text-[9px] leading-4 text-zinc-600">Every upload is private by default. Public use is optional and managed separately for each clip.</p>
-            </section>
-            <Dialog open={showProfileEditor} onOpenChange={setShowProfileEditor}>
-              <DialogContent className="max-h-[88dvh] max-w-3xl overflow-y-auto border-zinc-800 bg-[#101010] text-white">
-                <DialogHeader><DialogTitle className="font-heading text-2xl uppercase">Edit training profile</DialogTitle><DialogDescription className="text-zinc-400">Keep your schedule, goals, and shooting focus current.</DialogDescription></DialogHeader>
-                <ApplicationForm
-                  initialAnswers={application.answers}
-                  editing
-                  onCancel={() => setShowProfileEditor(false)}
-                  onSubmit={(answers) => void apply(answers)}
-                  pending={updateApplication.isPending}
-                  isOpen
-                />
-              </DialogContent>
-            </Dialog>
-          </div>
-        )}
-      </CohortAppShell>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={showCohortRequests} onOpenChange={(open) => {
+          setShowCohortRequests(open);
+          if (!open) setShowWorkoutRequestForm(false);
+        }}>
+          <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto border-zinc-800 bg-[#101010] text-white">
+            <DialogHeader><DialogTitle className="font-heading text-2xl uppercase">Workout requests</DialogTitle><DialogDescription className="text-zinc-400">Request a custom session or review existing requests and assigned workouts.</DialogDescription></DialogHeader>
+            <CohortWorkoutsSection
+              answers={application.answers}
+              requestFormOpen={showWorkoutRequestForm}
+              onRequestFormOpenChange={setShowWorkoutRequestForm}
+            />
+          </DialogContent>
+        </Dialog>
+      </>
     );
   }
   if (playerQuery.isLoading) return <main className="shooting-cohort-page min-h-full bg-[#100e0b] px-4 py-8 sm:px-8"><div className="mx-auto max-w-6xl space-y-5"><Skeleton className="h-8 w-32 bg-[#29231c]" /><Skeleton className="h-44 rounded-[28px] bg-[#29231c]" /><Skeleton className="h-72 rounded-[28px] bg-[#29231c]" /></div></main>;
   if (playerQuery.isError || !playerQuery.data) return <main className="shooting-cohort-page min-h-full bg-[#100e0b] px-4 py-12 sm:px-8"><section className="mx-auto max-w-xl rounded-3xl border border-[#493a2c] bg-[#17130f] p-8 text-center"><CircleHelp className="mx-auto h-8 w-8 text-[#e09457]" /><h1 className="mt-4 font-heading text-3xl uppercase text-[#fff1de]">Couldn’t load your cohort</h1><p className="mt-2 text-sm text-[#a99b89]">Your application and member access are still safe. Try loading them again.</p><Button onClick={() => playerQuery.refetch()} className="mt-5 bg-primary font-bold text-black hover:bg-primary/90">Retry</Button></section></main>;
   const status = application ? statusCopy[application.status] : null;
-  const retestLabel = latestAssessment?.type === "baseline" ? "Record a retest" : "Record another retest";
   return (
     <main className="shooting-cohort-page min-h-full bg-[#080808] px-4 pb-12 pt-5 text-zinc-100 sm:px-7 sm:pt-8">
       <div className="mx-auto max-w-6xl">
@@ -1279,53 +1180,6 @@ export default function ShootingCohortPage() {
           </div>
         )}
 
-        {isMember && (
-          <Tabs value={activeTab} onValueChange={(tab) => setActiveTab(tab as CohortTab)} className="mt-6">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <TabsList aria-label="Shooting Cohort player sections" className="grid h-auto w-full min-w-0 flex-1 grid-cols-2 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-950 p-1.5 sm:grid-cols-4">
-                <TabsTrigger value="workouts" className="flex h-auto min-h-12 min-w-0 items-center justify-center gap-2 whitespace-normal rounded-xl border border-transparent px-2 py-2 text-center text-[10px] font-semibold leading-tight text-zinc-400 transition-colors hover:bg-white/[0.04] hover:text-white data-[state=active]:border-primary/40 data-[state=active]:bg-primary/[0.08] data-[state=active]:!text-primary data-[state=active]:shadow-none sm:text-xs"><Dumbbell className="h-4 w-4 shrink-0" /><span>Workouts</span></TabsTrigger>
-                <TabsTrigger value="film-room" className="flex h-auto min-h-12 min-w-0 items-center justify-center gap-2 whitespace-normal rounded-xl border border-transparent px-2 py-2 text-center text-[10px] font-semibold leading-tight text-zinc-400 transition-colors hover:bg-white/[0.04] hover:text-white data-[state=active]:border-primary/40 data-[state=active]:bg-primary/[0.08] data-[state=active]:!text-primary data-[state=active]:shadow-none sm:text-xs"><Film className="h-4 w-4 shrink-0" /><span>Film Room</span></TabsTrigger>
-                <TabsTrigger value="messaging" className="flex h-auto min-h-12 min-w-0 items-center justify-center gap-2 whitespace-normal rounded-xl border border-transparent px-2 py-2 text-center text-[10px] font-semibold leading-tight text-zinc-400 transition-colors hover:bg-white/[0.04] hover:text-white data-[state=active]:border-primary/40 data-[state=active]:bg-primary/[0.08] data-[state=active]:!text-primary data-[state=active]:shadow-none sm:text-xs"><MessageCircle className="h-4 w-4 shrink-0" /><span>Messaging</span></TabsTrigger>
-                <TabsTrigger value="baseline" className="flex h-auto min-h-12 min-w-0 items-center justify-center gap-2 whitespace-normal rounded-xl border border-transparent px-2 py-2 text-center text-[10px] font-semibold leading-tight text-zinc-400 transition-colors hover:bg-white/[0.04] hover:text-white data-[state=active]:border-primary/40 data-[state=active]:bg-primary/[0.08] data-[state=active]:!text-primary data-[state=active]:shadow-none sm:text-xs"><Target className="h-4 w-4 shrink-0" /><span>Baseline Assessment</span></TabsTrigger>
-              </TabsList>
-              <Button
-                type="button"
-                onClick={() => {
-                  setActiveTab("workouts");
-                  setShowWorkoutRequestForm(true);
-                }}
-                className="h-12 w-full shrink-0 gap-2 bg-primary font-bold text-primary-foreground hover:bg-primary/90 sm:w-auto"
-                data-testid="button-request-cohort-workout"
-              >
-                Request a workout <ArrowRight className="h-4 w-4" />
-              </Button>
-            </div>
-
-            <TabsContent value="film-room" className="mt-4 focus-visible:outline-none"><ShootingCohortVideos /></TabsContent>
-            <TabsContent value="messaging" className="mt-4 focus-visible:outline-none"><ShootingCohortPrivateChat /></TabsContent>
-      <TabsContent value="baseline" className="mt-4 focus-visible:outline-none">
-              <section className="rounded-[24px] border border-[#493a2c] bg-[#17130f] p-4 sm:p-5" aria-label="Baseline shooting assessment">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div><p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#df965c]">Shooting check-in</p><h2 className="mt-1 font-heading text-3xl uppercase leading-none text-[#fff1de]">Baseline assessment</h2><p className="mt-2 max-w-xl text-xs leading-5 text-[#8f8274]">Track 100 threes (20 at each of five spots), 40 mid-range pull-ups (8 at each spot), and 50 free throws. Results stay private to you and cohort admins.</p></div>
-                  <Button onClick={() => setShowAssessmentForm(true)} className="bg-primary font-bold text-black hover:bg-primary/90"><Target className="mr-2 h-4 w-4" />{orderedAssessments.length ? retestLabel : "Set baseline"}</Button>
-                </div>
-                <div className="mt-5 grid grid-cols-3 divide-x divide-[#4b3928] rounded-xl border border-[#503b28] bg-[#100e0b] py-3 text-center">
-                  <div><p className="font-heading text-2xl text-[#f4b27c]">100</p><p className="font-mono text-[8px] uppercase tracking-[0.1em] text-[#958574]">three-pointers</p></div>
-                  <div><p className="font-heading text-2xl text-[#f4b27c]">40</p><p className="font-mono text-[8px] uppercase tracking-[0.1em] text-[#958574]">mid-range pull-ups</p></div>
-                  <div><p className="font-heading text-2xl text-[#f4b27c]">50</p><p className="font-mono text-[8px] uppercase tracking-[0.1em] text-[#958574]">free throws</p></div>
-                </div>
-                <p className="mt-3 text-xs leading-5 text-[#9d8f7e]">Use the same five spots for threes and mid-range pull-ups. Revisit the same test every four weeks.</p>
-                {latestAssessment && <div className={`mt-4 flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs ${retestDue ? "border-[#df965c]/30 bg-[#df965c]/[0.08] text-[#f1bd8c]" : "border-[#3a3329] bg-[#100e0b] text-[#958878]"}`}><CalendarDays className="h-3.5 w-3.5 shrink-0" />{retestDue ? "A four-week retest is due. Put your progress on paper." : `Next suggested retest ${nextRetest?.toLocaleDateString(undefined, { month: "short", day: "numeric" })}. Retest every four weeks.`}</div>}
-                {showAssessmentForm && <div className="mt-4"><AssessmentForm type={orderedAssessments.length ? "retest" : "baseline"} pending={submitAssessment.isPending} onCancel={() => setShowAssessmentForm(false)} onSubmit={(assessment) => void saveAssessment(assessment)} /></div>}
-                <AssessmentTrend assessments={orderedAssessments} goals={settings} />
-                {assessmentQuery.isLoading && <div className="mt-4 space-y-3"><Skeleton className="h-36 rounded-2xl bg-[#29231c]" /></div>}
-                {assessmentQuery.isError && <div className="mt-4 rounded-xl border border-red-300/20 bg-red-300/[0.05] p-4 text-sm text-red-200"><p>Baseline history could not load.</p><Button variant="ghost" onClick={() => assessmentQuery.refetch()} className="mt-1 px-0 text-red-200 hover:text-white">Retry</Button></div>}
-                {orderedAssessments.length > 0 && <div className="mt-5 space-y-3"><h3 className="font-mono text-[9px] uppercase tracking-[0.16em] text-[#9d8f7e]">Assessment history</h3>{orderedAssessments.map((assessment, index) => <AssessmentCard key={assessment.id} assessment={assessment} index={orderedAssessments.length - index - 1} />)}</div>}
-              </section>
-            </TabsContent>
-            <TabsContent value="workouts" className="mt-4 focus-visible:outline-none"><CohortWorkoutsSection answers={application?.answers} requestFormOpen={showWorkoutRequestForm} onRequestFormOpenChange={setShowWorkoutRequestForm} /></TabsContent>
-          </Tabs>
-        )}
         {application?.status === "waitlisted" && <section className="mt-5 rounded-2xl border border-[#4a3d2e] bg-[#17130f] p-5"><p className="font-heading text-2xl uppercase text-[#f1e3d2]">Your application is in order.</p><p className="mt-1 max-w-2xl text-sm leading-6 text-[#9d8f7e]">There are {playerQuery.data.waitlistCount} {playerQuery.data.waitlistCount === 1 ? "player" : "players"} on the waitlist. Invitations are sent as seats open; accept or decline here when yours arrives.</p></section>}
       </div>
     </main>
