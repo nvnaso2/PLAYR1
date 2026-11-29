@@ -26,7 +26,6 @@ import { EmojiPicker } from "@/components/emoji-picker";
 import { ShootingCohortVideos } from "@/components/shooting-cohort-videos";
 import { ShootingCohortPrivateChat } from "@/components/shooting-cohort-private-chat";
 import { CohortDashboard, type CohortDashboardSection } from "@/components/cohort/cohort-dashboard";
-import { CohortProgressPanel } from "@/components/cohort/cohort-progress";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useUpload } from "@/hooks/use-upload";
@@ -1019,7 +1018,6 @@ export default function ShootingCohortPage() {
             setActiveCohortSection("workouts");
             setShowWorkoutRequestForm(true);
           }}
-          progressContent={<CohortProgressPanel embedded onOpenVideos={() => setActiveCohortSection("film")} />}
           workoutsContent={
             <CohortWorkoutsSection
               answers={application.answers}

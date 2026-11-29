@@ -1,16 +1,13 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, type KeyboardEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import {
   ArrowRight,
   CalendarDays,
-  ChartNoAxesCombined,
   CheckCircle2,
   ChevronRight,
   Clock3,
   Dumbbell,
-  Film,
-  MessageCircle,
   Play,
   Settings2,
   Target,
@@ -333,7 +330,6 @@ export function CohortDashboard({
   onSectionChange,
   onOpenSettings,
   onOpenRequests,
-  progressContent,
   workoutsContent,
   filmContent,
   messagingContent,
@@ -346,7 +342,6 @@ export function CohortDashboard({
   onSectionChange: (section: CohortDashboardSection) => void;
   onOpenSettings: () => void;
   onOpenRequests: () => void;
-  progressContent: ReactNode;
   workoutsContent: ReactNode;
   filmContent: ReactNode;
   messagingContent: ReactNode;
@@ -375,12 +370,25 @@ export function CohortDashboard({
       - ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].indexOf(b),
   );
   const displayUnreadCount = unreadCount || (isSamplePreview ? 2 : 0);
-  const sections: Array<{ id: CohortDashboardSection; label: string; icon: typeof ChartNoAxesCombined }> = [
-    { id: "progress", label: "Progress", icon: ChartNoAxesCombined },
-    { id: "workouts", label: "Workouts", icon: Dumbbell },
-    { id: "film", label: "Film", icon: Film },
-    { id: "messaging", label: "Messaging", icon: MessageCircle },
+  const sections: Array<{ id: CohortDashboardSection; label: string }> = [
+    { id: "progress", label: "Progress" },
+    { id: "workouts", label: "Workouts" },
+    { id: "film", label: "Film" },
+    { id: "messaging", label: "Messaging" },
   ];
+  const handleSectionKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const currentIndex = sections.findIndex(({ id }) => id === activeSection);
+    let nextIndex = currentIndex;
+    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % sections.length;
+    else if (event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + sections.length) % sections.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = sections.length - 1;
+    else return;
+    event.preventDefault();
+    const nextSection = sections[nextIndex];
+    onSectionChange(nextSection.id);
+    document.getElementById(`cohort-tab-${nextSection.id}`)?.focus();
+  };
 
   return (
     <main
@@ -434,8 +442,8 @@ export function CohortDashboard({
           </div>
         </header>
 
-        <div className="grid shrink-0 grid-cols-4 gap-1 rounded-xl border border-white/[0.08] bg-[#11100f] p-1" role="tablist" aria-label="Shooting Cohort sections">
-          {sections.map(({ id, label, icon: Icon }) => (
+        <div className="grid shrink-0 grid-cols-4 gap-0 border-b border-white/15 bg-[#080808] px-1 py-0.5" role="tablist" aria-label="Shooting Cohort sections" onKeyDown={handleSectionKeyDown}>
+          {sections.map(({ id, label }) => (
             <button
               key={id}
               type="button"
@@ -443,13 +451,14 @@ export function CohortDashboard({
               aria-selected={activeSection === id}
               aria-controls={`cohort-panel-${id}`}
               id={`cohort-tab-${id}`}
+              tabIndex={activeSection === id ? 0 : -1}
               onClick={() => onSectionChange(id)}
-              className={`relative flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-1.5 text-[10px] font-bold transition-colors sm:gap-2 sm:px-3 sm:text-xs ${activeSection === id ? "bg-orange-500 text-black shadow-[0_3px_14px_rgba(249,115,22,.15)]" : "text-zinc-500 hover:bg-white/[0.04] hover:text-zinc-200"}`}
+              className={`relative flex min-h-9 min-w-0 items-center justify-center px-1 text-[10px] font-heading uppercase tracking-[0.04em] transition-colors sm:text-xs ${activeSection === id ? "text-white" : "text-zinc-500 hover:text-zinc-200"}`}
             >
-              <Icon className="hidden h-4 w-4 shrink-0 sm:block" />
               <span className="truncate">{label}</span>
+              {activeSection === id && <span aria-hidden="true" className="absolute bottom-0 left-1/2 h-0.5 w-6 -translate-x-1/2 rounded-full bg-orange-500" />}
               {id === "messaging" && displayUnreadCount > 0 && (
-                <span className="absolute right-1 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[8px] font-bold leading-none text-white" aria-label={`${displayUnreadCount} unread messages`}>
+                <span className="absolute right-1 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 font-sans text-[8px] font-bold leading-none text-white" aria-label={`${displayUnreadCount} unread messages`}>
                   {displayUnreadCount > 99 ? "99+" : displayUnreadCount}
                 </span>
               )}
@@ -467,7 +476,6 @@ export function CohortDashboard({
         >
           <div className="space-y-3 pb-3">
             <ProgressScorecard settings={settings} />
-            {progressContent}
           </div>
         </div>
         <div
