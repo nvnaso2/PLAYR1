@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   canAssignShootingCohortSeat,
   getAssessmentTotals,
+  getNextShootingCohortProgressCheckpoint,
   getShootingCohortAdmissionStatus,
   getShootingCohortSenderDisplayName,
   shootingCohortApplicationSchema,
@@ -131,6 +132,21 @@ test("cohort progress check-ins validate all four measures and the eight-week sc
     type: "retest",
     weekNumber: 9,
   }).success, false);
+});
+
+test("cohort progress checkpoints advance only after Day 1, Day 28, and Day 56 are saved", () => {
+  const [dayOne, dayTwentyEight, dayFiftySix] = [
+    { type: "baseline" as const, weekNumber: 0 },
+    { type: "retest" as const, weekNumber: 4 },
+    { type: "retest" as const, weekNumber: 8 },
+  ];
+
+  assert.equal(getNextShootingCohortProgressCheckpoint([])?.dayNumber, 1);
+  assert.equal(getNextShootingCohortProgressCheckpoint([dayOne])?.dayNumber, 28);
+  assert.equal(getNextShootingCohortProgressCheckpoint([{ type: "baseline", weekNumber: null }])?.dayNumber, 28);
+  assert.equal(getNextShootingCohortProgressCheckpoint([dayOne, { type: "retest", weekNumber: 3 }])?.dayNumber, 28);
+  assert.equal(getNextShootingCohortProgressCheckpoint([dayOne, dayTwentyEight])?.dayNumber, 56);
+  assert.equal(getNextShootingCohortProgressCheckpoint([dayOne, dayTwentyEight, dayFiftySix]), null);
 });
 
 test("cohort workout requests require a skill, duration, details, and optional private video", () => {

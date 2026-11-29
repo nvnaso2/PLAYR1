@@ -21,7 +21,10 @@ import {
   useSubmitShootingCohortProgressCheckIn,
   type ShootingCohortAssessmentRecord,
 } from "@/lib/shooting-cohort-api";
-import type { ShootingCohortProgressCheckInInput } from "@shared/shooting-cohort";
+import type {
+  ShootingCohortProgressCheckInInput,
+  ShootingCohortProgressCheckpoint,
+} from "@shared/shooting-cohort";
 
 type MetricDraft = {
   catchAndShootMade: string;
@@ -149,14 +152,16 @@ function MetricInput({
   );
 }
 
-function CheckInForm({
+export function ShootingCohortProgressCheckInForm({
   records,
   onCancel,
   onSaved,
+  fixedCheckpoint,
 }: {
   records: ShootingCohortAssessmentRecord[];
   onCancel: () => void;
   onSaved: () => void;
+  fixedCheckpoint?: ShootingCohortProgressCheckpoint;
 }) {
   const { toast } = useToast();
   const submit = useSubmitShootingCohortProgressCheckIn();
@@ -164,7 +169,8 @@ function CheckInForm({
   const suggestedWeek = Math.min(8, Math.max(0, ...records.map((record) => record.weekNumber ?? 0)) + 1);
   const [weekNumber, setWeekNumber] = useState(String(hasBaseline ? suggestedWeek : 0));
   const [draft, setDraft] = useState(blankDraft);
-  const isBaseline = !hasBaseline;
+  const isBaseline = fixedCheckpoint ? fixedCheckpoint.type === "baseline" : !hasBaseline;
+  const selectedWeekNumber = fixedCheckpoint?.weekNumber ?? Number(weekNumber);
 
   const validMetric = (made: string, attempts: string) =>
     made !== "" && attempts !== "" &&
@@ -175,13 +181,13 @@ function CheckInForm({
     && validMetric(draft.freeThrowsMade, draft.freeThrowsAttempts)
     && Number.isInteger(Number(draft.confidence))
     && Number(draft.confidence) >= 1 && Number(draft.confidence) <= 10
-    && (!hasBaseline || (Number(weekNumber) >= 1 && Number(weekNumber) <= 8));
+    && (isBaseline || (selectedWeekNumber >= 1 && selectedWeekNumber <= 8));
 
   const save = async () => {
     if (!valid) return;
     const checkIn: ShootingCohortProgressCheckInInput = {
       type: isBaseline ? "baseline" : "retest",
-      weekNumber: Number(weekNumber),
+      weekNumber: selectedWeekNumber,
       metrics: {
         catchAndShoot: { made: Number(draft.catchAndShootMade), attempts: Number(draft.catchAndShootAttempts) },
         onTheMove: { made: Number(draft.onTheMoveMade), attempts: Number(draft.onTheMoveAttempts) },
@@ -192,7 +198,10 @@ function CheckInForm({
     };
     try {
       await submit.mutateAsync(checkIn);
-      toast({ title: isBaseline ? "Starting baseline saved" : `Week ${weekNumber} saved`, description: "Your four progress measures have been updated." });
+      toast({
+        title: isBaseline ? "Starting baseline saved" : fixedCheckpoint ? `${fixedCheckpoint.label} saved` : `Week ${selectedWeekNumber} saved`,
+        description: "Your four progress measures have been updated.",
+      });
       onSaved();
     } catch (error) {
       toast({ title: "Progress not saved", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" });
@@ -205,10 +214,10 @@ function CheckInForm({
     <section className="rounded-2xl border border-orange-300/20 bg-[#171411] p-4 sm:p-5" aria-label="Cohort progress check-in">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-orange-200">{isBaseline ? "Starting point" : "Weekly update"}</p>
-          <h3 className="mt-1 font-heading text-2xl uppercase text-white">{isBaseline ? "Set your baseline" : "Log this week"}</h3>
+          <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-orange-200">{isBaseline ? "Starting point" : fixedCheckpoint ? `${fixedCheckpoint.label} checkpoint` : "Weekly update"}</p>
+          <h3 className="mt-1 font-heading text-2xl uppercase text-white">{isBaseline ? "Set your baseline" : fixedCheckpoint ? `Record ${fixedCheckpoint.label}` : "Log this week"}</h3>
         </div>
-        {!isBaseline && (
+        {!isBaseline && !fixedCheckpoint && (
           <label className="text-[9px] font-bold uppercase tracking-wide text-stone-500">
             Program week
             <select value={weekNumber} onChange={(event) => setWeekNumber(event.target.value)} className="ml-2 h-9 rounded-lg border border-white/10 bg-black px-3 text-xs text-white">
@@ -217,7 +226,9 @@ function CheckInForm({
           </label>
         )}
       </div>
-      <p className="mt-2 text-xs leading-5 text-stone-400">Enter made and attempted shots for each category, plus your confidence from 1–10. Use the same shot test each week so the chart stays comparable.</p>
+      <p className="mt-2 text-xs leading-5 text-stone-400">
+        Enter makes and attempts for each category, plus your confidence from 1–10. Use the same shot test each time so the chart stays comparable.
+      </p>
       <div className="mt-4 grid gap-2 sm:grid-cols-3">
         <MetricInput label="Catch & Shoot" made={draft.catchAndShootMade} attempts={draft.catchAndShootAttempts} onMadeChange={(value) => update("catchAndShootMade", value)} onAttemptsChange={(value) => update("catchAndShootAttempts", value)} />
         <MetricInput label="On the Move" made={draft.onTheMoveMade} attempts={draft.onTheMoveAttempts} onMadeChange={(value) => update("onTheMoveMade", value)} onAttemptsChange={(value) => update("onTheMoveAttempts", value)} />
@@ -237,7 +248,7 @@ function CheckInForm({
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onCancel} className="text-stone-400">Cancel</Button>
         <Button type="button" onClick={() => void save()} disabled={!valid || submit.isPending} className="bg-orange-500 font-bold text-black hover:bg-orange-400">
-          {submit.isPending ? "Saving…" : "Save check-in"}
+          {submit.isPending ? "Saving…" : isBaseline ? "Save baseline" : fixedCheckpoint ? `Save ${fixedCheckpoint.label}` : "Save check-in"}
         </Button>
       </div>
     </section>
@@ -325,7 +336,7 @@ export function CohortProgressPanel({
       <Dialog open={showForm} onOpenChange={setShowForm}>
         <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto border-zinc-800 bg-[#101010] text-white">
           <DialogHeader><DialogTitle className="font-heading text-2xl uppercase">{hasBaseline ? "Weekly shooting check-in" : "Set your baseline"}</DialogTitle><DialogDescription className="text-zinc-400">Log your four progress measures for the chart.</DialogDescription></DialogHeader>
-          <CheckInForm records={records} onCancel={() => setShowForm(false)} onSaved={() => setShowForm(false)} />
+          <ShootingCohortProgressCheckInForm records={records} onCancel={() => setShowForm(false)} onSaved={() => setShowForm(false)} />
         </DialogContent>
       </Dialog>
 

@@ -130,6 +130,24 @@ export const shootingCohortProgressCheckInSchema = z.object({
 export type ShootingCohortProgressMetrics = z.infer<typeof shootingCohortProgressMetricsSchema>;
 export type ShootingCohortProgressCheckInInput = z.infer<typeof shootingCohortProgressCheckInSchema>;
 
+export const SHOOTING_COHORT_PROGRESS_CHECKPOINTS = [
+  { dayNumber: 1, weekNumber: 0, type: "baseline", label: "Day 1" },
+  { dayNumber: 28, weekNumber: 4, type: "retest", label: "Day 28" },
+  { dayNumber: 56, weekNumber: 8, type: "retest", label: "Day 56" },
+] as const;
+
+export type ShootingCohortProgressCheckpoint = typeof SHOOTING_COHORT_PROGRESS_CHECKPOINTS[number];
+
+export function getNextShootingCohortProgressCheckpoint(
+  records: ReadonlyArray<{ type: ShootingCohortProgressCheckInInput["type"]; weekNumber?: number | null }>,
+): ShootingCohortProgressCheckpoint | null {
+  return SHOOTING_COHORT_PROGRESS_CHECKPOINTS.find((checkpoint) => !records.some((record) =>
+    checkpoint.type === "baseline"
+      ? record.type === "baseline"
+      : record.type === "retest" && record.weekNumber === checkpoint.weekNumber,
+  )) ?? null;
+}
+
 export const shootingCohortVideoSubmissionSchema = z.object({
   title: z.string().trim().min(1).max(100),
   videoUrl: z.string().trim().min(1).max(2048).startsWith("/objects/cohort-private/"),

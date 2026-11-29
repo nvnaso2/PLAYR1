@@ -14,10 +14,10 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
+import { CohortProgressChart } from "@/components/cohort/cohort-progress-chart";
 import workoutOneCover from "@/assets/onboarding-workout-covers/workout-1-cover-cropped.png";
 import workoutTwoCover from "@/assets/onboarding-workout-covers/workout-2-cover-cropped.png";
 import workoutThreeCover from "@/assets/onboarding-workout-covers/workout-3-cover-cropped.png";
-import { useShootingCohortProgressQuery, type ShootingCohortAssessmentRecord, type ShootingCohortSettings } from "@/lib/shooting-cohort-api";
 import { DAY_TWO_RANGE_WORKOUT_ID } from "@/lib/day-two-workout-art";
 import { DAY_THREE_VOLUME_WORKOUT_ID } from "@/lib/day-three-workout-art";
 import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
@@ -46,35 +46,6 @@ type WorkoutAssignmentsResponse = {
   assignments?: CohortAssignment[];
 };
 
-type MetricKey = "catchAndShoot" | "onTheMove" | "freeThrows" | "confidence";
-
-const metricRows: Array<{
-  key: MetricKey;
-  label: string;
-  goal: (settings: ShootingCohortSettings) => number | null;
-  suffix: string;
-  color: string;
-}> = [
-  { key: "catchAndShoot", label: "Catch & Shoot 3s", goal: (settings) => settings.goalThreePointPercent ?? null, suffix: "%", color: "#ffd84d" },
-  { key: "onTheMove", label: "On the Move", goal: () => null, suffix: "%", color: "#ff5364" },
-  { key: "freeThrows", label: "Fatigue Free Throws", goal: (settings) => settings.goalFreeThrowPercent ?? null, suffix: "%", color: "#70f06a" },
-  { key: "confidence", label: "Confidence", goal: () => null, suffix: "/10", color: "#63c9f2" },
-];
-
-function percent(metric?: { made: number; attempts: number } | null) {
-  return metric && metric.attempts > 0 ? Math.round((metric.made / metric.attempts) * 100) : null;
-}
-
-function metricValue(record: ShootingCohortAssessmentRecord | undefined, key: MetricKey) {
-  if (!record?.cohortMetrics) return null;
-  if (key === "confidence") return record.cohortMetrics.confidence;
-  return percent(record.cohortMetrics[key]);
-}
-
-function displayMetric(value: number | null, suffix: string) {
-  return value === null ? "—" : `${value}${suffix}`;
-}
-
 function getProgramProgress(startDate: string) {
   const start = new Date(startDate);
   const elapsedDays = Number.isFinite(start.getTime())
@@ -89,89 +60,6 @@ function getProgramProgress(startDate: string) {
     percentage: Math.min(100, Math.round((dayNumber / 56) * 100)),
     nextCheckInDay,
   };
-}
-
-function ProgressScorecard({
-  settings,
-}: {
-  settings: ShootingCohortSettings;
-}) {
-  const progressQuery = useShootingCohortProgressQuery();
-  const records = useMemo(
-    () => [...(progressQuery.data ?? [])]
-      .filter((record) => record.cohortMetrics)
-      .sort((a, b) =>
-        (a.weekNumber ?? 0) - (b.weekNumber ?? 0) ||
-        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
-      ),
-    [progressQuery.data],
-  );
-  const baseline = records.find((record) => record.type === "baseline") ?? records[0];
-  const current = records[records.length - 1];
-  const showSampleData = import.meta.env.DEV;
-  const sampleBaseline: Record<MetricKey, number> = {
-    catchAndShoot: 54,
-    onTheMove: 42,
-    freeThrows: 76,
-    confidence: 6.8,
-  };
-  const sampleCurrent: Record<MetricKey, number> = {
-    catchAndShoot: 61,
-    onTheMove: 48,
-    freeThrows: 82,
-    confidence: 7.9,
-  };
-  const sampleGoals: Record<MetricKey, number> = {
-    catchAndShoot: 65,
-    onTheMove: 55,
-    freeThrows: 84,
-    confidence: 8.5,
-  };
-
-  return (
-    <section
-      className="shrink-0 overflow-hidden"
-      aria-label="Four shooting progress milestones"
-      data-testid="cohort-dashboard-progress"
-    >
-        <div className="mb-2">
-        <div>
-          <h2 className="font-heading text-lg uppercase tracking-wide text-white sm:text-xl">Progress milestones</h2>
-          <p className="mt-0.5 text-[10px] text-zinc-400">Baseline → now → goal</p>
-        </div>
-      </div>
-      {progressQuery.isError && !showSampleData ? (
-        <div className="flex items-center justify-between gap-2 py-3 text-xs text-rose-200">
-          <span>Progress scores could not load.</span>
-          <button type="button" className="underline" onClick={() => void progressQuery.refetch()}>Retry</button>
-        </div>
-      ) : (
-        <div className="divide-y divide-white/10">
-          {metricRows.map(({ key, label, goal, suffix, color }) => {
-            const goalValue = showSampleData ? sampleGoals[key] : goal(settings);
-            const value = showSampleData ? sampleCurrent[key] : progressQuery.isLoading ? null : metricValue(current, key);
-            const baselineValue = showSampleData ? sampleBaseline[key] : metricValue(baseline, key);
-            const normalized = key === "confidence" ? (value ?? 0) * 10 : value ?? 0;
-            return (
-              <div key={key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-1 first:pt-0 last:pb-0">
-                <div className="flex min-w-0 items-baseline justify-between gap-2">
-                  <span className="truncate text-[12px] font-semibold text-zinc-200">{label}</span>
-                  <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-white">
-                    {!showSampleData && progressQuery.isLoading ? "—" : baselineValue !== null && value !== null
-                      ? <>{displayMetric(baselineValue, suffix)} <span className="text-zinc-500">→</span> {displayMetric(value, suffix)}{goalValue !== null && <span className="text-zinc-500"> → {displayMetric(goalValue, suffix)}</span>}</>
-                      : displayMetric(value, suffix)}
-                  </span>
-                </div>
-                <div className="col-span-2 h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label={`${label} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={normalized}>
-                  <div className="h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${Math.min(100, normalized)}%`, backgroundColor: color, boxShadow: `0 0 10px ${color}80` }} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </section>
-  );
 }
 
 function WorkoutCard({
@@ -321,7 +209,6 @@ export type CohortDashboardSection = "progress" | "workouts" | "film" | "messagi
 export function CohortDashboard({
   answers,
   startDate,
-  settings,
   unreadCount,
   activeSection,
   onSectionChange,
@@ -333,7 +220,6 @@ export function CohortDashboard({
 }: {
   answers: ShootingCohortApplicationAnswers;
   startDate: string;
-  settings: ShootingCohortSettings;
   unreadCount: number;
   activeSection: CohortDashboardSection;
   onSectionChange: (section: CohortDashboardSection) => void;
@@ -468,7 +354,7 @@ export function CohortDashboard({
           data-testid="cohort-section-progress"
         >
           <div className="space-y-3 pb-3">
-            <ProgressScorecard settings={settings} />
+            {activeSection === "progress" && <CohortProgressChart />}
           </div>
         </div>
         <div

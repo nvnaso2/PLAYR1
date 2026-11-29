@@ -1009,7 +1009,6 @@ export default function ShootingCohortPage() {
         <CohortDashboard
           answers={application.answers}
           startDate={application.acceptedAt || application.appliedAt}
-          settings={settings ?? { capacity: 0, applicationsOpen: false }}
           unreadCount={supportUnreadQuery.data?.unreadCount ?? 0}
           activeSection={activeCohortSection}
           onSectionChange={setActiveCohortSection}
