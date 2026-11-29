@@ -277,7 +277,13 @@ function ProgressWins({ records }: { records: ShootingCohortAssessmentRecord[] }
   );
 }
 
-export function CohortProgressPanel() {
+export function CohortProgressPanel({
+  embedded = false,
+  onOpenVideos,
+}: {
+  embedded?: boolean;
+  onOpenVideos?: () => void;
+} = {}) {
   const query = useShootingCohortProgressQuery();
   const [showForm, setShowForm] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -288,7 +294,9 @@ export function CohortProgressPanel() {
   const nextWeek = Math.min(8, Math.max(0, ...records.map((record) => record.weekNumber ?? 0)) + 1);
 
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col gap-2.5 overflow-hidden px-3 py-3 sm:gap-3 sm:px-6 sm:py-4">
+    <div className={embedded
+      ? "mx-auto flex min-h-[620px] w-full max-w-5xl flex-col gap-2.5 px-0 py-1 sm:gap-3 sm:py-2"
+      : "mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col gap-2.5 overflow-hidden px-3 py-3 sm:gap-3 sm:px-6 sm:py-4"}>
       <header className="flex shrink-0 items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-[#101010] px-3.5 py-2.5">
         <div><p className="font-mono text-[8px] font-bold uppercase tracking-[0.18em] text-orange-400">Eight-week shooting plan</p><h2 className="mt-0.5 font-heading text-2xl uppercase leading-none text-white">Progress &amp; Analytics</h2></div>
         <span className="flex shrink-0 items-center gap-1.5 rounded-full border border-orange-500/25 bg-orange-500/10 px-2.5 py-1.5 text-[9px] font-bold uppercase tracking-wide text-orange-300"><Target className="h-3 w-3" />40% 3PT</span>
@@ -309,7 +317,7 @@ export function CohortProgressPanel() {
           <p className="flex items-center gap-1 text-[8px] text-zinc-500"><CircleHelp className="h-3 w-3" />Confidence 8/10 plots at 80.</p>
           <div className="flex gap-1.5">
             {sorted.length > 0 && <Button type="button" variant="outline" onClick={() => setShowHistory(true)} className="h-7 border-zinc-700 bg-black px-2 text-[9px] text-zinc-300"><Clock3 className="mr-1 h-3 w-3" />History</Button>}
-            <Button type="button" variant="outline" onClick={() => setShowVideos(true)} className="h-7 border-zinc-700 bg-black px-2 text-[9px] text-zinc-300"><Film className="mr-1 h-3 w-3" />Videos</Button>
+            <Button type="button" variant="outline" onClick={() => onOpenVideos ? onOpenVideos() : setShowVideos(true)} className="h-7 border-zinc-700 bg-black px-2 text-[9px] text-zinc-300"><Film className="mr-1 h-3 w-3" />Videos</Button>
           </div>
         </div>
       </section>

@@ -25,7 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmojiPicker } from "@/components/emoji-picker";
 import { ShootingCohortVideos } from "@/components/shooting-cohort-videos";
 import { ShootingCohortPrivateChat } from "@/components/shooting-cohort-private-chat";
-import { CohortDashboard } from "@/components/cohort/cohort-dashboard";
+import { CohortDashboard, type CohortDashboardSection } from "@/components/cohort/cohort-dashboard";
 import { CohortProgressPanel } from "@/components/cohort/cohort-progress";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -825,10 +825,12 @@ function CohortWorkoutsSection({
   answers,
   requestFormOpen,
   onRequestFormOpenChange,
+  active = true,
 }: {
   answers?: ShootingCohortApplicationAnswers;
   requestFormOpen: boolean;
   onRequestFormOpenChange: (open: boolean) => void;
+  active?: boolean;
 }) {
   const [, navigate] = useLocation();
   const workoutsQuery = useCohortWorkoutRequestsQuery();
@@ -842,8 +844,8 @@ function CohortWorkoutsSection({
     !["assigned", "completed"].includes(request.status),
   );
   useEffect(() => {
-    if (requestFormOpen) requestFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [requestFormOpen]);
+    if (requestFormOpen && active) requestFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [active, requestFormOpen]);
   const uniqueAssignments = new Map<string, CohortDirectWorkoutAssignment>();
   assignments.forEach((assignment) => {
     if (!uniqueAssignments.has(assignment.workoutId)) uniqueAssignments.set(assignment.workoutId, assignment);
@@ -956,10 +958,7 @@ export default function ShootingCohortPage() {
   const [showWorkoutRequestForm, setShowWorkoutRequestForm] = useState(false);
   const [showProfileEditor, setShowProfileEditor] = useState(false);
   const [showCohortSettings, setShowCohortSettings] = useState(false);
-  const [showCohortMessaging, setShowCohortMessaging] = useState(false);
-  const [showCohortVideos, setShowCohortVideos] = useState(false);
-  const [showCohortRequests, setShowCohortRequests] = useState(false);
-  const [showCohortProgress, setShowCohortProgress] = useState(false);
+  const [activeCohortSection, setActiveCohortSection] = useState<CohortDashboardSection>("progress");
   const application = playerQuery.data?.application;
   const closedApplicationStatus = ["withdrawn", "declined", "removed"].includes(application?.status ?? "");
   const canStartApplication = !application || closedApplicationStatus;
@@ -1013,11 +1012,24 @@ export default function ShootingCohortPage() {
           startDate={application.acceptedAt || application.appliedAt}
           settings={settings ?? { capacity: 0, applicationsOpen: false }}
           unreadCount={supportUnreadQuery.data?.unreadCount ?? 0}
+          activeSection={activeCohortSection}
+          onSectionChange={setActiveCohortSection}
           onOpenSettings={() => setShowCohortSettings(true)}
-          onOpenMessaging={() => setShowCohortMessaging(true)}
-          onOpenVideos={() => setShowCohortVideos(true)}
-          onOpenRequests={() => setShowCohortRequests(true)}
-          onOpenProgress={() => setShowCohortProgress(true)}
+          onOpenRequests={() => {
+            setActiveCohortSection("workouts");
+            setShowWorkoutRequestForm(true);
+          }}
+          progressContent={<CohortProgressPanel embedded onOpenVideos={() => setActiveCohortSection("film")} />}
+          workoutsContent={
+            <CohortWorkoutsSection
+              answers={application.answers}
+              requestFormOpen={showWorkoutRequestForm}
+              onRequestFormOpenChange={setShowWorkoutRequestForm}
+              active={activeCohortSection === "workouts"}
+            />
+          }
+          filmContent={<ShootingCohortVideos />}
+          messagingContent={<ShootingCohortPrivateChat />}
         />
 
         <Dialog open={showCohortSettings} onOpenChange={setShowCohortSettings}>
@@ -1037,7 +1049,7 @@ export default function ShootingCohortPage() {
               </button>
               <button
                 type="button"
-                onClick={() => { setShowCohortSettings(false); setShowCohortProgress(true); }}
+                onClick={() => { setShowCohortSettings(false); setActiveCohortSection("progress"); }}
                 className="flex items-center justify-between rounded-xl border border-white/10 bg-black px-3.5 py-3 text-left transition hover:border-orange-400/40"
               >
                 <span><span className="block text-sm font-semibold">Progress &amp; check-ins</span><span className="mt-0.5 block text-[10px] text-zinc-500">Review history and enter a shooting update</span></span>
@@ -1045,7 +1057,7 @@ export default function ShootingCohortPage() {
               </button>
               <button
                 type="button"
-                onClick={() => { setShowCohortSettings(false); setShowCohortVideos(true); }}
+                onClick={() => { setShowCohortSettings(false); setActiveCohortSection("film"); }}
                 className="flex items-center justify-between rounded-xl border border-white/10 bg-black px-3.5 py-3 text-left transition hover:border-orange-400/40"
               >
                 <span><span className="block text-sm font-semibold">Video uploads &amp; privacy</span><span className="mt-0.5 block text-[10px] text-zinc-500">Send a clip and manage use permission</span></span>
@@ -1053,7 +1065,7 @@ export default function ShootingCohortPage() {
               </button>
               <button
                 type="button"
-                onClick={() => { setShowCohortSettings(false); setShowWorkoutRequestForm(true); setShowCohortRequests(true); }}
+                onClick={() => { setShowCohortSettings(false); setActiveCohortSection("workouts"); setShowWorkoutRequestForm(true); }}
                 className="flex items-center justify-between rounded-xl border border-white/10 bg-black px-3.5 py-3 text-left transition hover:border-orange-400/40"
               >
                 <span><span className="block text-sm font-semibold">Custom workout requests</span><span className="mt-0.5 block text-[10px] text-zinc-500">Request training built around your goals</span></span>
@@ -1085,43 +1097,6 @@ export default function ShootingCohortPage() {
           </DialogContent>
         </Dialog>
 
-        <Dialog open={showCohortVideos} onOpenChange={setShowCohortVideos}>
-          <DialogContent className="max-h-[90dvh] max-w-4xl overflow-y-auto border-zinc-800 bg-[#101010] text-white">
-            <DialogHeader><DialogTitle className="font-heading text-2xl uppercase">Video feedback</DialogTitle><DialogDescription className="text-zinc-400">Upload a private clip and review the Founder’s feedback.</DialogDescription></DialogHeader>
-            <ShootingCohortVideos />
-          </DialogContent>
-        </Dialog>
-
-        <Dialog open={showCohortProgress} onOpenChange={setShowCohortProgress}>
-          <DialogContent className="max-h-[90dvh] max-w-4xl overflow-y-auto border-zinc-800 bg-[#101010] text-white">
-            <DialogHeader><DialogTitle className="font-heading text-2xl uppercase">Progress milestones</DialogTitle><DialogDescription className="text-zinc-400">Review your shooting history and enter a new check-in.</DialogDescription></DialogHeader>
-            <CohortProgressPanel />
-          </DialogContent>
-        </Dialog>
-
-        <Dialog open={showCohortMessaging} onOpenChange={setShowCohortMessaging}>
-          <DialogContent className="h-[80dvh] max-h-[820px] max-w-3xl overflow-hidden border-zinc-800 bg-[#101010] p-3 text-white sm:p-5">
-            <DialogHeader className="sr-only"><DialogTitle>Private Founder messaging</DialogTitle><DialogDescription>Private one-to-one messages with your Founder.</DialogDescription></DialogHeader>
-            <ShootingCohortPrivateChat />
-          </DialogContent>
-        </Dialog>
-
-        <Dialog
-          open={showCohortRequests}
-          onOpenChange={(open) => {
-            setShowCohortRequests(open);
-            if (!open) setShowWorkoutRequestForm(false);
-          }}
-        >
-          <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto border-zinc-800 bg-[#101010] text-white">
-            <DialogHeader><DialogTitle className="font-heading text-2xl uppercase">Cohort workouts</DialogTitle><DialogDescription className="text-zinc-400">Review assigned sessions or request custom training.</DialogDescription></DialogHeader>
-            <CohortWorkoutsSection
-              answers={application.answers}
-              requestFormOpen={showWorkoutRequestForm}
-              onRequestFormOpenChange={setShowWorkoutRequestForm}
-            />
-          </DialogContent>
-        </Dialog>
       </>
     );
   }

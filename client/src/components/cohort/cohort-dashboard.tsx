@@ -1,33 +1,26 @@
-import { useMemo, useState } from "react";
+import { useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import {
   ArrowRight,
   CalendarDays,
+  ChartNoAxesCombined,
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
   Clock3,
   Dumbbell,
+  Film,
   MessageCircle,
   Play,
   Settings2,
   Target,
-  Upload,
-  Video,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/use-auth";
 import workoutOneCover from "@/assets/onboarding-workout-covers/workout-1-cover-cropped.png";
 import workoutTwoCover from "@/assets/onboarding-workout-covers/workout-2-cover-cropped.png";
 import workoutThreeCover from "@/assets/onboarding-workout-covers/workout-3-cover-cropped.png";
-import {
-  useShootingCohortFounderVideosQuery,
-  useShootingCohortProgressQuery,
-  type ShootingCohortAssessmentRecord,
-  type ShootingCohortSettings,
-} from "@/lib/shooting-cohort-api";
+import { useShootingCohortProgressQuery, type ShootingCohortAssessmentRecord, type ShootingCohortSettings } from "@/lib/shooting-cohort-api";
 import { DAY_TWO_RANGE_WORKOUT_ID } from "@/lib/day-two-workout-art";
 import { DAY_THREE_VOLUME_WORKOUT_ID } from "@/lib/day-three-workout-art";
 import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
@@ -103,10 +96,8 @@ function getProgramProgress(startDate: string) {
 
 function ProgressScorecard({
   settings,
-  onOpenProgress,
 }: {
   settings: ShootingCohortSettings;
-  onOpenProgress: () => void;
 }) {
   const progressQuery = useShootingCohortProgressQuery();
   const records = useMemo(
@@ -153,7 +144,6 @@ function ProgressScorecard({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {showSampleData && <span className="rounded-full border border-orange-400/25 bg-orange-500/10 px-2 py-1 font-mono text-[8px] font-bold uppercase tracking-wide text-orange-200">Sample</span>}
-          <button type="button" onClick={onOpenProgress} className="rounded-full border border-white/10 px-3 py-1 text-[9px] font-bold uppercase tracking-wide text-orange-300 hover:border-orange-400/40 hover:text-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">Details</button>
         </div>
       </div>
       {progressQuery.isError && !showSampleData ? (
@@ -332,30 +322,37 @@ function ThisWeekWorkouts({
   );
 }
 
+export type CohortDashboardSection = "progress" | "workouts" | "film" | "messaging";
+
 export function CohortDashboard({
   answers,
   startDate,
   settings,
   unreadCount,
+  activeSection,
+  onSectionChange,
   onOpenSettings,
-  onOpenMessaging,
-  onOpenVideos,
   onOpenRequests,
-  onOpenProgress,
+  progressContent,
+  workoutsContent,
+  filmContent,
+  messagingContent,
 }: {
   answers: ShootingCohortApplicationAnswers;
   startDate: string;
   settings: ShootingCohortSettings;
   unreadCount: number;
+  activeSection: CohortDashboardSection;
+  onSectionChange: (section: CohortDashboardSection) => void;
   onOpenSettings: () => void;
-  onOpenMessaging: () => void;
-  onOpenVideos: () => void;
   onOpenRequests: () => void;
-  onOpenProgress: () => void;
+  progressContent: ReactNode;
+  workoutsContent: ReactNode;
+  filmContent: ReactNode;
+  messagingContent: ReactNode;
 }) {
   const [, navigate] = useLocation();
   const { user } = useAuth();
-  const [showFounderVideo, setShowFounderVideo] = useState(false);
   const isSamplePreview = import.meta.env.DEV;
   const cohortStartDate = isSamplePreview
     ? new Date(Date.now() - 14 * 86_400_000).toISOString()
@@ -377,18 +374,20 @@ export function CohortDashboard({
     (a, b) => ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].indexOf(a)
       - ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].indexOf(b),
   );
-  const founderVideosQuery = useShootingCohortFounderVideosQuery();
-  const latestFounderVideo = [...(founderVideosQuery.data ?? [])].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-  )[0];
   const displayUnreadCount = unreadCount || (isSamplePreview ? 2 : 0);
+  const sections: Array<{ id: CohortDashboardSection; label: string; icon: typeof ChartNoAxesCombined }> = [
+    { id: "progress", label: "Progress", icon: ChartNoAxesCombined },
+    { id: "workouts", label: "Workouts", icon: Dumbbell },
+    { id: "film", label: "Film", icon: Film },
+    { id: "messaging", label: "Messaging", icon: MessageCircle },
+  ];
 
   return (
     <main
       className="h-full min-h-0 overflow-hidden bg-[#080808] text-white"
       data-testid="shooting-cohort-dashboard"
     >
-      <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col gap-2 overflow-hidden px-4 pb-1 pt-2 sm:px-7 sm:py-4">
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col gap-2 overflow-hidden px-4 pb-1 pt-2 sm:gap-3 sm:px-7 sm:py-4">
         <header className="shrink-0 px-1 pb-1">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
@@ -406,15 +405,7 @@ export function CohortDashboard({
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onOpenProgress}
-                className="h-9 rounded-full border-white/15 bg-black px-3 text-[10px] font-semibold text-zinc-200 hover:border-orange-400/60 hover:text-white sm:px-4"
-                aria-label={`View week ${program.week} cohort progress`}
-              >
-                Week {program.week} Hub <ChevronDown className="ml-1 h-3 w-3" />
-              </Button>
+              <span className="rounded-full border border-orange-400/25 bg-orange-500/[0.07] px-3 py-2 font-mono text-[9px] font-bold uppercase tracking-wide text-orange-200">Week {program.week} / 8</span>
               <Button
                 type="button"
                 variant="outline"
@@ -443,79 +434,81 @@ export function CohortDashboard({
           </div>
         </header>
 
-      <ProgressScorecard settings={settings} onOpenProgress={onOpenProgress} />
+        <div className="grid shrink-0 grid-cols-4 gap-1 rounded-xl border border-white/[0.08] bg-[#11100f] p-1" role="tablist" aria-label="Shooting Cohort sections">
+          {sections.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={activeSection === id}
+              aria-controls={`cohort-panel-${id}`}
+              id={`cohort-tab-${id}`}
+              onClick={() => onSectionChange(id)}
+              className={`relative flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-1.5 text-[10px] font-bold transition-colors sm:gap-2 sm:px-3 sm:text-xs ${activeSection === id ? "bg-orange-500 text-black shadow-[0_3px_14px_rgba(249,115,22,.15)]" : "text-zinc-500 hover:bg-white/[0.04] hover:text-zinc-200"}`}
+            >
+              <Icon className="hidden h-4 w-4 shrink-0 sm:block" />
+              <span className="truncate">{label}</span>
+              {id === "messaging" && displayUnreadCount > 0 && (
+                <span className="absolute right-1 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[8px] font-bold leading-none text-white" aria-label={`${displayUnreadCount} unread messages`}>
+                  {displayUnreadCount > 99 ? "99+" : displayUnreadCount}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
 
-        <ThisWeekWorkouts
-          week={program.week}
-          practiceDays={sortedPracticeDays}
-          onStart={(workoutId) => navigate(`/log?workoutId=${encodeURIComponent(workoutId)}`)}
-          onOpenSchedule={onOpenSettings}
-          onSeeRequests={onOpenRequests}
-        />
-
-        <section className="flex min-h-0 shrink-0 items-center justify-between gap-2 pt-1" aria-label="Founder messaging and film feedback">
-          <button
-            type="button"
-            onClick={() => latestFounderVideo || isSamplePreview ? setShowFounderVideo(true) : onOpenVideos()}
-            className="group relative aspect-video min-w-0 max-w-[190px] flex-1 overflow-hidden rounded-lg bg-zinc-900 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 sm:max-w-[320px]"
-            aria-label={latestFounderVideo ? `Play coach feedback: ${latestFounderVideo.title}` : isSamplePreview ? "Preview sample Film Room feedback" : "Open Film Room and upload a shooting clip"}
-            data-testid="button-cohort-play-founder-video"
-          >
-            {latestFounderVideo
-              ? <video src={latestFounderVideo.mediaUrl} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" aria-hidden="true" />
-              : isSamplePreview
-                ? <span className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_85%,rgba(249,115,22,.36),transparent_48%),linear-gradient(145deg,#3a261a,#090909_75%)]"><span className="absolute inset-y-[12%] left-[38%] right-[38%] rounded-[45%] border border-white/25"><span className="absolute left-1/2 top-1/2 h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full border border-orange-200/65" /></span></span>
-                : <span className="absolute inset-0 flex items-center justify-center bg-[linear-gradient(145deg,#30251c,#090909)] text-orange-300"><Video className="h-7 w-7" /></span>}
-            <span className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/10" aria-hidden="true" />
-            <span className="absolute left-2 top-2 font-mono text-[8px] font-bold uppercase tracking-[0.14em] text-white/80">Coach feedback</span>
-            <span className="absolute bottom-2 left-2 right-2 truncate text-[10px] font-semibold text-white">{latestFounderVideo?.title || (isSamplePreview ? "Week 3 shot breakdown" : "Upload a clip for review")}</span>
-            <span className="absolute inset-0 flex items-center justify-center" aria-hidden="true"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/65 text-white shadow-lg"><Play className="ml-0.5 h-4 w-4 fill-current" /></span></span>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenVideos}
-            className="flex shrink-0 flex-col items-center gap-1 p-1 text-[9px] font-bold uppercase tracking-wide text-zinc-300 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
-            aria-label="Upload a shooting clip"
-            data-testid="button-cohort-upload-video"
-          >
-            <Upload className="h-5 w-5 text-orange-300" />
-            Upload
-          </button>
-          <button
-            type="button"
-            onClick={onOpenMessaging}
-            className="relative flex w-[72px] shrink-0 flex-col items-center justify-center gap-1 text-orange-300 transition hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
-            aria-label={displayUnreadCount > 0 ? `Private Founder messages, ${displayUnreadCount} unread` : "Private Founder messages"}
-            data-testid="button-cohort-message-founder"
-          >
-            <span className="relative flex h-[68px] w-[68px] items-center justify-center rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 text-zinc-950 shadow-[0_0_16px_rgba(249,115,22,0.42),inset_0_2px_5px_rgba(255,255,255,0.4)]">
-              <MessageCircle className="h-8 w-8 stroke-[2.6]" />
-              {displayUnreadCount > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white" aria-hidden="true">{displayUnreadCount > 99 ? "99+" : displayUnreadCount}</span>}
-            </span>
-            <span className="text-[9px] font-bold uppercase tracking-wide text-zinc-300">Messages</span>
-          </button>
-        </section>
-
-        <Dialog open={showFounderVideo} onOpenChange={setShowFounderVideo}>
-          <DialogContent className="max-w-3xl border-zinc-800 bg-[#101010] text-white">
-            <DialogHeader>
-                <DialogTitle className="font-heading text-xl uppercase">{latestFounderVideo?.title ?? (isSamplePreview ? "Week 3 shot breakdown" : "Founder video feedback")}</DialogTitle>
-              <DialogDescription className="text-zinc-400">
-                {latestFounderVideo?.message && latestFounderVideo.message !== "Shared a video"
-                  ? latestFounderVideo.message
-                  : isSamplePreview ? "Sample preview only. Your private Founder feedback will appear here." : "Private video feedback from your Founder."}
-              </DialogDescription>
-            </DialogHeader>
-            {latestFounderVideo
-              ? <video controls playsInline preload="metadata" src={latestFounderVideo.mediaUrl} className="aspect-video w-full rounded-xl bg-black" aria-label={latestFounderVideo.title} />
-              : isSamplePreview && <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-xl border border-orange-300/20 bg-[radial-gradient(ellipse_at_50%_85%,rgba(249,115,22,.3),transparent_50%),linear-gradient(145deg,#282019,#090909)]">
-                <div aria-hidden="true" className="absolute inset-y-[15%] left-[35%] right-[35%] rounded-[45%] border border-white/20"><span className="absolute left-1/2 top-1/2 h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full border border-orange-200/50" /></div>
-                <span className="relative flex h-14 w-14 items-center justify-center rounded-full border border-white/35 bg-black/60 text-white"><Play className="ml-1 h-6 w-6 fill-current" /></span>
-                <span className="absolute bottom-3 left-4 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-orange-100">Sample film preview</span>
-              </div>}
-            {isSamplePreview && !latestFounderVideo && <p className="rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-relaxed text-zinc-300">“Smooth into the catch. Keep your feet underneath you and finish through the rim.” <span className="font-mono text-[9px] font-bold uppercase tracking-wide text-orange-300">Sample coach note</span></p>}
-          </DialogContent>
-        </Dialog>
+        <div
+          id="cohort-panel-progress"
+          role="tabpanel"
+          aria-labelledby="cohort-tab-progress"
+          hidden={activeSection !== "progress"}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+          data-testid="cohort-section-progress"
+        >
+          <div className="space-y-3 pb-3">
+            <ProgressScorecard settings={settings} />
+            {progressContent}
+          </div>
+        </div>
+        <div
+          id="cohort-panel-workouts"
+          role="tabpanel"
+          aria-labelledby="cohort-tab-workouts"
+          hidden={activeSection !== "workouts"}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+          data-testid="cohort-section-workouts"
+        >
+          <div className="space-y-4 pb-3">
+            <ThisWeekWorkouts
+              week={program.week}
+              practiceDays={sortedPracticeDays}
+              onStart={(workoutId) => navigate(`/log?workoutId=${encodeURIComponent(workoutId)}`)}
+              onOpenSchedule={onOpenSettings}
+              onSeeRequests={onOpenRequests}
+            />
+            {workoutsContent}
+          </div>
+        </div>
+        <div
+          id="cohort-panel-film"
+          role="tabpanel"
+          aria-labelledby="cohort-tab-film"
+          hidden={activeSection !== "film"}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+          data-testid="cohort-section-film"
+        >
+          <div className="pb-3">{filmContent}</div>
+        </div>
+        <div
+          id="cohort-panel-messaging"
+          role="tabpanel"
+          aria-labelledby="cohort-tab-messaging"
+          hidden={activeSection !== "messaging"}
+          className="min-h-0 flex-1 overflow-hidden"
+          data-testid="cohort-section-messaging"
+        >
+          <div className="h-full min-h-[340px] pb-1">{messagingContent}</div>
+        </div>
       </div>
     </main>
   );
