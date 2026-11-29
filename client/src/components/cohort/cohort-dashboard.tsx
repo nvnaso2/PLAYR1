@@ -18,12 +18,18 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/use-auth";
+import workoutOneCover from "@/assets/onboarding-workout-covers/workout-1-cover-cropped.png";
+import workoutTwoCover from "@/assets/onboarding-workout-covers/workout-2-cover-cropped.png";
+import workoutThreeCover from "@/assets/onboarding-workout-covers/workout-3-cover-cropped.png";
 import {
   useShootingCohortFounderVideosQuery,
   useShootingCohortProgressQuery,
   type ShootingCohortAssessmentRecord,
   type ShootingCohortSettings,
 } from "@/lib/shooting-cohort-api";
+import { DAY_TWO_RANGE_WORKOUT_ID } from "@/lib/day-two-workout-art";
+import { DAY_THREE_VOLUME_WORKOUT_ID } from "@/lib/day-three-workout-art";
+import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
 import type { ShootingCohortApplicationAnswers } from "@shared/shooting-cohort";
 
 type CohortAssignment = {
@@ -32,7 +38,9 @@ type CohortAssignment = {
   cohortWeek?: number | null;
   status: string;
   createdAt: string;
-  isSample?: boolean;
+  coverUrl?: string;
+  summary?: string;
+  number?: string;
   workout?: {
     workout?: {
       name?: string;
@@ -133,18 +141,18 @@ function ProgressScorecard({
 
   return (
     <section
-      className="shrink-0 overflow-hidden rounded-[22px] border border-white/10 bg-[#111] p-4 shadow-[0_10px_32px_rgba(0,0,0,.24)] sm:p-5"
+      className="shrink-0 overflow-hidden"
       aria-label="Four shooting progress milestones"
       data-testid="cohort-dashboard-progress"
     >
-      <div className="mb-3 flex items-center justify-between gap-3">
+      <div className="mb-2 flex items-center justify-between gap-3">
         <div>
-          <h2 className="font-heading text-xl uppercase tracking-wide text-white sm:text-2xl">Progress milestones</h2>
-          <p className="mt-0.5 text-[11px] text-zinc-400">Baseline → now → goal</p>
+          <h2 className="font-heading text-lg uppercase tracking-wide text-white sm:text-xl">Progress milestones</h2>
+          <p className="mt-0.5 text-[10px] text-zinc-400">Baseline → now → goal</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {showSampleData && <span className="rounded-full border border-orange-400/25 bg-orange-500/10 px-2 py-1 font-mono text-[8px] font-bold uppercase tracking-wide text-orange-200">Sample</span>}
-          <button type="button" onClick={onOpenProgress} className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-orange-300 hover:border-orange-400/40 hover:text-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">Details</button>
+          <button type="button" onClick={onOpenProgress} className="rounded-full border border-white/10 px-3 py-1 text-[9px] font-bold uppercase tracking-wide text-orange-300 hover:border-orange-400/40 hover:text-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">Details</button>
         </div>
       </div>
       {progressQuery.isError && !showSampleData ? (
@@ -153,29 +161,25 @@ function ProgressScorecard({
           <button type="button" className="underline" onClick={() => void progressQuery.refetch()}>Retry</button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:gap-x-5 sm:gap-y-4">
+        <div className="divide-y divide-white/10">
           {metricRows.map(({ key, label, goal, suffix, color }) => {
             const goalValue = showSampleData ? sampleGoals[key] : goal(settings);
             const value = showSampleData ? sampleCurrent[key] : progressQuery.isLoading ? null : metricValue(current, key);
             const baselineValue = showSampleData ? sampleBaseline[key] : metricValue(baseline, key);
             const normalized = key === "confidence" ? (value ?? 0) * 10 : value ?? 0;
             return (
-              <div key={key} className="min-w-0 rounded-[16px] border border-white/[0.07] bg-black/35 p-3">
-                <div className="mb-2 flex items-baseline justify-between gap-2">
+              <div key={key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-1.5 first:pt-0 last:pb-0">
+                <div className="flex min-w-0 items-baseline justify-between gap-2">
                   <span className="truncate text-[12px] font-semibold text-zinc-200">{label}</span>
-                  <span className="shrink-0 font-mono text-[12px] font-semibold tabular-nums text-white">
-                    {progressQuery.isLoading ? "—" : displayMetric(value, suffix)}
-                    {goalValue !== null && <span className="text-zinc-400"> / {displayMetric(goalValue, suffix)}</span>}
+                  <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-white">
+                    {!showSampleData && progressQuery.isLoading ? "—" : baselineValue !== null && value !== null
+                      ? <>{displayMetric(baselineValue, suffix)} <span className="text-zinc-500">→</span> {displayMetric(value, suffix)}{goalValue !== null && <span className="text-zinc-500"> → {displayMetric(goalValue, suffix)}</span>}</>
+                      : displayMetric(value, suffix)}
                   </span>
                 </div>
-                <div className="h-2 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label={`${label} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={normalized}>
-                  <div className="h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${Math.min(100, normalized)}%`, backgroundColor: color, boxShadow: `0 0 12px ${color}80` }} />
+                <div className="col-span-2 h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label={`${label} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={normalized}>
+                  <div className="h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${Math.min(100, normalized)}%`, backgroundColor: color, boxShadow: `0 0 10px ${color}80` }} />
                 </div>
-                <p className="mt-2 text-[10px] text-zinc-400">
-                  {!showSampleData && progressQuery.isLoading ? "Loading your latest check-in" : baselineValue !== null && value !== null
-                    ? <><span className="text-zinc-500">Baseline</span> {displayMetric(baselineValue, suffix)} <span className="px-1 text-zinc-600">→</span> <span className="text-zinc-500">Now</span> {displayMetric(value, suffix)}{showSampleData && <span className="ml-1 text-zinc-600">· sample</span>}</>
-                    : "Add a check-in to begin"}
-                </p>
               </div>
             );
           })}
@@ -197,15 +201,15 @@ function WorkoutCard({
   const workout = assignment.workout?.workout;
   const drillCount = assignment.workout?.drills?.length ?? 0;
   const isCompleted = assignment.status === "completed";
-  const image = assignment.workout?.drills?.find((item) => item.drill?.thumbnailUrl)?.drill?.thumbnailUrl;
+  const image = assignment.coverUrl || assignment.workout?.drills?.find((item) => item.drill?.thumbnailUrl)?.drill?.thumbnailUrl;
   return (
     <button
       type="button"
       onClick={() => onStart(assignment.workoutId)}
       aria-label={`${isCompleted ? "Repeat" : "Start"} ${workout?.name || "shooting workout"}, scheduled ${scheduledDay}`}
-      className="group flex w-[136px] shrink-0 snap-start flex-col overflow-hidden rounded-[16px] border border-white/20 border-b-2 border-b-orange-500/70 bg-black text-left text-white shadow-[0_8px_24px_rgba(0,0,0,.25)] transition-colors motion-reduce:transition-none hover:border-white/50 hover:border-b-orange-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 sm:w-[148px]"
+      className="group flex w-[112px] shrink-0 snap-start flex-col overflow-hidden rounded-lg border border-white/20 border-b-2 border-b-orange-500/70 bg-black text-left text-white shadow-[0_8px_24px_rgba(0,0,0,.25)] transition-colors motion-reduce:transition-none hover:border-white/50 hover:border-b-orange-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 sm:w-[132px]"
     >
-      <div className="relative aspect-[5/4] w-full shrink-0 overflow-hidden bg-zinc-950">
+      <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-zinc-950">
         {image ? <img src={image} alt="" className="h-full w-full object-cover" /> : (
           <div className="relative flex h-full flex-col items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_50%_35%,rgba(249,115,22,0.28),transparent_42%),linear-gradient(145deg,#272019,#090909_68%)] px-2 text-center">
             <div aria-hidden="true" className="absolute inset-x-[18%] top-[14%] bottom-[14%] rounded-[45%] border border-white/20">
@@ -218,17 +222,19 @@ function WorkoutCard({
           </div>
         )}
         <span className="absolute left-2 top-2 rounded-full border border-white/20 bg-black/85 px-2 py-1 font-mono text-[9px] font-bold uppercase tracking-wide text-white">{scheduledDay.slice(0, 3)}</span>
-        {assignment.isSample && <span className="absolute right-2 top-2 rounded-full border border-orange-200/30 bg-black/75 px-1.5 py-1 font-mono text-[7px] font-bold uppercase tracking-wide text-orange-100">Sample</span>}
+        {assignment.number && <span className="absolute right-2 top-2 rounded-full border border-orange-200/30 bg-black/75 px-1.5 py-1 font-mono text-[8px] font-bold uppercase tracking-wide text-orange-100">#{assignment.number}</span>}
         {isCompleted && <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-black"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /></span>}
         <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/20">
           <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-black/75 text-orange-300 opacity-0 transition-opacity group-hover:opacity-100"><Play className="ml-0.5 h-3.5 w-3.5 fill-current" /></span>
         </span>
       </div>
-      <div className="flex min-h-[76px] flex-1 flex-col gap-1.5 bg-black p-3">
-        <h3 className="line-clamp-2 text-[12px] font-semibold leading-snug text-white">{workout?.name || "Shooting workout"}</h3>
-        <div className="mt-auto flex items-center gap-2 truncate text-[10px] text-zinc-400">
+      <div className="flex min-h-[54px] flex-1 flex-col gap-1 bg-black p-2">
+        <h3 className="line-clamp-2 text-[10px] font-semibold leading-snug text-white">{workout?.name || "Shooting workout"}</h3>
+        <div className="mt-auto flex items-center gap-2 truncate text-[9px] text-zinc-400">
           {workout?.estimatedDuration && <span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3" />{workout.estimatedDuration}m</span>}
           {drillCount > 0 && <span className="inline-flex items-center gap-1"><Dumbbell className="h-3 w-3" />{drillCount}</span>}
+          {assignment.summary && <span className="truncate">{assignment.summary}</span>}
+          {assignment.number && <span className="shrink-0 text-orange-400">#{assignment.number}</span>}
         </div>
       </div>
     </button>
@@ -244,7 +250,7 @@ function ThisWeekWorkouts({
 }: {
   week: number;
   practiceDays: string[];
-  onStart: (workoutId: string, isSample: boolean) => void;
+  onStart: (workoutId: string) => void;
   onOpenSchedule: () => void;
   onSeeRequests: () => void;
 }) {
@@ -267,20 +273,19 @@ function ThisWeekWorkouts({
     });
   }, [workoutsQuery.data?.assignments, week]);
   const showSampleData = import.meta.env.DEV;
-  const sampleAssignments: CohortAssignment[] = [
-    { id: "sample-cohort-workout-1", workoutId: "sample-1", cohortWeek: week, status: "assigned", createdAt: "", isSample: true, workout: { workout: { name: "Game-Speed Catch & Shoot", estimatedDuration: 45 }, drills: [{ drill: { name: "Game-Speed Catch & Shoot" } }] } },
-    { id: "sample-cohort-workout-2", workoutId: "sample-2", cohortWeek: week, status: "assigned", createdAt: "", isSample: true, workout: { workout: { name: "Off-Screen Footwork & Pull-Ups", estimatedDuration: 45 }, drills: [{ drill: { name: "Off-Screen Footwork" } }, { drill: { name: "Pull-Up Shooting" } }] } },
-    { id: "sample-cohort-workout-3", workoutId: "sample-3", cohortWeek: week, status: "assigned", createdAt: "", isSample: true, workout: { workout: { name: "Fatigue Shooting Test + Film", estimatedDuration: 45 }, drills: [{ drill: { name: "Fatigue Shooting Test" } }, { drill: { name: "Film Review" } }] } },
+  const featuredWorkouts: CohortAssignment[] = [
+    { id: "sample-library-workout-1", workoutId: DAY_THREE_VOLUME_WORKOUT_ID, cohortWeek: week, status: "assigned", createdAt: "", coverUrl: workoutOneCover, summary: "200 shots", number: "1", workout: { workout: { name: "Volume Workout", estimatedDuration: 45 }, drills: [] } },
+    { id: "sample-library-workout-2", workoutId: DAY_TWO_RANGE_WORKOUT_ID, cohortWeek: week, status: "assigned", createdAt: "", coverUrl: workoutTwoCover, summary: "125 shots", number: "2", workout: { workout: { name: "Find Your Shooting Range", estimatedDuration: 35 }, drills: [] } },
+    { id: "sample-library-workout-3", workoutId: DAY_FIVE_GAME_LIKE_WORKOUT_ID, cohortWeek: week, status: "assigned", createdAt: "", coverUrl: workoutThreeCover, summary: "140 shots", number: "3", workout: { workout: { name: "Game-Like Reps", estimatedDuration: 40 }, drills: [] } },
   ];
-  const displayedAssignments = showSampleData ? sampleAssignments : assignments;
+  const displayedAssignments = showSampleData ? featuredWorkouts : assignments;
   const showingUnscheduled = displayedAssignments.length > 0 && displayedAssignments.every((assignment) => assignment.cohortWeek == null);
 
   return (
     <section className="min-h-0 shrink-0" aria-label="Your workouts">
-      <div className="mb-3 flex items-end justify-between gap-3">
+      <div className="mb-2 flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.17em] text-orange-400">Built for your schedule</p>
-          <h2 className="font-heading text-[23px] uppercase leading-tight text-white sm:text-2xl">Your Workouts</h2>
+          <h2 className="font-heading text-[20px] uppercase leading-tight text-white sm:text-[22px]">Your Workouts</h2>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <button type="button" onClick={onOpenSchedule} className="flex items-center gap-1 text-[8px] font-semibold text-zinc-400 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
@@ -291,10 +296,10 @@ function ThisWeekWorkouts({
           </button>
         </div>
       </div>
-      <div role="region" aria-label="Assigned workouts carousel" tabIndex={0} className="flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain pb-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-testid="cohort-dashboard-weekly-workouts">
+      <div role="region" aria-label="Assigned workouts carousel" tabIndex={0} className="flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain pb-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-testid="cohort-dashboard-weekly-workouts">
         {!showSampleData && workoutsQuery.isLoading ? (
           <div className="flex gap-2" aria-label="Loading workouts">
-            {[0, 1, 2].map((index) => <div key={index} className="h-[190px] w-[136px] animate-pulse motion-reduce:animate-none rounded-[16px] border border-white/[0.08] bg-white/[0.03]" />)}
+            {[0, 1, 2].map((index) => <div key={index} className="h-[140px] w-[112px] animate-pulse motion-reduce:animate-none rounded-lg border border-white/[0.08] bg-white/[0.03]" />)}
           </div>
         ) : !showSampleData && workoutsQuery.isError ? (
           <div className="flex h-[130px] w-full shrink-0 items-center justify-between rounded-2xl border border-rose-300/20 bg-rose-300/[0.04] px-4 text-xs text-rose-200">
@@ -307,7 +312,7 @@ function ThisWeekWorkouts({
               key={assignment.id}
               assignment={assignment}
               scheduledDay={practiceDays.length ? practiceDays[displayedAssignments.indexOf(assignment) % practiceDays.length] : "Practice"}
-              onStart={(workoutId) => onStart(workoutId, Boolean(assignment.isSample))}
+              onStart={onStart}
             />
           ))
         ) : (
@@ -383,7 +388,7 @@ export function CohortDashboard({
       className="h-full min-h-0 overflow-hidden bg-[#080808] text-white"
       data-testid="shooting-cohort-dashboard"
     >
-      <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col gap-2.5 overflow-hidden px-4 pb-2 pt-3 sm:gap-4 sm:px-7 sm:py-5">
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col gap-2 overflow-hidden px-4 pb-1 pt-2 sm:gap-3 sm:px-7 sm:py-4">
         <header className="shrink-0 px-1 pb-1">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
@@ -443,22 +448,22 @@ export function CohortDashboard({
         <ThisWeekWorkouts
           week={program.week}
           practiceDays={sortedPracticeDays}
-          onStart={(workoutId, isSample) => navigate(isSample ? "/workout-library" : `/log?workoutId=${encodeURIComponent(workoutId)}`)}
+          onStart={(workoutId) => navigate(`/log?workoutId=${encodeURIComponent(workoutId)}`)}
           onOpenSchedule={onOpenSettings}
           onSeeRequests={onOpenRequests}
         />
 
-        <section className="flex min-h-[100px] shrink-0 items-stretch gap-3" aria-label="Founder messaging and film feedback">
+        <section className="flex min-h-[86px] shrink-0 items-stretch gap-2" aria-label="Founder messaging and film feedback">
           <div className="flex min-w-0 flex-1 overflow-hidden rounded-[20px] border border-white/10 bg-[#111]">
             <button
               type="button"
               onClick={() => latestFounderVideo || isSamplePreview ? setShowFounderVideo(true) : onOpenVideos()}
-              className="group relative flex min-w-0 flex-1 items-center gap-3 overflow-hidden px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-400 sm:px-4"
+              className="group relative flex min-w-0 flex-1 items-center gap-2 overflow-hidden px-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-400 sm:px-3"
               aria-label={latestFounderVideo ? `Play coach feedback: ${latestFounderVideo.title}` : isSamplePreview ? "Preview sample Film Room feedback" : "Open Film Room and upload a shooting clip"}
               data-testid="button-cohort-play-founder-video"
             >
               <span className="absolute inset-0 bg-[radial-gradient(ellipse_at_85%_50%,rgba(249,115,22,.2),transparent_45%),linear-gradient(110deg,rgba(255,255,255,.03),transparent_55%)]" aria-hidden="true" />
-              <span className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-[16px] border border-orange-300/25 bg-[linear-gradient(145deg,#372217,#090909)] text-orange-300">
+              <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[12px] border border-orange-300/25 bg-[linear-gradient(145deg,#372217,#090909)] text-orange-300">
                 {latestFounderVideo
                   ? <video src={latestFounderVideo.mediaUrl} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover opacity-80" aria-hidden="true" />
                   : isSamplePreview
@@ -477,12 +482,12 @@ export function CohortDashboard({
           <button
             type="button"
             onClick={onOpenMessaging}
-            className="relative flex aspect-square w-[100px] shrink-0 flex-col items-center justify-center gap-2 rounded-[20px] border border-white/10 bg-[#111] text-orange-300 shadow-[0_8px_24px_rgba(0,0,0,.25)] transition-colors hover:border-orange-400/45 hover:bg-[#17130f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+            className="relative flex aspect-square w-[86px] shrink-0 flex-col items-center justify-center gap-1 rounded-[16px] border border-white/10 bg-[#111] text-orange-300 shadow-[0_8px_24px_rgba(0,0,0,.25)] transition-colors hover:border-orange-400/45 hover:bg-[#17130f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
             aria-label={displayUnreadCount > 0 ? `Private Founder messages, ${displayUnreadCount} unread` : "Private Founder messages"}
             data-testid="button-cohort-message-founder"
           >
-            <span className="flex h-[58px] w-[58px] items-center justify-center rounded-full border border-orange-200/70 bg-[radial-gradient(circle_at_35%_25%,#ffd0a1,#ff862c_42%,#d85208_100%)] text-black shadow-[0_0_24px_rgba(249,115,22,.35)]">
-              <MessageCircle className="h-7 w-7 stroke-[2.5]" />
+            <span className="flex h-[48px] w-[48px] items-center justify-center rounded-full border border-orange-200/70 bg-[radial-gradient(circle_at_35%_25%,#ffd0a1,#ff862c_42%,#d85208_100%)] text-black shadow-[0_0_24px_rgba(249,115,22,.35)]">
+              <MessageCircle className="h-6 w-6 stroke-[2.5]" />
             </span>
             <span className="text-[10px] font-bold uppercase tracking-wide text-zinc-300">Messages</span>
             {displayUnreadCount > 0 && <span className="absolute right-2 top-2 flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-[#111] bg-red-600 px-1.5 text-[10px] font-bold text-white" aria-hidden="true">{displayUnreadCount > 99 ? "99+" : displayUnreadCount}</span>}
