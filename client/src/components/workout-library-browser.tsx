@@ -182,7 +182,7 @@ function WorkoutCard({
           </span>
         </span>
         {workout.status && (
-          <span className="absolute left-2 top-2 rounded-full border border-white/20 bg-black/75 px-2 py-1 text-[8px] font-bold uppercase tracking-wide text-white backdrop-blur">
+          <span className="absolute left-2 top-2 rounded-full border border-white/20 bg-black px-2 py-1 text-[8px] font-bold uppercase tracking-wide text-white">
             {workout.status}
           </span>
         )}
