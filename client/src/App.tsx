@@ -242,7 +242,7 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
     && new URLSearchParams(location.split("?")[1] || "").get("preview") === "onboarding";
   const isShootingCohortRoute = location.split("?")[0] === "/shooting-cohort";
   const hideAppChrome = isOnboardingPreviewRoute || isOnboardingHubPreview;
-  const hideBottomTabBar = hideAppChrome || isShootingCohortRoute;
+  const hideBottomTabBar = hideAppChrome;
 
   return (
     <SidebarProvider style={sidebarStyle}>

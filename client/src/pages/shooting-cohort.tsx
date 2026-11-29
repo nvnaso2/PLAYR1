@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import {
   Activity, ArrowRight, ArrowUp, BadgeCheck, CalendarDays, Check, ChevronRight, CircleHelp,
   ClipboardList, Clock3, Dumbbell, FileVideo, Film, Loader2, LockKeyhole, MessageCircle, Send,
@@ -946,6 +946,7 @@ function CohortWorkoutsSection({
 
 export default function ShootingCohortPage() {
   const [, navigate] = useLocation();
+  const search = useSearch();
   const { toast } = useToast();
   const playerQuery = useShootingCohortQuery();
   const submitApplication = useSubmitShootingCohortApplication();
@@ -956,10 +957,7 @@ export default function ShootingCohortPage() {
   const [showWorkoutRequestForm, setShowWorkoutRequestForm] = useState(false);
   const [showProfileEditor, setShowProfileEditor] = useState(false);
   const [showCohortSettings, setShowCohortSettings] = useState(false);
-  const [showCohortMessaging, setShowCohortMessaging] = useState(false);
   const [showCohortVideos, setShowCohortVideos] = useState(false);
-  const [showCohortRequests, setShowCohortRequests] = useState(false);
-  const [showCohortProgress, setShowCohortProgress] = useState(false);
   const application = playerQuery.data?.application;
   const closedApplicationStatus = ["withdrawn", "declined", "removed"].includes(application?.status ?? "");
   const canStartApplication = !application || closedApplicationStatus;
@@ -967,6 +965,10 @@ export default function ShootingCohortPage() {
   const isEditingSurvey = Boolean(application && !closedApplicationStatus);
   const invitationBusy = respondInvitation.isPending;
   const settings = playerQuery.data?.settings;
+  const cohortTab = new URLSearchParams(search).get("tab") || "hub";
+  useEffect(() => {
+    if (cohortTab !== "workouts") setShowWorkoutRequestForm(false);
+  }, [cohortTab]);
   const supportUnreadQuery = useQuery<{ unreadCount: number }>({
     queryKey: ["/api/support/unread"],
     refetchInterval: 10000,
@@ -989,6 +991,7 @@ export default function ShootingCohortPage() {
       setShowInterestSurvey(false);
       setReapply(false);
       setShowProfileEditor(false);
+      if (isMember && editing) navigate("/shooting-cohort?tab=hub");
       toast(editing
         ? { title: "Survey updated", description: "Your answers are saved without changing your cohort status." }
         : { title: "Application received", description: "Your place is now reflected in your cohort status." });
@@ -1007,20 +1010,73 @@ export default function ShootingCohortPage() {
   if (isMember && application?.answers) {
     return (
       <>
-        <CohortDashboard
-          answers={application.answers}
-          startDate={application.acceptedAt || application.appliedAt}
-          settings={settings ?? { capacity: 0, applicationsOpen: false }}
-          unreadCount={supportUnreadQuery.data?.unreadCount ?? 0}
-          onOpenSettings={() => setShowCohortSettings(true)}
-          onOpenMessaging={() => setShowCohortMessaging(true)}
-          onOpenVideos={() => setShowCohortVideos(true)}
-          onOpenRequests={() => {
-            setShowWorkoutRequestForm(true);
-            setShowCohortRequests(true);
-          }}
-          onOpenProgress={() => setShowCohortProgress(true)}
-        />
+        {cohortTab === "hub" ? (
+          <CohortDashboard
+            answers={application.answers}
+            startDate={application.acceptedAt || application.appliedAt}
+            settings={settings ?? { capacity: 0, applicationsOpen: false }}
+            unreadCount={supportUnreadQuery.data?.unreadCount ?? 0}
+            onOpenSettings={() => navigate("/shooting-cohort?tab=profile")}
+            onOpenMessaging={() => navigate("/shooting-cohort?tab=messaging")}
+            onOpenVideos={() => setShowCohortVideos(true)}
+            onOpenRequests={() => {
+              setShowWorkoutRequestForm(true);
+              navigate("/shooting-cohort?tab=workouts");
+            }}
+            onOpenProgress={() => navigate("/shooting-cohort?tab=progress")}
+          />
+        ) : cohortTab === "workouts" ? (
+          <div className="h-full min-h-0 overflow-y-auto overscroll-contain px-3 py-3 pb-5 sm:px-6">
+            <div className="mx-auto max-w-4xl">
+              <CohortWorkoutsSection
+                answers={application.answers}
+                requestFormOpen={showWorkoutRequestForm}
+                onRequestFormOpenChange={setShowWorkoutRequestForm}
+              />
+            </div>
+          </div>
+        ) : cohortTab === "progress" ? (
+          <div className="h-full min-h-0 overflow-hidden">
+            <CohortProgressPanel />
+          </div>
+        ) : cohortTab === "messaging" ? (
+          <div className="h-full min-h-0 overflow-hidden px-3 py-3 sm:px-6">
+            <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col">
+              <ShootingCohortPrivateChat />
+            </div>
+          </div>
+        ) : (
+          <div className="h-full min-h-0 overflow-y-auto overscroll-contain px-3 py-3 pb-5 sm:px-6">
+            <section className="mx-auto max-w-3xl rounded-[22px] border border-white/10 bg-[#111] p-4 text-white sm:p-6" aria-label="Cohort profile and settings">
+              <p className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-orange-300">Your training profile</p>
+              <h1 className="mt-1 font-heading text-2xl uppercase">Profile &amp; settings</h1>
+              <p className="mt-1 text-xs text-zinc-500">Your schedule and coaching details stay within the cohort.</p>
+              <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                <div className="rounded-xl border border-white/[0.08] bg-black/40 p-3">
+                  <p className="text-[8px] font-bold uppercase tracking-[0.14em] text-zinc-500">Practice days</p>
+                  <p className="mt-1 text-sm font-semibold text-zinc-100">{application.answers.practiceDays.join(" · ")}</p>
+                </div>
+                <div className="rounded-xl border border-white/[0.08] bg-black/40 p-3">
+                  <p className="text-[8px] font-bold uppercase tracking-[0.14em] text-zinc-500">Typical session</p>
+                  <p className="mt-1 text-sm font-semibold text-zinc-100">{application.answers.sessionMinutes} minutes</p>
+                </div>
+                <div className="rounded-xl border border-white/[0.08] bg-black/40 p-3">
+                  <p className="text-[8px] font-bold uppercase tracking-[0.14em] text-zinc-500">Hoop access</p>
+                  <p className="mt-1 text-sm font-semibold capitalize text-zinc-100">{application.answers.hoopAccess}</p>
+                </div>
+                <div className="rounded-xl border border-white/[0.08] bg-black/40 p-3">
+                  <p className="text-[8px] font-bold uppercase tracking-[0.14em] text-zinc-500">Weekly volume</p>
+                  <p className="mt-1 text-sm font-semibold text-zinc-100">{application.answers.weeklyShots.toLocaleString()} shots</p>
+                </div>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button type="button" onClick={() => setShowProfileEditor(true)} className="bg-orange-500 text-black hover:bg-orange-400">Edit training profile</Button>
+                <Button type="button" variant="outline" onClick={() => setShowCohortSettings(true)} className="border-white/15 bg-black text-zinc-200 hover:border-orange-400/50">Cohort tools</Button>
+                <Button type="button" variant="outline" onClick={() => navigate("/settings")} className="border-white/15 bg-black text-zinc-200 hover:border-orange-400/50">PLAYR1 settings</Button>
+              </div>
+            </section>
+          </div>
+        )}
 
         <Dialog open={showCohortSettings} onOpenChange={setShowCohortSettings}>
           <DialogContent className="max-h-[88dvh] max-w-md overflow-y-auto border-zinc-800 bg-[#101010] text-white">
@@ -1039,7 +1095,7 @@ export default function ShootingCohortPage() {
               </button>
               <button
                 type="button"
-                onClick={() => { setShowCohortSettings(false); setShowCohortProgress(true); }}
+                onClick={() => { setShowCohortSettings(false); navigate("/shooting-cohort?tab=progress"); }}
                 className="flex items-center justify-between rounded-xl border border-white/10 bg-black px-3.5 py-3 text-left transition hover:border-orange-400/40"
               >
                 <span><span className="block text-sm font-semibold">Progress &amp; check-ins</span><span className="mt-0.5 block text-[10px] text-zinc-500">Review history and enter a shooting update</span></span>
@@ -1055,7 +1111,7 @@ export default function ShootingCohortPage() {
               </button>
               <button
                 type="button"
-                onClick={() => { setShowCohortSettings(false); setShowWorkoutRequestForm(true); setShowCohortRequests(true); }}
+                onClick={() => { setShowCohortSettings(false); setShowWorkoutRequestForm(true); navigate("/shooting-cohort?tab=workouts"); }}
                 className="flex items-center justify-between rounded-xl border border-white/10 bg-black px-3.5 py-3 text-left transition hover:border-orange-400/40"
               >
                 <span><span className="block text-sm font-semibold">Custom workout requests</span><span className="mt-0.5 block text-[10px] text-zinc-500">Request training built around your goals</span></span>
@@ -1087,38 +1143,10 @@ export default function ShootingCohortPage() {
           </DialogContent>
         </Dialog>
 
-        <Dialog open={showCohortProgress} onOpenChange={setShowCohortProgress}>
-          <DialogContent className="max-h-[90dvh] max-w-4xl overflow-y-auto border-zinc-800 bg-[#101010] text-white">
-            <DialogHeader><DialogTitle className="font-heading text-2xl uppercase">Progress &amp; check-ins</DialogTitle><DialogDescription className="text-zinc-400">Your shooting records stay private to you and the cohort team.</DialogDescription></DialogHeader>
-            <CohortProgressPanel />
-          </DialogContent>
-        </Dialog>
-
         <Dialog open={showCohortVideos} onOpenChange={setShowCohortVideos}>
           <DialogContent className="max-h-[90dvh] max-w-4xl overflow-y-auto border-zinc-800 bg-[#101010] text-white">
             <DialogHeader><DialogTitle className="font-heading text-2xl uppercase">Video feedback</DialogTitle><DialogDescription className="text-zinc-400">Upload a private clip and review the Founder’s feedback.</DialogDescription></DialogHeader>
             <ShootingCohortVideos />
-          </DialogContent>
-        </Dialog>
-
-        <Dialog open={showCohortMessaging} onOpenChange={setShowCohortMessaging}>
-          <DialogContent className="h-[80dvh] max-h-[820px] max-w-3xl overflow-hidden border-zinc-800 bg-[#101010] p-3 text-white sm:p-5">
-            <DialogHeader className="sr-only"><DialogTitle>Private Founder messaging</DialogTitle><DialogDescription>Private one-to-one messages with your Founder.</DialogDescription></DialogHeader>
-            <ShootingCohortPrivateChat />
-          </DialogContent>
-        </Dialog>
-
-        <Dialog open={showCohortRequests} onOpenChange={(open) => {
-          setShowCohortRequests(open);
-          if (!open) setShowWorkoutRequestForm(false);
-        }}>
-          <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto border-zinc-800 bg-[#101010] text-white">
-            <DialogHeader><DialogTitle className="font-heading text-2xl uppercase">Workout requests</DialogTitle><DialogDescription className="text-zinc-400">Request a custom session or review existing requests and assigned workouts.</DialogDescription></DialogHeader>
-            <CohortWorkoutsSection
-              answers={application.answers}
-              requestFormOpen={showWorkoutRequestForm}
-              onRequestFormOpenChange={setShowWorkoutRequestForm}
-            />
           </DialogContent>
         </Dialog>
       </>
