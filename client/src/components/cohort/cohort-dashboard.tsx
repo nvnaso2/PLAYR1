@@ -13,6 +13,7 @@ import {
   Play,
   Settings2,
   Target,
+  Upload,
   Video,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -168,7 +169,7 @@ function ProgressScorecard({
             const baselineValue = showSampleData ? sampleBaseline[key] : metricValue(baseline, key);
             const normalized = key === "confidence" ? (value ?? 0) * 10 : value ?? 0;
             return (
-              <div key={key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-1.5 first:pt-0 last:pb-0">
+              <div key={key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0">
                 <div className="flex min-w-0 items-baseline justify-between gap-2">
                   <span className="truncate text-[12px] font-semibold text-zinc-200">{label}</span>
                   <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-white">
@@ -209,7 +210,7 @@ function WorkoutCard({
       aria-label={`${isCompleted ? "Repeat" : "Start"} ${workout?.name || "shooting workout"}, scheduled ${scheduledDay}`}
       className="group flex w-[112px] shrink-0 snap-start flex-col overflow-hidden rounded-lg border border-white/20 border-b-2 border-b-orange-500/70 bg-black text-left text-white shadow-[0_8px_24px_rgba(0,0,0,.25)] transition-colors motion-reduce:transition-none hover:border-white/50 hover:border-b-orange-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 sm:w-[132px]"
     >
-      <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-zinc-950">
+      <div className="relative aspect-[3/4] w-full shrink-0 overflow-hidden bg-zinc-950">
         {image ? <img src={image} alt="" className="h-full w-full object-cover" /> : (
           <div className="relative flex h-full flex-col items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_50%_35%,rgba(249,115,22,0.28),transparent_42%),linear-gradient(145deg,#272019,#090909_68%)] px-2 text-center">
             <div aria-hidden="true" className="absolute inset-x-[18%] top-[14%] bottom-[14%] rounded-[45%] border border-white/20">
@@ -222,14 +223,13 @@ function WorkoutCard({
           </div>
         )}
         <span className="absolute left-2 top-2 rounded-full border border-white/20 bg-black/85 px-2 py-1 font-mono text-[9px] font-bold uppercase tracking-wide text-white">{scheduledDay.slice(0, 3)}</span>
-        {assignment.number && <span className="absolute right-2 top-2 rounded-full border border-orange-200/30 bg-black/75 px-1.5 py-1 font-mono text-[8px] font-bold uppercase tracking-wide text-orange-100">#{assignment.number}</span>}
         {isCompleted && <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-black"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /></span>}
         <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/20">
           <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-black/75 text-orange-300 opacity-0 transition-opacity group-hover:opacity-100"><Play className="ml-0.5 h-3.5 w-3.5 fill-current" /></span>
         </span>
       </div>
-      <div className="flex min-h-[54px] flex-1 flex-col gap-1 bg-black p-2">
-        <h3 className="line-clamp-2 text-[10px] font-semibold leading-snug text-white">{workout?.name || "Shooting workout"}</h3>
+      <div className="flex min-h-[58px] flex-1 flex-col gap-1 bg-black p-2">
+        <h3 className="line-clamp-2 text-[11px] font-semibold leading-snug text-white">{workout?.name || "Shooting workout"}</h3>
         <div className="mt-auto flex items-center gap-2 truncate text-[9px] text-zinc-400">
           {workout?.estimatedDuration && <span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3" />{workout.estimatedDuration}m</span>}
           {drillCount > 0 && <span className="inline-flex items-center gap-1"><Dumbbell className="h-3 w-3" />{drillCount}</span>}
@@ -299,7 +299,7 @@ function ThisWeekWorkouts({
       <div role="region" aria-label="Assigned workouts carousel" tabIndex={0} className="flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain pb-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-testid="cohort-dashboard-weekly-workouts">
         {!showSampleData && workoutsQuery.isLoading ? (
           <div className="flex gap-2" aria-label="Loading workouts">
-            {[0, 1, 2].map((index) => <div key={index} className="h-[140px] w-[112px] animate-pulse motion-reduce:animate-none rounded-lg border border-white/[0.08] bg-white/[0.03]" />)}
+            {[0, 1, 2].map((index) => <div key={index} className="h-[207px] w-[112px] animate-pulse motion-reduce:animate-none rounded-lg border border-white/[0.08] bg-white/[0.03] sm:h-[234px] sm:w-[132px]" />)}
           </div>
         ) : !showSampleData && workoutsQuery.isError ? (
           <div className="flex h-[130px] w-full shrink-0 items-center justify-between rounded-2xl border border-rose-300/20 bg-rose-300/[0.04] px-4 text-xs text-rose-200">
@@ -388,7 +388,7 @@ export function CohortDashboard({
       className="h-full min-h-0 overflow-hidden bg-[#080808] text-white"
       data-testid="shooting-cohort-dashboard"
     >
-      <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col gap-2 overflow-hidden px-4 pb-1 pt-2 sm:gap-3 sm:px-7 sm:py-4">
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col gap-3 overflow-hidden px-4 pb-1 pt-2 sm:px-7 sm:py-4">
         <header className="shrink-0 px-1 pb-1">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
@@ -453,44 +453,46 @@ export function CohortDashboard({
           onSeeRequests={onOpenRequests}
         />
 
-        <section className="flex min-h-[86px] shrink-0 items-stretch gap-2" aria-label="Founder messaging and film feedback">
-          <div className="flex min-w-0 flex-1 overflow-hidden rounded-[20px] border border-white/10 bg-[#111]">
-            <button
-              type="button"
-              onClick={() => latestFounderVideo || isSamplePreview ? setShowFounderVideo(true) : onOpenVideos()}
-              className="group relative flex min-w-0 flex-1 items-center gap-2 overflow-hidden px-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-400 sm:px-3"
-              aria-label={latestFounderVideo ? `Play coach feedback: ${latestFounderVideo.title}` : isSamplePreview ? "Preview sample Film Room feedback" : "Open Film Room and upload a shooting clip"}
-              data-testid="button-cohort-play-founder-video"
-            >
-              <span className="absolute inset-0 bg-[radial-gradient(ellipse_at_85%_50%,rgba(249,115,22,.2),transparent_45%),linear-gradient(110deg,rgba(255,255,255,.03),transparent_55%)]" aria-hidden="true" />
-              <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[12px] border border-orange-300/25 bg-[linear-gradient(145deg,#372217,#090909)] text-orange-300">
-                {latestFounderVideo
-                  ? <video src={latestFounderVideo.mediaUrl} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover opacity-80" aria-hidden="true" />
-                  : isSamplePreview
-                    ? <><span className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_85%,rgba(249,115,22,.4),transparent_45%),linear-gradient(145deg,#282019,#090909)]" /><span className="relative font-mono text-[9px] font-bold tracking-[0.15em] text-orange-100">WEEK<br />03 FILM</span></>
-                    : <Video className="h-6 w-6" />}
-                <span className="absolute flex h-8 w-8 items-center justify-center rounded-full border border-white/35 bg-black/65 text-white"><Play className="ml-0.5 h-3 w-3 fill-current" /></span>
-              </span>
-              <span className="relative min-w-0 flex-1">
-                <span className="block font-mono text-[9px] font-bold uppercase tracking-[0.1em] text-orange-300 sm:text-[10px]">Film Room &amp; Coach Feedback</span>
-                <span className="mt-1 block truncate text-[12px] font-semibold text-white">{latestFounderVideo?.title || (isSamplePreview ? "Week 3 shot breakdown" : "Private video review")}</span>
-                <span className="mt-1 block truncate text-[10px] text-zinc-400">{latestFounderVideo ? "Latest Founder breakdown" : isSamplePreview ? "Sample preview · private feedback" : "Upload a clip for review"}</span>
-              </span>
-            </button>
-            <button type="button" onClick={onOpenVideos} aria-label="Upload a shooting clip" className="m-2 shrink-0 rounded-xl border border-white/10 px-3 text-[10px] font-bold text-zinc-300 hover:border-orange-400/40 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400" data-testid="button-cohort-upload-video">Upload</button>
-          </div>
+        <section className="flex min-h-0 shrink-0 items-center justify-between gap-2 pt-1" aria-label="Founder messaging and film feedback">
+          <button
+            type="button"
+            onClick={() => latestFounderVideo || isSamplePreview ? setShowFounderVideo(true) : onOpenVideos()}
+            className="group relative aspect-video min-w-0 max-w-[210px] flex-1 overflow-hidden rounded-lg bg-zinc-900 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 sm:max-w-[320px]"
+            aria-label={latestFounderVideo ? `Play coach feedback: ${latestFounderVideo.title}` : isSamplePreview ? "Preview sample Film Room feedback" : "Open Film Room and upload a shooting clip"}
+            data-testid="button-cohort-play-founder-video"
+          >
+            {latestFounderVideo
+              ? <video src={latestFounderVideo.mediaUrl} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" aria-hidden="true" />
+              : isSamplePreview
+                ? <span className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_85%,rgba(249,115,22,.36),transparent_48%),linear-gradient(145deg,#3a261a,#090909_75%)]"><span className="absolute inset-y-[12%] left-[38%] right-[38%] rounded-[45%] border border-white/25"><span className="absolute left-1/2 top-1/2 h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full border border-orange-200/65" /></span></span>
+                : <span className="absolute inset-0 flex items-center justify-center bg-[linear-gradient(145deg,#30251c,#090909)] text-orange-300"><Video className="h-7 w-7" /></span>}
+            <span className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/10" aria-hidden="true" />
+            <span className="absolute left-2 top-2 font-mono text-[8px] font-bold uppercase tracking-[0.14em] text-white/80">Coach feedback</span>
+            <span className="absolute bottom-2 left-2 right-2 truncate text-[10px] font-semibold text-white">{latestFounderVideo?.title || (isSamplePreview ? "Week 3 shot breakdown" : "Upload a clip for review")}</span>
+            <span className="absolute inset-0 flex items-center justify-center" aria-hidden="true"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/65 text-white shadow-lg"><Play className="ml-0.5 h-4 w-4 fill-current" /></span></span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenVideos}
+            className="flex shrink-0 flex-col items-center gap-1 p-1 text-[9px] font-bold uppercase tracking-wide text-zinc-300 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+            aria-label="Upload a shooting clip"
+            data-testid="button-cohort-upload-video"
+          >
+            <Upload className="h-5 w-5 text-orange-300" />
+            Upload
+          </button>
           <button
             type="button"
             onClick={onOpenMessaging}
-            className="relative flex aspect-square w-[86px] shrink-0 flex-col items-center justify-center gap-1 rounded-[16px] border border-white/10 bg-[#111] text-orange-300 shadow-[0_8px_24px_rgba(0,0,0,.25)] transition-colors hover:border-orange-400/45 hover:bg-[#17130f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+            className="relative flex w-[72px] shrink-0 flex-col items-center justify-center gap-1 text-orange-300 transition hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
             aria-label={displayUnreadCount > 0 ? `Private Founder messages, ${displayUnreadCount} unread` : "Private Founder messages"}
             data-testid="button-cohort-message-founder"
           >
-            <span className="flex h-[48px] w-[48px] items-center justify-center rounded-full border border-orange-200/70 bg-[radial-gradient(circle_at_35%_25%,#ffd0a1,#ff862c_42%,#d85208_100%)] text-black shadow-[0_0_24px_rgba(249,115,22,.35)]">
-              <MessageCircle className="h-6 w-6 stroke-[2.5]" />
+            <span className="relative flex h-[68px] w-[68px] items-center justify-center rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 text-zinc-950 shadow-[0_0_16px_rgba(249,115,22,0.42),inset_0_2px_5px_rgba(255,255,255,0.4)]">
+              <MessageCircle className="h-8 w-8 stroke-[2.6]" />
+              {displayUnreadCount > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white" aria-hidden="true">{displayUnreadCount > 99 ? "99+" : displayUnreadCount}</span>}
             </span>
-            <span className="text-[10px] font-bold uppercase tracking-wide text-zinc-300">Messages</span>
-            {displayUnreadCount > 0 && <span className="absolute right-2 top-2 flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-[#111] bg-red-600 px-1.5 text-[10px] font-bold text-white" aria-hidden="true">{displayUnreadCount > 99 ? "99+" : displayUnreadCount}</span>}
+            <span className="text-[9px] font-bold uppercase tracking-wide text-zinc-300">Messages</span>
           </button>
         </section>
 
