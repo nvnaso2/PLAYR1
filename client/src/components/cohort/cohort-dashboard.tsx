@@ -8,7 +8,6 @@ import {
   Clock3,
   Dumbbell,
   Play,
-  Settings2,
   Target,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -211,7 +210,6 @@ export function CohortDashboard({
   unreadCount,
   activeSection,
   onSectionChange,
-  onOpenSettings,
   workoutsContent,
   filmContent,
   messagingContent,
@@ -221,7 +219,6 @@ export function CohortDashboard({
   unreadCount: number;
   activeSection: CohortDashboardSection;
   onSectionChange: (section: CohortDashboardSection) => void;
-  onOpenSettings: () => void;
   workoutsContent: ReactNode;
   filmContent: ReactNode;
   messagingContent: ReactNode;
@@ -287,19 +284,6 @@ export function CohortDashboard({
                 <p className="text-[11px] text-zinc-400">{currentDate.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
                 <h1 className="mt-0.5 truncate text-[22px] font-bold leading-tight text-white sm:text-2xl">{greeting}{user?.firstName ? `, ${user.firstName}` : ""}</h1>
               </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                onClick={onOpenSettings}
-                className="h-10 w-10 shrink-0 rounded-full border-white/15 bg-black text-zinc-300 hover:border-orange-400/60 hover:text-white"
-                aria-label="Shooting Cohort settings"
-                data-testid="button-cohort-settings"
-              >
-                <Settings2 className="h-4 w-4" />
-              </Button>
             </div>
           </div>
           <div className="mt-4 grid grid-cols-8 gap-2" role="list" aria-label="Eight-week cohort timeline">

@@ -1,98 +1,120 @@
-import { useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { AlertCircle, Check, FileVideo, Film, Loader2, LockKeyhole, Upload, Video } from "lucide-react";
+import { Film, LockKeyhole, Play, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { useUpload } from "@/hooks/use-upload";
-import { nativeFetch } from "@/lib/queryClient";
 import {
   useCreateShootingCohortVideoSubmission,
+  useShootingCohortFounderVideosQuery,
   useShootingCohortVideoSubmissionsQuery,
   useUpdateShootingCohortVideoConsent,
+  type ShootingCohortFounderVideo,
+  type ShootingCohortVideoSubmission,
 } from "@/lib/shooting-cohort-api";
+import { getShootingCohortYouTubeVideoId } from "@shared/shooting-cohort";
 
-const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
-const ALLOWED_VIDEO_TYPES = new Set(["video/mp4", "video/webm", "video/quicktime", "video/x-msvideo"]);
+type FilmClip = {
+  title: string;
+  mediaUrl: string;
+  notes?: string;
+  founderFeedback?: string | null;
+  youtubeId?: string | null;
+};
 
-export function ShootingCohortVideos() {
+function isInCurrentCohortWeek(createdAt: string, startDate: string) {
+  const sentAt = new Date(createdAt);
+  const cohortStart = new Date(startDate);
+  if (Number.isNaN(sentAt.getTime()) || Number.isNaN(cohortStart.getTime())) return false;
+  const elapsedDays = Math.max(0, Math.floor((Date.now() - cohortStart.getTime()) / 86_400_000));
+  const weekStart = new Date(cohortStart);
+  weekStart.setDate(weekStart.getDate() + Math.floor(elapsedDays / 7) * 7);
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekEnd.getDate() + 7);
+  return sentAt >= weekStart && sentAt < weekEnd;
+}
+
+function ClipCard({
+  title,
+  mediaUrl,
+  thumbnailUrl,
+  onClick,
+}: {
+  title: string;
+  mediaUrl: string;
+  thumbnailUrl?: string | null;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" onClick={onClick} className="group w-[142px] shrink-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" aria-label={`Watch ${title}`}>
+      <span className="relative block aspect-[9/16] overflow-hidden bg-[#171717]">
+        {thumbnailUrl
+          ? <img src={thumbnailUrl} alt="" className="h-full w-full object-cover" />
+          : <video muted playsInline preload="metadata" src={mediaUrl} className="pointer-events-none h-full w-full object-cover" aria-hidden="true" />}
+        <span className="absolute inset-0 flex items-center justify-center bg-black/15 transition group-hover:bg-black/35">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/75 text-white">
+            <Play className="ml-0.5 h-4 w-4 fill-current" />
+          </span>
+        </span>
+      </span>
+      <span className="mt-2 block line-clamp-2 text-xs font-semibold leading-4 text-zinc-100">{title}</span>
+    </button>
+  );
+}
+
+function founderClip(video: ShootingCohortFounderVideo): FilmClip {
+  return { title: video.title, mediaUrl: video.mediaUrl, notes: video.message };
+}
+
+function submissionClip(video: ShootingCohortVideoSubmission): FilmClip {
+  return {
+    title: video.title,
+    mediaUrl: video.mediaUrl,
+    notes: video.description ?? undefined,
+    founderFeedback: video.founderFeedback,
+    youtubeId: getShootingCohortYouTubeVideoId(video.mediaUrl),
+  };
+}
+
+export function ShootingCohortVideos({ cohortStartDate = new Date().toISOString() }: { cohortStartDate?: string } = {}) {
   const { toast } = useToast();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [activeClip, setActiveClip] = useState<FilmClip | null>(null);
   const [title, setTitle] = useState("");
+  const [videoUrl, setVideoUrl] = useState("");
   const [notes, setNotes] = useState("");
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [uploadedPath, setUploadedPath] = useState<string | null>(null);
   const [publicUseConsent, setPublicUseConsent] = useState(false);
-  const videosQuery = useShootingCohortVideoSubmissionsQuery();
+  const founderVideosQuery = useShootingCohortFounderVideosQuery();
+  const submissionsQuery = useShootingCohortVideoSubmissionsQuery();
   const createSubmission = useCreateShootingCohortVideoSubmission();
   const updateVideoConsent = useUpdateShootingCohortVideoConsent();
-  const {
-    uploadFile,
-    cancelUpload,
-    isUploading,
-    progress,
-    status: uploadStatus,
-    error: uploadError,
-  } = useUpload({
-    requestUrl: "/api/shooting-cohort/videos/upload-url",
-    finalizeVideo: false,
-    onSuccess: (response) => setUploadedPath(response.objectPath),
-    onError: (error) => toast({
-      title: "Upload failed",
-      description: error.message,
-      variant: "destructive",
-    }),
-  });
-
-  const resetUpload = () => {
-    cancelUpload();
-    setSelectedFile(null);
-    setUploadedPath(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
+  const youtubeId = getShootingCohortYouTubeVideoId(videoUrl.trim());
+  const weeklyFounderVideos = useMemo(
+    () => (founderVideosQuery.data ?? [])
+      .filter((video) => isInCurrentCohortWeek(video.createdAt, cohortStartDate))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+    [founderVideosQuery.data, cohortStartDate],
+  );
+  const clearUpload = () => {
+    setTitle("");
+    setVideoUrl("");
+    setNotes("");
+    setPublicUseConsent(false);
   };
-
-  const chooseFile = (file?: File) => {
-    if (!file) return;
-    if (!ALLOWED_VIDEO_TYPES.has(file.type)) {
-      toast({
-        title: "Unsupported video",
-        description: "Choose an MP4, WebM, QuickTime, or AVI file.",
-        variant: "destructive",
-      });
-      return;
-    }
-    if (file.size > MAX_VIDEO_BYTES) {
-      toast({
-        title: "Video is too large",
-      description: "Cohort videos must be 500 MB or smaller. A compressed MP4 is recommended.",
-        variant: "destructive",
-      });
-      return;
-    }
-    setSelectedFile(file);
-    setUploadedPath(null);
-    if (!title.trim()) setTitle(file.name.replace(/\.[^/.]+$/, ""));
-    void uploadFile(file);
-  };
-
   const submit = async () => {
-    if (!uploadedPath || !title.trim() || createSubmission.isPending) return;
+    if (!title.trim() || !youtubeId || createSubmission.isPending) return;
     try {
-      const saved = await createSubmission.mutateAsync({
+      await createSubmission.mutateAsync({
         title: title.trim(),
-        videoUrl: uploadedPath,
+        videoUrl: videoUrl.trim(),
         description: notes.trim(),
         publicUseConsent,
       });
-      setTitle("");
-      setNotes("");
-      setPublicUseConsent(false);
-      resetUpload();
-      toast({ title: "Video sent to the founder", description: "Your private cohort submission is saved." });
-      void nativeFetch(`/api/shooting-cohort/videos/${encodeURIComponent(saved.id)}/process`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-      }).catch(() => {});
+      clearUpload();
+      setUploadOpen(false);
+      toast({ title: "Video sent to the Founder", description: "Your private cohort submission is saved." });
     } catch (error) {
       toast({
         title: "Could not submit video",
@@ -101,19 +123,16 @@ export function ShootingCohortVideos() {
       });
     }
   };
-
-  const changeConsent = async (videoId: string, nextConsent: boolean) => {
+  const changeConsent = async (video: ShootingCohortVideoSubmission) => {
     try {
-      await updateVideoConsent.mutateAsync({ videoId, publicUseConsent: nextConsent });
+      await updateVideoConsent.mutateAsync({ videoId: video.id, publicUseConsent: !video.publicUseConsent });
       toast({
-        title: nextConsent ? "Video use approved" : "Public-use consent removed",
-        description: nextConsent
-          ? "This clip may be used in PLAYR1 content."
-          : "This clip is now coaching-only.",
+        title: video.publicUseConsent ? "Permission removed" : "Video use approved",
+        description: video.publicUseConsent ? "This video is now coaching-only." : "This video may be used in PLAYR1 social content.",
       });
     } catch (error) {
       toast({
-        title: "Consent not updated",
+        title: "Permission not updated",
         description: error instanceof Error ? error.message : "Please try again.",
         variant: "destructive",
       });
@@ -121,129 +140,130 @@ export function ShootingCohortVideos() {
   };
 
   return (
-    <section className="rounded-[24px] border border-[#493a2c] bg-[#17130f] p-4 sm:p-5" aria-label="Cohort film submissions">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary"><Film className="h-4 w-4" /></span>
-          <div>
-            <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-primary">Cohort film room</p>
-            <h2 className="mt-1 font-heading text-2xl uppercase text-[#fff1de]">Send a rep for review</h2>
+    <section className="space-y-6 pb-4" aria-label="Shooting Cohort film">
+      <div className="flex justify-end">
+        <Button type="button" onClick={() => setUploadOpen(true)} className="h-9 bg-white px-4 text-xs font-bold text-black hover:bg-zinc-200">
+          <Upload className="mr-2 h-3.5 w-3.5" /> Upload
+        </Button>
+      </div>
+
+      <section aria-label="This week's Founder videos">
+        <div className="mb-3 flex items-center gap-2">
+          <Film className="h-4 w-4 text-zinc-400" />
+          <h2 className="font-heading text-lg uppercase text-white">This Week’s Videos</h2>
+        </div>
+        {founderVideosQuery.isLoading ? (
+          <p className="py-4 text-xs text-zinc-500">Loading videos…</p>
+        ) : founderVideosQuery.isError ? (
+          <div className="py-3 text-xs text-zinc-400">
+            Videos could not load.
+            <button type="button" className="ml-2 underline" onClick={() => void founderVideosQuery.refetch()}>Try again</button>
           </div>
-        </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#5b4934] bg-[#100e0b] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-[#c3a98c]">
-          <LockKeyhole className="h-3 w-3" />Private to you and the founder
-        </span>
-      </div>
-      <p className="mt-3 max-w-2xl text-xs leading-5 text-[#9d8f7e]">Upload a shooting clip for founder feedback. Clips stay private unless you opt in to public use for that specific video. Compressed MP4 clips up to 500 MB help keep uploads quick and storage lean.</p>
+        ) : weeklyFounderVideos.length ? (
+          <div className="flex snap-x gap-4 overflow-x-auto pb-2 [scrollbar-width:thin]">
+            {weeklyFounderVideos.map((video) => {
+              const clip = founderClip(video);
+              return (
+                <ClipCard
+                  key={video.id}
+                  title={video.title}
+                  mediaUrl={video.mediaUrl}
+                  onClick={() => setActiveClip(clip)}
+                />
+              );
+            })}
+          </div>
+        ) : (
+          <p className="py-4 text-sm text-zinc-500">No new videos this week.</p>
+        )}
+      </section>
 
-      <div className="mt-4 rounded-2xl border border-[#493e32] bg-[#100e0b] p-3.5 sm:p-4">
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-          <label className="space-y-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#d2c2ae]">Video title</span>
-            <input
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              maxLength={100}
-              placeholder="e.g. Catch-and-shoot reps"
-              className="h-10 w-full rounded-md border border-[#493e32] bg-[#17130f] px-3 text-sm text-[#f3e6d5] placeholder:text-[#675d51] focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-          </label>
-          <label className="space-y-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#d2c2ae]">Notes for the founder <span className="font-normal normal-case tracking-normal text-[#817567]">optional</span></span>
-            <input
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-              maxLength={1000}
-              placeholder="What would you like feedback on?"
-              className="h-10 w-full rounded-md border border-[#493e32] bg-[#17130f] px-3 text-sm text-[#f3e6d5] placeholder:text-[#675d51] focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-          </label>
-        </div>
-        <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#493e32] bg-[#17130f] p-3 text-xs leading-5 text-[#c9bba9]">
-          <input
-            type="checkbox"
-            checked={publicUseConsent}
-            onChange={(event) => setPublicUseConsent(event.target.checked)}
-            className="mt-1 h-4 w-4 accent-orange-500"
-          />
-          <span>
-            I give the PLAYR1 Founder permission to use this video in public content.
-            <span className="mt-0.5 block text-[10px] text-[#817567]">Optional. Leave unchecked to keep it private for coaching only. You can change this choice later.</span>
-          </span>
-        </label>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="video/mp4,video/webm,video/quicktime,video/x-msvideo"
-          className="sr-only"
-          aria-label="Choose a cohort video"
-          onChange={(event) => chooseFile(event.target.files?.[0])}
-        />
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isUploading} className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15">
-            <FileVideo className="mr-2 h-4 w-4" />{selectedFile ? "Choose another video" : "Choose video"}
-          </Button>
-          {selectedFile && <span className="max-w-full truncate text-xs text-[#9d8f7e]">{selectedFile.name}</span>}
-          {selectedFile && !isUploading && uploadStatus === "error" && (
-            <Button type="button" variant="ghost" onClick={() => void uploadFile(selectedFile)} className="text-primary hover:text-primary/80">Retry upload</Button>
+      {(submissionsQuery.data?.length ?? 0) > 0 && (
+        <details className="border-t border-white/10 pt-4">
+          <summary className="cursor-pointer text-xs font-semibold text-zinc-300">
+            Your submissions <span className="ml-1 text-zinc-600">{submissionsQuery.data?.length}</span>
+          </summary>
+          <div className="mt-3 divide-y divide-white/[0.08]">
+            {submissionsQuery.data?.map((video) => (
+              <div key={video.id} className="flex items-center justify-between gap-3 py-3">
+                <button type="button" onClick={() => setActiveClip(submissionClip(video))} className="min-w-0 text-left">
+                  <span className="block truncate text-xs font-medium text-zinc-200">{video.title}</span>
+                  <span className="mt-1 block text-[10px] text-zinc-500">{video.founderFeedback ? "Founder feedback available" : "Private coaching submission"}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={updateVideoConsent.isPending && updateVideoConsent.variables?.videoId === video.id}
+                  onClick={() => void changeConsent(video)}
+                  className={`shrink-0 text-[10px] underline underline-offset-2 ${video.publicUseConsent ? "text-emerald-300" : "text-zinc-500 hover:text-zinc-200"}`}
+                  aria-label={video.publicUseConsent ? `Remove social media permission for ${video.title}` : `Allow social media use for ${video.title}`}
+                >
+                  {video.publicUseConsent ? "Permission on" : "Permission off"}
+                </button>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+
+      <Dialog open={uploadOpen} onOpenChange={(open) => { setUploadOpen(open); if (!open) clearUpload(); }}>
+        <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto border-zinc-800 bg-[#0b0b0b] text-white">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-xl uppercase">Upload a video</DialogTitle>
+            <DialogDescription className="text-xs text-zinc-500">Paste an unlisted YouTube link for private coaching review.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <label className="block space-y-1.5">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">Video title</span>
+              <Input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={100} placeholder="Name this clip" className="h-10 border-zinc-800 bg-black text-sm" />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">Unlisted YouTube link</span>
+              <Input value={videoUrl} onChange={(event) => setVideoUrl(event.target.value)} type="url" maxLength={2048} placeholder="https://youtu.be/..." className="h-10 border-zinc-800 bg-black text-sm" />
+              {videoUrl.trim() && !youtubeId && <span className="block text-[10px] text-red-300">Paste a valid YouTube video link.</span>}
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">Notes <span className="font-normal normal-case tracking-normal text-zinc-600">optional</span></span>
+              <Textarea value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={1000} rows={2} placeholder="What should the Founder look for?" className="min-h-16 resize-y border-zinc-800 bg-black text-sm" />
+            </label>
+            <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-5 text-zinc-400">
+              <input type="checkbox" checked={publicUseConsent} onChange={(event) => setPublicUseConsent(event.target.checked)} className="mt-0.5 h-4 w-4 accent-white" />
+              <span>I give the PLAYR1 Founder permission to use this video in social media content. <span className="text-zinc-600">Optional; unchecked means coaching only.</span></span>
+            </label>
+            <div className="flex items-center gap-2 border-t border-white/[0.08] pt-3">
+              <LockKeyhole className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+              <p className="text-[10px] text-zinc-500">Your link and notes are only shared with the cohort Founder.</p>
+              <Button type="button" onClick={() => void submit()} disabled={!title.trim() || !youtubeId || createSubmission.isPending} className="ml-auto h-9 bg-white px-3 text-xs font-bold text-black hover:bg-zinc-200">
+                {createSubmission.isPending ? "Sending…" : "Send"} <Upload className="ml-1.5 h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(activeClip)} onOpenChange={(open) => { if (!open) setActiveClip(null); }}>
+        <DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto border-zinc-800 bg-[#0b0b0b] text-white">
+          {activeClip && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="font-heading text-xl uppercase">{activeClip.title}</DialogTitle>
+                <DialogDescription className="sr-only">Watch the video and read the Founder’s notes.</DialogDescription>
+              </DialogHeader>
+              <div className="mx-auto w-full max-w-[300px] overflow-hidden bg-black">
+                {activeClip.youtubeId
+                  ? <iframe src={`https://www.youtube-nocookie.com/embed/${activeClip.youtubeId}?autoplay=1`} title={activeClip.title} className="aspect-[9/16] w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen />
+                  : <video controls playsInline autoPlay src={activeClip.mediaUrl} className="aspect-[9/16] w-full object-contain" aria-label={activeClip.title} />}
+              </div>
+              {activeClip.notes && <p className="whitespace-pre-wrap text-sm leading-5 text-zinc-300">{activeClip.notes}</p>}
+              {activeClip.founderFeedback && (
+                <div className="border-t border-white/[0.08] pt-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.13em] text-zinc-500">Founder notes</p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-zinc-200">{activeClip.founderFeedback}</p>
+                </div>
+              )}
+            </>
           )}
-          {selectedFile && <Button type="button" variant="ghost" onClick={resetUpload} disabled={isUploading} className="text-[#9d8f7e] hover:text-white">Clear</Button>}
-          <Button type="button" onClick={() => void submit()} disabled={!uploadedPath || !title.trim() || createSubmission.isPending} className="ml-auto bg-primary font-bold text-primary-foreground hover:bg-primary/90">
-            {createSubmission.isPending ? "Sending…" : "Send for review"} <Upload className="ml-2 h-4 w-4" />
-          </Button>
-        </div>
-        {isUploading && <div className="mt-3 space-y-2" aria-live="polite"><div className="flex items-center justify-between text-xs text-primary"><span className="inline-flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" />Uploading video</span><span className="font-mono">{progress}%</span></div><Progress value={progress} className="h-1.5 bg-[#29231c] [&>div]:bg-primary" /></div>}
-        {uploadedPath && uploadStatus === "success" && <p className="mt-3 flex items-center gap-1.5 text-xs text-emerald-200"><Check className="h-3.5 w-3.5" />Upload complete. Submit it to the founder when ready.</p>}
-        {uploadStatus === "error" && uploadError && <p className="mt-3 flex items-center gap-1.5 text-xs text-red-200"><AlertCircle className="h-3.5 w-3.5" />{uploadError.message}</p>}
-      </div>
-
-      <div className="mt-5">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h3 className="font-heading text-lg uppercase text-[#e8dccb]">Your submissions</h3>
-          <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-[#817567]">{videosQuery.data?.length ?? 0} clips</span>
-        </div>
-        {videosQuery.isLoading
-          ? <p className="rounded-xl border border-[#3b3228] bg-[#100e0b] p-4 text-xs text-[#887c6e]">Loading your submissions…</p>
-          : videosQuery.isError
-            ? <div className="rounded-xl border border-red-300/20 bg-red-300/[0.05] p-4 text-xs text-red-200"><p>Your submissions could not load.</p><Button variant="ghost" onClick={() => videosQuery.refetch()} className="mt-1 px-0 text-red-200">Retry</Button></div>
-            : !videosQuery.data?.length
-              ? <div className="rounded-xl border border-dashed border-[#514333] bg-[#100e0b] px-4 py-7 text-center"><Video className="mx-auto h-5 w-5 text-[#8e6847]" /><p className="mt-2 text-sm font-semibold text-[#dfd0bd]">No clips submitted yet</p><p className="mt-1 text-xs text-[#817567]">Your founder-only video history will appear here.</p></div>
-              : <div className="grid gap-3 sm:grid-cols-2">
-                {videosQuery.data.map((video) => (
-                  <article key={video.id} className="overflow-hidden rounded-xl border border-[#41372d] bg-[#100e0b]">
-                    <video controls playsInline preload="metadata" src={video.mediaUrl} className="aspect-video w-full bg-black" aria-label={video.title} />
-                    <div className="p-3.5">
-                      <div className="flex items-start justify-between gap-3">
-                        <h4 className="min-w-0 break-words text-sm font-semibold text-[#f0e3d2]">{video.title}</h4>
-                        <span className="shrink-0 font-mono text-[9px] text-[#817567]">{new Date(video.createdAt).toLocaleDateString()}</span>
-                      </div>
-                      {video.description && <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-[#9d8f7e]">{video.description}</p>}
-                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#342c24] pt-3">
-                         <p className={`text-[10px] ${video.publicUseConsent ? "text-emerald-200" : "text-[#817567]"}`}>
-                           {video.publicUseConsent ? "Approved for Founder videos" : "Private for coaching"}
-                         </p>
-                         <Button
-                           type="button"
-                           variant="ghost"
-                           size="sm"
-                           disabled={updateVideoConsent.isPending && updateVideoConsent.variables?.videoId === video.id}
-                           onClick={() => void changeConsent(video.id, !video.publicUseConsent)}
-                           className="h-8 px-2 text-[10px] text-[#c9bba9] hover:text-white"
-                         >
-                           {video.publicUseConsent ? "Remove permission" : "Allow public use"}
-                         </Button>
-                       </div>
-                      {video.founderFeedback && (
-                        <div className="mt-3 rounded-lg border border-[#bf753f]/25 bg-[#bf753f]/[0.08] p-3">
-                          <p className="font-mono text-[9px] font-bold uppercase tracking-[0.13em] text-[#f0a367]">Founder feedback</p>
-                          <p className="mt-1.5 whitespace-pre-wrap text-xs leading-5 text-[#f0e0cd]">{video.founderFeedback}</p>
-                        </div>
-                      )}
-                    </div>
-                  </article>
-                ))}
-              </div>}
-      </div>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

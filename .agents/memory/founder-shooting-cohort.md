@@ -11,7 +11,7 @@ Manage the Shooting Cohort in its own admin destination, not inside Player Inbox
 
 No guardian consent rule is required for under-18 membership or messaging.
 
-The Hub tool is named “Shooting Cohort.” The player-facing title is “Build an Effortless Shot.” Keep the regular PLAYR1 bottom tabs unchanged; do not create cohort-specific bottom tabs. The cohort view has four top sections—Progress, Workouts, Film, and Messaging—with Progress as the default. Keep the eight-week progress header and settings at the top right. Give each section room to show its full tools, scrolling within the section while the regular app tabs remain visible. Progress is a four-metric Day 1/28/56 chart with sequential checkpoint entry; do not restore the removed weekly-results list. Workouts shows one Edit schedule action and current-week assigned sessions as regular Workout Library cards tagged with saved practice days; if no current-week assignments exist, show unscheduled assignments, and do not show player request controls or history. Film includes private uploads, consent, and Founder feedback; Messaging is the private 1:1 Founder thread with an unread badge and a full-height layout that pins the composer above the app tabs. Keep the direct route back to the main app. Assigned workouts must open the regular workout player so completion remains in main training history. Admin assignments use a selected cohort week; label workouts using the member’s saved practice-day schedule. The cohort workout browser reuses the regular Workout Library card style, search, skill/type filters, and workout-specific sorting.
+The Hub tool is named “Shooting Cohort.” The player-facing title is “Build an Effortless Shot.” Keep the regular PLAYR1 bottom tabs unchanged; do not create cohort-specific bottom tabs. The cohort view has four top sections—Progress, Workouts, Film, and Messaging—with Progress as the default. Keep the eight-week progress header without a separate top-right settings button. Give each section room to show its full tools, scrolling within the section while the regular app tabs remain visible. Progress is a four-metric Day 1/28/56 chart with sequential checkpoint entry; do not restore the removed weekly-results list. Workouts shows one Edit schedule action and current-week assigned sessions as regular Workout Library cards tagged with saved practice days; if no current-week assignments exist, show unscheduled assignments, and do not show player request controls or history. Hide search and filter controls in the cohort Workout Library browser. Film includes private uploads, per-video consent, and Founder feedback; Messaging is the private 1:1 Founder thread with an unread badge and a full-height layout that pins the composer above the app tabs. Keep the direct route back to the main app. Assigned workouts must open the regular workout player so completion remains in main training history. Admin assignments use a selected cohort week; label workouts using the member’s saved practice-day schedule.
 
 Keep the four top section choices as compact text tabs on the dark cohort background. All remain visible; only the selected label is bright with a small orange underline, not a large filled pill or light-colored navigation panel.
 
@@ -19,7 +19,7 @@ Keep the header focused on the date/greeting, eight-week timeline, and week/day 
 
 Avoid an orange glow on week-status elements. Give the cohort header and eight-week timeline enough vertical spacing to breathe.
 
-Do not show player-facing workout request controls or request history in Workouts; keep request data and admin handling intact. Schedule preferences are editable from the Hub.
+Do not show player-facing workout request controls or request history in Workouts; keep request data and admin handling intact. Schedule preferences are editable from Workouts’ Edit schedule action with the compact Day 1 fields for training frequency, session length, and next planned session; keep account settings elsewhere.
 
 **Why:** The player-facing Workouts area should contain only schedule editing and assigned library cards; custom request handling remains available to admins.
 
@@ -29,7 +29,7 @@ Active applicants and members may edit their interest-survey answers without cha
 
 Remove the active-status “You’re In” card and place “Edit Interest Survey” in the profile/preferences area. Keep member tools behind the active-membership check.
 
-Keep the shared PLAYR1 header visible above the member portal, with a direct route back to the main app. Keep the cohort shell within the app viewport and let the selected section scroll internally. The top-right settings action opens schedule/profile and account controls. Development-only sample data may be used to preview a week-three player, but never show fake cohort data in production.
+Keep the shared PLAYR1 header visible above the member portal, with a direct route back to the main app. Keep the cohort shell within the app viewport and let the selected section scroll internally. Development-only sample data may be used to preview a week-three player, but never show fake cohort data in production.
 
 Keep the private Founder messaging view on its original left-aligned Founder icon/name header with the “Private 1:1 · Founder” label and privacy badge; do not use the centered Apple Messages-style header or an in-chat back control.
 
@@ -42,3 +42,9 @@ For the player Progress section, match the Day 1 Hub chart style with percentage
 **Why:** The user wants future outcomes shown as a flexible range rather than a precise-looking straight line, wants the chart to fit without redundant labels, and chose the real workout player for checkpoint logging. They explicitly deferred the confidence quiz and asked moving-drill shot counts to match the actual drills.
 
 **How to apply:** Keep these choices within the cohort Progress section; leave the regular Day 1 Hub graph unchanged, preserve the ordinary workout player and training history, and never fabricate a confidence score.
+
+The player’s last-used Shooting Cohort section persists across visits. Keep Film simple: Upload opens a compact black modal requiring a YouTube video link, title, optional notes, and a separate optional social-content permission. Below it, show Founder-sent clips from the current cohort week as vertical previews; tapping one opens playback with the Founder’s notes. Keep the player’s submission history available with per-video permission revocation.
+
+**Why:** The player wants separate space for the four cohort sections, a clean video-review workflow, and to return to the section they last used.
+
+**How to apply:** Save only the active section choice between visits; do not change global app navigation or expose private cohort links outside the member/admin routes.

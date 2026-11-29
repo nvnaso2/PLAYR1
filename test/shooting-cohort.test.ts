@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   canAssignShootingCohortSeat,
   getShootingCohortProjectionRanges,
+  getShootingCohortYouTubeVideoId,
   getAssessmentTotals,
   getNextShootingCohortProgressCheckpoint,
   projectShootingCohortProgress,
@@ -12,6 +13,7 @@ import {
   shootingCohortAssessmentSchema,
   shootingCohortProgressCheckInSchema,
   shootingCohortVideoSubmissionSchema,
+  shootingCohortYouTubeVideoSubmissionSchema,
   shootingCohortWorkoutRequestSchema,
 } from "../shared/shooting-cohort";
 
@@ -54,6 +56,27 @@ test("shooting cohort applications validate the approved survey fields", () => {
   assert.equal(shootingCohortApplicationSchema.safeParse({
     ...validApplication,
     confidence: 6,
+  }).success, false);
+});
+
+test("cohort film submissions accept YouTube video links and reject other hosts", () => {
+  const unlistedLink = "https://youtu.be/abcDEF123_-";
+  assert.equal(getShootingCohortYouTubeVideoId(unlistedLink), "abcDEF123_-");
+  assert.equal(getShootingCohortYouTubeVideoId("https://www.youtube.com/watch?v=abcDEF123_-"), "abcDEF123_-");
+  assert.equal(getShootingCohortYouTubeVideoId("https://vimeo.com/123456789"), null);
+  assert.equal(shootingCohortYouTubeVideoSubmissionSchema.safeParse({
+    title: "Corner reps",
+    videoUrl: unlistedLink,
+    description: "Check my footwork.",
+    publicUseConsent: false,
+  }).success, true);
+  assert.equal(shootingCohortYouTubeVideoSubmissionSchema.safeParse({
+    title: "Corner reps",
+    videoUrl: "https://vimeo.com/123456789",
+  }).success, false);
+  assert.equal(shootingCohortYouTubeVideoSubmissionSchema.safeParse({
+    title: "Corner reps",
+    videoUrl: "/objects/cohort-private/old-upload",
   }).success, false);
 });
 
@@ -217,7 +240,7 @@ test("cohort workout requests require a skill, duration, details, and optional p
   }).success, false);
 });
 
-test("cohort video submissions accept only private cohort object paths", () => {
+test("cohort video records accept private uploads and validated YouTube links", () => {
   const validSubmission = {
     title: "Corner catch and shoot",
     videoUrl: "/objects/cohort-private/clip-123",
@@ -228,6 +251,10 @@ test("cohort video submissions accept only private cohort object paths", () => {
   assert.equal(shootingCohortVideoSubmissionSchema.safeParse({
     ...validSubmission,
     publicUseConsent: true,
+  }).success, true);
+  assert.equal(shootingCohortVideoSubmissionSchema.safeParse({
+    ...validSubmission,
+    videoUrl: "https://youtu.be/abcDEF123_-",
   }).success, true);
   assert.equal(shootingCohortVideoSubmissionSchema.safeParse({
     ...validSubmission,

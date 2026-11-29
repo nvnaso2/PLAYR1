@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import {
-  Activity, ArrowRight, ArrowUp, BadgeCheck, CalendarDays, Check, ChevronRight, CircleHelp,
+  Activity, ArrowRight, ArrowUp, BadgeCheck, CalendarDays, Check, ChevronDown, ChevronRight, CircleHelp,
   ClipboardList, Clock3, Dumbbell, FileVideo, Film, Loader2, LockKeyhole, MessageCircle, Send,
   ShieldCheck, Target, Trophy, Upload, Users, X,
 } from "lucide-react";
@@ -22,6 +22,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmojiPicker } from "@/components/emoji-picker";
 import { ShootingCohortVideos } from "@/components/shooting-cohort-videos";
 import { ShootingCohortPrivateChat } from "@/components/shooting-cohort-private-chat";
@@ -41,6 +44,7 @@ import type { Drill } from "@shared/schema";
 import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
 import {
   getAssessmentTotals,
+  getShootingCohortYouTubeVideoId,
   SHOOTING_COHORT_FOCUS_AREAS,
   SHOOTING_COHORT_FOCUS_LABELS,
   type ShootingCohortApplicationAnswers,
@@ -928,10 +932,230 @@ function CohortWorkoutsSection({
           items={displayedItems}
           onStartWorkout={(workoutId) => navigate(`/log?workoutId=${encodeURIComponent(workoutId)}`)}
           showTitle={false}
+          hideSearchAndFilters
           isLoading={workoutsQuery.isLoading}
         />
       )}
     </section>
+  );
+}
+
+type CohortTrainingPreferences = {
+  trainingDaysPerUnit?: number;
+  trainingPeriodUnit?: "week" | "month";
+  sessionLengthMinutes?: number;
+  nextSession?: string;
+};
+
+function toLocalDateTime(value: Date) {
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}T${pad(value.getHours())}:${pad(value.getMinutes())}`;
+}
+
+function nextSessionDefault() {
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  date.setHours(17, 0, 0, 0);
+  return toLocalDateTime(date);
+}
+
+function formatNextSession(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Choose a date and time";
+  return `${date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} · ${date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
+}
+
+function CohortScheduleEditor({
+  answers,
+  onClose,
+}: {
+  answers: ShootingCohortApplicationAnswers;
+  onClose: () => void;
+}) {
+  const { toast } = useToast();
+  const setupQuery = useQuery<{ answers?: CohortTrainingPreferences }>({
+    queryKey: ["/api/player-setup"],
+  });
+  const [trainingDays, setTrainingDays] = useState(String(answers.practiceDays.length || 2));
+  const [periodUnit, setPeriodUnit] = useState<"week" | "month">("week");
+  const [sessionLength, setSessionLength] = useState(String(answers.sessionMinutes || 45));
+  const [nextSession, setNextSession] = useState(nextSessionDefault);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const savedPrefs = setupQuery.data?.answers;
+
+  useEffect(() => {
+    if (!savedPrefs) return;
+    if (typeof savedPrefs.trainingDaysPerUnit === "number") setTrainingDays(String(savedPrefs.trainingDaysPerUnit));
+    if (savedPrefs.trainingPeriodUnit === "week" || savedPrefs.trainingPeriodUnit === "month") {
+      setPeriodUnit(savedPrefs.trainingPeriodUnit);
+    }
+    if (typeof savedPrefs.sessionLengthMinutes === "number") setSessionLength(String(savedPrefs.sessionLengthMinutes));
+    if (savedPrefs.nextSession) {
+      const savedDate = new Date(savedPrefs.nextSession);
+      if (!Number.isNaN(savedDate.getTime())) setNextSession(toLocalDateTime(savedDate));
+    }
+  }, [savedPrefs]);
+
+  const saveSchedule = useMutation({
+    mutationFn: async (preferences: CohortTrainingPreferences) => {
+      const response = await apiRequest("PUT", "/api/player-setup", { answers: preferences });
+      return response.json();
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/player-setup"] });
+      toast({ title: "Schedule saved", description: "Your training preferences are up to date." });
+      onClose();
+    },
+    onError: (error: Error) => toast({
+      title: "Schedule not saved",
+      description: error.message || "Please try again.",
+      variant: "destructive",
+    }),
+  });
+
+  const selectedDate = new Date(nextSession);
+  const updateSessionDate = (date: Date) => {
+    const next = new Date(date);
+    const current = new Date(nextSession);
+    next.setHours(current.getHours(), current.getMinutes(), 0, 0);
+    setNextSession(toLocalDateTime(next));
+  };
+  const updateSessionTime = (time: string) => {
+    const [hours, minutes] = time.split(":").map(Number);
+    if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return;
+    const next = new Date(nextSession);
+    next.setHours(hours, minutes, 0, 0);
+    setNextSession(toLocalDateTime(next));
+  };
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const days = Number(trainingDays);
+    const minutes = Number(sessionLength);
+    const nextDate = new Date(nextSession);
+    if (!Number.isInteger(days) || days < 0 || days > (periodUnit === "week" ? 7 : 31)
+      || !Number.isInteger(minutes) || minutes < 10 || minutes > 240 || Number.isNaN(nextDate.getTime())) {
+      toast({ title: "Check your schedule", description: "Enter a valid training frequency, session length, and next session.", variant: "destructive" });
+      return;
+    }
+    saveSchedule.mutate({
+      trainingDaysPerUnit: days,
+      trainingPeriodUnit: periodUnit,
+      sessionLengthMinutes: minutes,
+      nextSession: nextDate.toISOString(),
+    });
+  };
+
+  return (
+    <form onSubmit={submit} className="space-y-5">
+      <div className="grid gap-2">
+        <label htmlFor="cohort-training-frequency" className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#d7d3cb]">
+          How often do you train outside of practice?
+        </label>
+        <div className="grid grid-cols-[0.8fr_1.2fr] gap-3">
+          <input
+            id="cohort-training-frequency"
+            type="number"
+            min={0}
+            max={periodUnit === "week" ? 7 : 31}
+            value={trainingDays}
+            onChange={(event) => setTrainingDays(event.target.value)}
+            className="auth-pill-input h-[58px] min-w-0 px-5 text-center text-[16px] font-semibold text-[#f5f2eb] outline-none focus-visible:ring-0"
+          />
+          <Select
+            value={periodUnit}
+            onValueChange={(value: "week" | "month") => {
+              setPeriodUnit(value);
+              setTrainingDays((current) => {
+                const parsed = Number(current);
+                return Number.isFinite(parsed) ? String(Math.min(parsed, value === "week" ? 7 : 31)) : current;
+              });
+            }}
+          >
+            <SelectTrigger className="auth-pill-input h-[58px] rounded-full px-5 text-[15px] text-[#f5f2eb] focus:ring-0 focus:ring-offset-0" aria-label="Training frequency time unit">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="border-orange-500/30 bg-[#111] text-zinc-100">
+              <SelectItem value="week" className="focus:bg-orange-500/15 focus:text-white">per week</SelectItem>
+              <SelectItem value="month" className="focus:bg-orange-500/15 focus:text-white">per month</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div className="grid gap-2">
+        <label htmlFor="cohort-session-length" className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#d7d3cb]">
+          How long do you usually train for?
+        </label>
+        <Select value={sessionLength} onValueChange={setSessionLength}>
+          <SelectTrigger id="cohort-session-length" className="auth-pill-input h-[58px] rounded-full px-5 text-[15px] text-[#f5f2eb] focus:ring-0 focus:ring-offset-0">
+            <SelectValue placeholder="Choose session length" />
+          </SelectTrigger>
+          <SelectContent className="border-orange-500/30 bg-[#111] text-zinc-100">
+            {[20, 30, 45, 60, 75, 90].map((minutes) => (
+              <SelectItem key={minutes} value={String(minutes)} className="focus:bg-orange-500/15 focus:text-white">{minutes} minutes</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="grid gap-2">
+        <label className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#d7d3cb]">
+          When do you plan on training next?
+        </label>
+        <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+          <PopoverTrigger asChild>
+            <button type="button" className="auth-pill-input flex h-[58px] w-full items-center justify-between gap-3 px-5 text-left text-[14px] text-[#f5f2eb] outline-none focus-visible:ring-0" aria-label="Choose next training date and time">
+              <span className="flex min-w-0 items-center gap-3">
+                <CalendarDays className="h-4 w-4 shrink-0 text-orange-400" />
+                <span className="truncate">{formatNextSession(nextSession)}</span>
+              </span>
+              <ChevronDown className={`h-4 w-4 shrink-0 text-zinc-500 transition-transform ${calendarOpen ? "rotate-180" : ""}`} />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="start" side="bottom" sideOffset={8} className="w-[min(21rem,calc(100vw-2.5rem))] border border-orange-500/25 bg-[#0c0c0c] p-3 text-zinc-100 shadow-[0_16px_50px_rgba(0,0,0,0.7)]">
+            <div className="mb-1 flex items-center gap-2 px-1 text-[10px] font-bold uppercase tracking-[0.18em] text-orange-300">
+              <CalendarDays className="h-3.5 w-3.5" /> Pick your next session
+            </div>
+            <Calendar
+              mode="single"
+              selected={Number.isNaN(selectedDate.getTime()) ? undefined : selectedDate}
+              onSelect={(date) => { if (date) updateSessionDate(date); }}
+              disabled={{ before: new Date(new Date().setHours(0, 0, 0, 0)) }}
+              initialFocus
+              className="mx-auto"
+              classNames={{
+                caption_label: "text-sm font-semibold text-white",
+                head_cell: "text-zinc-500 rounded-md w-9 font-medium text-[0.7rem]",
+                day: "h-9 w-9 rounded-full p-0 font-normal text-zinc-300 hover:bg-orange-500/15 hover:text-white",
+                day_selected: "bg-orange-500 text-black hover:bg-orange-400 hover:text-black focus:bg-orange-500 focus:text-black",
+                day_today: "border border-orange-400/60 text-orange-300",
+                day_disabled: "text-zinc-700 opacity-40",
+                nav_button: "h-8 w-8 border border-white/10 bg-white/[0.03] p-0 text-zinc-300 hover:bg-white/10 hover:opacity-100",
+              }}
+            />
+            <div className="flex items-center justify-between gap-3 border-t border-white/10 px-1 pt-3">
+              <span className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                <Clock3 className="h-3.5 w-3.5 text-orange-400" /> Time
+              </span>
+              <input
+                type="time"
+                value={nextSession.slice(11, 16)}
+                onChange={(event) => updateSessionTime(event.target.value)}
+                aria-label="Next session time"
+                className="h-9 rounded-full border border-orange-500/25 bg-black px-3 text-sm text-white outline-none focus:border-orange-400"
+              />
+            </div>
+          </PopoverContent>
+        </Popover>
+      </div>
+
+      <div className="flex justify-end gap-2 border-t border-white/10 pt-4">
+        <Button type="button" variant="ghost" onClick={onClose} className="text-zinc-400 hover:text-white">Cancel</Button>
+        <Button type="submit" disabled={saveSchedule.isPending} className="bg-white text-black hover:bg-zinc-200">
+          {saveSchedule.isPending ? "Saving…" : "Save schedule"}
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -944,9 +1168,15 @@ export default function ShootingCohortPage() {
   const respondInvitation = useRespondToShootingCohortInvitation();
   const [showInterestSurvey, setShowInterestSurvey] = useState(false);
   const [reapply, setReapply] = useState(false);
-  const [showProfileEditor, setShowProfileEditor] = useState(false);
-  const [showCohortSettings, setShowCohortSettings] = useState(false);
-  const [activeCohortSection, setActiveCohortSection] = useState<CohortDashboardSection>("progress");
+  const [showScheduleEditor, setShowScheduleEditor] = useState(false);
+  const [activeCohortSection, setActiveCohortSection] = useState<CohortDashboardSection>(() => {
+    try {
+      const saved = localStorage.getItem("playr1-shooting-cohort-section");
+      return saved === "progress" || saved === "workouts" || saved === "film" || saved === "messaging" ? saved : "progress";
+    } catch {
+      return "progress";
+    }
+  });
   const application = playerQuery.data?.application;
   const closedApplicationStatus = ["withdrawn", "declined", "removed"].includes(application?.status ?? "");
   const canStartApplication = !application || closedApplicationStatus;
@@ -954,6 +1184,14 @@ export default function ShootingCohortPage() {
   const isEditingSurvey = Boolean(application && !closedApplicationStatus);
   const invitationBusy = respondInvitation.isPending;
   const settings = playerQuery.data?.settings;
+  const changeCohortSection = (section: CohortDashboardSection) => {
+    setActiveCohortSection(section);
+    try {
+      localStorage.setItem("playr1-shooting-cohort-section", section);
+    } catch {
+      // Keep navigation working if local storage is unavailable.
+    }
+  };
   const supportUnreadQuery = useQuery<{ unreadCount: number }>({
     queryKey: ["/api/support/unread"],
     refetchInterval: 10000,
@@ -975,7 +1213,6 @@ export default function ShootingCohortPage() {
       else await submitApplication.mutateAsync(answers);
       setShowInterestSurvey(false);
       setReapply(false);
-      setShowProfileEditor(false);
       if (isMember && editing) navigate("/shooting-cohort");
       toast(editing
         ? { title: "Survey updated", description: "Your answers are saved without changing your cohort status." }
@@ -1000,73 +1237,25 @@ export default function ShootingCohortPage() {
           startDate={application.acceptedAt || application.appliedAt}
           unreadCount={supportUnreadQuery.data?.unreadCount ?? 0}
           activeSection={activeCohortSection}
-          onSectionChange={setActiveCohortSection}
-          onOpenSettings={() => setShowCohortSettings(true)}
+          onSectionChange={changeCohortSection}
           workoutsContent={
             <CohortWorkoutsSection
               startDate={application.acceptedAt || application.appliedAt}
               practiceDays={application.answers.practiceDays}
-              onOpenSchedule={() => setShowCohortSettings(true)}
+              onOpenSchedule={() => setShowScheduleEditor(true)}
             />
           }
-          filmContent={<ShootingCohortVideos />}
+          filmContent={<ShootingCohortVideos cohortStartDate={application.acceptedAt || application.appliedAt} />}
           messagingContent={<ShootingCohortPrivateChat />}
         />
 
-        <Dialog open={showCohortSettings} onOpenChange={setShowCohortSettings}>
-          <DialogContent className="max-h-[88dvh] max-w-md overflow-y-auto border-zinc-800 bg-[#101010] text-white">
+        <Dialog open={showScheduleEditor} onOpenChange={setShowScheduleEditor}>
+          <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto border-zinc-800 bg-black text-white">
             <DialogHeader>
-              <DialogTitle className="font-heading text-2xl uppercase">Cohort settings</DialogTitle>
-              <DialogDescription className="text-zinc-400">Manage your schedule, progress, and coaching tools.</DialogDescription>
+              <DialogTitle className="font-heading text-xl uppercase">Schedule and training profile</DialogTitle>
+              <DialogDescription className="sr-only">Update how often you train, session length, and your next planned session.</DialogDescription>
             </DialogHeader>
-            <div className="grid gap-2">
-              <button
-                type="button"
-                onClick={() => { setShowCohortSettings(false); setShowProfileEditor(true); }}
-                className="flex items-center justify-between rounded-xl border border-white/10 bg-black px-3.5 py-3 text-left transition hover:border-orange-400/40"
-              >
-                <span><span className="block text-sm font-semibold">Schedule &amp; training profile</span><span className="mt-0.5 block text-[10px] text-zinc-500">{application.answers.practiceDays.length} days · {application.answers.sessionMinutes} minutes</span></span>
-                <ChevronRight className="h-4 w-4 text-zinc-500" />
-              </button>
-              <button
-                type="button"
-                onClick={() => { setShowCohortSettings(false); setActiveCohortSection("progress"); }}
-                className="flex items-center justify-between rounded-xl border border-white/10 bg-black px-3.5 py-3 text-left transition hover:border-orange-400/40"
-              >
-                <span><span className="block text-sm font-semibold">Progress &amp; check-ins</span><span className="mt-0.5 block text-[10px] text-zinc-500">Review history and enter a shooting update</span></span>
-                <ChevronRight className="h-4 w-4 text-zinc-500" />
-              </button>
-              <button
-                type="button"
-                onClick={() => { setShowCohortSettings(false); setActiveCohortSection("film"); }}
-                className="flex items-center justify-between rounded-xl border border-white/10 bg-black px-3.5 py-3 text-left transition hover:border-orange-400/40"
-              >
-                <span><span className="block text-sm font-semibold">Video uploads &amp; privacy</span><span className="mt-0.5 block text-[10px] text-zinc-500">Send a clip and manage use permission</span></span>
-                <ChevronRight className="h-4 w-4 text-zinc-500" />
-              </button>
-              <button
-                type="button"
-                onClick={() => { setShowCohortSettings(false); navigate("/settings"); }}
-                className="flex items-center justify-between rounded-xl border border-white/10 bg-black px-3.5 py-3 text-left transition hover:border-orange-400/40"
-              >
-                <span><span className="block text-sm font-semibold">PLAYR1 account settings</span><span className="mt-0.5 block text-[10px] text-zinc-500">Account and app preferences</span></span>
-                <ChevronRight className="h-4 w-4 text-zinc-500" />
-              </button>
-            </div>
-          </DialogContent>
-        </Dialog>
-
-        <Dialog open={showProfileEditor} onOpenChange={setShowProfileEditor}>
-          <DialogContent className="max-h-[88dvh] max-w-3xl overflow-y-auto border-zinc-800 bg-[#101010] text-white">
-            <DialogHeader><DialogTitle className="font-heading text-2xl uppercase">Edit training profile</DialogTitle><DialogDescription className="text-zinc-400">Keep your schedule, goals, and shooting focus current.</DialogDescription></DialogHeader>
-            <ApplicationForm
-              initialAnswers={application.answers}
-              editing
-              onCancel={() => setShowProfileEditor(false)}
-              onSubmit={(answers) => void apply(answers)}
-              pending={updateApplication.isPending}
-              isOpen
-            />
+            <CohortScheduleEditor answers={application.answers} onClose={() => setShowScheduleEditor(false)} />
           </DialogContent>
         </Dialog>
 

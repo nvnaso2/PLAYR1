@@ -3,6 +3,7 @@ import { Film, MessageSquareText, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
+import { getShootingCohortYouTubeVideoId } from "@shared/shooting-cohort";
 import {
   useAllAdminShootingCohortVideoSubmissionsQuery,
   useUpdateShootingCohortVideoFeedback,
@@ -21,10 +22,13 @@ function FilmReviewCard({
   const [feedback, setFeedback] = useState(submission.founderFeedback ?? "");
   useEffect(() => setFeedback(submission.founderFeedback ?? ""), [submission.founderFeedback]);
   const playerName = submission.displayName?.trim() || "Cohort player";
+  const youtubeId = getShootingCohortYouTubeVideoId(submission.mediaUrl);
 
   return (
     <article className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#151411]">
-      <video controls playsInline preload="metadata" src={submission.mediaUrl} className="aspect-video w-full bg-black" aria-label={submission.title} />
+      {youtubeId
+        ? <iframe src={`https://www.youtube-nocookie.com/embed/${youtubeId}`} title={submission.title} className="aspect-video w-full bg-black" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen />
+        : <video controls playsInline preload="metadata" src={submission.mediaUrl} className="aspect-video w-full bg-black" aria-label={submission.title} />}
       <div className="space-y-3 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">

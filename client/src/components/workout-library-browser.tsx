@@ -204,6 +204,7 @@ export function WorkoutLibraryBrowser({
   groups,
   title = "Workout Library",
   showTitle = true,
+  hideSearchAndFilters = false,
   isLoading = false,
 }: {
   items: WorkoutLibraryItem[];
@@ -211,6 +212,7 @@ export function WorkoutLibraryBrowser({
   groups?: WorkoutWeekGroup[];
   title?: string;
   showTitle?: boolean;
+  hideSearchAndFilters?: boolean;
   isLoading?: boolean;
 }) {
   const [search, setSearch] = useState("");
@@ -232,9 +234,9 @@ export function WorkoutLibraryBrowser({
 
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-3" data-testid="workout-library-browser">
-      <header className="flex shrink-0 items-center justify-between gap-3">
+      {(showTitle || !hideSearchAndFilters) && <header className="flex shrink-0 items-center justify-between gap-3">
         {showTitle ? <h1 className="text-xl font-bold sm:text-2xl" data-testid="text-page-title">{title}</h1> : <div />}
-        <div className="flex min-w-0 items-center gap-2">
+        {!hideSearchAndFilters && <div className="flex min-w-0 items-center gap-2">
           <label className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
             <Input
@@ -315,8 +317,8 @@ export function WorkoutLibraryBrowser({
               </div>
             </DialogContent>
           </Dialog>
-        </div>
-      </header>
+        </div>}
+      </header>}
 
       <p className="shrink-0 text-xs text-muted-foreground" aria-live="polite">
         {isLoading ? "Loading workouts…" : <>

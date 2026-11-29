@@ -82,7 +82,7 @@ import {
   shootingCohortApplicationSchema,
   shootingCohortAssessmentSchema,
   shootingCohortProgressCheckInSchema,
-  shootingCohortVideoSubmissionSchema,
+  shootingCohortYouTubeVideoSubmissionSchema,
   shootingCohortWorkoutRequestSchema,
 } from "@shared/shooting-cohort";
 import {
@@ -354,6 +354,8 @@ export async function registerRoutes(
     trainingFrequency: z.enum(playerSetupTrainingFrequency).optional(),
     trainingDaysPerUnit: z.number().int().min(0).max(31).optional(),
     trainingPeriodUnit: z.enum(["week", "month"]).optional(),
+    sessionLengthMinutes: z.number().int().min(10).max(240).optional(),
+    nextSession: z.string().datetime().optional(),
     shootingBaseline: z.object({
       threes: z.object({ makes: z.number().int().min(0).max(100), attempts: z.number().int().min(1).max(100) }),
       midrange: z.object({ makes: z.number().int().min(0).max(100), attempts: z.number().int().min(1).max(100) }),
@@ -368,7 +370,19 @@ export async function registerRoutes(
     teamRole: z.enum(playerSetupTeamRoles).optional(),
     positions: z.array(z.enum(playerSetupPositions)).max(5).refine((values) => new Set(values).size === values.length).optional(),
     customDrillEmail: z.string().trim().email().max(254).optional(),
-  }).strict();
+  }).strict().superRefine((answers, context) => {
+    if (
+      answers.trainingDaysPerUnit !== undefined &&
+      answers.trainingPeriodUnit !== undefined &&
+      answers.trainingDaysPerUnit > (answers.trainingPeriodUnit === "week" ? 7 : 31)
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["trainingDaysPerUnit"],
+        message: `Training days cannot exceed the days in the selected ${answers.trainingPeriodUnit}.`,
+      });
+    }
+  });
   const playerSetupCompleteSchema = z.object({
     firstName: z.string().trim().min(1).max(80),
     lastName: z.string().trim().min(1).max(80),
@@ -3916,7 +3930,9 @@ ${JSON.stringify(catalogForPrompt)}
       const submissions = await getShootingCohortVideoSubmissionsForPlayer(userId);
       const safeSubmissions = await Promise.all(submissions.map(async ({ videoUrl, ...submission }) => ({
         ...submission,
-        mediaUrl: await objectStorage.getObjectEntityReadURL(videoUrl, 600),
+        mediaUrl: videoUrl.startsWith("/objects/cohort-private/")
+          ? await objectStorage.getObjectEntityReadURL(videoUrl, 600)
+          : videoUrl,
       })));
       res.json(safeSubmissions);
     } catch (error) {
@@ -3926,7 +3942,7 @@ ${JSON.stringify(catalogForPrompt)}
   });
 
   app.post("/api/shooting-cohort/videos", isAuthenticated, async (req: AuthenticatedRequest, res) => {
-    const parsed = shootingCohortVideoSubmissionSchema.safeParse(req.body);
+    const parsed = shootingCohortYouTubeVideoSubmissionSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ message: "Add a title and upload a valid video before submitting." });
     }
@@ -4005,7 +4021,9 @@ ${JSON.stringify(catalogForPrompt)}
       const submissions = await getAllActiveShootingCohortVideoSubmissionsForAdmin();
       const safeSubmissions = await Promise.all(submissions.map(async ({ videoUrl, ...submission }) => ({
         ...submission,
-        mediaUrl: await objectStorage.getObjectEntityReadURL(videoUrl, 600),
+        mediaUrl: videoUrl.startsWith("/objects/cohort-private/")
+          ? await objectStorage.getObjectEntityReadURL(videoUrl, 600)
+          : videoUrl,
       })));
       res.json(safeSubmissions);
     } catch (error) {
@@ -4038,7 +4056,9 @@ ${JSON.stringify(catalogForPrompt)}
       const submissions = await getShootingCohortVideoSubmissionsForAdmin(req.params.id);
       const safeSubmissions = await Promise.all(submissions.map(async ({ videoUrl, ...submission }) => ({
         ...submission,
-        mediaUrl: await objectStorage.getObjectEntityReadURL(videoUrl, 600),
+        mediaUrl: videoUrl.startsWith("/objects/cohort-private/")
+          ? await objectStorage.getObjectEntityReadURL(videoUrl, 600)
+          : videoUrl,
       })));
       res.json(safeSubmissions);
     } catch (error) {

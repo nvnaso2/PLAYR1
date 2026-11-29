@@ -252,15 +252,44 @@ export function getShootingCohortProjectionRanges(
   );
 }
 
+export function getShootingCohortYouTubeVideoId(value: string): string | null {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    let videoId: string | null = null;
+    if (host === "youtu.be") {
+      videoId = url.pathname.split("/").filter(Boolean)[0] ?? null;
+    } else if (host === "youtube.com" || host === "m.youtube.com" || host === "youtube-nocookie.com") {
+      videoId = url.searchParams.get("v")
+        ?? url.pathname.match(/^\/(?:embed|shorts|live)\/([^/?#]+)/)?.[1]
+        ?? null;
+    }
+    return videoId && /^[A-Za-z0-9_-]{11}$/.test(videoId) ? videoId : null;
+  } catch {
+    return null;
+  }
+}
+
 export const shootingCohortVideoSubmissionSchema = z.object({
   title: z.string().trim().min(1).max(100),
-  videoUrl: z.string().trim().min(1).max(2048).startsWith("/objects/cohort-private/"),
+  videoUrl: z.string().trim().min(1).max(2048).refine(
+    (value) => value.startsWith("/objects/cohort-private/") || Boolean(getShootingCohortYouTubeVideoId(value)),
+    "Use a private cohort video or a valid YouTube link.",
+  ),
   thumbnailUrl: z.string().trim().max(2048).startsWith("/objects/cohort-private/").optional().nullable(),
   description: z.string().trim().max(1000).optional().default(""),
   publicUseConsent: z.boolean().optional().default(false),
 });
 
 export type ShootingCohortVideoSubmissionInput = z.infer<typeof shootingCohortVideoSubmissionSchema>;
+
+export const shootingCohortYouTubeVideoSubmissionSchema = shootingCohortVideoSubmissionSchema.extend({
+  videoUrl: z.string().trim().url().max(2048).refine(
+    (value) => Boolean(getShootingCohortYouTubeVideoId(value)),
+    "Paste a valid YouTube video link.",
+  ),
+});
 
 export const shootingCohortWorkoutRequestSchema = z.object({
   skills: z.array(z.enum(SHOOTING_COHORT_FOCUS_AREAS)).min(1).max(SHOOTING_COHORT_FOCUS_AREAS.length),
