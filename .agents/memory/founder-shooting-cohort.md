@@ -15,7 +15,9 @@ The Hub tool is named “Shooting Cohort.” The player-facing title is “Build
 
 Keep the four top section choices as compact text tabs on the dark cohort background. All remain visible; only the selected label is bright with a small orange underline, not a large filled pill or light-colored navigation panel.
 
-Keep the Week X / 8 indicator black and neutral without an orange glow. Give the cohort header and eight-week timeline enough vertical spacing to breathe.
+Keep the header focused on the date/greeting, eight-week timeline, and week/day status. Do not duplicate the week in a separate Week X / 8 badge or add an “8-week shooting lab” tagline. Hide sample/demo labels while retaining development-only sample data.
+
+Avoid an orange glow on week-status elements. Give the cohort header and eight-week timeline enough vertical spacing to breathe.
 
 Keep the “Request a workout” action visible from the Hub, including while another request is active. Opening it should show the cohort request form. Schedule preferences are editable from the Hub.
 

@@ -134,13 +134,10 @@ function ProgressScorecard({
       aria-label="Four shooting progress milestones"
       data-testid="cohort-dashboard-progress"
     >
-      <div className="mb-2 flex items-center justify-between gap-3">
+        <div className="mb-2">
         <div>
           <h2 className="font-heading text-lg uppercase tracking-wide text-white sm:text-xl">Progress milestones</h2>
           <p className="mt-0.5 text-[10px] text-zinc-400">Baseline → now → goal</p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {showSampleData && <span className="rounded-full border border-orange-400/25 bg-orange-500/10 px-2 py-1 font-mono text-[8px] font-bold uppercase tracking-wide text-orange-200">Sample</span>}
         </div>
       </div>
       {progressQuery.isError && !showSampleData ? (
@@ -407,13 +404,9 @@ export function CohortDashboard({
               <div className="min-w-0">
                 <p className="text-[11px] text-zinc-400">{currentDate.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
                 <h1 className="mt-0.5 truncate text-[22px] font-bold leading-tight text-white sm:text-2xl">{greeting}{user?.firstName ? `, ${user.firstName}` : ""}</h1>
-                <p className="mt-1 truncate font-mono text-[9px] font-bold uppercase tracking-[0.13em] text-zinc-500">
-                  8-week shooting lab <span className="px-1 text-orange-500">·</span> 40% from three
-                </p>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
-              <span className="rounded-full border border-white/10 bg-black px-3 py-2 font-mono text-[9px] font-bold uppercase tracking-wide text-zinc-200">Week {program.week} / 8</span>
               <Button
                 type="button"
                 variant="outline"
@@ -438,7 +431,7 @@ export function CohortDashboard({
           </div>
           <div className="mt-3 flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-[0.1em] text-zinc-500">
             <span>Week {program.week} of 8 · Day {Math.min(program.dayNumber, 56)} of 56</span>
-            <span>{isSamplePreview ? "Sample preview" : program.nextCheckInDay ? `Next check-in · day ${program.nextCheckInDay}` : "Eight-week block complete"}</span>
+            <span>{program.nextCheckInDay ? `Next check-in · day ${program.nextCheckInDay}` : "Eight-week block complete"}</span>
           </div>
         </header>
 
