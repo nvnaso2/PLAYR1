@@ -169,7 +169,7 @@ function ProgressScorecard({
             const baselineValue = showSampleData ? sampleBaseline[key] : metricValue(baseline, key);
             const normalized = key === "confidence" ? (value ?? 0) * 10 : value ?? 0;
             return (
-              <div key={key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0">
+              <div key={key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-1 first:pt-0 last:pb-0">
                 <div className="flex min-w-0 items-baseline justify-between gap-2">
                   <span className="truncate text-[12px] font-semibold text-zinc-200">{label}</span>
                   <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-white">
@@ -208,9 +208,9 @@ function WorkoutCard({
       type="button"
       onClick={() => onStart(assignment.workoutId)}
       aria-label={`${isCompleted ? "Repeat" : "Start"} ${workout?.name || "shooting workout"}, scheduled ${scheduledDay}`}
-      className="group flex w-[112px] shrink-0 snap-start flex-col overflow-hidden rounded-lg border border-white/20 border-b-2 border-b-orange-500/70 bg-black text-left text-white shadow-[0_8px_24px_rgba(0,0,0,.25)] transition-colors motion-reduce:transition-none hover:border-white/50 hover:border-b-orange-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 sm:w-[132px]"
+      className="group flex w-[130px] shrink-0 snap-start flex-col overflow-hidden rounded-lg border border-white/20 border-b-2 border-b-orange-500/70 bg-black text-left text-white shadow-[0_8px_24px_rgba(0,0,0,.25)] transition-colors motion-reduce:transition-none hover:border-white/50 hover:border-b-orange-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
     >
-      <div className="relative aspect-[3/4] w-full shrink-0 overflow-hidden bg-zinc-950">
+      <div className="relative aspect-[4/5] w-full shrink-0 overflow-hidden bg-zinc-950">
         {image ? <img src={image} alt="" className="h-full w-full object-cover" /> : (
           <div className="relative flex h-full flex-col items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_50%_35%,rgba(249,115,22,0.28),transparent_42%),linear-gradient(145deg,#272019,#090909_68%)] px-2 text-center">
             <div aria-hidden="true" className="absolute inset-x-[18%] top-[14%] bottom-[14%] rounded-[45%] border border-white/20">
@@ -228,7 +228,7 @@ function WorkoutCard({
           <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-black/75 text-orange-300 opacity-0 transition-opacity group-hover:opacity-100"><Play className="ml-0.5 h-3.5 w-3.5 fill-current" /></span>
         </span>
       </div>
-      <div className="flex min-h-[58px] flex-1 flex-col gap-1 bg-black p-2">
+      <div className="flex min-h-[50px] flex-1 flex-col gap-1 bg-black p-2">
         <h3 className="line-clamp-2 text-[11px] font-semibold leading-snug text-white">{workout?.name || "Shooting workout"}</h3>
         <div className="mt-auto flex items-center gap-2 truncate text-[9px] text-zinc-400">
           {workout?.estimatedDuration && <span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3" />{workout.estimatedDuration}m</span>}
@@ -299,7 +299,7 @@ function ThisWeekWorkouts({
       <div role="region" aria-label="Assigned workouts carousel" tabIndex={0} className="flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain pb-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-testid="cohort-dashboard-weekly-workouts">
         {!showSampleData && workoutsQuery.isLoading ? (
           <div className="flex gap-2" aria-label="Loading workouts">
-            {[0, 1, 2].map((index) => <div key={index} className="h-[207px] w-[112px] animate-pulse motion-reduce:animate-none rounded-lg border border-white/[0.08] bg-white/[0.03] sm:h-[234px] sm:w-[132px]" />)}
+            {[0, 1, 2].map((index) => <div key={index} className="h-[213px] w-[130px] animate-pulse motion-reduce:animate-none rounded-lg border border-white/[0.08] bg-white/[0.03]" />)}
           </div>
         ) : !showSampleData && workoutsQuery.isError ? (
           <div className="flex h-[130px] w-full shrink-0 items-center justify-between rounded-2xl border border-rose-300/20 bg-rose-300/[0.04] px-4 text-xs text-rose-200">
@@ -388,7 +388,7 @@ export function CohortDashboard({
       className="h-full min-h-0 overflow-hidden bg-[#080808] text-white"
       data-testid="shooting-cohort-dashboard"
     >
-      <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col gap-3 overflow-hidden px-4 pb-1 pt-2 sm:px-7 sm:py-4">
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col gap-2 overflow-hidden px-4 pb-1 pt-2 sm:px-7 sm:py-4">
         <header className="shrink-0 px-1 pb-1">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
@@ -457,7 +457,7 @@ export function CohortDashboard({
           <button
             type="button"
             onClick={() => latestFounderVideo || isSamplePreview ? setShowFounderVideo(true) : onOpenVideos()}
-            className="group relative aspect-video min-w-0 max-w-[210px] flex-1 overflow-hidden rounded-lg bg-zinc-900 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 sm:max-w-[320px]"
+            className="group relative aspect-video min-w-0 max-w-[190px] flex-1 overflow-hidden rounded-lg bg-zinc-900 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 sm:max-w-[320px]"
             aria-label={latestFounderVideo ? `Play coach feedback: ${latestFounderVideo.title}` : isSamplePreview ? "Preview sample Film Room feedback" : "Open Film Room and upload a shooting clip"}
             data-testid="button-cohort-play-founder-video"
           >
