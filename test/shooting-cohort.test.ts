@@ -4,6 +4,7 @@ import {
   canAssignShootingCohortSeat,
   getAssessmentTotals,
   getNextShootingCohortProgressCheckpoint,
+  projectShootingCohortProgress,
   getShootingCohortAdmissionStatus,
   getShootingCohortSenderDisplayName,
   shootingCohortApplicationSchema,
@@ -147,6 +148,38 @@ test("cohort progress checkpoints advance only after Day 1, Day 28, and Day 56 a
   assert.equal(getNextShootingCohortProgressCheckpoint([dayOne, { type: "retest", weekNumber: 3 }])?.dayNumber, 28);
   assert.equal(getNextShootingCohortProgressCheckpoint([dayOne, dayTwentyEight])?.dayNumber, 56);
   assert.equal(getNextShootingCohortProgressCheckpoint([dayOne, dayTwentyEight, dayFiftySix]), null);
+});
+
+test("cohort projections use the player's schedule, taper gains, and stay within realistic ceilings", () => {
+  const baseline = { catchAndShoot: 54, onTheMove: 42, freeThrows: 76, confidence: 70 };
+  const fourWeek = projectShootingCohortProgress(baseline, validApplication, 28);
+  const eightWeek = projectShootingCohortProgress(baseline, validApplication, 56);
+  const intensiveSchedule = projectShootingCohortProgress(baseline, {
+    ...validApplication,
+    practiceDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+    sessionMinutes: 60,
+    weeklyShots: 1000,
+  }, 28);
+
+  assert.ok(fourWeek.catchAndShoot > baseline.catchAndShoot);
+  assert.ok(eightWeek.catchAndShoot > fourWeek.catchAndShoot);
+  assert.ok(fourWeek.catchAndShoot - baseline.catchAndShoot > eightWeek.catchAndShoot - fourWeek.catchAndShoot);
+  assert.ok(intensiveSchedule.catchAndShoot > fourWeek.catchAndShoot);
+  assert.ok(eightWeek.catchAndShoot < 95);
+  assert.ok(eightWeek.onTheMove < 90);
+  assert.ok(eightWeek.freeThrows < 99);
+  assert.ok(eightWeek.confidence < 100);
+  assert.deepEqual(projectShootingCohortProgress({
+    catchAndShoot: 95,
+    onTheMove: 90,
+    freeThrows: 99,
+    confidence: 100,
+  }, validApplication, 56), {
+    catchAndShoot: 95,
+    onTheMove: 90,
+    freeThrows: 99,
+    confidence: 100,
+  });
 });
 
 test("cohort workout requests require a skill, duration, details, and optional private video", () => {

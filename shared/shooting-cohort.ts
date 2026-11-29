@@ -148,6 +148,65 @@ export function getNextShootingCohortProgressCheckpoint(
   )) ?? null;
 }
 
+export type ShootingCohortProjectedMetricValues = {
+  catchAndShoot: number;
+  onTheMove: number;
+  freeThrows: number;
+  confidence: number;
+};
+
+export type ShootingCohortProjectionSchedule = Pick<
+  ShootingCohortApplicationAnswers,
+  "practiceDays" | "sessionMinutes" | "weeklyShots" | "focusAreas"
+>;
+
+const SHOOTING_COHORT_PROJECTION_CEILINGS: ShootingCohortProjectedMetricValues = {
+  catchAndShoot: 95,
+  onTheMove: 90,
+  freeThrows: 99,
+  confidence: 100,
+};
+
+const SHOOTING_COHORT_FOCUS_BY_METRIC: Record<
+  keyof ShootingCohortProjectedMetricValues,
+  ReadonlyArray<ShootingCohortApplicationAnswers["focusAreas"][number]>
+> = {
+  catchAndShoot: ["catch-and-shoot", "movement-shooting", "shooting-range"],
+  onTheMove: ["off-the-dribble", "movement-shooting", "shooting-range"],
+  freeThrows: ["free-throws", "pressure-consistency"],
+  confidence: [],
+};
+
+/**
+ * Produces a modest, diminishing-return forecast on the chart's 0–100 scale.
+ * Confidence is supplied on that same scale (e.g. 7/10 => 70).
+ */
+export function projectShootingCohortProgress(
+  from: ShootingCohortProjectedMetricValues,
+  schedule: ShootingCohortProjectionSchedule,
+  elapsedDays: number,
+): ShootingCohortProjectedMetricValues {
+  const sessionsPerWeek = Math.max(1, Math.min(7, schedule.practiceDays.length));
+  const sessionDurationFactor = Math.max(0.65, Math.min(1.35, schedule.sessionMinutes / 45));
+  const shotVolumeFactor = 0.9 + Math.max(0, Math.min(1000, schedule.weeklyShots)) / 5000;
+  const trainingDose = Math.pow(sessionsPerWeek, 0.7) * sessionDurationFactor * shotVolumeFactor;
+  const weeks = Math.max(0, elapsedDays) / 7;
+
+  return (Object.keys(from) as Array<keyof ShootingCohortProjectedMetricValues>).reduce(
+    (forecast, metric) => {
+      const current = Math.max(0, Math.min(100, from[metric]));
+      const ceiling = Math.max(current, SHOOTING_COHORT_PROJECTION_CEILINGS[metric]);
+      const focused = SHOOTING_COHORT_FOCUS_BY_METRIC[metric].some((focus) => schedule.focusAreas.includes(focus));
+      const focusFactor = focused ? 1.08 : 1;
+      const confidenceFactor = metric === "confidence" ? 0.65 : 1;
+      const progress = 1 - Math.exp(-0.012 * trainingDose * focusFactor * confidenceFactor * weeks);
+      forecast[metric] = Math.round((current + (ceiling - current) * progress) * 10) / 10;
+      return forecast;
+    },
+    { ...from },
+  );
+}
+
 export const shootingCohortVideoSubmissionSchema = z.object({
   title: z.string().trim().min(1).max(100),
   videoUrl: z.string().trim().min(1).max(2048).startsWith("/objects/cohort-private/"),

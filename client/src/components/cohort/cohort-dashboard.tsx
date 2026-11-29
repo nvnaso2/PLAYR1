@@ -354,7 +354,7 @@ export function CohortDashboard({
           data-testid="cohort-section-progress"
         >
           <div className="space-y-3 pb-3">
-            {activeSection === "progress" && <CohortProgressChart />}
+            {activeSection === "progress" && <CohortProgressChart answers={answers} />}
           </div>
         </div>
         <div

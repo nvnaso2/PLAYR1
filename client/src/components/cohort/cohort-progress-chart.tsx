@@ -25,7 +25,10 @@ import {
 } from "@/lib/shooting-cohort-api";
 import {
   getNextShootingCohortProgressCheckpoint,
+  projectShootingCohortProgress,
   SHOOTING_COHORT_PROGRESS_CHECKPOINTS,
+  type ShootingCohortApplicationAnswers,
+  type ShootingCohortProjectedMetricValues,
   type ShootingCohortProgressCheckpoint,
 } from "@shared/shooting-cohort";
 
@@ -36,16 +39,21 @@ const chartMetrics = [
   { key: "confidence", label: "Confidence · /10", color: "#63c9f2" },
 ] as const;
 type ChartMetric = (typeof chartMetrics)[number];
+type MetricKey = ChartMetric["key"];
+type MetricSeriesKey = `${MetricKey}${"Logged" | "Projected"}`;
 
 type CheckpointChartPoint = {
   checkpoint: string;
+  dayNumber: number;
+  isProjected: boolean;
   confidenceScore: number | null;
-} & Record<(typeof chartMetrics)[number]["key"], number | null>;
+} & Record<MetricKey, number | null>
+  & Record<MetricSeriesKey, number | null>;
 
-const developmentPreviewPoints: CheckpointChartPoint[] = [
-  { checkpoint: "Day 1", catchAndShoot: 54, onTheMove: 42, freeThrows: 76, confidence: 70, confidenceScore: 7 },
-  { checkpoint: "Day 28", catchAndShoot: null, onTheMove: null, freeThrows: null, confidence: null, confidenceScore: null },
-  { checkpoint: "Day 56", catchAndShoot: null, onTheMove: null, freeThrows: null, confidence: null, confidenceScore: null },
+const developmentPreviewValues: Array<ShootingCohortProjectedMetricValues | null> = [
+  { catchAndShoot: 54, onTheMove: 42, freeThrows: 76, confidence: 70 },
+  { catchAndShoot: 61, onTheMove: 48, freeThrows: 82, confidence: 80 },
+  null,
 ];
 
 function percent(metric?: { made: number; attempts: number } | null) {
@@ -63,6 +71,95 @@ function getRecordForCheckpoint(
       : record.type === "retest" && record.weekNumber === checkpoint.weekNumber)
     .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   return candidates[candidates.length - 1];
+}
+
+function getLoggedValues(record?: ShootingCohortAssessmentRecord): ShootingCohortProjectedMetricValues | null {
+  const metrics = record?.cohortMetrics;
+  if (!metrics) return null;
+  return {
+    catchAndShoot: percent(metrics.catchAndShoot) ?? 0,
+    onTheMove: percent(metrics.onTheMove) ?? 0,
+    freeThrows: percent(metrics.freeThrows) ?? 0,
+    confidence: metrics.confidence * 10,
+  };
+}
+
+function getMetricSeriesKey(metric: MetricKey, kind: "Logged" | "Projected"): MetricSeriesKey {
+  return `${metric}${kind}` as MetricSeriesKey;
+}
+
+function buildChartData(
+  records: ShootingCohortAssessmentRecord[],
+  answers: ShootingCohortApplicationAnswers,
+  includeDevelopmentPreview: boolean,
+): CheckpointChartPoint[] {
+  const loggedValues = SHOOTING_COHORT_PROGRESS_CHECKPOINTS.map((checkpoint, index) => {
+    const recordValues = getLoggedValues(getRecordForCheckpoint(records, checkpoint));
+    return recordValues ?? (includeDevelopmentPreview ? developmentPreviewValues[index] : null);
+  });
+  const lastLoggedIndex = loggedValues.reduce((lastIndex, values, index) => values ? index : lastIndex, -1);
+  const projectedValues: Array<ShootingCohortProjectedMetricValues | null> = [null, null, null];
+
+  if (lastLoggedIndex >= 0) {
+    const origin = loggedValues[lastLoggedIndex]!;
+    projectedValues[lastLoggedIndex] = origin;
+    for (let index = lastLoggedIndex + 1; index < SHOOTING_COHORT_PROGRESS_CHECKPOINTS.length; index += 1) {
+      const elapsedDays = SHOOTING_COHORT_PROGRESS_CHECKPOINTS[index].dayNumber
+        - SHOOTING_COHORT_PROGRESS_CHECKPOINTS[lastLoggedIndex].dayNumber;
+      projectedValues[index] = projectShootingCohortProgress(origin, answers, elapsedDays);
+    }
+  }
+
+  return SHOOTING_COHORT_PROGRESS_CHECKPOINTS.map((checkpoint, index) => {
+    const logged = loggedValues[index];
+    const projected = projectedValues[index];
+    const effective = logged ?? projected;
+    const point = {
+      checkpoint: checkpoint.label,
+      dayNumber: checkpoint.dayNumber,
+      isProjected: !logged && Boolean(projected),
+      confidenceScore: effective ? effective.confidence / 10 : null,
+    } as CheckpointChartPoint;
+
+    for (const { key } of chartMetrics) {
+      point[key] = effective?.[key] ?? null;
+      point[getMetricSeriesKey(key, "Logged")] = logged?.[key] ?? null;
+      point[getMetricSeriesKey(key, "Projected")] = projected?.[key] ?? null;
+    }
+    return point;
+  });
+}
+
+function CheckpointDot({
+  cx,
+  cy,
+  payload,
+  dataKey,
+  stroke,
+  active = false,
+}: {
+  cx?: number;
+  cy?: number;
+  payload?: CheckpointChartPoint;
+  dataKey?: string;
+  stroke?: string;
+  active?: boolean;
+}) {
+  if (cx === undefined || cy === undefined || !payload || !stroke) return null;
+  const isProjectionSeries = dataKey?.endsWith("Projected") ?? false;
+  if (payload.isProjected !== isProjectionSeries) return null;
+  return (
+    <circle
+      cx={cx}
+      cy={cy}
+      r={active ? 5 : 4.5}
+      fill={isProjectionSeries ? "#080808" : stroke}
+      stroke={stroke}
+      strokeOpacity={isProjectionSeries ? 0.7 : 1}
+      strokeWidth={active ? 2 : 1.5}
+      strokeDasharray={isProjectionSeries ? "2 2" : undefined}
+    />
+  );
 }
 
 function getChartDomain(
@@ -86,7 +183,7 @@ function getChartDomain(
   return [min, max];
 }
 
-export function CohortProgressChart() {
+export function CohortProgressChart({ answers }: { answers: ShootingCohortApplicationAnswers }) {
   const progressQuery = useShootingCohortProgressQuery();
   const [showForm, setShowForm] = useState(false);
   const [activeCheckpoint, setActiveCheckpoint] = useState<ShootingCohortProgressCheckpoint | null>(null);
@@ -97,21 +194,10 @@ export function CohortProgressChart() {
   );
   const nextCheckpoint = getNextShootingCohortProgressCheckpoint(records);
   const isDevelopmentPreview = import.meta.env.DEV && records.length === 0;
-  const chartData = useMemo(() => {
-    if (isDevelopmentPreview) return developmentPreviewPoints;
-    return SHOOTING_COHORT_PROGRESS_CHECKPOINTS.map((checkpoint) => {
-      const record = getRecordForCheckpoint(records, checkpoint);
-      const metrics = record?.cohortMetrics;
-      return {
-        checkpoint: checkpoint.label,
-        catchAndShoot: percent(metrics?.catchAndShoot),
-        onTheMove: percent(metrics?.onTheMove),
-        freeThrows: percent(metrics?.freeThrows),
-        confidence: metrics ? metrics.confidence * 10 : null,
-        confidenceScore: metrics?.confidence ?? null,
-      };
-    });
-  }, [isDevelopmentPreview, records]);
+  const chartData = useMemo(
+    () => buildChartData(records, answers, isDevelopmentPreview),
+    [answers, isDevelopmentPreview, records],
+  );
   const visibleMetrics = useMemo(
     () => selectedMetric ? chartMetrics.filter((metric) => metric.key === selectedMetric) : chartMetrics,
     [selectedMetric],
@@ -164,6 +250,13 @@ export function CohortProgressChart() {
           </span>
         ))}
       </div>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[8px] font-bold uppercase tracking-wide text-zinc-500">
+        <div className="flex items-center gap-3">
+          <span className="inline-flex items-center gap-1.5"><span className="h-[2px] w-4 bg-white" />Logged</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-0 w-4 border-t-2 border-dashed border-white/45" />Projected</span>
+        </div>
+        <span>{answers.practiceDays.length} practice days · {answers.sessionMinutes} min · {answers.weeklyShots} shots/week</span>
+      </div>
 
       {progressQuery.isError && !isDevelopmentPreview && (
         <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-rose-200">
@@ -175,7 +268,7 @@ export function CohortProgressChart() {
       <div
         className="relative mt-2.5 h-[clamp(190px,28dvh,230px)] w-full sm:h-[clamp(220px,28dvh,275px)]"
         role="img"
-        aria-label="Shooting progress at Day 1, Day 28, and Day 56. Confidence is scaled to ten points."
+        aria-label="Shooting progress at Day 1, Day 28, and Day 56. Solid values are logged and dotted values are schedule-based projections."
         data-testid="cohort-progress-chart"
       >
         <ResponsiveContainer width="100%" height="100%">
@@ -209,47 +302,68 @@ export function CohortProgressChart() {
               content={({ active, payload, label }) => {
                 if (!active || !payload?.length) return null;
                 const point = payload[0]?.payload as CheckpointChartPoint;
+                const visiblePayload = payload.filter((entry) =>
+                  entry.value !== null
+                  && entry.value !== undefined
+                  && (!String(entry.dataKey).endsWith("Projected") || point.isProjected),
+                );
+                if (!visiblePayload.length) return null;
                 return (
                   <div className="rounded-lg border border-white/10 bg-[#11100e] px-2.5 py-2 shadow-xl">
                     <p className="mb-1 text-[9px] font-bold uppercase tracking-wide text-stone-300">{label}</p>
-                    {payload.map((entry) => (
+                    {visiblePayload.map((entry) => (
                       <p key={String(entry.dataKey)} className="text-[10px]" style={{ color: entry.color }}>
-                        {entry.name}: {entry.dataKey === "confidence"
+                        {entry.name}: {String(entry.dataKey).startsWith("confidence")
                           ? `${point.confidenceScore ?? "—"}/10`
-                          : `${entry.value ?? "—"}%`}
+                          : `${Math.round(Number(entry.value))}%`}
                       </p>
                     ))}
                   </div>
                 );
               }}
             />
-            {visibleMetrics.map((metric) => (
+            {visibleMetrics.flatMap((metric) => [
               <Line
-                key={metric.key}
-                name={metric.key === "confidence" ? "Confidence" : metric.label}
-                dataKey={metric.key}
+                key={`${metric.key}-logged`}
+                name={`${metric.key === "confidence" ? "Confidence" : metric.label} · logged`}
+                dataKey={getMetricSeriesKey(metric.key, "Logged")}
                 type="monotone"
                 stroke={metric.color}
                 strokeWidth={3}
-                strokeDasharray="6 4"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                dot={{ r: 4.5, fill: metric.color, stroke: "#fff", strokeWidth: 1.5 }}
-                activeDot={{ r: 5, stroke: "#fff", strokeWidth: 1.5 }}
+                dot={<CheckpointDot />}
+                activeDot={<CheckpointDot active />}
                 connectNulls={false}
                 isAnimationActive={false}
-              />
-            ))}
+              />,
+              <Line
+                key={`${metric.key}-projected`}
+                name={`${metric.key === "confidence" ? "Confidence" : metric.label} · projected`}
+                dataKey={getMetricSeriesKey(metric.key, "Projected")}
+                type="monotone"
+                stroke={metric.color}
+                strokeWidth={2.5}
+                strokeOpacity={0.46}
+                strokeDasharray="4 6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                dot={<CheckpointDot />}
+                activeDot={<CheckpointDot active />}
+                connectNulls={false}
+                isAnimationActive={false}
+              />,
+            ])}
           </LineChart>
         </ResponsiveContainer>
         {!progressQuery.isLoading && chartData.every((point) => chartMetrics.every(({ key }) => point[key] === null)) && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center pb-4 text-center text-[10px] text-zinc-500">
-            Your Day 1 baseline starts the chart
+            Log your Day 1 baseline to start your projection
           </div>
         )}
       </div>
       <p className="mt-1 text-center text-[9px] text-zinc-500">
-        Only completed checkpoints are plotted; future points stay blank until saved.
+        Dotted segments are schedule-based estimates, not logged results or guarantees.
       </p>
 
       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Filter progress graph by statistic">
@@ -265,7 +379,7 @@ export function CohortProgressChart() {
           };
           const deltaLabel = delta === null
             ? "Awaiting baseline"
-            : `${delta >= 0 ? "+" : ""}${metric.key === "confidence" ? (delta / 10).toFixed(1) : Math.round(delta)} pts`;
+            : `${latest?.isProjected ? "Proj. " : ""}${delta >= 0 ? "+" : ""}${metric.key === "confidence" ? (delta / 10).toFixed(1) : Math.round(delta)} pts`;
 
           return (
             <button
@@ -297,7 +411,7 @@ export function CohortProgressChart() {
                 </span>
                 <span className="shrink-0 whitespace-nowrap text-[13px] font-black leading-none text-white sm:text-base">
                   {formatValue(current)}
-                  {latest && <span className="ml-1 text-[6px] font-bold uppercase tracking-wide text-zinc-500 sm:text-[8px]">{latest.checkpoint}</span>}
+                  {latest && <span className={`ml-1 text-[6px] font-bold uppercase tracking-wide sm:text-[8px] ${latest.isProjected ? "text-zinc-300" : "text-zinc-500"}`}>{latest.checkpoint}{latest.isProjected ? " proj." : ""}</span>}
                 </span>
               </span>
               <span className="flex items-center justify-between gap-1 border-t border-white/[0.08] pt-1.5">

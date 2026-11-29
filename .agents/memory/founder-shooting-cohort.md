@@ -33,8 +33,8 @@ Keep the private Founder messaging view on its original left-aligned Founder ico
 
 **How to apply:** Preserve the four top sections and regular PLAYR1 bottom tabs when changing the player portal; never add cohort-specific bottom tabs or change the general Pro boundary for players outside the cohort.
 
-For the player Progress section, match the Day 1 Hub chart style with percentage labels spaced by 5 or 10 points based on range, plus lighter dotted gridlines every 5 points. Plot only saved checkpoint measurements; keep future points blank and smooth only between recorded points. Put one selector card per metric below the chart; selecting a card isolates its line, and selecting it again restores all four. Keep the checkpoint action neutral black and white with no orange icon or glow.
+For the player Progress section, match the Day 1 Hub chart style with percentage labels spaced by 5 or 10 points based on range, plus lighter dotted gridlines every 5 points. Render saved checkpoints as solid, logged results; project missing future checkpoints from the latest saved values using the player's practice days, session length, weekly shot volume, and relevant focus areas. Show projections as subdued dotted segments and label them as estimates, not guarantees. Put one selector card per metric below the chart; selecting a card isolates its line, and selecting it again restores all four. Keep the checkpoint action neutral black and white with no orange icon or glow.
 
-**Why:** The user wants the cohort chart to use the Day 1 Hub layout and interactions, with readable percentage intervals, an honest incomplete-checkpoint view, and no orange on the baseline button.
+**Why:** The user wants the cohort chart to use the Day 1 Hub layout and interactions, with readable percentage intervals, schedule-based projections that are clearly distinct from logged results, and no orange on the baseline button.
 
 **How to apply:** Keep those chart and button choices within the cohort Progress section; leave the regular Day 1 Hub graph unchanged.
