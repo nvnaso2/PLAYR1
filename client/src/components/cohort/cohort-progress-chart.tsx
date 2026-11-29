@@ -43,9 +43,9 @@ type CheckpointChartPoint = {
 } & Record<(typeof chartMetrics)[number]["key"], number | null>;
 
 const developmentPreviewPoints: CheckpointChartPoint[] = [
-  { checkpoint: "Day 1", catchAndShoot: 54, onTheMove: 42, freeThrows: 76, confidence: 68, confidenceScore: 6.8 },
-  { checkpoint: "Day 28", catchAndShoot: 61, onTheMove: 48, freeThrows: 82, confidence: 79, confidenceScore: 7.9 },
-  { checkpoint: "Day 56", catchAndShoot: 65, onTheMove: 55, freeThrows: 84, confidence: 85, confidenceScore: 8.5 },
+  { checkpoint: "Day 1", catchAndShoot: 54, onTheMove: 42, freeThrows: 76, confidence: 70, confidenceScore: 7 },
+  { checkpoint: "Day 28", catchAndShoot: null, onTheMove: null, freeThrows: null, confidence: null, confidenceScore: null },
+  { checkpoint: "Day 56", catchAndShoot: null, onTheMove: null, freeThrows: null, confidence: null, confidenceScore: null },
 ];
 
 function percent(metric?: { made: number; attempts: number } | null) {
@@ -121,6 +121,10 @@ export function CohortProgressChart() {
     const [min, max] = chartDomain;
     return Array.from({ length: Math.floor((max - min) / 5) + 1 }, (_, index) => min + index * 5);
   }, [chartDomain]);
+  const chartLabelTicks = useMemo(() => {
+    const labelStep = chartDomain[1] - chartDomain[0] <= 45 ? 5 : 10;
+    return chartTicks.filter((tick) => tick % labelStep === 0);
+  }, [chartDomain, chartTicks]);
   const openCheckpointForm = () => {
     if (!nextCheckpoint || progressQuery.isLoading || progressQuery.isError) return;
     setActiveCheckpoint(nextCheckpoint);
@@ -175,7 +179,7 @@ export function CohortProgressChart() {
         data-testid="cohort-progress-chart"
       >
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={chartData} margin={{ top: 12, right: 12, bottom: 2, left: -12 }}>
+          <LineChart data={chartData} margin={{ top: 12, right: 12, bottom: 2, left: 0 }}>
             <CartesianGrid stroke="rgba(255,255,255,0.08)" strokeDasharray="3 6" vertical horizontal={false} />
             {chartTicks.filter((tick) => tick !== chartDomain[0]).map((tick) => (
               <ReferenceLine
@@ -194,12 +198,12 @@ export function CohortProgressChart() {
             />
             <YAxis
               domain={chartDomain}
-              tickFormatter={(value: number) => `${value}%`}
+              tickFormatter={(value: number) => `${Math.round(Number(value))}%`}
               tick={{ fill: "#a8a29e", fontSize: 9 }}
               axisLine={{ stroke: "rgba(255,255,255,0.35)" }}
               tickLine={false}
-              ticks={chartTicks}
-              width={35}
+              ticks={chartLabelTicks}
+              width={46}
             />
             <Tooltip
               content={({ active, payload, label }) => {
@@ -224,7 +228,7 @@ export function CohortProgressChart() {
                 key={metric.key}
                 name={metric.key === "confidence" ? "Confidence" : metric.label}
                 dataKey={metric.key}
-                type="linear"
+                type="monotone"
                 stroke={metric.color}
                 strokeWidth={3}
                 strokeDasharray="6 4"
@@ -244,6 +248,9 @@ export function CohortProgressChart() {
           </div>
         )}
       </div>
+      <p className="mt-1 text-center text-[9px] text-zinc-500">
+        Only completed checkpoints are plotted; future points stay blank until saved.
+      </p>
 
       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Filter progress graph by statistic">
         {chartMetrics.map((metric) => {

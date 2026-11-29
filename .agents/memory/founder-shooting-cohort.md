@@ -33,8 +33,8 @@ Keep the private Founder messaging view on its original left-aligned Founder ico
 
 **How to apply:** Preserve the four top sections and regular PLAYR1 bottom tabs when changing the player portal; never add cohort-specific bottom tabs or change the general Pro boundary for players outside the cohort.
 
-For the player Progress section, match the Day 1 Hub chart style with 5-point percentage labels and lighter dotted intervals. Put one selector card per metric below the chart; selecting a card isolates its line, and selecting it again restores all four. Keep the checkpoint action neutral black and white with no orange icon or glow.
+For the player Progress section, match the Day 1 Hub chart style with percentage labels spaced by 5 or 10 points based on range, plus lighter dotted gridlines every 5 points. Plot only saved checkpoint measurements; keep future points blank and smooth only between recorded points. Put one selector card per metric below the chart; selecting a card isolates its line, and selecting it again restores all four. Keep the checkpoint action neutral black and white with no orange icon or glow.
 
-**Why:** The user wants the cohort chart to use the Day 1 Hub layout and interactions, with clearer percentage intervals and no orange on the baseline button.
+**Why:** The user wants the cohort chart to use the Day 1 Hub layout and interactions, with readable percentage intervals, an honest incomplete-checkpoint view, and no orange on the baseline button.
 
 **How to apply:** Keep those chart and button choices within the cohort Progress section; leave the regular Day 1 Hub graph unchanged.
