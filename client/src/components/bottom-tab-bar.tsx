@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useLocation, useSearch } from "wouter";
+import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { nativeFetch } from "@/lib/queryClient";
 import { BarChart3, BotMessageSquare, Dumbbell, Home, Users, UserCircle, CalendarDays, type LucideIcon } from "lucide-react";
@@ -84,14 +84,6 @@ const trainerTabs = [
   },
 ];
 
-const cohortTabs = [
-  { id: "cohort-workouts", label: "Workouts", icon: Dumbbell, path: "/shooting-cohort?tab=workouts", activePatterns: ["/shooting-cohort"], tabValue: "workouts" },
-  { id: "cohort-progress", label: "Progress", icon: BarChart3, path: "/shooting-cohort?tab=progress", activePatterns: ["/shooting-cohort"], tabValue: "progress" },
-  { id: "cohort-hub", label: "Hub", icon: Home, path: "/shooting-cohort?tab=hub", center: true, activePatterns: ["/shooting-cohort"], tabValue: "hub" },
-  { id: "cohort-messaging", label: "Messaging", icon: BotMessageSquare, path: "/shooting-cohort?tab=messaging", activePatterns: ["/shooting-cohort"], tabValue: "messaging" },
-  { id: "cohort-profile", label: "Profile", icon: UserCircle, path: "/shooting-cohort?tab=profile", activePatterns: ["/shooting-cohort"], tabValue: "profile" },
-];
-
 type TabConfig = {
   id: string;
   label: string;
@@ -103,15 +95,9 @@ type TabConfig = {
 
 export function BottomTabBar({ previewMode = false }: { previewMode?: boolean }) {
   const [location, navigate] = useLocation();
-  const search = useSearch();
   const { user } = useAuth();
   const { activeView } = useRole();
   const isCohortRoute = location.split("?")[0] === "/shooting-cohort";
-  const cohortMemberQuery = useQuery<{ application?: { status?: string } | null }>({
-    queryKey: ["/api/shooting-cohort"],
-    enabled: isCohortRoute,
-    retry: false,
-  });
   const { data: supportUnread } = useQuery<{ available: boolean; unreadCount: number }>({
     queryKey: ["/api/support/unread", user?.id],
     queryFn: async () => {
@@ -130,12 +116,9 @@ export function BottomTabBar({ previewMode = false }: { previewMode?: boolean })
   // Keep trainer navigation code available without exposing trainer mode in
   // the current player-facing app.
   const isTrainerView = false;
-  const isCohortMember = isCohortRoute && cohortMemberQuery.data?.application?.status === "active";
-  const cohortTab = new URLSearchParams(search).get("tab") || "hub";
-  const tabs: TabConfig[] = isCohortMember ? cohortTabs : isTrainerView ? trainerTabs : playerTabs;
+  const tabs: TabConfig[] = isTrainerView ? trainerTabs : playerTabs;
 
   function isTabActive(tab: TabConfig): boolean {
-    if (isCohortMember && "tabValue" in tab) return tab.tabValue === cohortTab;
     if (previewMode && location.startsWith("/admin/onboarding-preview")) {
       const previewPage = new URLSearchParams(window.location.search).get("page");
       if (previewPage === "day5-profile" || previewPage === "day5-profile-edit") return tab.id === "profile";
@@ -148,7 +131,7 @@ export function BottomTabBar({ previewMode = false }: { previewMode?: boolean })
     }
     if (tab.id === "hub" || tab.id === "trainer-hub") {
       if (isTrainerView) return location === "/trainer";
-      return location === "/" || location === "/hub";
+      return location === "/" || location === "/hub" || (isCohortRoute && tab.id === "hub");
     }
     // "players" tab: active for /trainer but NOT /trainer/profile etc. handled by activePatterns
     return tab.activePatterns.some(
@@ -167,7 +150,7 @@ export function BottomTabBar({ previewMode = false }: { previewMode?: boolean })
         const active = isTabActive(tab);
         const Icon = tab.icon;
         const currentUnreadCount = supportUnread?.unreadCount || 0;
-        const unreadTabId = isCohortMember ? "cohort-messaging" : "profile";
+        const unreadTabId = "profile";
         const showUnread = tab.id === unreadTabId && currentUnreadCount > 0;
         const selectTab = () => navigate(tab.path);
 
@@ -223,7 +206,7 @@ export function BottomTabBar({ previewMode = false }: { previewMode?: boolean })
                 <span
                   className="absolute -right-3 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-zinc-950 bg-red-500 px-1 text-[9px] font-bold leading-none text-white"
                   aria-label={`${currentUnreadCount} new messages`}
-                  data-testid={isCohortMember ? "badge-cohort-messaging-unread" : "badge-bottom-profile-unread"}
+                  data-testid="badge-bottom-profile-unread"
                 >
                   {currentUnreadCount > 99 ? "99+" : currentUnreadCount}
                 </span>
