@@ -246,25 +246,25 @@ export function CohortProgressChart({ answers }: { answers: ShootingCohortApplic
       aria-label="Four shooting progress milestones"
       data-testid="cohort-dashboard-progress"
     >
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-heading text-lg uppercase tracking-wide text-white sm:text-xl">Progress milestones</h2>
-        <div className="flex shrink-0 items-center gap-2">
+      <div className="flex items-center justify-between gap-1">
+        <h2 className="shrink-0 whitespace-nowrap font-heading text-[13px] uppercase tracking-wide text-white sm:text-xl">Progress milestones</h2>
+        <div className="flex shrink-0 items-center gap-1">
           <Link
             href="/shooting-confidence"
-            className="inline-flex h-10 items-center rounded-full border border-orange-400/45 bg-orange-500/10 px-3 text-[9px] font-black uppercase tracking-wide text-orange-200 transition-colors hover:border-orange-300/70 hover:bg-orange-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300 sm:h-11 sm:px-4 sm:text-[10px]"
+            className="inline-flex h-8 items-center rounded-full border border-white/30 bg-[#151515] px-2 text-[8px] font-black uppercase tracking-wide text-white transition-colors hover:border-white/60 hover:bg-[#202020] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:h-9 sm:px-3 sm:text-[9px]"
             data-testid="link-shooting-confidence"
           >
-            Confidence test
+            Confidence
           </Link>
           <Button
             type="button"
             onClick={openWorkoutSheet}
             disabled={!nextCheckpoint || progressQuery.isLoading || progressQuery.isError}
-            className="h-10 shrink-0 rounded-full border border-white/30 bg-[#151515] px-4 text-[10px] font-black uppercase tracking-wide text-white shadow-none hover:border-white/60 hover:bg-[#202020] focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] disabled:border-white/10 disabled:bg-[#0b0b0b] disabled:text-zinc-500 disabled:shadow-none sm:h-11 sm:px-5 sm:text-[11px]"
+            className="h-8 shrink-0 rounded-full border border-white/30 bg-[#151515] px-2.5 text-[8px] font-black uppercase tracking-wide text-white shadow-none hover:border-white/60 hover:bg-[#202020] focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] disabled:border-white/10 disabled:bg-[#0b0b0b] disabled:text-zinc-500 disabled:shadow-none sm:h-9 sm:px-3 sm:text-[9px]"
             data-testid="button-cohort-next-checkpoint"
           >
             {!nextCheckpoint
-              ? <><CheckCircle2 className="mr-1.5 h-3 w-3 text-zinc-300" />All checkpoints complete</>
+              ? <><CheckCircle2 className="mr-1 h-3 w-3 text-zinc-300" />Complete</>
               : "Log Shooting"}
           </Button>
         </div>
@@ -451,16 +451,16 @@ export function CohortProgressChart({ answers }: { answers: ShootingCohortApplic
         })}
       </div>
 
-      <section className="mt-3 rounded-xl border border-orange-400/20 bg-[linear-gradient(120deg,rgba(242,106,27,.09),rgba(12,12,12,.98)_52%)] p-3 sm:p-4" aria-label="Saved shooting confidence history">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {(confidenceQuery.isLoading || confidenceQuery.isError || latestConfidence) && <section className="mt-3 rounded-xl border border-orange-400/20 bg-[linear-gradient(120deg,rgba(242,106,27,.09),rgba(12,12,12,.98)_52%)] p-3 sm:p-4" aria-label="Saved shooting confidence history">
+        {latestConfidence && <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="font-mono text-[8px] font-black uppercase tracking-[.18em] text-orange-300 sm:text-[9px]">Shooter Types · confidence history</p>
             <p className="mt-1 text-[9px] text-zinc-500 sm:text-[10px]">Your saved confidence scores, alongside shooting progress.</p>
           </div>
           <Link href="/shooting-confidence" className="text-[9px] font-black uppercase tracking-wide text-orange-200 underline-offset-4 hover:underline sm:text-[10px]">
-            {latestConfidence ? "Open test & history" : "Take the test"}
+            Open history
           </Link>
-        </div>
+        </div>}
         {confidenceQuery.isLoading ? (
           <div className="mt-3 flex gap-2" aria-label="Loading confidence history">
             {[0, 1, 2].map((item) => <div key={item} className="h-12 flex-1 animate-pulse rounded-lg bg-white/[.06]" />)}
@@ -495,12 +495,8 @@ export function CohortProgressChart({ answers }: { answers: ShootingCohortApplic
               {confidenceRecords.length === 1 && <div className="col-span-1 flex items-center rounded-lg border border-dashed border-white/10 px-3 py-2 text-[9px] text-zinc-600 sm:col-span-1">Your next pulse will build the trend.</div>}
             </div>
           </div>
-        ) : (
-          <div className="mt-3 rounded-lg border border-dashed border-white/10 px-3 py-3 text-[10px] text-zinc-500">
-            No confidence result saved yet. Your shooting stats stay here while confidence tracking starts with your baseline.
-          </div>
-        )}
-      </section>
+        ) : null}
+      </section>}
 
       <CohortBaselineWorkoutDialog
         open={showForm}
