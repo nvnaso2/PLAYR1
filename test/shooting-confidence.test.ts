@@ -4,12 +4,13 @@ import {
   CONFIDENCE_PILLARS,
   CONFIDENCE_QUESTIONS,
   FULL_QUESTIONNAIRE,
+  SHOOTING_CONFIDENCE_CHECKPOINT_DAYS,
   SHOOTER_TYPES,
   SHOOTER_TYPE_QUESTIONS,
-  WEEKLY_PULSE_QUESTIONS,
+  getShootingConfidenceCohortDayNumber,
+  getShootingConfidenceCheckpointDay,
   getConfidenceBand,
   scoreFullAssessment,
-  scoreWeeklyPulse,
   shootingConfidenceSubmissionSchema,
 } from "../shared/shooting-confidence";
 
@@ -18,7 +19,6 @@ test("the source assessment includes the complete question and type catalog", ()
   assert.equal(CONFIDENCE_PILLARS.length, 5);
   assert.equal(CONFIDENCE_QUESTIONS.length, 20);
   assert.equal(FULL_QUESTIONNAIRE.length, 80);
-  assert.equal(WEEKLY_PULSE_QUESTIONS.length, 10);
   assert.equal(Object.keys(SHOOTER_TYPES).length, 16);
 });
 
@@ -44,19 +44,6 @@ test("full assessment uses the original signed scale and first-letter tie rule",
   assert.equal(secondResult.overall, 0);
 });
 
-test("weekly pulse keeps its original ten questions and pillar calculations", () => {
-  const allFirstSide = WEEKLY_PULSE_QUESTIONS.map((question) => question.sign === 1 ? 3 : -3);
-  const positive = scoreWeeklyPulse(allFirstSide);
-  assert.deepEqual(positive.pillars, [100, 100, 100, 100, 100]);
-  assert.equal(positive.overall, 100);
-
-  const allSecondSide = WEEKLY_PULSE_QUESTIONS.map((question) => question.sign === 1 ? -3 : 3);
-  const negative = scoreWeeklyPulse(allSecondSide);
-  assert.deepEqual(negative.pillars, [0, 0, 0, 0, 0]);
-  assert.equal(negative.overall, 0);
-  assert.throws(() => scoreWeeklyPulse([0]), /requires 10 answers/);
-});
-
 test("confidence bands use the supplied thresholds", () => {
   assert.equal(getConfidenceBand(90).name, "Unshakable");
   assert.equal(getConfidenceBand(89).name, "Strong");
@@ -68,21 +55,34 @@ test("confidence bands use the supplied thresholds", () => {
   assert.equal(getConfidenceBand(39).name, "Fragile");
 });
 
-test("server submission validation requires exact answer counts and scale values", () => {
+test("confidence tests are available only on cohort Days 1, 28, and 56", () => {
+  const start = new Date("2026-06-01T12:00:00.000Z");
+  assert.deepEqual(SHOOTING_CONFIDENCE_CHECKPOINT_DAYS, [1, 28, 56]);
+  assert.equal(getShootingConfidenceCohortDayNumber(start, start), 1);
+  assert.equal(getShootingConfidenceCheckpointDay(start, start), 1);
+  assert.equal(getShootingConfidenceCheckpointDay(start, new Date(start.getTime() + 23 * 60 * 60 * 1000)), 1);
+  assert.equal(getShootingConfidenceCheckpointDay(start, new Date(start.getTime() + 24 * 60 * 60 * 1000)), null);
+  assert.equal(getShootingConfidenceCheckpointDay(start, new Date(start.getTime() + 27 * 86_400_000)), 28);
+  assert.equal(getShootingConfidenceCheckpointDay(start, new Date(start.getTime() + 55 * 86_400_000)), 56);
+  assert.equal(getShootingConfidenceCheckpointDay(start, new Date(start.getTime() + 56 * 86_400_000)), null);
+  assert.equal(getShootingConfidenceCheckpointDay(start, new Date(start.getTime() - 1)), null);
+});
+
+test("server submission validation only accepts the full confidence test", () => {
   assert.equal(shootingConfidenceSubmissionSchema.safeParse({
     kind: "full_test",
     answers: Array(FULL_QUESTIONNAIRE.length).fill(0),
   }).success, true);
   assert.equal(shootingConfidenceSubmissionSchema.safeParse({
     kind: "weekly_pulse",
-    answers: Array(WEEKLY_PULSE_QUESTIONS.length).fill(-3),
-  }).success, true);
+    answers: Array(10).fill(-3),
+  }).success, false);
   assert.equal(shootingConfidenceSubmissionSchema.safeParse({
     kind: "full_test",
     answers: Array(FULL_QUESTIONNAIRE.length - 1).fill(0),
   }).success, false);
   assert.equal(shootingConfidenceSubmissionSchema.safeParse({
     kind: "weekly_pulse",
-    answers: [...Array(WEEKLY_PULSE_QUESTIONS.length - 1).fill(0), 4],
+    answers: [...Array(9).fill(0), 4],
   }).success, false);
 });

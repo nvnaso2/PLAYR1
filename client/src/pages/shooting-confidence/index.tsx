@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
-import { ArrowLeft, ArrowRight, ChevronRight, Loader2, RotateCcw, Target } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, Loader2, Target } from "lucide-react";
 import {
   CartesianGrid,
   Line,
@@ -26,9 +26,10 @@ import {
   SHOOTER_TYPE_CODES,
   SHOOTER_TYPE_COPY,
   SHOOTER_TYPES,
-  WEEKLY_PULSE_QUESTIONS,
+  SHOOTING_CONFIDENCE_CHECKPOINT_DAYS,
+  getShootingConfidenceCohortDayNumber,
+  getShootingConfidenceCheckpointDay,
   scoreFullAssessment,
-  scoreWeeklyPulse,
   type LikertAnswer,
   type ShooterRole,
   type ShooterTypeCode,
@@ -38,8 +39,9 @@ import {
   useShootingConfidenceHistoryQuery,
   type ShootingConfidenceRecord,
 } from "@/lib/shooting-confidence-api";
+import { useShootingCohortQuery } from "@/lib/shooting-cohort-api";
 
-type Mode = "home" | "test" | "pulse" | "types" | "profile";
+type Mode = "home" | "test" | "types" | "profile";
 type Question = { text: string; sign: number; pillar?: number; dimension?: number };
 
 const roleColors: Record<ShooterRole, string> = {
@@ -173,11 +175,11 @@ function ConfidenceHistoryChart({ records }: { records: ShootingConfidenceRecord
     .map((record) => ({
       date: new Date(record.createdAt).toLocaleDateString(undefined, { month: "numeric", day: "numeric" }),
       score: record.overallScore,
-      kind: record.kind === "full_test" ? "Full test" : "Weekly pulse",
+      kind: "Full test",
       typeCode: formattedTypeCode(record.typeCode),
     })), [records]);
   if (chartData.length < 2) {
-    return <p className="text-sm text-zinc-500">This is your baseline. Take the weekly pulse to start tracking how your confidence grows.</p>;
+    return <p className="text-sm text-zinc-500">Your saved full-test scores will appear here at each cohort checkpoint.</p>;
   }
   return (
     <div className="h-[190px] w-full" role="img" aria-label="Saved shooting confidence history, scored from zero to one hundred">
@@ -222,19 +224,19 @@ function ProfileContent({
   record,
   historyRecords,
   onBack,
-  onTakePulse,
   onShowTypes,
   onRetake,
   onTakeTest,
+  testAvailabilityMessage,
 }: {
   code: string;
   record?: ShootingConfidenceRecord;
   historyRecords: ShootingConfidenceRecord[];
   onBack?: () => void;
-  onTakePulse?: () => void;
   onShowTypes?: () => void;
   onRetake?: () => void;
   onTakeTest?: () => void;
+  testAvailabilityMessage: string;
 }) {
   const [copyMessage, setCopyMessage] = useState("");
   const validCode = (SHOOTER_TYPE_CODES.includes(cleanTypeCode(code) as ShooterTypeCode)
@@ -361,7 +363,6 @@ function ProfileContent({
             </div>}
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
               <h3 className="font-heading text-xl uppercase text-white">Your confidence over time</h3>
-              {onTakePulse && <Button type="button" onClick={onTakePulse} className="rounded-full bg-orange-500 px-4 text-xs font-bold text-black hover:bg-orange-400">Take the weekly pulse (1 min)</Button>}
             </div>
             <div className="mt-2 rounded-xl border border-white/10 bg-black/30 p-3"><ConfidenceHistoryChart records={historyRecords} /></div>
             <details className="mt-4 rounded-xl bg-white/[.03] p-4">
@@ -475,12 +476,13 @@ function ProfileContent({
             {record ? <>
               <Button type="button" onClick={() => void copyResult()} className="rounded-full bg-orange-500 px-5 font-bold text-black hover:bg-orange-400">Copy my result</Button>
               <Button type="button" variant="outline" onClick={onShowTypes} className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10">Compare all 16 types</Button>
-              <Button type="button" variant="outline" onClick={onRetake} className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10">Retake the test</Button>
+              {onRetake && <Button type="button" variant="outline" onClick={onRetake} className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10">Retake the test</Button>}
             </> : <>
-              <Button type="button" onClick={onTakeTest} className="rounded-full bg-orange-500 px-5 font-bold text-black hover:bg-orange-400">Take the test</Button>
+              {onTakeTest && <Button type="button" onClick={onTakeTest} className="rounded-full bg-orange-500 px-5 font-bold text-black hover:bg-orange-400">Take the test</Button>}
               <Button type="button" variant="outline" onClick={onShowTypes} className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10">All types</Button>
             </>}
           </div>
+          {!onRetake && <p className="mt-3 text-xs text-zinc-500">{testAvailabilityMessage}</p>}
           {copyMessage && <p aria-live="polite" className="mt-3 text-xs text-zinc-400">{copyMessage}</p>}
         </section>
       </div>
@@ -548,7 +550,7 @@ function RecordHistory({ records, onOpenType }: { records: ShootingConfidenceRec
     <div className="divide-y divide-white/[.08]">
       {ordered.map((record) => <div key={record.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
         <div className="min-w-0">
-          <p className="text-xs font-bold text-white">{record.kind === "full_test" ? "Full assessment" : "Weekly pulse"} <span className="ml-1 font-normal text-zinc-500">· {dateLabel(record.createdAt)}</span></p>
+          <p className="text-xs font-bold text-white">Full assessment <span className="ml-1 font-normal text-zinc-500">· {dateLabel(record.createdAt)}</span></p>
           <button type="button" onClick={() => onOpenType(record.typeCode)} className="mt-1 text-left font-mono text-[10px] font-bold tracking-widest text-orange-300 hover:text-orange-200">{formattedTypeCode(record.typeCode)} <span className="font-sans font-normal tracking-normal text-zinc-500">{SHOOTER_TYPES[cleanTypeCode(record.typeCode) as ShooterTypeCode]?.name}</span></button>
         </div>
         <span className="font-heading text-2xl text-white">{record.overallScore}<small className="ml-1 font-mono text-[9px] text-zinc-500">/100</small></span>
@@ -560,8 +562,57 @@ function RecordHistory({ records, onOpenType }: { records: ShootingConfidenceRec
 export default function ShootingConfidencePage() {
   const [, setLocation] = useLocation();
   const history = useShootingConfidenceHistoryQuery();
+  const cohort = useShootingCohortQuery();
   const saveMutation = useSaveShootingConfidenceRecord();
-  const records = history.data ?? [];
+  const records = useMemo(
+    () => (history.data ?? []).filter((record) => record.kind === "full_test"),
+    [history.data],
+  );
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const application = cohort.data?.application;
+  const cohortStartDate = application?.acceptedAt || application?.appliedAt || null;
+  const currentDayNumber = cohortStartDate
+    ? getShootingConfidenceCohortDayNumber(cohortStartDate, now)
+    : null;
+  const currentCheckpointDay = cohortStartDate
+    ? getShootingConfidenceCheckpointDay(cohortStartDate, now)
+    : null;
+  const completedCheckpointDays = cohortStartDate
+    ? SHOOTING_CONFIDENCE_CHECKPOINT_DAYS.filter((day) => records.some((record) =>
+      getShootingConfidenceCheckpointDay(cohortStartDate, record.createdAt) === day))
+    : [];
+  const checkpointAlreadyCompleted = currentCheckpointDay !== null
+    && completedCheckpointDays.includes(currentCheckpointDay);
+  const allCheckpointsCompleted = completedCheckpointDays.length === SHOOTING_CONFIDENCE_CHECKPOINT_DAYS.length;
+  const canTakeTest = application?.status === "active"
+    && currentCheckpointDay !== null
+    && !checkpointAlreadyCompleted
+    && !cohort.isLoading
+    && !history.isLoading
+    && !cohort.isError
+    && !history.isError;
+  const nextCheckpointDay = currentDayNumber === null
+    ? null
+    : SHOOTING_CONFIDENCE_CHECKPOINT_DAYS.find((day) => day > Math.floor(currentDayNumber));
+  const testAvailabilityMessage = application?.status !== "active"
+    ? cohort.isLoading
+      ? "Checking cohort access..."
+      : "The confidence test is available to active cohort members."
+    : currentCheckpointDay !== null
+      ? checkpointAlreadyCompleted
+        ? `Day ${currentCheckpointDay} is complete.${nextCheckpointDay ? ` Next full test: Day ${nextCheckpointDay}.` : allCheckpointsCompleted ? " All three checkpoints are complete." : " The scheduled test windows are now closed."}`
+        : `The full test is open for Day ${currentCheckpointDay}.`
+      : nextCheckpointDay
+        ? `Your next full confidence test opens on Day ${nextCheckpointDay}.`
+        : allCheckpointsCompleted
+          ? "All three confidence checkpoints are complete."
+          : currentDayNumber === null
+            ? "Your cohort start date is not available."
+            : "The scheduled confidence test windows have passed.";
   const latestFull = useMemo(() => records.filter((record) => record.kind === "full_test")
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0], [records]);
   const latestDimensionScores = useMemo(() => {
@@ -576,11 +627,9 @@ export default function ShootingConfidencePage() {
   const [selectedDimensionIndex, setSelectedDimensionIndex] = useState<number | null>(null);
   const [selectedCode, setSelectedCode] = useState("IFGS");
   const [answers, setAnswers] = useState<Array<LikertAnswer | undefined>>([]);
-  const [pulseAnswers, setPulseAnswers] = useState<Array<LikertAnswer | undefined>>([]);
   const [questionPage, setQuestionPage] = useState(0);
   const [savedRecord, setSavedRecord] = useState<ShootingConfidenceRecord | null>(null);
   const [saveError, setSaveError] = useState("");
-  const [showPulseResult, setShowPulseResult] = useState(false);
   const activeRecord = savedRecord ?? latestFull;
 
   const goHome = () => {
@@ -592,20 +641,13 @@ export default function ShootingConfidencePage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const startTest = () => {
+    if (!canTakeTest) return;
     setSelectedDimensionIndex(null);
     setAnswers(Array(FULL_QUESTIONNAIRE.length).fill(undefined));
     setQuestionPage(0);
     setSaveError("");
     setSavedRecord(null);
     setMode("test");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-  const startPulse = () => {
-    setPulseAnswers(Array(WEEKLY_PULSE_QUESTIONS.length).fill(undefined));
-    setQuestionPage(0);
-    setSaveError("");
-    setShowPulseResult(false);
-    setMode("pulse");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const openProfile = (code: string) => {
@@ -628,24 +670,6 @@ export default function ShootingConfidencePage() {
       setSaveError(readableError(error, "Your result could not be saved. Please try again."));
     }
   };
-  const completePulse = async () => {
-    if (pulseAnswers.some((answer) => answer === undefined)) return;
-    setSaveError("");
-    try {
-      const submittedAnswers = pulseAnswers as LikertAnswer[];
-      const calculated = scoreWeeklyPulse(submittedAnswers);
-      const payload = await saveMutation.mutateAsync({ kind: "weekly_pulse", answers: submittedAnswers });
-      setSavedRecord({
-        ...payload.record,
-        overallScore: payload.record.overallScore ?? calculated.overall,
-        pillarScores: payload.record.pillarScores ?? calculated.pillars,
-      });
-      setShowPulseResult(true);
-      goHome();
-    } catch (error) {
-      setSaveError(readableError(error, "Your pulse could not be saved. Please try again."));
-    }
-  };
 
   if (mode === "profile") {
     const resultRecord = savedRecord?.kind === "full_test" && cleanTypeCode(savedRecord.typeCode) === selectedCode
@@ -656,14 +680,14 @@ export default function ShootingConfidencePage() {
       record={resultRecord}
       historyRecords={records}
       onBack={goHome}
-      onTakePulse={latestFull ? startPulse : undefined}
       onShowTypes={openTypes}
-      onRetake={startTest}
-      onTakeTest={startTest}
+      onRetake={canTakeTest ? startTest : undefined}
+      onTakeTest={canTakeTest ? startTest : undefined}
+      testAvailabilityMessage={testAvailabilityMessage}
     />;
   }
 
-  if (mode === "home" && !showPulseResult) {
+  if (mode === "home") {
     if (history.isLoading) {
       return (
         <div className="grid min-h-[60vh] place-items-center bg-[#0b0b0a] text-zinc-400" role="status" aria-label="Loading confidence test">
@@ -724,7 +748,8 @@ export default function ShootingConfidencePage() {
                   type="button"
                   key={dimension.key}
                   onClick={() => setSelectedDimensionIndex(index)}
-                  className="group w-full rounded-[11px] border border-white/[.09] bg-[#131210] px-2.5 py-[7px] text-left transition hover:border-orange-500/50 hover:bg-[#191512] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+                  className="group w-full rounded-[11px] border bg-[#131210] px-2.5 py-[7px] text-left transition hover:bg-[#191512] focus-visible:outline-none focus-visible:ring-2"
+                  style={{ borderColor: `${accent}55`, boxShadow: `0 0 12px ${accent}20` }}
                   aria-label={`${dimension.name}: ${dimension.first[1]} ${firstShare} percent, ${dimension.second[1]} ${secondShare} percent. View descriptions.`}
                 >
                   <div className="mb-[5px] flex items-center gap-2">
@@ -773,9 +798,10 @@ export default function ShootingConfidencePage() {
             </button>
           )}
 
-          <Button onClick={startTest} className="group mt-3 h-[54px] w-full rounded-full bg-[#f26a1b] px-6 font-heading text-[21px] uppercase tracking-[.08em] text-black transition-colors hover:bg-[#ff7a2f] focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none">
-            Take the test <ArrowRight className="ml-2 h-4 w-4 transition group-hover:translate-x-1 motion-reduce:transition-none" />
+          <Button disabled={!canTakeTest} onClick={startTest} aria-describedby="confidence-test-availability" className="group mt-3 h-[54px] w-full rounded-full bg-[#f26a1b] px-6 font-heading text-[21px] uppercase tracking-[.08em] text-black transition-colors hover:bg-[#ff7a2f] focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none">
+            {canTakeTest ? "Take the test" : currentCheckpointDay !== null && checkpointAlreadyCompleted ? "Checkpoint complete" : "Test unavailable"} {canTakeTest && <ArrowRight className="ml-2 h-4 w-4 transition group-hover:translate-x-1 motion-reduce:transition-none" />}
           </Button>
+          <p id="confidence-test-availability" className="mt-2 text-center text-[10px] leading-4 text-zinc-500">{testAvailabilityMessage}</p>
         </main>
         <Dialog open={selectedDimension !== null} onOpenChange={(open) => { if (!open) setSelectedDimensionIndex(null); }}>
           <DialogContent className="max-h-[88dvh] max-w-md overflow-y-auto border-white/10 bg-[#141311] text-[#f4f1eb]">
@@ -808,13 +834,10 @@ export default function ShootingConfidencePage() {
     );
   }
 
-  const isPulse = mode === "pulse";
-  const questionItems: Question[] = isPulse
-    ? WEEKLY_PULSE_QUESTIONS
-    : FULL_QUESTIONNAIRE;
-  const currentAnswers = isPulse ? pulseAnswers : answers;
-  const setCurrentAnswers = isPulse ? setPulseAnswers : setAnswers;
-  const pageSize = isPulse ? 10 : 8;
+  const questionItems: Question[] = FULL_QUESTIONNAIRE;
+  const currentAnswers = answers;
+  const setCurrentAnswers = setAnswers;
+  const pageSize = 8;
   const pageCount = Math.ceil(questionItems.length / pageSize);
   const firstQuestion = questionPage * pageSize;
   const pageQuestions = questionItems.slice(firstQuestion, firstQuestion + pageSize);
@@ -823,13 +846,13 @@ export default function ShootingConfidencePage() {
   const answeredCount = currentAnswers.filter((answer) => answer !== undefined).length;
   const progressPercent = Math.round((answeredCount / questionItems.length) * 100);
 
-  if (mode === "test" || mode === "pulse") {
+  if (mode === "test") {
     return (
       <div className="min-h-full bg-[#0b0b0a] text-[#f4f1eb]">
         <div className="sticky top-0 z-20 border-b border-white/10 bg-[#0b0b0a]/95 px-4 py-4 backdrop-blur">
           <div className="mx-auto max-w-3xl">
             <div className="flex items-center justify-between font-sans text-xs font-extrabold text-white">
-              <span>{isPulse ? "Weekly pulse" : `Page ${questionPage + 1} of ${pageCount}`}</span>
+              <span>Page {questionPage + 1} of {pageCount}</span>
               <span className="tabular-nums">{progressPercent}%</span>
             </div>
             <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/15" role="progressbar" aria-label="Assessment progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent}>
@@ -838,12 +861,6 @@ export default function ShootingConfidencePage() {
           </div>
         </div>
         <div className="mx-auto max-w-3xl px-4 pb-12 pt-7 sm:px-6">
-          {isPulse ? (
-            <div className="mb-3 rounded-xl border border-orange-400/20 bg-orange-400/[.06] p-4">
-              <h2 className="font-heading text-xl uppercase text-white">Weekly confidence pulse</h2>
-              <p className="mt-1 text-xs leading-5 text-zinc-300">10 statements, about a minute. Answer for how you’ve felt shooting <b>this past week</b>.</p>
-            </div>
-          ) : null}
           {pageQuestions.map((question, localIndex) => {
             const index = firstQuestion + localIndex;
             return <ConfidenceQuestion
@@ -861,8 +878,8 @@ export default function ShootingConfidencePage() {
               {questionPage > 0 && <Button variant="outline" onClick={() => setQuestionPage((page) => page - 1)} className="h-12 rounded-full border-white/25 bg-transparent px-5 font-bold text-white hover:bg-white/10"><ArrowLeft className="mr-2 h-4 w-4" />Back</Button>}
               {questionPage < pageCount - 1
                 ? <Button disabled={!pageComplete} onClick={() => { setQuestionPage((page) => page + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="h-12 rounded-full bg-[#f26a1b] px-7 font-extrabold text-black hover:bg-[#ff7a2f]">Next <ArrowRight className="ml-2 h-4 w-4" /></Button>
-                : <Button disabled={!complete || saveMutation.isPending} onClick={() => void (isPulse ? completePulse() : completeAssessment())} className="h-12 rounded-full bg-[#f26a1b] px-7 font-extrabold text-black hover:bg-[#ff7a2f]">
-                  {saveMutation.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving</> : <>{isPulse ? "Update my score" : "See my results"} <ArrowRight className="ml-2 h-4 w-4" /></>}
+                : <Button disabled={!complete || saveMutation.isPending} onClick={() => void completeAssessment()} className="h-12 rounded-full bg-[#f26a1b] px-7 font-extrabold text-black hover:bg-[#ff7a2f]">
+                  {saveMutation.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving</> : <>See my results <ArrowRight className="ml-2 h-4 w-4" /></>}
                 </Button>}
             </div>
           </div>
@@ -937,9 +954,10 @@ export default function ShootingConfidencePage() {
             <h1 className="mt-4 max-w-2xl font-heading text-5xl uppercase leading-[.92] text-white sm:text-7xl">{SHOOTER_TYPE_COPY.introTitle}</h1>
             <p className="mt-5 max-w-xl text-base leading-7 text-zinc-400">{SHOOTER_TYPE_COPY.introLead}</p>
             <div className="mt-6 flex flex-wrap gap-3">
-              <Button onClick={startTest} className="h-12 rounded-full bg-orange-500 px-6 font-bold text-black hover:bg-orange-400">Take the test <ArrowRight className="ml-2 h-4 w-4" /></Button>
+              <Button disabled={!canTakeTest} onClick={startTest} className="h-12 rounded-full bg-orange-500 px-6 font-bold text-black hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-45">{canTakeTest ? "Take the test" : "Test unavailable"} {canTakeTest && <ArrowRight className="ml-2 h-4 w-4" />}</Button>
               <Button variant="outline" onClick={openTypes} className="h-12 rounded-full border-white/20 bg-transparent px-5 font-bold text-white hover:bg-white/10">All types</Button>
             </div>
+            {!canTakeTest && <p className="mt-3 text-xs text-zinc-500">{testAvailabilityMessage}</p>}
           </div>
           <div className="relative rounded-[26px] border border-white/10 bg-[#f4f1eb] p-3 shadow-2xl">
             <CourtChart code={latestFull?.typeCode ?? "IFGS"} />
@@ -981,20 +999,14 @@ export default function ShootingConfidencePage() {
             {activeRecord.kind === "full_test" && <p className="mt-4 text-xs leading-5 text-zinc-500">{SHOOTER_TYPE_COPY.historyBaseline}</p>}
             <div className="mt-5 flex flex-wrap gap-2">
               <Button onClick={() => openProfile(activeRecord.typeCode)} className="rounded-full bg-orange-500 px-5 font-bold text-black hover:bg-orange-400">Read my full profile <ArrowRight className="ml-2 h-4 w-4" /></Button>
-              {latestFull && <Button variant="outline" onClick={startPulse} className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10">Weekly pulse <RotateCcw className="ml-2 h-4 w-4" /></Button>}
             </div>
           </div>
           <aside className="rounded-[22px] border border-white/10 bg-[#11100f] p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3"><h3 className="font-heading text-2xl uppercase text-white">Confidence log</h3><Target className="h-5 w-5 text-orange-300" /></div>
-            <p className="mt-1 text-xs leading-5 text-zinc-500">Your saved test and weekly pulse scores, newest first.</p>
+            <p className="mt-1 text-xs leading-5 text-zinc-500">Your saved full-test scores, newest first.</p>
             <h4 className="mt-5 font-heading text-lg uppercase text-white">Your confidence over time</h4>
             <div className="mt-2"><ConfidenceHistoryChart records={records} /></div>
             <div className="mt-5"><RecordHistory records={records} onOpenType={openProfile} /></div>
-            {latestFull && <div className="mt-5 border-t border-white/10 pt-4">
-              <p className="font-mono text-[9px] font-bold uppercase tracking-[.16em] text-zinc-500">Weekly pulse · 1 minute</p>
-              <p className="mt-2 text-sm leading-6 text-zinc-400">Ten statements. Five confidence pillars. Same score scale, so the trend stays clear.</p>
-              <Button onClick={startPulse} className="mt-3 h-10 rounded-full bg-[#29241e] px-4 text-xs font-bold text-orange-200 hover:bg-[#382b20]">Take this week’s pulse <ArrowRight className="ml-2 h-3.5 w-3.5" /></Button>
-            </div>}
           </aside>
         </section>}
 
@@ -1003,12 +1015,12 @@ export default function ShootingConfidencePage() {
             <p className="font-mono text-[9px] font-bold uppercase tracking-[.2em] text-orange-300">Start with a baseline</p>
             <h2 className="mt-2 font-heading text-3xl uppercase text-white">The first score is yours to set.</h2>
             <p className="mt-2 max-w-xl text-sm leading-6 text-zinc-400">Take the full assessment to meet your shooter type and save a confidence score. Your results stay with your PLAYR1 history.</p>
-            <Button onClick={startTest} className="mt-5 rounded-full bg-orange-500 px-6 font-bold text-black hover:bg-orange-400">Start the full test <ArrowRight className="ml-2 h-4 w-4" /></Button>
+            <Button disabled={!canTakeTest} onClick={startTest} className="mt-5 rounded-full bg-orange-500 px-6 font-bold text-black hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-45">{canTakeTest ? "Start the full test" : "Test unavailable"} {canTakeTest && <ArrowRight className="ml-2 h-4 w-4" />}</Button>
           </div>
           <div className="rounded-[22px] border border-white/10 bg-[#121110] p-6">
             <p className="font-mono text-[9px] font-bold uppercase tracking-[.2em] text-zinc-500">Three steps, one clear read</p>
             <p className="mt-3 text-sm leading-6 text-zinc-300">Answer honestly. Meet your type. Track what changes.</p>
-            <p className="mt-4 text-xs leading-5 text-zinc-500">A weekly pulse becomes available after your full-test result is saved.</p>
+            <p className="mt-4 text-xs leading-5 text-zinc-500">{testAvailabilityMessage}</p>
           </div>
         </section>}
 
@@ -1042,15 +1054,6 @@ export default function ShootingConfidencePage() {
           <p className="mt-6 pb-8 text-center text-[10px] text-zinc-600">Shooter Types by PLAYR1. A self-reflection tool for players and coaches, not a clinical assessment.</p>
         </section>
       </main>
-      {showPulseResult && savedRecord && <div className="fixed inset-0 z-40 grid place-items-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-labelledby="pulse-result-title">
-        <div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#171513] p-6 shadow-2xl">
-          <p className="font-mono text-[9px] font-bold uppercase tracking-[.2em] text-orange-300">Saved · {dateLabel(savedRecord.createdAt)}</p>
-          <h2 id="pulse-result-title" className="mt-2 font-heading text-3xl uppercase text-white">Your weekly pulse</h2>
-          <div className="mt-5 flex items-center gap-5"><ScoreRing score={savedRecord.overallScore} color="#f26a1b" /><p className="text-sm leading-6 text-zinc-400">Your confidence is {savedRecord.overallScore} out of 100. Keep showing up for the work.</p></div>
-          <div className="mt-5 space-y-2">{CONFIDENCE_PILLARS.map((pillar, index) => <div key={pillar.name} className="flex justify-between border-b border-white/[.08] py-2 text-xs"><span className="text-zinc-400">{pillar.name}</span><span className="font-mono font-bold text-white">{savedRecord.pillarScores[index]}</span></div>)}</div>
-          <Button onClick={() => setShowPulseResult(false)} className="mt-5 w-full rounded-full bg-orange-500 font-bold text-black hover:bg-orange-400">Back to confidence history</Button>
-        </div>
-      </div>}
     </div>
   );
 }

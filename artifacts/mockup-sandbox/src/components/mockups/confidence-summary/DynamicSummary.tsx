@@ -140,7 +140,7 @@ export function DynamicSummary() {
                 key={dimension.key}
                 onClick={() => setActiveDimension(index)}
                 className="group w-full rounded-[11px] border border-white/[.09] bg-[#131210] px-2.5 py-[7px] text-left transition hover:bg-[#191512] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
-                style={{ borderColor: `${traitColor}55` }}
+                style={{ borderColor: `${traitColor}55`, boxShadow: `0 0 12px ${traitColor}20` }}
                 aria-label={`${dimension.name}: ${dimension.first[1]} ${firstShare} percent, ${dimension.second[1]} ${secondShare} percent. View descriptions.`}
               >
                 <div className="mb-[5px] flex items-center gap-2">

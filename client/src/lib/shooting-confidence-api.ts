@@ -4,7 +4,7 @@ import type { LikertAnswer, ShootingConfidenceSubmission } from "@shared/shootin
 
 export type ShootingConfidenceRecord = {
   id: string;
-  kind: "full_test" | "weekly_pulse";
+  kind: "full_test";
   answers: LikertAnswer[];
   typeCode: string;
   overallScore: number;

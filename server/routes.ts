@@ -86,10 +86,9 @@ import {
   shootingCohortWorkoutRequestSchema,
 } from "@shared/shooting-cohort";
 import {
+  getShootingConfidenceCheckpointDay,
   scoreFullAssessment,
-  scoreWeeklyPulse,
   shootingConfidenceSubmissionSchema,
-  type LikertAnswer,
 } from "@shared/shooting-confidence";
 import {
   createShootingCohortVideoSubmission,
@@ -3790,7 +3789,10 @@ ${JSON.stringify(catalogForPrompt)}
         createdAt: shootingConfidenceRecords.createdAt,
       })
         .from(shootingConfidenceRecords)
-        .where(eq(shootingConfidenceRecords.userId, req.user.claims.sub))
+        .where(and(
+          eq(shootingConfidenceRecords.userId, req.user.claims.sub),
+          eq(shootingConfidenceRecords.kind, "full_test"),
+        ))
         .orderBy(desc(shootingConfidenceRecords.createdAt));
       res.json(records);
     } catch (error) {
@@ -3808,30 +3810,31 @@ ${JSON.stringify(catalogForPrompt)}
     try {
       const userId = req.user.claims.sub;
       const { kind, answers } = parsed.data;
-      let typeCode: string;
-      let result: { overall: number; pillars: [number, number, number, number, number] };
-      let dimensionScores: [number, number, number, number, number] | null = null;
-
-      if (kind === "full_test") {
-        const scored = scoreFullAssessment(answers as LikertAnswer[]);
-        typeCode = scored.typeCode;
-        dimensionScores = scored.dimensionPercentages;
-        result = { overall: scored.overall, pillars: scored.pillars };
-      } else {
-        const [latestFullTest] = await db.select({ typeCode: shootingConfidenceRecords.typeCode })
-          .from(shootingConfidenceRecords)
-          .where(and(
-            eq(shootingConfidenceRecords.userId, userId),
-            eq(shootingConfidenceRecords.kind, "full_test"),
-          ))
-          .orderBy(desc(shootingConfidenceRecords.createdAt))
-          .limit(1);
-        if (!latestFullTest) {
-          return res.status(409).json({ message: "Complete the Shooter Types assessment before taking a weekly pulse." });
-        }
-        typeCode = latestFullTest.typeCode;
-        result = scoreWeeklyPulse(answers as LikertAnswer[]);
+      const cohort = await getShootingCohortStatus(userId);
+      const application = cohort.application;
+      if (!application || application.status !== "active") {
+        return res.status(403).json({ message: "The confidence test is available to active cohort members." });
       }
+      const cohortStartDate = application.acceptedAt || application.appliedAt;
+      const checkpointDay = getShootingConfidenceCheckpointDay(cohortStartDate);
+      if (checkpointDay === null) {
+        return res.status(409).json({ message: "The full confidence test is only available on cohort Days 1, 28, and 56." });
+      }
+      const previousTests = await db.select({ createdAt: shootingConfidenceRecords.createdAt })
+        .from(shootingConfidenceRecords)
+        .where(and(
+          eq(shootingConfidenceRecords.userId, userId),
+          eq(shootingConfidenceRecords.kind, "full_test"),
+        ));
+      const alreadyCompleted = previousTests.some((record) =>
+        getShootingConfidenceCheckpointDay(cohortStartDate, record.createdAt) === checkpointDay);
+      if (alreadyCompleted) {
+        return res.status(409).json({ message: `The Day ${checkpointDay} confidence checkpoint is already complete.` });
+      }
+
+      const scored = scoreFullAssessment(answers);
+      const typeCode = scored.typeCode;
+      const result = { overall: scored.overall, pillars: scored.pillars };
 
       const [record] = await db.insert(shootingConfidenceRecords).values({
         userId,
@@ -3840,7 +3843,7 @@ ${JSON.stringify(catalogForPrompt)}
         typeCode,
         overallScore: result.overall,
         pillarScores: result.pillars,
-        dimensionScores,
+        dimensionScores: scored.dimensionPercentages,
       }).returning({
         id: shootingConfidenceRecords.id,
         kind: shootingConfidenceRecords.kind,

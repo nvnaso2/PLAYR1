@@ -427,11 +427,6 @@ export const FULL_QUESTIONNAIRE = (() => {
   return items;
 })();
 
-export const WEEKLY_PULSE_QUESTIONS = Array.from({ length: 5 }, (_, pillar) => [
-  CONFIDENCE_QUESTIONS[pillar * 4],
-  CONFIDENCE_QUESTIONS[pillar * 4 + 2],
-]).flat();
-
 export type LikertAnswer = -3 | -2 | -1 | 0 | 1 | 2 | 3;
 export type ConfidenceScore = { overall: number; pillars: [number, number, number, number, number] };
 export type FullAssessmentScore = ConfidenceScore & {
@@ -458,13 +453,6 @@ export function scoreConfidence(
     overall: Math.round(pillars.reduce((total, score) => total + score, 0) / 5),
     pillars,
   };
-}
-
-export function scoreWeeklyPulse(answers: readonly LikertAnswer[]): ConfidenceScore {
-  if (answers.length !== WEEKLY_PULSE_QUESTIONS.length) {
-    throw new Error(`Weekly confidence pulse requires ${WEEKLY_PULSE_QUESTIONS.length} answers.`);
-  }
-  return scoreConfidence(WEEKLY_PULSE_QUESTIONS, answers);
 }
 
 export function scoreFullAssessment(answers: readonly LikertAnswer[]): FullAssessmentScore {
@@ -509,6 +497,28 @@ export const SHOOTER_TYPE_CODES = Object.keys(SHOOTER_TYPES) as ShooterTypeCode[
 export const LIKERT_ANSWERS: LikertAnswer[] = [3, 2, 1, 0, -1, -2, -3];
 export const LIKERT_LABELS = ["Strongly agree", "Agree", "Slightly agree", "Neutral", "Slightly disagree", "Disagree", "Strongly disagree"] as const;
 
+export const SHOOTING_CONFIDENCE_CHECKPOINT_DAYS = [1, 28, 56] as const;
+
+export function getShootingConfidenceCohortDayNumber(
+  cohortStartDate: string | Date,
+  at: string | Date = new Date(),
+): number | null {
+  const start = cohortStartDate instanceof Date ? cohortStartDate : new Date(cohortStartDate);
+  const current = at instanceof Date ? at : new Date(at);
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(current.getTime()) || current < start) return null;
+  return (current.getTime() - start.getTime()) / 86_400_000 + 1;
+}
+
+export function getShootingConfidenceCheckpointDay(
+  cohortStartDate: string | Date,
+  at: string | Date = new Date(),
+): (typeof SHOOTING_CONFIDENCE_CHECKPOINT_DAYS)[number] | null {
+  const dayNumber = getShootingConfidenceCohortDayNumber(cohortStartDate, at);
+  if (dayNumber === null) return null;
+  const day = Math.floor(dayNumber);
+  return SHOOTING_CONFIDENCE_CHECKPOINT_DAYS.find((checkpoint) => checkpoint === day) ?? null;
+}
+
 const SHOT_CHART_ZONES = {
   lc: [26, 30], rc: [174, 30], lw: [42, 92], rw: [158, 92], top: [100, 128], le: [74, 84],
   re: [126, 84], ft: [100, 84], paint: [100, 44], deep: [100, 156], dl: [30, 140], dr: [170, 140],
@@ -533,17 +543,17 @@ export function getShotChartHeat(typeCode: string) {
 
 export const SHOOTER_TYPE_COPY = {
   introTitle: "Find out who you are when the ball leaves your hands.",
-  introLead: "A 5-minute test that maps where your shooting confidence comes from, how it breaks, and how to make it unshakable. You get one of 16 shooter types and a confidence score out of 100 that you can track week to week.",
+  introLead: "A 5-minute test that maps where your shooting confidence comes from, how it breaks, and how to make it unshakable. You get one of 16 shooter types and a confidence score out of 100 to track at cohort checkpoints.",
   steps: [
     ["1. Answer honestly", "There are no right answers. Answer as you actually are on the court, not how you wish you were. Pick the middle only when you truly can’t lean."],
     ["2. Meet your type", "You’ll get one of 16 shooter types, a five-letter code and your exact position on each of the five confidence scales."],
-    ["3. Track your score", "Get a confidence score across 5 pillars, your biggest bottleneck, and a fix built for your type. Retake the 1-minute pulse each week to watch it grow."],
+    ["3. Track your score", "Get a confidence score across 5 pillars, your biggest bottleneck, and a fix built for your type. Retake the full test at cohort checkpoints to track your progress."],
   ],
   scaleIntro: "Built from sport-confidence research (Bandura’s self-efficacy, Vealey’s sources of sport confidence, robust-confidence studies of elite athletes, quiet-eye and choking research) and the habits of the game’s great shooters. Each scale is a spectrum. Most people lean one way, and how far they lean matters.",
   roleIntro: "Your Vision and how you shoot or prepare put you in one of four families. Your Fuel and Identity put you in one of four strategies.",
   fullConfidenceIntro: "Your type is how your confidence works. This score is how strong it is right now. It comes from 20 separate statements, so no type scores higher just because of its type.",
-  historyBaseline: "This is your baseline. Take the weekly pulse to start tracking how your confidence grows.",
-  scoreMethod: "The test includes 20 confidence statements, 4 for each of 5 pillars. Two of each four are reversed, so agreeing means less confidence; that keeps people from inflating the score by agreeing with everything. Each pillar averages its answers onto a 0–100 scale, and your score is the average of the five pillars. The weekly pulse uses 10 of the same statements (one regular, one reversed per pillar) with the same math, so the numbers can be compared. The 5 pillars come from sport-confidence research: self-efficacy (Bandura), sources of sport confidence (Vealey), robust confidence under adversity, and pressure and choking studies.",
+  historyBaseline: "Full-test results are collected at cohort Days 1, 28, and 56 so you can compare each checkpoint.",
+  scoreMethod: "The test includes 20 confidence statements, 4 for each of 5 pillars. Two of each four are reversed, so agreeing means less confidence; that keeps people from inflating the score by agreeing with everything. Each pillar averages its answers onto a 0–100 scale, and your score is the average of the five pillars. The 5 pillars come from sport-confidence research: self-efficacy (Bandura), sources of sport confidence (Vealey), robust confidence under adversity, and pressure and choking studies.",
 } as const;
 
 export const likertAnswerSchema = z.union([
@@ -551,16 +561,10 @@ export const likertAnswerSchema = z.union([
   z.literal(1), z.literal(2), z.literal(3),
 ]);
 
-export const shootingConfidenceSubmissionSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("full_test"),
-    answers: z.array(likertAnswerSchema).length(FULL_QUESTIONNAIRE.length),
-  }).strict(),
-  z.object({
-    kind: z.literal("weekly_pulse"),
-    answers: z.array(likertAnswerSchema).length(WEEKLY_PULSE_QUESTIONS.length),
-  }).strict(),
-]);
+export const shootingConfidenceSubmissionSchema = z.object({
+  kind: z.literal("full_test"),
+  answers: z.array(likertAnswerSchema).length(FULL_QUESTIONNAIRE.length),
+}).strict();
 
 export type ShootingConfidenceSubmission = z.infer<typeof shootingConfidenceSubmissionSchema>;
 

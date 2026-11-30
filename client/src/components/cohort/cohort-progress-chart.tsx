@@ -354,7 +354,7 @@ export function CohortProgressChart({
             ? new Date(latestConfidence.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })
             : "";
           const deltaLabel = hasLatestQuizScore
-            ? `${latestConfidence.kind === "full_test" ? "Full test" : "Weekly pulse"} · ${confidenceDate}`
+            ? `Full test · ${confidenceDate}`
             : latestRange && baseline !== null
             ? `Range ${formatDelta(latestRange[0] - baseline)} to ${formatDelta(latestRange[1] - baseline)} pts`
             : delta === null

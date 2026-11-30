@@ -6,6 +6,7 @@ import {
   type ShootingCohortProjectedMetricValues,
   type ShootingCohortProgressCheckpoint,
 } from "../../../shared/shooting-cohort";
+import { getShootingConfidenceCohortDayNumber } from "../../../shared/shooting-confidence";
 import type { ShootingConfidenceRecord } from "./shooting-confidence-api";
 import type { ShootingCohortAssessmentRecord } from "./shooting-cohort-api";
 
@@ -80,14 +81,7 @@ export function getMetricRangeKey(metric: MetricKey): ProjectionRangeKey {
 }
 
 export function getCohortDayNumber(createdAt: string, cohortStartDate: string): number | null {
-  const completedAt = new Date(createdAt);
-  const cohortStartedAt = new Date(cohortStartDate);
-  if (Number.isNaN(completedAt.getTime()) || Number.isNaN(cohortStartedAt.getTime())) return null;
-
-  const localCalendarDay = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
-  const elapsedCalendarDays = Math.round((localCalendarDay(completedAt) - localCalendarDay(cohortStartedAt)) / 86_400_000);
-  const timeOfDay = (completedAt.getHours() * 60 + completedAt.getMinutes()) / 1_440;
-  return elapsedCalendarDays + 1 + timeOfDay;
+  return getShootingConfidenceCohortDayNumber(cohortStartDate, createdAt);
 }
 
 function createEmptyPoint(dayNumber: number, checkpoint: string, isProjected = true): CheckpointChartPoint {
@@ -156,7 +150,7 @@ export function buildChartData(
     const dayNumber = getCohortDayNumber(record.createdAt, cohortStartDate);
     if (dayNumber === null) return [];
     const dateLabel = new Date(record.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-    const confidenceLabel = record.kind === "full_test" ? "Full test" : "Weekly pulse";
+    const confidenceLabel = "Full test";
     const point = createEmptyPoint(dayNumber, `${confidenceLabel} · ${dateLabel}`, false);
     point.confidenceScore = record.overallScore;
     point.confidenceKind = record.kind;
