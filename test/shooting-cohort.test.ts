@@ -126,6 +126,8 @@ test("new shooting cohort applications wait for explicit admin review", () => {
 });
 
 test("admin status changes reserve seats only for accepted or invited applications", () => {
+  assert.equal(canAssignShootingCohortSeat("needs_review", "active", 2, 3), true);
+  assert.equal(canAssignShootingCohortSeat("needs_review", "active", 3, 3), false);
   assert.equal(canAssignShootingCohortSeat("waitlisted", "active", 10, 10), false);
   assert.equal(canAssignShootingCohortSeat("needs_review", "invited", 9, 10), true);
   assert.equal(canAssignShootingCohortSeat("invited", "active", 10, 10), true);

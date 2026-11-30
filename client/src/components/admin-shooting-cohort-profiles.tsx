@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import {
   CalendarDays,
@@ -7,7 +6,6 @@ import {
   ChevronRight,
   Clock3,
   Dumbbell,
-  MessageCircle,
   Search,
   Target,
   UserRound,
@@ -237,7 +235,6 @@ function MemberWorkouts({
 }
 
 export default function AdminShootingCohortProfiles() {
-  const [, navigate] = useLocation();
   const adminQuery = useShootingCohortAdminQuery();
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -342,9 +339,6 @@ export default function AdminShootingCohortProfiles() {
                 <div className="flex flex-wrap gap-2">
                   <Button type="button" onClick={() => { setBuilderPlayerId(selected.userId); setSelectedUserId(null); }} className="h-9 bg-orange-500 px-3 text-xs font-bold text-black hover:bg-orange-400" data-testid="button-cohort-build-workout">
                     <Dumbbell className="mr-1.5 h-4 w-4" />Build workout
-                  </Button>
-                  <Button type="button" variant="outline" onClick={() => navigate(`/admin/support-messages?playerId=${encodeURIComponent(selected.userId)}&from=cohort-profile`)} className="h-9 border-white/10 bg-transparent px-3 text-xs text-zinc-200 hover:border-orange-300/40 hover:text-white" data-testid="button-cohort-message-player">
-                    <MessageCircle className="mr-1.5 h-4 w-4 text-orange-300" />Private messages
                   </Button>
                 </div>
               </div>

@@ -23,6 +23,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import AdminShootingCohortFilmReview from "@/components/admin-shooting-cohort-film-review";
 import {
+  canAssignShootingCohortSeat,
   getAssessmentTotals,
   SHOOTING_COHORT_FOCUS_LABELS,
 } from "@shared/shooting-cohort";
@@ -226,11 +227,11 @@ function ApplicantCard({
   onRemove: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const reservesSeat = applicant.status === "active" || applicant.status === "invited";
-  const hasSeatRoom = reservesSeat || occupiedSeats < capacity;
+  const canAccept = canAssignShootingCohortSeat(applicant.status, "active", occupiedSeats, capacity);
   const answers = applicant.answers;
   const applicantName = answers.fullName?.trim() || applicant.displayName || "PLAYR1 player";
   const focusLabels = (answers.focusAreas ?? []).map((focus) => SHOOTING_COHORT_FOCUS_LABELS[focus]);
+  const capacityNoticeId = `cohort-capacity-notice-${applicant.id}`;
 
   return (
     <Dialog open={expanded} onOpenChange={setExpanded}>
@@ -312,15 +313,26 @@ function ApplicantCard({
             <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Remove application
           </Button>
           <div className="flex flex-wrap items-center gap-2">
-            {!hasSeatRoom && <span className="text-[10px] text-stone-600">Capacity reached</span>}
+            {!canAccept && (
+              <div
+                id={capacityNoticeId}
+                role="status"
+                data-testid="cohort-capacity-blocked"
+                className="w-full rounded-lg border border-amber-300/20 bg-amber-300/[0.05] px-3 py-2 text-left sm:max-w-md"
+              >
+                <p className="text-[11px] font-semibold text-amber-100">All {capacity} cohort seats are in use ({occupiedSeats}/{capacity}).</p>
+                <p className="mt-0.5 text-[10px] leading-4 text-stone-400">Active players and invitations both reserve a seat. Free one or increase capacity before accepting this application.</p>
+              </div>
+            )}
             <Button
               size="sm"
               onClick={() => onStatus("active")}
-              disabled={pending || !hasSeatRoom}
-              title={!hasSeatRoom ? "Increase capacity or free a reserved seat first." : "Accept applicant"}
+              disabled={pending || !canAccept}
+              aria-describedby={!canAccept ? capacityNoticeId : undefined}
+              title={!canAccept ? "Free a seat or increase cohort capacity before accepting." : "Accept applicant"}
               className="h-8 bg-primary px-3 text-[10px] font-bold text-black hover:bg-primary/90"
             >
-              <Check className="mr-1.5 h-3.5 w-3.5" /> Accept
+              <Check className="mr-1.5 h-3.5 w-3.5" /> {pending ? "Updating…" : "Accept"}
             </Button>
           </div>
         </div>
