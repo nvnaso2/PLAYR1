@@ -43,14 +43,14 @@ type Mode = "home" | "test" | "pulse" | "types" | "profile";
 type Question = { text: string; sign: number; pillar?: number; dimension?: number };
 
 const roleColors: Record<ShooterRole, string> = {
-  Shotmakers: "#f26a1b",
-  Conductors: "#f26a1b",
-  Marksmen: "#f26a1b",
-  Engineers: "#f26a1b",
+  Shotmakers: "#ff5364",
+  Conductors: "#63c9f2",
+  Marksmen: "#a78bfa",
+  Engineers: "#70f06a",
 };
 
-const confidencePillarColors = ["#f26a1b", "#ffffff", "#f26a1b", "#ffffff", "#f26a1b"] as const;
-const dimensionBarColors = ["#f26a1b", "#f26a1b", "#f26a1b", "#f26a1b", "#f26a1b"] as const;
+const confidencePillarColors = ["#ff5364", "#63c9f2", "#70f06a", "#a78bfa", "#f26a1b"] as const;
+const dimensionBarColors = ["#ff5364", "#63c9f2", "#70f06a", "#a78bfa", "#f26a1b"] as const;
 
 function cleanTypeCode(code?: string | null): string {
   return (code ?? "").replace(/[^A-Z]/gi, "").toUpperCase().slice(0, 4);
@@ -196,7 +196,7 @@ function ConfidenceHistoryChart({ records }: { records: ShootingConfidenceRecord
               </div>;
             }}
           />
-          <Line dataKey="score" name="Confidence" type="monotone" stroke="#f26a1b" strokeWidth={3} dot={{ r: 4, fill: "#f26a1b", strokeWidth: 0 }} activeDot={{ r: 6, fill: "#ffb16b", stroke: "#f26a1b", strokeWidth: 2 }} />
+          <Line dataKey="score" name="Confidence" type="monotone" stroke="#63c9f2" strokeWidth={3} dot={{ r: 4, fill: "#63c9f2", strokeWidth: 0 }} activeDot={{ r: 6, fill: "#b6ebff", stroke: "#63c9f2", strokeWidth: 2 }} />
         </LineChart>
       </ResponsiveContainer>
     </div>
@@ -382,11 +382,11 @@ function ProfileContent({
                 const sideValue = firstSide ? percentage : 100 - percentage;
                 return <article key={dimension.key} className="border-b border-white/10 pb-5 last:border-0">
                   <p className="text-xs font-bold text-zinc-300">{dimension.name}: {dimension.question.toLowerCase()}</p>
-                  <div className="relative mt-3 h-2 rounded-full bg-gradient-to-r from-[#f26a1b] via-zinc-700 to-white">
-                    <span className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 bg-[#0b0b0a]" style={{ left: `${100 - percentage}%`, borderColor: firstSide ? "#f26a1b" : "#ffffff" }} />
+                  <div className="relative mt-3 h-2 rounded-full" style={{ background: `linear-gradient(90deg, ${dimensionBarColors[index]} 0%, #3b3b3b 50%, #ffffff 100%)` }}>
+                    <span className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 bg-[#0b0b0a]" style={{ left: `${100 - percentage}%`, borderColor: firstSide ? dimensionBarColors[index] : "#ffffff" }} />
                   </div>
                   <div className="mt-2 flex justify-between gap-3 text-[10px] font-bold">
-                    <span className="text-orange-300">{dimension.first[1]}</span><span className="text-white">{dimension.second[1]}</span>
+                    <span style={{ color: dimensionBarColors[index] }}>{dimension.first[1]}</span><span className="text-white">{dimension.second[1]}</span>
                   </div>
                   <p className="mt-1 text-sm font-bold text-white">{sideValue}% {side[1]} <span className="font-mono text-[10px] text-zinc-500">({side[0]})</span></p>
                   <p className="mt-1 text-xs leading-5 text-zinc-500">{side[2]}</p>
@@ -495,11 +495,11 @@ function ConfidenceQuestion({ question, index, answer, onChange }: {
   onChange: (answer: LikertAnswer) => void;
 }) {
   return (
-    <fieldset className="border-b border-white/[.14] py-7 last:border-0 sm:py-9">
+    <fieldset className="py-4 sm:py-5">
       <legend className="mx-auto max-w-3xl text-center font-sans text-[18px] font-extrabold leading-[1.3] tracking-tight text-white sm:text-[24px]">
         {question.text}
       </legend>
-      <div className="mx-auto mt-7 grid max-w-3xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:mt-9 sm:gap-4">
+      <div className="mx-auto mt-4 grid max-w-3xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:mt-5 sm:gap-4">
         <span className="font-sans text-[9px] font-extrabold uppercase tracking-wide text-[#f26a1b] sm:text-xs">Agree</span>
         <div className="grid min-w-0 grid-cols-7 gap-0 sm:gap-2">
           {LIKERT_ANSWERS.map((value, answerIndex) => {
@@ -970,7 +970,7 @@ export default function ShootingConfidencePage() {
             <div className="mt-6 space-y-3">
               {CONFIDENCE_PILLARS.map((pillar, index) => <div key={pillar.name}>
                 <div className="mb-1 flex justify-between gap-3 text-xs"><span className="font-bold text-zinc-200">{pillar.name}</span><span className="font-mono text-zinc-400">{activeRecord.pillarScores[index]}</span></div>
-                <div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full" style={{ width: `${activeRecord.pillarScores[index]}%`, background: index === lowestPillarIndex ? "#f26a1b" : recordColor }} /></div>
+                <div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full" style={{ width: `${activeRecord.pillarScores[index]}%`, background: confidencePillarColors[index] }} /></div>
               </div>)}
             </div>
             {pillarFix && profile && <div className="mt-6 rounded-xl border border-orange-400/20 bg-orange-400/[.06] p-4">

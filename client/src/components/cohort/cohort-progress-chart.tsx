@@ -16,172 +16,33 @@ import { Button } from "@/components/ui/button";
 import { CohortBaselineWorkoutDialog } from "@/components/cohort/cohort-baseline-workout-dialog";
 import {
   useShootingConfidenceHistoryQuery,
-  type ShootingConfidenceRecord,
 } from "@/lib/shooting-confidence-api";
 import {
   useShootingCohortProgressQuery,
-  type ShootingCohortAssessmentRecord,
 } from "@/lib/shooting-cohort-api";
 import {
-  getShootingCohortProjectionRanges,
   getNextShootingCohortProgressCheckpoint,
-  projectShootingCohortProgress,
-  SHOOTING_COHORT_PROGRESS_CHECKPOINTS,
   type ShootingCohortApplicationAnswers,
-  type ShootingCohortProjectedMetricValues,
   type ShootingCohortProgressCheckpoint,
 } from "@shared/shooting-cohort";
-
-const chartMetrics = [
-  { key: "catchAndShoot", label: "Catch & Shoot", color: "#ffd84d" },
-  { key: "onTheMove", label: "On the Move", color: "#ff5364" },
-  { key: "freeThrows", label: "Free Throws", color: "#70f06a" },
-  { key: "confidence", label: "Confidence · /100", color: "#f26a1b" },
-] as const;
-type ChartMetric = (typeof chartMetrics)[number];
-type MetricKey = ChartMetric["key"];
-type LoggedSeriesKey = `${MetricKey}Logged`;
-type ProjectionRangeKey = `${MetricKey}ProjectionRange`;
-
-type CheckpointChartPoint = {
-  checkpoint: string;
-  dayNumber: number;
-  isProjected: boolean;
-  confidenceScore: number | null;
-  confidenceKind?: ShootingConfidenceRecord["kind"] | null;
-} & Record<MetricKey, number | null>
-  & Record<LoggedSeriesKey, number | null>
-  & Record<ProjectionRangeKey, [number, number] | null>;
-
-const developmentPreviewValues: Array<ShootingCohortProjectedMetricValues | null> = [
-  { catchAndShoot: 54, onTheMove: 42, freeThrows: 76, confidence: null },
-  { catchAndShoot: 61, onTheMove: 48, freeThrows: 82, confidence: null },
-  null,
-];
-
-function percent(metric?: { made: number; attempts: number } | null) {
-  return metric && metric.attempts > 0 ? Math.round((metric.made / metric.attempts) * 100) : null;
-}
-
-function getRecordForCheckpoint(
-  records: ShootingCohortAssessmentRecord[],
-  checkpoint: ShootingCohortProgressCheckpoint,
-) {
-  const candidates = records
-    .filter((record) => record.cohortMetrics)
-    .filter((record) => checkpoint.type === "baseline"
-      ? record.type === "baseline"
-      : record.type === "retest" && record.weekNumber === checkpoint.weekNumber)
-    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-  return candidates[candidates.length - 1];
-}
-
-function getLoggedValues(record?: ShootingCohortAssessmentRecord): ShootingCohortProjectedMetricValues | null {
-  const metrics = record?.cohortMetrics;
-  if (!metrics) return null;
-  return {
-    catchAndShoot: percent(metrics.catchAndShoot) ?? 0,
-    onTheMove: percent(metrics.onTheMove) ?? 0,
-    freeThrows: percent(metrics.freeThrows) ?? 0,
-    confidence: metrics.confidence == null ? null : metrics.confidence * 10,
-  };
-}
-
-function getMetricSeriesKey(metric: MetricKey): LoggedSeriesKey {
-  return `${metric}Logged` as LoggedSeriesKey;
-}
-
-function getMetricRangeKey(metric: MetricKey): ProjectionRangeKey {
-  return `${metric}ProjectionRange` as ProjectionRangeKey;
-}
-
-function getCohortDayNumber(createdAt: string, cohortStartDate: string): number | null {
-  const completedAt = new Date(createdAt);
-  const cohortStartedAt = new Date(cohortStartDate);
-  if (Number.isNaN(completedAt.getTime()) || Number.isNaN(cohortStartedAt.getTime())) return null;
-
-  const localCalendarDay = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
-  const elapsedCalendarDays = Math.round((localCalendarDay(completedAt) - localCalendarDay(cohortStartedAt)) / 86_400_000);
-  const timeOfDay = (completedAt.getHours() * 60 + completedAt.getMinutes()) / 1_440;
-  return elapsedCalendarDays + 1 + timeOfDay;
-}
-
-function buildChartData(
-  records: ShootingCohortAssessmentRecord[],
-  answers: ShootingCohortApplicationAnswers,
-  includeDevelopmentPreview: boolean,
-  confidenceRecords: ShootingConfidenceRecord[],
-  cohortStartDate: string,
-): CheckpointChartPoint[] {
-  const loggedValues = SHOOTING_COHORT_PROGRESS_CHECKPOINTS.map((checkpoint, index) => {
-    const recordValues = getLoggedValues(getRecordForCheckpoint(records, checkpoint));
-    return recordValues ?? (includeDevelopmentPreview ? developmentPreviewValues[index] : null);
-  });
-  const lastLoggedIndex = loggedValues.reduce((lastIndex, values, index) => values ? index : lastIndex, -1);
-  const projectedValues: Array<ShootingCohortProjectedMetricValues | null> = [null, null, null];
-  const projectedRanges: Array<Record<MetricKey, { low: number; high: number } | null> | null> = [null, null, null];
-
-  if (lastLoggedIndex >= 0) {
-    const origin = loggedValues[lastLoggedIndex]!;
-    projectedValues[lastLoggedIndex] = origin;
-    projectedRanges[lastLoggedIndex] = getShootingCohortProjectionRanges(origin, answers, 0);
-    for (let index = lastLoggedIndex + 1; index < SHOOTING_COHORT_PROGRESS_CHECKPOINTS.length; index += 1) {
-      const elapsedDays = SHOOTING_COHORT_PROGRESS_CHECKPOINTS[index].dayNumber
-        - SHOOTING_COHORT_PROGRESS_CHECKPOINTS[lastLoggedIndex].dayNumber;
-      projectedValues[index] = projectShootingCohortProgress(origin, answers, elapsedDays);
-      projectedRanges[index] = getShootingCohortProjectionRanges(origin, answers, elapsedDays);
-    }
-  }
-
-  const checkpointPoints = SHOOTING_COHORT_PROGRESS_CHECKPOINTS.map((checkpoint, index) => {
-    const logged = loggedValues[index];
-    const projected = projectedValues[index];
-    const effective = logged ?? projected;
-    const point = {
-      checkpoint: checkpoint.label,
-      dayNumber: checkpoint.dayNumber,
-      isProjected: !logged && Boolean(projected),
-      confidenceScore: effective?.confidence ?? null,
-    } as CheckpointChartPoint;
-
-    for (const { key } of chartMetrics) {
-      point[key] = effective?.[key] ?? null;
-      point[getMetricSeriesKey(key)] = logged?.[key] ?? null;
-      const range = projectedRanges[index]?.[key] ?? null;
-      point[getMetricRangeKey(key)] = range ? [range.low, range.high] : null;
-    }
-    return point;
-  });
-
-  const confidencePoints = confidenceRecords.flatMap((record) => {
-    const dayNumber = getCohortDayNumber(record.createdAt, cohortStartDate);
-    if (dayNumber === null) return [];
-    const dateLabel = new Date(record.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-    const confidenceLabel = record.kind === "full_test" ? "Full test" : "Weekly pulse";
-    const point = {
-      checkpoint: `${confidenceLabel} · ${dateLabel}`,
-      dayNumber,
-      isProjected: false,
-      confidenceScore: record.overallScore,
-      confidenceKind: record.kind,
-    } as CheckpointChartPoint;
-
-    for (const { key } of chartMetrics) {
-      point[key] = key === "confidence" ? record.overallScore : null;
-      point[getMetricSeriesKey(key)] = key === "confidence" ? record.overallScore : null;
-      point[getMetricRangeKey(key)] = null;
-    }
-    return [point];
-  });
-
-  return [...checkpointPoints, ...confidencePoints].sort((a, b) => a.dayNumber - b.dayNumber);
-}
+import {
+  buildChartData,
+  chartMetrics,
+  getChartDayAxis,
+  getMetricProjectedKey,
+  getMetricRangeKey,
+  getMetricSeriesKey,
+  type ChartMetric,
+  type CheckpointChartPoint,
+  type MetricKey,
+} from "@/lib/cohort-progress-chart-model";
 
 function CheckpointDot({
   cx,
   cy,
   payload,
   dataKey,
+  value,
   stroke,
   active = false,
 }: {
@@ -189,10 +50,11 @@ function CheckpointDot({
   cy?: number;
   payload?: CheckpointChartPoint;
   dataKey?: string;
+  value?: number | null;
   stroke?: string;
   active?: boolean;
 }) {
-  if (cx === undefined || cy === undefined || !payload || !stroke) return null;
+  if (cx === undefined || cy === undefined || !payload || !stroke || typeof value !== "number" || !Number.isFinite(value)) return null;
   if (payload.isProjected || !dataKey?.endsWith("Logged")) return null;
   return (
     <circle
@@ -210,7 +72,7 @@ function getChartDomain(
   points: CheckpointChartPoint[],
   metrics: readonly ChartMetric[],
 ): [number, number] {
-  if (metrics.length === 1 && metrics[0].key === "confidence") return [0, 100];
+  if (metrics.length === 1 && metrics[0].key === "confidence") return [0, 105];
   const values = points.flatMap((point) =>
     metrics.flatMap(({ key }) => {
       const range = point[getMetricRangeKey(key)];
@@ -226,24 +88,12 @@ function getChartDomain(
   const high = Math.max(...values);
   const padding = Math.max(8, Math.ceil((high - low) * 0.15));
   let min = Math.max(0, Math.floor((low - padding) / 10) * 10);
-  let max = Math.min(100, Math.ceil((high + padding) / 10) * 10);
+  let max = high >= 95 ? 105 : Math.min(100, Math.ceil((high + padding) / 10) * 10);
   if (max - min < 20) {
     min = Math.max(0, min - 10);
     max = Math.min(100, max + 10);
   }
   return [min, max];
-}
-
-function getChartDayAxis(points: CheckpointChartPoint[]) {
-  const confidenceDays = points.filter((point) => point.confidenceKind).map((point) => point.dayNumber);
-  const minConfidenceDay = confidenceDays.length ? Math.min(...confidenceDays) : 1;
-  const maxConfidenceDay = confidenceDays.length ? Math.max(...confidenceDays) : 56;
-  const min = Math.min(1, Math.floor(minConfidenceDay));
-  const max = maxConfidenceDay <= 56 ? 56 : Math.ceil(maxConfidenceDay / 28) * 28;
-  const ticks = [1, 28, 56].filter((tick) => tick >= min && tick <= max);
-  for (let tick = 84; tick <= max; tick += 28) ticks.push(tick);
-  for (let tick = -27; tick >= min; tick -= 28) ticks.unshift(tick);
-  return { domain: [min, max] as [number, number], ticks };
 }
 
 export function CohortProgressChart({
@@ -285,7 +135,7 @@ export function CohortProgressChart({
   }, [chartDomain]);
   const chartLabelTicks = useMemo(() => {
     const labelStep = chartDomain[1] - chartDomain[0] <= 45 ? 5 : 10;
-    return chartTicks.filter((tick) => tick % labelStep === 0);
+    return chartTicks.filter((tick) => tick <= 100 && tick % labelStep === 0);
   }, [chartDomain, chartTicks]);
   const confidenceRecords = useMemo(
     () => [...confidenceChartRecords].reverse().slice(0, 4),
@@ -354,7 +204,7 @@ export function CohortProgressChart({
         data-testid="cohort-progress-chart"
       >
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={chartData} margin={{ top: 12, right: 12, bottom: 2, left: 0 }}>
+          <ComposedChart data={chartData} margin={{ top: 18, right: 12, bottom: 8, left: 0 }}>
             <CartesianGrid stroke="rgba(255,255,255,0.08)" strokeDasharray="3 6" vertical horizontal={false} />
             {chartTicks.filter((tick) => tick !== chartDomain[0]).map((tick) => (
               <ReferenceLine
@@ -399,12 +249,15 @@ export function CohortProgressChart({
                     {visibleLines.map((metric) => {
                       const range = point[getMetricRangeKey(metric.key)];
                       const value = point[metric.key];
+                      const loggedValue = point[getMetricSeriesKey(metric.key)];
+                      const projectedValue = point[getMetricProjectedKey(metric.key)];
+                      const isMetricProjected = loggedValue === null && projectedValue !== null;
                       const format = (number: number) => metric.key === "confidence"
                         ? `${Math.round(number)}/100`
                         : `${Math.round(number)}%`;
                       return (
                         <p key={metric.key} className="text-[10px]" style={{ color: metric.color }}>
-                          {metric.key === "confidence" ? "Confidence" : metric.label}: {point.isProjected && range
+                          {metric.key === "confidence" ? "Confidence" : metric.label}: {isMetricProjected && range
                             ? `${format(range[0])}–${format(range[1])} range`
                             : value === null ? "Quiz coming next" : format(value)}
                         </p>
@@ -425,6 +278,24 @@ export function CohortProgressChart({
                 strokeWidth={1}
                 fill={metric.color}
                 fillOpacity={0.16}
+                connectNulls
+                isAnimationActive={false}
+              />
+            ))}
+            {visibleMetrics.map((metric) => (
+              <Line
+                key={`${metric.key}-projected`}
+                name={`${metric.key === "confidence" ? "Confidence" : metric.label} · projection`}
+                dataKey={getMetricProjectedKey(metric.key)}
+                type="monotone"
+                stroke={metric.color}
+                strokeOpacity={0.9}
+                strokeWidth={2}
+                strokeDasharray="5 5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                dot={false}
+                activeDot={false}
                 connectNulls
                 isAnimationActive={false}
               />
@@ -467,8 +338,11 @@ export function CohortProgressChart({
           };
           const formatDelta = (value: number) =>
             `${value >= 0 ? "+" : ""}${Math.round(value)}`;
-          const latestRange = hasLatestQuizScore ? null : latest?.isProjected
-            ? latest[getMetricRangeKey(metric.key)]
+          const latestIsProjected = latest
+            ? latest[getMetricSeriesKey(metric.key)] === null && latest[getMetricProjectedKey(metric.key)] !== null
+            : false;
+          const latestRange = hasLatestQuizScore ? null : latestIsProjected
+            ? latest?.[getMetricRangeKey(metric.key)] ?? null
             : null;
           const currentLabel = hasLatestQuizScore
             ? `${Math.round(latestConfidence.overallScore)}/100`
@@ -518,7 +392,7 @@ export function CohortProgressChart({
                   {currentLabel}
                   {hasLatestQuizScore
                     ? <span className="ml-1 text-[6px] font-bold uppercase tracking-wide text-orange-200 sm:text-[8px]">latest</span>
-                    : latest && <span className={`ml-1 text-[6px] font-bold uppercase tracking-wide sm:text-[8px] ${latest.isProjected ? "text-zinc-300" : "text-zinc-500"}`}>{latest.checkpoint}{latestRange ? " range" : ""}</span>}
+                    : latest && <span className={`ml-1 text-[6px] font-bold uppercase tracking-wide sm:text-[8px] ${latestIsProjected ? "text-zinc-300" : "text-zinc-500"}`}>{latest.checkpoint}{latestRange ? " range" : ""}</span>}
                 </span>
               </span>
               <span className="flex items-center justify-between gap-1 border-t border-white/[0.08] pt-1.5">

@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { ShootingCohortApplicationAnswers } from "../shared/shooting-cohort";
+import {
+  buildChartData,
+  getMetricProjectedKey,
+  getMetricRangeKey,
+  getMetricSeriesKey,
+} from "../client/src/lib/cohort-progress-chart-model";
+import type { ShootingConfidenceRecord } from "../client/src/lib/shooting-confidence-api";
+import type { ShootingCohortAssessmentRecord } from "../client/src/lib/shooting-cohort-api";
+
+const answers = {
+  practiceDays: ["Monday", "Wednesday", "Friday"],
+  sessionMinutes: 45,
+  weeklyShots: 250,
+  focusAreas: ["catch-and-shoot", "off-the-dribble"],
+} as unknown as ShootingCohortApplicationAnswers;
+
+function confidenceRecord(createdAt: string, overallScore = 72): ShootingConfidenceRecord {
+  return {
+    id: `confidence-${createdAt}`,
+    kind: "full_test",
+    answers: [],
+    typeCode: "IFGS-C",
+    overallScore,
+    pillarScores: [70, 72, 74, 68, 76],
+    dimensionScores: [60, 55, 65, 70, 50],
+    createdAt,
+  };
+}
+
+function day56Assessment(): ShootingCohortAssessmentRecord {
+  return {
+    id: "day-56",
+    userId: "player",
+    type: "retest",
+    protocolVersion: 1,
+    freeThrowsMade: 0,
+    cohortMetrics: {
+      catchAndShoot: { made: 62, attempts: 100 },
+      onTheMove: { made: 48, attempts: 100 },
+      freeThrows: { made: 78, attempts: 100 },
+      confidence: null,
+    },
+    weekNumber: 8,
+    createdAt: "2027-01-26T00:00:00.000Z",
+  };
+}
+
+test("a single confidence result connects to a dated projection and range", () => {
+  const points = buildChartData(
+    [],
+    answers,
+    false,
+    [confidenceRecord("2026-12-15T00:00:00.000Z", 72)],
+    "2026-12-01T00:00:00.000Z",
+  );
+  const scorePoint = points.find((point) => point.confidenceKind === "full_test");
+  const projectionPoint = points.find((point) => point.dayNumber === 56);
+
+  assert.ok(scorePoint);
+  assert.ok(scorePoint.dayNumber >= 15 && scorePoint.dayNumber < 16);
+  assert.equal(scorePoint.confidenceLogged, 72);
+  assert.equal(scorePoint.confidenceProjected, 72);
+  assert.ok(projectionPoint);
+  assert.ok((projectionPoint.confidenceProjected ?? 0) > 72);
+  assert.ok(projectionPoint.confidenceProjectionRange);
+  assert.equal(projectionPoint.catchAndShoot, null);
+});
+
+test("a final shooting checkpoint receives a connected forecast beyond Day 56", () => {
+  const points = buildChartData(
+    [day56Assessment()],
+    answers,
+    false,
+    [],
+    "2026-12-01T00:00:00.000Z",
+  );
+  const checkpoint = points.find((point) => point.checkpoint === "Day 56");
+  const forecast = points.find((point) => point.dayNumber === 84);
+
+  assert.ok(checkpoint);
+  assert.ok(forecast);
+  for (const metric of ["catchAndShoot", "onTheMove", "freeThrows"] as const) {
+    assert.equal(checkpoint[getMetricProjectedKey(metric)], checkpoint[getMetricSeriesKey(metric)]);
+    assert.ok(forecast[getMetricProjectedKey(metric)] !== null);
+    assert.ok(forecast[getMetricRangeKey(metric)]);
+  }
+});

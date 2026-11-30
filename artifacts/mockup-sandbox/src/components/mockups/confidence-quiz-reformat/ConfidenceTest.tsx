@@ -35,6 +35,7 @@ const traits = [
 ];
 
 const likertValues = [3, 2, 1, 0, -1, -2, -3];
+const traitColors = ["#ff5364", "#63c9f2", "#70f06a", "#a78bfa", "#f26a1b"] as const;
 const sampleQuestions = [
   "When I’m shooting well, I’m not thinking about anything at all.",
   "A loud, hostile crowd makes me want to shoot more, not less.",
@@ -59,17 +60,19 @@ export function ConfidenceTest() {
           </header>
 
           <section className="mt-2.5 grid gap-1.5" aria-label="Five confidence traits">
-            {traits.map((trait, index) => (
+            {traits.map((trait, index) => {
+              const traitColor = traitColors[index];
+              return (
               <article key={trait.name} className="overflow-hidden rounded-lg border border-white/[.10] bg-[#121110]">
                 <div className="flex items-center gap-2 border-b border-white/[.07] px-2.5 py-1">
-                  <span className="font-mono text-[9px] font-bold tracking-widest text-orange-400">0{index + 1}</span>
+                  <span className="font-mono text-[9px] font-bold tracking-widest" style={{ color: traitColor }}>0{index + 1}</span>
                   <h2 className="font-heading text-[18px] uppercase leading-none text-white">{trait.name}</h2>
                   <span className="ml-auto text-[9px] leading-none text-zinc-400">{trait.prompt}</span>
                 </div>
                 <div className="grid grid-cols-2 divide-x divide-white/[.08]">
                   {[trait.a, trait.b].map(([code, label, copy], poleIndex) => (
                     <div key={code} className="min-w-0 px-2.5 py-2">
-                      <div className={`flex items-center gap-1 font-bold leading-none ${poleIndex === 0 ? "text-[#f26a1b]" : "text-white"}`}>
+                      <div className="flex items-center gap-1 font-bold leading-none" style={{ color: poleIndex === 0 ? traitColor : "#ffffff" }}>
                         <span className="grid h-4 w-4 place-items-center rounded-[4px] bg-current/10 font-mono text-[8px]">{code}</span>
                         <span className="text-[10px]">{label} ({code})</span>
                       </div>
@@ -78,7 +81,8 @@ export function ConfidenceTest() {
                   ))}
                 </div>
               </article>
-            ))}
+              );
+            })}
           </section>
 
           <section className="mt-2 flex items-center gap-2.5 rounded-lg border border-orange-500/25 bg-[#17130f] px-3 py-2" aria-label="Confidence score outcome">
@@ -130,11 +134,11 @@ export function ConfidenceTest() {
           </header>
           <div className="mx-auto w-full max-w-[700px]">
             {sampleQuestions.map((question, questionIndex) => (
-              <fieldset key={question} className="border-b border-white/[.14] py-6 last:border-0 sm:py-8">
+              <fieldset key={question} className="py-4 sm:py-5">
                 <legend className="mx-auto max-w-[700px] text-center font-sans text-[18px] font-extrabold leading-[1.3] tracking-tight text-white sm:text-[24px]">
                   {question}
                 </legend>
-                <div className="mx-auto mt-6 grid max-w-[700px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:mt-8 sm:gap-4">
+                <div className="mx-auto mt-4 grid max-w-[700px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:mt-5 sm:gap-4">
                   <span className="font-sans text-[9px] font-extrabold uppercase tracking-wide text-[#f26a1b] sm:text-xs">Agree</span>
                   <div className="grid min-w-0 grid-cols-7 gap-0 sm:gap-2">
                     {likertValues.map((value) => {

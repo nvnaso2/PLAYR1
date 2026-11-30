@@ -18,7 +18,14 @@ const completedPreview: PreviewRecord = {
   typeCode: "IFGP-C",
 };
 
-const pillarColors = ["#f26a1b", "#ffffff", "#f26a1b", "#ffffff", "#f26a1b"];
+const pillarColors = ["#ff5364", "#63c9f2", "#70f06a", "#a78bfa", "#f26a1b"];
+const traitColors = ["#ff5364", "#63c9f2", "#70f06a", "#a78bfa", "#f26a1b"];
+const roleColors = {
+  Shotmakers: "#ff5364",
+  Conductors: "#63c9f2",
+  Marksmen: "#a78bfa",
+  Engineers: "#70f06a",
+} as const;
 const answerValues = [3, 2, 1, 0, -1, -2, -3];
 const typeIdentity = (code: string) => code.replace(/[^A-Z]/gi, "").toUpperCase();
 
@@ -88,6 +95,7 @@ export function DynamicSummary() {
     const key = typeIdentity(record.typeCode).slice(0, 4);
     return SHOOTER_TYPES[key as keyof typeof SHOOTER_TYPES] ?? null;
   }, [record]);
+  const archetypeColor = activeType ? roleColors[activeType.role] : "#63c9f2";
 
   return (
     <div className="confidence-summary-preview min-h-[100dvh] overflow-hidden bg-[#0b0b0a] text-[#f4f1eb]" style={{ fontFamily: '"DM Sans", sans-serif' }}>
@@ -125,12 +133,14 @@ export function DynamicSummary() {
           {SHOOTER_DIMENSIONS.map((dimension, index) => {
             const firstShare = record?.dimensionScores[index] ?? 50;
             const secondShare = 100 - firstShare;
+            const traitColor = traitColors[index];
             return (
               <button
                 type="button"
                 key={dimension.key}
                 onClick={() => setActiveDimension(index)}
-                className="group w-full rounded-[11px] border border-white/[.09] bg-[#131210] px-2.5 py-[7px] text-left transition hover:border-[#e86e35]/50 hover:bg-[#191512] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f1793e]"
+                className="group w-full rounded-[11px] border border-white/[.09] bg-[#131210] px-2.5 py-[7px] text-left transition hover:bg-[#191512] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+                style={{ borderColor: `${traitColor}55` }}
                 aria-label={`${dimension.name}: ${dimension.first[1]} ${firstShare} percent, ${dimension.second[1]} ${secondShare} percent. View descriptions.`}
               >
                 <div className="mb-[5px] flex items-center gap-2">
@@ -139,7 +149,7 @@ export function DynamicSummary() {
                   <ChevronRight className="h-3 w-3 text-[#71675f] transition group-hover:translate-x-0.5 group-hover:text-[#f08a4f]" />
                 </div>
                 <div className="flex h-[19px] overflow-hidden rounded-[5px] bg-[#302d29] font-mono text-[8px] font-bold uppercase tracking-[.025em]">
-                  <div className="flex min-w-0 items-center justify-between gap-1 bg-[#d96832] px-1.5 text-[#1b100b] transition-[width] duration-500" style={{ width: `${firstShare}%` }}>
+                  <div className="flex min-w-0 items-center justify-between gap-1 px-1.5 text-black transition-[width] duration-500" style={{ width: `${firstShare}%`, backgroundColor: traitColor }}>
                     <span className="truncate">{dimension.first[1]}</span><span className="shrink-0 opacity-80">{firstShare}%</span>
                   </div>
                   <div className="flex min-w-0 flex-1 items-center justify-between gap-1 bg-white px-1.5 text-black">
@@ -154,16 +164,17 @@ export function DynamicSummary() {
         <button
           type="button"
           onClick={() => setShowTypes(true)}
-          className="mt-2.5 flex min-h-[62px] w-full items-center gap-3 rounded-xl border border-white/15 bg-[#10100f] px-3 text-left transition hover:border-[#f26a1b]/60 hover:bg-[#14110f]"
+          className="mt-2.5 flex min-h-[62px] w-full items-center gap-3 rounded-xl border border-white/15 bg-[#10100f] px-3 text-left transition hover:bg-[#14110f]"
+          style={{ borderColor: `${archetypeColor}55` }}
           aria-label={record ? `View archetype ${activeType?.name ?? "profile"}` : "Explore shooter archetypes"}
         >
-          <span aria-hidden="true" className="h-10 w-1 shrink-0 rounded-full bg-[#f26a1b]" />
+          <span aria-hidden="true" className="h-10 w-1 shrink-0 rounded-full" style={{ backgroundColor: archetypeColor }} />
           <div className="min-w-0 flex-1">
             <p className="font-mono text-[8px] font-bold uppercase tracking-[.17em] text-white/60">{record ? "Your archetype" : "Archetype"}</p>
             <p className="mt-0.5 truncate font-heading text-[20px] uppercase leading-none tracking-wide text-white">{record ? activeType?.name ?? "Your saved profile" : "Discover your shooter type"}</p>
             <p className="mt-1 truncate text-[9px] leading-none text-white/60">{record ? activeType?.tagline : "Explore all 16 confidence styles."}</p>
           </div>
-          {record && <span className="shrink-0 font-mono text-[9px] font-bold tracking-wider text-[#f26a1b]">{record.typeCode}</span>}
+          {record && <span className="shrink-0 font-mono text-[9px] font-bold tracking-wider" style={{ color: archetypeColor }}>{record.typeCode}</span>}
           <ChevronRight className="h-4 w-4 shrink-0 text-white/70" />
         </button>
 
@@ -185,10 +196,10 @@ export function DynamicSummary() {
         <Sheet title={SHOOTER_DIMENSIONS[activeDimension].name} eyebrow={SHOOTER_DIMENSIONS[activeDimension].question} onClose={() => setActiveDimension(null)}>
           <div className="space-y-3">
             {[SHOOTER_DIMENSIONS[activeDimension].first, SHOOTER_DIMENSIONS[activeDimension].second].map(([code, label, copy], side) => (
-              <article key={code} className="rounded-[13px] border border-white/[.12] bg-[#10100f] p-3.5">
+              <article key={code} className="rounded-[13px] border border-white/[.12] bg-[#10100f] p-3.5" style={side === 0 ? { borderColor: `${traitColors[activeDimension]}55` } : undefined}>
                 <div className="flex items-center gap-2">
-                  <span className={`grid h-7 w-7 place-items-center rounded-md border font-mono text-[10px] font-bold ${side === 0 ? "border-[#f26a1b]/50 text-[#f26a1b]" : "border-white/40 text-white"}`}>{code}</span>
-                  <h3 className={`font-heading text-[20px] uppercase leading-none ${side === 0 ? "text-[#f26a1b]" : "text-white"}`}>{label}</h3>
+                  <span className="grid h-7 w-7 place-items-center rounded-md border font-mono text-[10px] font-bold" style={side === 0 ? { borderColor: `${traitColors[activeDimension]}80`, color: traitColors[activeDimension] } : { borderColor: "rgba(255,255,255,.4)", color: "white" }}>{code}</span>
+                  <h3 className="font-heading text-[20px] uppercase leading-none" style={{ color: side === 0 ? traitColors[activeDimension] : "white" }}>{label}</h3>
                   <span className="ml-auto font-mono text-[9px] text-[#877f76]">{side === 0 ? `${record?.dimensionScores[activeDimension] ?? 50}%` : `${100 - (record?.dimensionScores[activeDimension] ?? 50)}%`}</span>
                 </div>
                 <p className="mt-2 text-[12px] leading-[1.55] text-[#d2cbc2]">{copy}</p>
@@ -203,10 +214,11 @@ export function DynamicSummary() {
           <div className="grid grid-cols-1 gap-2">
             {Object.entries(SHOOTER_TYPES).map(([code, profile]) => {
               const selected = record && code === typeIdentity(record.typeCode).slice(0, 4);
+              const roleColor = roleColors[profile.role];
               return (
-                <article key={code} className={`rounded-[12px] border p-3 ${selected ? "border-[#f26a1b]/60 bg-[#f26a1b]/[.06]" : "border-white/[.10] bg-[#10100f]"}`}>
+                <article key={code} className={`rounded-[12px] border p-3 ${selected ? "bg-[#10100f]" : "border-white/[.10] bg-[#10100f]"}`} style={selected ? { borderColor: `${roleColor}99`, backgroundColor: `${roleColor}10` } : undefined}>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-[9px] font-bold tracking-[.13em] text-[#f26a1b]">{code}{selected ? `-${typeIdentity(record.typeCode).slice(4)}` : ""}</span>
+                    <span className="font-mono text-[9px] font-bold tracking-[.13em]" style={{ color: roleColor }}>{code}{selected ? `-${typeIdentity(record.typeCode).slice(4)}` : ""}</span>
                     <h3 className="font-heading text-[18px] uppercase leading-none text-[#fff4e8]">{profile.name}</h3>
                     <span className="ml-auto text-right font-mono text-[8px] uppercase tracking-wide text-white/60">{profile.role}</span>
                   </div>
@@ -221,7 +233,7 @@ export function DynamicSummary() {
       {showStart && (
         <Sheet title="Page 1 of 10" eyebrow="Vision · Feel" onClose={() => { setShowStart(false); setTestAnswer(null); }}>
           <p className="font-heading text-[22px] uppercase leading-tight text-[#fff8f0]">When I’m shooting well, I’m not thinking about anything at all.</p>
-          <div className="mt-5 grid grid-cols-7 gap-1">
+          <div className="mt-3 grid grid-cols-7 gap-1">
             {answerValues.map((value) => {
               const diameter = value === 0 ? "h-4 w-4" : Math.abs(value) === 1 ? "h-6 w-6" : Math.abs(value) === 2 ? "h-7 w-7" : "h-8 w-8";
               const color = value > 0 ? "border-orange-400" : value < 0 ? "border-white" : "border-zinc-400";
