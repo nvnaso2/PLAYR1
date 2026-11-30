@@ -608,69 +608,53 @@ export default function ShootingConfidencePage() {
     }
     return (
       <div className="min-h-full bg-[#0b0b0a] text-[#f4f1eb]">
-        <header className="border-b border-white/10">
-          <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-5 py-3 sm:px-8">
-            <button type="button" onClick={() => setLocation("/shooting-cohort")} className="flex items-center gap-2 font-heading text-lg uppercase tracking-wide text-white">
-              <span className="grid h-7 w-7 place-items-center rounded-full bg-orange-500 text-sm font-black text-black">P</span>
-              Shooter Types
-            </button>
-            <span className="font-mono text-[8px] font-bold uppercase tracking-[.18em] text-zinc-500 sm:text-[9px]">Shooting confidence</span>
-          </div>
-        </header>
-        <main className="mx-auto max-w-5xl px-5 pb-8 pt-6 sm:px-8 sm:pb-12 sm:pt-10">
-          <section className="mx-auto max-w-3xl">
-            <p className="font-mono text-[9px] font-bold uppercase tracking-[.22em] text-orange-300 sm:text-[10px]">A read on your shot</p>
-            <h1 className="mt-3 font-heading text-4xl uppercase leading-[.95] text-white sm:text-6xl">
-              {SHOOTER_TYPE_COPY.introTitle}
-            </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400 sm:mt-4 sm:text-base sm:leading-7">
-              {SHOOTER_TYPE_COPY.introLead.split(" You get ")[0]}
-            </p>
-          </section>
+        <main className="mx-auto max-w-5xl px-4 pb-5 pt-3 sm:px-8 sm:pb-8 sm:pt-5">
+          <header className="flex items-center justify-between gap-3 border-b border-white/10 pb-2">
+            <h1 className="font-heading text-[28px] uppercase leading-none tracking-wide text-white sm:text-4xl">Confidence Test</h1>
+            <span className="shrink-0 rounded-full border border-white/15 px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[.12em] text-zinc-300">5 min</span>
+          </header>
 
-          <section className="mx-auto mt-6 max-w-3xl sm:mt-8" aria-labelledby="confidence-traits-title">
-            <div className="mb-3 flex items-end justify-between gap-3">
-              <div>
-                <p className="font-mono text-[8px] font-bold uppercase tracking-[.2em] text-orange-300 sm:text-[9px]">The five traits</p>
-                <h2 id="confidence-traits-title" className="mt-1 font-heading text-2xl uppercase text-white sm:text-3xl">Five scales of shooting confidence</h2>
-              </div>
-              <span className="hidden font-mono text-[9px] text-zinc-600 sm:block">01 — 05</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 sm:gap-3">
-              {SHOOTER_DIMENSIONS.map((dimension, index) => {
-                return (
-                  <article key={dimension.key} className={`min-w-0 rounded-xl border border-white/[.09] bg-[#121110] p-3 sm:rounded-2xl sm:p-4 ${index === 4 ? "col-span-2 sm:col-span-1" : ""}`}>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[8px] tracking-wider text-zinc-600">0{index + 1}</span>
-                      <span className={`h-1.5 w-1.5 rounded-full ${index === 0 ? "bg-orange-500" : "bg-white/20"}`} />
+          <section className="mx-auto mt-2.5 grid max-w-3xl gap-1.5" aria-label="Five confidence traits">
+            {SHOOTER_DIMENSIONS.map((dimension, index) => (
+              <article key={dimension.key} className="overflow-hidden rounded-lg border border-white/[.12] bg-[#121110]">
+                <div className="flex items-center gap-2 border-b border-white/[.08] px-2.5 py-1.5">
+                  <span className="font-mono text-[9px] font-bold tracking-widest text-orange-400">0{index + 1}</span>
+                  <h2 className="font-heading text-[18px] uppercase leading-none text-white">{dimension.name}</h2>
+                  <span className="ml-auto text-right font-mono text-[9px] leading-tight text-zinc-400">{dimension.question}</span>
+                </div>
+                <div className="grid grid-cols-2 divide-x divide-white/[.08]">
+                  {[dimension.first, dimension.second].map(([code, label, copy], poleIndex) => (
+                    <div key={code} className="min-w-0 px-2.5 py-2">
+                      <div className={`flex items-center gap-1 font-bold leading-none ${poleIndex === 0 ? "text-[#ff8a45]" : "text-[#b5a6ff]"}`}>
+                        <span className="grid h-4 w-4 shrink-0 place-items-center rounded-[4px] bg-white/[.08] font-mono text-[8px]">{code}</span>
+                        <span className="text-[10px]">{label} ({code})</span>
+                      </div>
+                      <p className="mt-1 text-[9px] leading-[1.3] text-zinc-200">{copy}</p>
                     </div>
-                    <h3 className="mt-2 font-heading text-lg uppercase leading-none text-white sm:text-xl">{dimension.name}</h3>
-                    <p className="mt-1 text-[10px] leading-4 text-zinc-500 sm:text-[11px]">{dimension.question}</p>
-                  </article>
-                );
-              })}
-            </div>
+                  ))}
+                </div>
+              </article>
+            ))}
           </section>
 
-          <section className="mx-auto mt-4 flex max-w-3xl items-center gap-4 rounded-2xl border border-white/10 bg-[#141311] p-4 sm:mt-5 sm:gap-5 sm:p-5" aria-label="Confidence score out of 100">
-            <div className="grid h-[76px] w-[76px] shrink-0 place-items-center rounded-full border-[5px] border-orange-500/80 border-r-white/15 border-b-white/15">
-              <span className="font-heading text-xl leading-none text-white">0–100</span>
-            </div>
+          <section className="mx-auto mt-2 flex max-w-3xl items-center gap-2.5 rounded-lg border border-orange-500/25 bg-[#17130f] px-3 py-2" aria-label="Confidence score outcome">
+            <div className="flex h-10 shrink-0 items-center border-r border-orange-500/45 pr-3 font-heading text-[21px] leading-none text-orange-400">0–100</div>
             <div className="min-w-0">
-              <p className="font-mono text-[8px] font-bold uppercase tracking-[.2em] text-orange-300 sm:text-[9px]">Your confidence score</p>
-              <p className="mt-1 text-xs leading-5 text-zinc-300 sm:text-sm">A confidence score out of 100 that you can track week to week.</p>
+              <p className="font-mono text-[9px] font-bold uppercase tracking-[.14em] text-orange-300">Your confidence score</p>
+              <p className="mt-0.5 text-[10px] leading-4 text-zinc-200">Track your shooting confidence week to week.</p>
             </div>
+            <div aria-hidden="true" className="ml-auto h-8 w-8 shrink-0 rounded-full border-[3px] border-white/10 border-t-orange-400 border-r-orange-400" />
           </section>
 
-          <div className="mx-auto mt-5 max-w-3xl sm:mt-6">
-            <Button onClick={startTest} className="h-12 w-full rounded-full bg-orange-500 px-6 text-sm font-extrabold uppercase tracking-wide text-black hover:bg-orange-400 sm:w-auto sm:min-w-56">
+          <div className="mx-auto mt-2.5 max-w-3xl">
+            <Button onClick={startTest} className="h-11 w-full rounded-full bg-orange-500 px-6 text-sm font-extrabold uppercase tracking-wide text-black hover:bg-orange-400">
               Take the test <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
             {latestFull && (
               <button
                 type="button"
                 onClick={() => openProfile(latestFull.typeCode)}
-                className="mt-3 block text-xs font-bold uppercase tracking-wide text-orange-200 underline-offset-4 hover:underline"
+                className="mx-auto mt-1.5 block min-h-5 px-3 font-mono text-[8px] uppercase tracking-[.12em] text-zinc-400 underline decoration-white/20 underline-offset-2 hover:text-zinc-200"
               >
                 View saved result · {latestFull.overallScore}/100
               </button>

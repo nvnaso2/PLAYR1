@@ -3,7 +3,9 @@ type ModuleMap = Record<string, () => Promise<Record<string, unknown>>>;
 export const modules: ModuleMap = {
   "./components/mockups/cohort-section-navigation/Current.tsx": () => import("../components/mockups/cohort-section-navigation/Current.tsx"),
   "./components/mockups/cohort-section-navigation/ReferenceAligned.tsx": () => import("../components/mockups/cohort-section-navigation/ReferenceAligned.tsx"),
+  "./components/mockups/confidence-quiz-reformat/ConfidenceTest.tsx": () => import("../components/mockups/confidence-quiz-reformat/ConfidenceTest.tsx"),
   "./components/mockups/confidence-quiz-reformat/Current.tsx": () => import("../components/mockups/confidence-quiz-reformat/Current.tsx"),
+  "./components/mockups/confidence-quiz-reformat/CurrentExtracted.tsx": () => import("../components/mockups/confidence-quiz-reformat/CurrentExtracted.tsx"),
   "./components/mockups/confidence-quiz-reformat/IntroFlow.tsx": () => import("../components/mockups/confidence-quiz-reformat/IntroFlow.tsx"),
   "./components/mockups/game-insights-catalog/BookCatalog.tsx": () => import("../components/mockups/game-insights-catalog/BookCatalog.tsx"),
   "./components/mockups/game-insights-catalog/Current.tsx": () => import("../components/mockups/game-insights-catalog/Current.tsx"),
