@@ -533,7 +533,7 @@ export function getShotChartHeat(typeCode: string) {
 
 export const SHOOTER_TYPE_COPY = {
   introTitle: "Find out who you are when the ball leaves your hands.",
-  introLead: "A 13-minute test that maps where your shooting confidence comes from, how it breaks, and how to make it unshakable. You get one of 16 shooter types and a confidence score out of 100 that you can track week to week.",
+  introLead: "A 5-minute test that maps where your shooting confidence comes from, how it breaks, and how to make it unshakable. You get one of 16 shooter types and a confidence score out of 100 that you can track week to week.",
   steps: [
     ["1. Answer honestly", "There are no right answers. Answer as you actually are on the court, not how you wish you were. Pick the middle only when you truly can’t lean."],
     ["2. Meet your type", "You’ll get one of 16 shooter types, a five-letter code and your exact position on each of the five confidence scales."],

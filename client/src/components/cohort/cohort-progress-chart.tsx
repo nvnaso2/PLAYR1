@@ -15,7 +15,6 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { CohortBaselineWorkoutDialog } from "@/components/cohort/cohort-baseline-workout-dialog";
 import { useShootingConfidenceHistoryQuery } from "@/lib/shooting-confidence-api";
-import { SHOOTER_TYPES } from "@shared/shooting-confidence";
 import {
   useShootingCohortProgressQuery,
   type ShootingCohortAssessmentRecord,
@@ -34,7 +33,7 @@ const chartMetrics = [
   { key: "catchAndShoot", label: "Catch & Shoot", color: "#ffd84d" },
   { key: "onTheMove", label: "On the Move", color: "#ff5364" },
   { key: "freeThrows", label: "Free Throws", color: "#70f06a" },
-  { key: "confidence", label: "Confidence · /10", color: "#63c9f2" },
+  { key: "confidence", label: "Confidence · /100", color: "#63c9f2" },
 ] as const;
 type ChartMetric = (typeof chartMetrics)[number];
 type MetricKey = ChartMetric["key"];
@@ -125,7 +124,7 @@ function buildChartData(
       checkpoint: checkpoint.label,
       dayNumber: checkpoint.dayNumber,
       isProjected: !logged && Boolean(projected),
-      confidenceScore: effective?.confidence == null ? null : effective.confidence / 10,
+      confidenceScore: effective?.confidence ?? null,
     } as CheckpointChartPoint;
 
     for (const { key } of chartMetrics) {
@@ -333,7 +332,7 @@ export function CohortProgressChart({ answers }: { answers: ShootingCohortApplic
                       const range = point[getMetricRangeKey(metric.key)];
                       const value = point[metric.key];
                       const format = (number: number) => metric.key === "confidence"
-                        ? `${(number / 10).toFixed(1)}/10`
+                        ? `${Math.round(number)}/100`
                         : `${Math.round(number)}%`;
                       return (
                         <p key={metric.key} className="text-[10px]" style={{ color: metric.color }}>
@@ -391,23 +390,33 @@ export function CohortProgressChart({ answers }: { answers: ShootingCohortApplic
           const baseline = chartData.find((point) => point.checkpoint === "Day 1")?.[metric.key] ?? null;
           const latest = [...chartData].reverse().find((point) => point[metric.key] !== null);
           const current = latest?.[metric.key] ?? null;
-          const latestRange = latest?.isProjected ? latest[getMetricRangeKey(metric.key)] : null;
           const active = selectedMetric === metric.key;
+          const hasLatestQuizScore = metric.key === "confidence" && latestConfidence !== undefined;
           const delta = baseline !== null && current !== null ? current - baseline : null;
           const formatValue = (value: number | null) => {
             if (value === null) return "—";
-            return metric.key === "confidence" ? `${(value / 10).toFixed(1)}/10` : `${Math.round(value)}%`;
+            return metric.key === "confidence" ? `${Math.round(value)}/100` : `${Math.round(value)}%`;
           };
           const formatDelta = (value: number) =>
-            `${value >= 0 ? "+" : ""}${metric.key === "confidence" ? (value / 10).toFixed(1) : Math.round(value)}`;
-          const currentLabel = latestRange
+            `${value >= 0 ? "+" : ""}${Math.round(value)}`;
+          const latestRange = hasLatestQuizScore ? null : latest?.isProjected
+            ? latest[getMetricRangeKey(metric.key)]
+            : null;
+          const currentLabel = hasLatestQuizScore
+            ? `${Math.round(latestConfidence.overallScore)}/100`
+            : latestRange
             ? `${formatValue(latestRange[0])}–${formatValue(latestRange[1])}`
             : formatValue(current);
-          const deltaLabel = latestRange && baseline !== null
+          const confidenceDate = hasLatestQuizScore
+            ? new Date(latestConfidence.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })
+            : "";
+          const deltaLabel = hasLatestQuizScore
+            ? `${latestConfidence.kind === "full_test" ? "Full test" : "Weekly pulse"} · ${confidenceDate}`
+            : latestRange && baseline !== null
             ? `Range ${formatDelta(latestRange[0] - baseline)} to ${formatDelta(latestRange[1] - baseline)} pts`
             : delta === null
               ? metric.key === "confidence" ? "Quiz coming next" : "Awaiting baseline"
-              : `${delta >= 0 ? "+" : ""}${metric.key === "confidence" ? (delta / 10).toFixed(1) : Math.round(delta)} pts`;
+              : `${delta >= 0 ? "+" : ""}${Math.round(delta)} pts`;
 
           return (
             <button
@@ -439,64 +448,19 @@ export function CohortProgressChart({ answers }: { answers: ShootingCohortApplic
                 </span>
                 <span className={`shrink-0 whitespace-nowrap font-black leading-none text-white ${latestRange ? "text-[10px] sm:text-xs" : "text-[13px] sm:text-base"}`}>
                   {currentLabel}
-                  {latest && <span className={`ml-1 text-[6px] font-bold uppercase tracking-wide sm:text-[8px] ${latest.isProjected ? "text-zinc-300" : "text-zinc-500"}`}>{latest.checkpoint}{latestRange ? " range" : ""}</span>}
+                  {hasLatestQuizScore
+                    ? <span className="ml-1 text-[6px] font-bold uppercase tracking-wide text-orange-200 sm:text-[8px]">latest</span>
+                    : latest && <span className={`ml-1 text-[6px] font-bold uppercase tracking-wide sm:text-[8px] ${latest.isProjected ? "text-zinc-300" : "text-zinc-500"}`}>{latest.checkpoint}{latestRange ? " range" : ""}</span>}
                 </span>
               </span>
               <span className="flex items-center justify-between gap-1 border-t border-white/[0.08] pt-1.5">
-                <span className="text-[6px] font-bold uppercase tracking-[0.12em] text-zinc-500 sm:text-[7px]">Since Day 1</span>
+                <span className="text-[6px] font-bold uppercase tracking-[0.12em] text-zinc-500 sm:text-[7px]">{hasLatestQuizScore ? "Latest saved" : "Since Day 1"}</span>
                 <span className="truncate text-[7px] font-extrabold text-zinc-100 sm:text-[9px]">{deltaLabel}</span>
               </span>
             </button>
           );
         })}
       </div>
-
-      {(confidenceQuery.isLoading || confidenceQuery.isError || latestConfidence) && <section className="mt-3 rounded-xl border border-orange-400/20 bg-[linear-gradient(120deg,rgba(242,106,27,.09),rgba(12,12,12,.98)_52%)] p-3 sm:p-4" aria-label="Saved shooting confidence history">
-        {latestConfidence && <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="font-mono text-[8px] font-black uppercase tracking-[.18em] text-orange-300 sm:text-[9px]">Shooter Types · confidence history</p>
-            <p className="mt-1 text-[9px] text-zinc-500 sm:text-[10px]">Your saved confidence scores, alongside shooting progress.</p>
-          </div>
-          <Link href="/shooting-confidence" className="text-[9px] font-black uppercase tracking-wide text-orange-200 underline-offset-4 hover:underline sm:text-[10px]">
-            Open history
-          </Link>
-        </div>}
-        {confidenceQuery.isLoading ? (
-          <div className="mt-3 flex gap-2" aria-label="Loading confidence history">
-            {[0, 1, 2].map((item) => <div key={item} className="h-12 flex-1 animate-pulse rounded-lg bg-white/[.06]" />)}
-          </div>
-        ) : confidenceQuery.isError ? (
-          <div className="mt-2 flex items-center justify-between gap-3 text-[10px] text-rose-200">
-            <span>Confidence history could not load.</span>
-            <button type="button" className="underline" onClick={() => void confidenceQuery.refetch()}>Retry</button>
-          </div>
-        ) : latestConfidence ? (
-          <div className="mt-3 grid gap-2 sm:grid-cols-[1.2fr_2fr]">
-            <div className="flex items-center gap-3 rounded-lg border border-white/[.08] bg-black/30 px-3 py-2">
-              <span className="font-heading text-3xl leading-none text-white">{latestConfidence.overallScore}</span>
-              <span className="min-w-0">
-                <span className="block truncate text-[10px] font-bold text-white">
-                  {SHOOTER_TYPES[latestConfidence.typeCode.replace(/[^A-Z]/gi, "").toUpperCase().slice(0, 4) as keyof typeof SHOOTER_TYPES]?.name ?? "Confidence score"}
-                </span>
-                <span className="mt-0.5 block text-[8px] text-zinc-500">{new Date(latestConfidence.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })} · latest saved</span>
-              </span>
-              <span className="ml-auto font-mono text-[8px] font-bold tracking-widest text-orange-200">{latestConfidence.typeCode}</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {confidenceRecords.slice(1, 3).map((record) => (
-                <div key={record.id} className="flex items-center justify-between gap-2 rounded-lg border border-white/[.07] bg-black/20 px-3 py-2">
-                  <span className="min-w-0">
-                    <span className="block truncate text-[9px] font-bold text-zinc-300">{record.kind === "full_test" ? "Full test" : "Weekly pulse"}</span>
-                    <span className="block text-[8px] text-zinc-600">{new Date(record.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
-                  </span>
-                  <span className="font-mono text-sm font-bold text-orange-200">{record.overallScore}</span>
-                </div>
-              ))}
-              {confidenceRecords.length === 1 && <div className="col-span-1 flex items-center rounded-lg border border-dashed border-white/10 px-3 py-2 text-[9px] text-zinc-600 sm:col-span-1">Your next pulse will build the trend.</div>}
-            </div>
-          </div>
-        ) : null}
-      </section>}
 
       <CohortBaselineWorkoutDialog
         open={showForm}

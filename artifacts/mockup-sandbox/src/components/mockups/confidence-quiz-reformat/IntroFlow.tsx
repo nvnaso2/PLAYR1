@@ -108,7 +108,7 @@ export function IntroFlow() {
                   Find out who you are when the ball leaves your hands.
                 </h1>
                 <p className="mt-5 max-w-xl text-sm leading-6 text-zinc-400 sm:text-base sm:leading-7">
-                  A 13-minute test that maps where your shooting confidence comes from, how it breaks, and how to make it unshakable.
+                  A 5-minute test that maps where your shooting confidence comes from, how it breaks, and how to make it unshakable.
                 </p>
               </div>
             </section>

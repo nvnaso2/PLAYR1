@@ -39,7 +39,12 @@ export function useSaveShootingConfidenceRecord() {
         "/api/shooting-confidence/records",
         submission,
       ),
-    onSuccess: async () => {
+    onSuccess: async ({ record }) => {
+      queryClient.setQueryData<ShootingConfidenceRecord[]>(
+        SHOOTING_CONFIDENCE_HISTORY_QUERY_KEY,
+        (current = []) => [record, ...current.filter((item) => item.id !== record.id)]
+          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+      );
       await queryClient.invalidateQueries({ queryKey: SHOOTING_CONFIDENCE_HISTORY_QUERY_KEY });
     },
   });

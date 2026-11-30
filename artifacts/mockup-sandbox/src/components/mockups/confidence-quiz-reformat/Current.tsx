@@ -74,7 +74,7 @@ export function Current() {
               <div>
                 <p className="font-mono text-[9px] font-bold uppercase tracking-[.22em] text-orange-300">PLAYR1 · Shooter Types</p>
                 <h1 className="mt-3 font-heading text-5xl uppercase leading-[.92] text-white">Find out who you are when the ball leaves your hands.</h1>
-                <p className="mt-4 text-sm leading-6 text-zinc-400">A 13-minute test that maps where your shooting confidence comes from, how it breaks, and how to make it unshakable. You get one of 16 shooter types and a confidence score out of 100 that you can track week to week.</p>
+                <p className="mt-4 text-sm leading-6 text-zinc-400">A 5-minute test that maps where your shooting confidence comes from, how it breaks, and how to make it unshakable. You get one of 16 shooter types and a confidence score out of 100 that you can track week to week.</p>
                 <div className="mt-5 flex gap-2">
                   <button onClick={() => setTesting(true)} className="rounded-full bg-orange-500 px-5 py-3 text-xs font-extrabold uppercase text-black">Take the test <ArrowRight className="ml-2 inline h-4 w-4" /></button>
                   <button className="rounded-full border border-white/20 px-5 py-3 text-xs font-bold uppercase text-white">All types</button>

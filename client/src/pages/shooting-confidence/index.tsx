@@ -557,7 +557,7 @@ export default function ShootingConfidencePage() {
       const payload = await saveMutation.mutateAsync({ kind: "full_test", answers: submittedAnswers });
       setSavedRecord(payload.record);
       setSelectedCode(cleanTypeCode(payload.record.typeCode || calculated.typeCode));
-      setMode("profile");
+      setMode("home");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (error) {
       setSaveError(readableError(error, "Your result could not be saved. Please try again."));
@@ -598,7 +598,7 @@ export default function ShootingConfidencePage() {
     />;
   }
 
-  if (mode === "home" && !activeRecord) {
+  if (mode === "home" && !showPulseResult) {
     if (history.isLoading) {
       return (
         <div className="grid min-h-[60vh] place-items-center bg-[#0b0b0a] text-zinc-400" role="status" aria-label="Loading confidence test">
@@ -666,6 +666,15 @@ export default function ShootingConfidencePage() {
             <Button onClick={startTest} className="h-12 w-full rounded-full bg-orange-500 px-6 text-sm font-extrabold uppercase tracking-wide text-black hover:bg-orange-400 sm:w-auto sm:min-w-56">
               Take the test <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
+            {latestFull && (
+              <button
+                type="button"
+                onClick={() => openProfile(latestFull.typeCode)}
+                className="mt-3 block text-xs font-bold uppercase tracking-wide text-orange-200 underline-offset-4 hover:underline"
+              >
+                View saved result · {latestFull.overallScore}/100
+              </button>
+            )}
           </div>
         </main>
       </div>
