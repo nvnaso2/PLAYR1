@@ -28,6 +28,8 @@ const roleColors = {
 } as const;
 const answerValues = [3, 2, 1, 0, -1, -2, -3];
 const typeIdentity = (code: string) => code.replace(/[^A-Z]/gi, "").toUpperCase();
+const archetypeArt = (code: string) =>
+  `/__mockup/images/shooter-archetypes/${typeIdentity(code).slice(0, 4)}.webp`;
 
 function arcPath(radius: number, startDegrees: number, endDegrees: number) {
   const point = (degrees: number) => {
@@ -84,9 +86,15 @@ function Sheet({ title, eyebrow, onClose, children }: { title: string; eyebrow: 
 }
 
 export function DynamicSummary() {
-  const [hasRecord, setHasRecord] = useState(() => new URLSearchParams(window.location.search).get("state") !== "empty");
-  const [activeDimension, setActiveDimension] = useState<number | null>(null);
-  const [showTypes, setShowTypes] = useState(false);
+  const previewParams = new URLSearchParams(window.location.search);
+  const [hasRecord, setHasRecord] = useState(() => previewParams.get("state") !== "empty");
+  const [activeDimension, setActiveDimension] = useState<number | null>(() => {
+    const traitParam = previewParams.get("trait");
+    if (traitParam === null) return null;
+    const value = Number(traitParam);
+    return Number.isInteger(value) && value >= 0 && value < SHOOTER_DIMENSIONS.length ? value : null;
+  });
+  const [showTypes, setShowTypes] = useState(() => previewParams.get("state") === "types");
   const [showStart, setShowStart] = useState(false);
   const [testAnswer, setTestAnswer] = useState<number | null>(null);
   const record = hasRecord ? completedPreview : null;
@@ -140,7 +148,7 @@ export function DynamicSummary() {
                 key={dimension.key}
                 onClick={() => setActiveDimension(index)}
                 className="group w-full rounded-[11px] border border-white/[.09] bg-[#131210] px-2.5 py-[7px] text-left transition hover:bg-[#191512] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
-                style={{ borderColor: `${traitColor}55`, boxShadow: `0 0 12px ${traitColor}20` }}
+                style={{ borderColor: `${traitColor}f0`, boxShadow: `0 0 24px ${traitColor}68, inset 0 0 18px ${traitColor}22` }}
                 aria-label={`${dimension.name}: ${dimension.first[1]} ${firstShare} percent, ${dimension.second[1]} ${secondShare} percent. View descriptions.`}
               >
                 <div className="mb-[5px] flex items-center gap-2">
@@ -174,6 +182,7 @@ export function DynamicSummary() {
             <p className="mt-0.5 truncate font-heading text-[20px] uppercase leading-none tracking-wide text-white">{record ? activeType?.name ?? "Your saved profile" : "Discover your shooter type"}</p>
             <p className="mt-1 truncate text-[9px] leading-none text-white/60">{record ? activeType?.tagline : "Explore all 16 confidence styles."}</p>
           </div>
+          {record && <img src={archetypeArt(record.typeCode)} alt="" className="h-11 w-14 shrink-0 rounded-lg border border-white/10 bg-[#f4f1eb] object-cover object-top" />}
           {record && <span className="shrink-0 font-mono text-[9px] font-bold tracking-wider" style={{ color: archetypeColor }}>{record.typeCode}</span>}
           <ChevronRight className="h-4 w-4 shrink-0 text-white/70" />
         </button>
@@ -195,16 +204,30 @@ export function DynamicSummary() {
       {activeDimension !== null && (
         <Sheet title={SHOOTER_DIMENSIONS[activeDimension].name} eyebrow={SHOOTER_DIMENSIONS[activeDimension].question} onClose={() => setActiveDimension(null)}>
           <div className="space-y-3">
-            {[SHOOTER_DIMENSIONS[activeDimension].first, SHOOTER_DIMENSIONS[activeDimension].second].map(([code, label, copy], side) => (
-              <article key={code} className="rounded-[13px] border border-white/[.12] bg-[#10100f] p-3.5" style={side === 0 ? { borderColor: `${traitColors[activeDimension]}55` } : undefined}>
-                <div className="flex items-center gap-2">
-                  <span className="grid h-7 w-7 place-items-center rounded-md border font-mono text-[10px] font-bold" style={side === 0 ? { borderColor: `${traitColors[activeDimension]}80`, color: traitColors[activeDimension] } : { borderColor: "rgba(255,255,255,.4)", color: "white" }}>{code}</span>
-                  <h3 className="font-heading text-[20px] uppercase leading-none" style={{ color: side === 0 ? traitColors[activeDimension] : "white" }}>{label}</h3>
-                  <span className="ml-auto font-mono text-[9px] text-[#877f76]">{side === 0 ? `${record?.dimensionScores[activeDimension] ?? 50}%` : `${100 - (record?.dimensionScores[activeDimension] ?? 50)}%`}</span>
-                </div>
-                <p className="mt-2 text-[12px] leading-[1.55] text-[#d2cbc2]">{copy}</p>
-              </article>
-            ))}
+            {[SHOOTER_DIMENSIONS[activeDimension].first, SHOOTER_DIMENSIONS[activeDimension].second].map(([code, label, copy], side) => {
+              const share = side === 0 ? record?.dimensionScores[activeDimension] ?? 50 : 100 - (record?.dimensionScores[activeDimension] ?? 50);
+              const isLeading = share > 50;
+              const isBalanced = share === 50;
+              const accent = traitColors[activeDimension];
+              return (
+                <article key={code} className="relative overflow-hidden rounded-2xl border p-4" style={{
+                  borderColor: isLeading ? `${accent}c8` : `${accent}58`,
+                  background: isLeading ? `linear-gradient(135deg, ${accent}22, #141311 72%)` : "linear-gradient(135deg, rgba(255,255,255,.055), #10100f 76%)",
+                  boxShadow: isLeading ? `0 0 18px ${accent}28` : "none",
+                }}>
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border font-heading text-xl" style={{ borderColor: `${accent}a8`, color: accent, backgroundColor: `${accent}16` }}>{code}</span>
+                    <div className="min-w-0">
+                      <p className="font-mono text-[8px] font-bold uppercase tracking-[.18em]" style={{ color: accent }}>{SHOOTER_DIMENSIONS[activeDimension].name} · {isBalanced ? "Even split" : isLeading ? "Your leading side" : "Counterpoint"}</p>
+                      <h3 className="mt-1 font-heading text-xl uppercase leading-none text-white">{label}</h3>
+                    </div>
+                    <span className="ml-auto shrink-0 font-mono text-sm font-bold text-white">{share}%</span>
+                  </div>
+                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full" style={{ width: `${share}%`, backgroundColor: accent }} /></div>
+                  <p className="mt-3 text-sm leading-6 text-[#d2cbc2]">{copy}</p>
+                </article>
+              );
+            })}
           </div>
         </Sheet>
       )}
@@ -216,13 +239,16 @@ export function DynamicSummary() {
               const selected = record && code === typeIdentity(record.typeCode).slice(0, 4);
               const roleColor = roleColors[profile.role];
               return (
-                <article key={code} className={`rounded-[12px] border p-3 ${selected ? "bg-[#10100f]" : "border-white/[.10] bg-[#10100f]"}`} style={selected ? { borderColor: `${roleColor}99`, backgroundColor: `${roleColor}10` } : undefined}>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-[9px] font-bold tracking-[.13em]" style={{ color: roleColor }}>{code}{selected ? `-${typeIdentity(record.typeCode).slice(4)}` : ""}</span>
-                    <h3 className="font-heading text-[18px] uppercase leading-none text-[#fff4e8]">{profile.name}</h3>
-                    <span className="ml-auto text-right font-mono text-[8px] uppercase tracking-wide text-white/60">{profile.role}</span>
+                <article key={code} className={`overflow-hidden rounded-[14px] border bg-[#10100f] ${selected ? "border-orange-400/70" : "border-white/[.10]"}`} style={selected ? { boxShadow: "0 0 18px rgba(242,106,27,.2)" } : undefined}>
+                  <div className="relative overflow-hidden bg-[#f4f1eb]">
+                    <img src={archetypeArt(code)} alt={`${profile.name} character artwork`} className="aspect-[4/3] w-full object-cover object-top" />
+                    <span className="absolute left-2 top-2 rounded-sm bg-[#f26a1b] px-2 py-1 font-mono text-[9px] font-black tracking-widest text-black">{code}{selected ? `-${typeIdentity(record.typeCode).slice(4)}` : ""}</span>
+                    <span className="absolute bottom-2 right-2 rounded-sm bg-black/90 px-2 py-1 font-mono text-[8px] font-bold uppercase tracking-wider text-white">{profile.role}</span>
                   </div>
-                  <p className="mt-1 text-[10px] leading-[1.4] text-[#b9b0a6]">{profile.tagline}</p>
+                  <div className="p-3">
+                    <h3 className="font-heading text-[18px] uppercase leading-none text-[#fff4e8]">{profile.name}</h3>
+                    <p className="mt-1 text-[10px] leading-[1.4] text-[#b9b0a6]">{profile.tagline}</p>
+                  </div>
                 </article>
               );
             })}

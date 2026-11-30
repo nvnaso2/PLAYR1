@@ -42,7 +42,6 @@ import {
 } from "@/lib/shooting-confidence-api";
 import { useShootingCohortQuery } from "@/lib/shooting-cohort-api";
 import { getShooterArchetypeArt } from "@/lib/shooter-archetype-art";
-import { getShooterArchetypeArt } from "@/lib/shooter-archetype-art";
 
 type Mode = "home" | "test" | "types" | "profile";
 type Question = { text: string; sign: number; pillar?: number; dimension?: number };
@@ -717,6 +716,9 @@ export default function ShootingConfidencePage() {
     const selectedShare = selectedDimensionIndex === null
       ? 50
       : dimensionShares[selectedDimensionIndex] ?? 50;
+    const selectedDimensionAccent = selectedDimensionIndex === null
+      ? dimensionBarColors[0]
+      : dimensionBarColors[selectedDimensionIndex];
     return (
       <div className="min-h-full bg-[#0b0b0a] text-[#f4f1eb]">
         <main className="mx-auto flex w-full max-w-xl flex-col px-4 pb-6 pt-3 sm:px-6">
@@ -759,10 +761,10 @@ export default function ShootingConfidencePage() {
                   type="button"
                   key={dimension.key}
                   onClick={() => setSelectedDimensionIndex(index)}
-                  className="group w-full rounded-[11px] border bg-[#131210] px-2.5 py-[7px] text-left transition hover:bg-[#191512] focus-visible:outline-none focus-visible:ring-2"
+                  className="group w-full rounded-[11px] border bg-[#131210] px-2.5 py-[7px] text-left transition hover:bg-[#191512] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                   style={{
-                    borderColor: `${accent}d8`,
-                    boxShadow: `0 0 18px ${accent}55, inset 0 0 14px ${accent}18`,
+                    borderColor: `${accent}f0`,
+                    boxShadow: `0 0 24px ${accent}68, inset 0 0 18px ${accent}22`,
                     outlineColor: accent,
                   }}
                   aria-label={`${dimension.name}: ${dimension.first[1]} ${firstShare} percent, ${dimension.second[1]} ${secondShare} percent. View descriptions.`}
@@ -799,6 +801,7 @@ export default function ShootingConfidencePage() {
               <p className="mt-0.5 truncate font-heading text-[20px] uppercase leading-none tracking-wide text-white">{latestFull ? currentProfile?.name ?? "Your saved profile" : "Discover your shooter type"}</p>
               <p className="mt-1 truncate text-[9px] leading-none text-white/60">{latestFull ? currentProfile?.tagline ?? "Your saved confidence profile" : "Explore all 16 confidence styles."}</p>
             </div>
+            {latestFull && <img src={getShooterArchetypeArt(latestFull.typeCode)} alt="" className="h-11 w-14 shrink-0 rounded-lg border border-white/10 bg-[#f4f1eb] object-cover object-top" />}
             {latestFull && <span className="shrink-0 font-mono text-[9px] font-bold tracking-wider text-[#f26a1b]">{formattedTypeCode(latestFull.typeCode)}</span>}
             <ChevronRight className="h-4 w-4 shrink-0 text-white/70" />
           </button>
@@ -828,10 +831,11 @@ export default function ShootingConfidencePage() {
                 </DialogHeader>
                 <div className="space-y-3">
                   {(() => {
-                    const accent = dimensionBarColors[selectedDimensionIndex ?? 0];
+                    const accent = selectedDimensionAccent;
                     return [selectedDimension.first, selectedDimension.second].map(([code, name, description], side) => {
                       const share = side === 0 ? selectedShare : 100 - selectedShare;
                       const isLeading = share > 50;
+                      const isBalanced = selectedShare === 50;
                       return (
                         <article
                           key={code}
@@ -853,7 +857,7 @@ export default function ShootingConfidencePage() {
                             </span>
                             <div className="min-w-0">
                               <p className="font-mono text-[8px] font-bold uppercase tracking-[.18em]" style={{ color: accent }}>
-                                {selectedDimension.name} · {isLeading ? "Your stronger side" : "The other side"}
+                                {selectedDimension.name} · {isBalanced ? "Even split" : isLeading ? "Your leading side" : "Counterpoint"}
                               </p>
                               <h3 className="mt-1 font-heading text-xl uppercase leading-none text-white">{name}</h3>
                             </div>
@@ -950,8 +954,12 @@ export default function ShootingConfidencePage() {
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {types.map((code) => {
                   const profile = SHOOTER_TYPES[code];
-                  return <button key={code} type="button" onClick={() => openProfile(code)} className="group overflow-hidden rounded-2xl border border-white/10 bg-[#151412] p-3 text-left transition-colors hover:border-white/30 hover:bg-[#1b1916]">
-                    <div className="rounded-xl bg-[#f4f1eb] p-2"><CourtChart code={code} compact /></div>
+                  return <button key={code} type="button" onClick={() => openProfile(code)} className="group overflow-hidden rounded-2xl border border-white/10 bg-[#151412] p-3 text-left transition-colors hover:border-orange-400/50 hover:bg-[#1b1916]">
+                    <div className="relative overflow-hidden rounded-xl border border-white/10 bg-[#f4f1eb]">
+                      <img src={getShooterArchetypeArt(code)} alt={`${profile.name} character artwork`} className="aspect-[4/3] w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]" />
+                      <span className="absolute left-2 top-2 rounded-sm bg-[#f26a1b] px-2 py-1 font-mono text-[9px] font-black tracking-widest text-black">{code}</span>
+                      <span className="absolute bottom-2 right-2 rounded-sm bg-black/90 px-2 py-1 font-mono text-[8px] font-bold uppercase tracking-wider text-white">{roleData.label}</span>
+                    </div>
                     <p className="mt-3 font-mono text-[9px] font-bold tracking-[.18em]" style={{ color: roleColors[role] }}>{code}</p>
                     <p className="mt-1 font-heading text-xl uppercase text-white">{profile.name}</p>
                     <p className="mt-1 text-xs leading-5 text-zinc-500">{profile.tagline}</p>
@@ -1001,9 +1009,16 @@ export default function ShootingConfidencePage() {
             </div>
             {!canTakeTest && <p className="mt-3 text-xs text-zinc-500">{testAvailabilityMessage}</p>}
           </div>
-          <div className="relative rounded-[26px] border border-white/10 bg-[#f4f1eb] p-3 shadow-2xl">
-            <CourtChart code={latestFull?.typeCode ?? "IFGS"} />
-            <div className="flex items-center justify-between px-2 pt-2 text-[#171614]"><span className="font-heading text-lg uppercase">{profile?.name ?? "The Assassin"}</span><span className="font-mono text-xs font-bold tracking-widest">{activeRecord ? formattedTypeCode(activeRecord.typeCode) : "IFGS"}</span></div>
+          <div className="relative rounded-[26px] border border-orange-400/25 bg-[#141311] p-3 shadow-2xl">
+            <div className="relative overflow-hidden rounded-[19px] bg-[#f4f1eb]">
+              <img src={getShooterArchetypeArt(latestFull?.typeCode ?? "IFGS")} alt={`${profile?.name ?? "The Assassin"} character artwork`} className="aspect-[6/5] w-full object-cover object-top" />
+              <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
+              <div className="absolute bottom-3 left-3">
+                <span className="inline-flex rounded-sm bg-[#f26a1b] px-2 py-1 font-mono text-[9px] font-black tracking-[.15em] text-black">{activeRecord ? formattedTypeCode(activeRecord.typeCode) : "IFGS"}</span>
+                <p className="mt-1 font-heading text-xl uppercase leading-none text-white">{profile?.name ?? "The Assassin"}</p>
+              </div>
+            </div>
+            <div className="flex items-center justify-between px-2 pt-2 font-mono text-[9px] uppercase tracking-widest text-zinc-500"><span>{profile?.role ?? "Shotmakers"}</span><span>PLAYR1 archetype</span></div>
           </div>
         </section>
 
