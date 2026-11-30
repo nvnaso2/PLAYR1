@@ -28,9 +28,6 @@ export default function AdminShootingCohortPage() {
     <main className="shooting-cohort-admin mx-auto min-h-full w-full max-w-7xl bg-[#080808] px-4 pb-8 pt-5 text-zinc-100 sm:px-7 sm:pt-8" data-testid="admin-shooting-cohort-page">
       <Tabs value={view} onValueChange={setView} className="space-y-6">
         <header className="space-y-4">
-          <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-500">
-            <span>PLAYR1</span><span className="text-zinc-700">/</span><span>Shooting Cohort</span>
-          </div>
           <h1 className="font-heading text-3xl uppercase leading-none tracking-wide text-white sm:text-4xl">Shooting Cohort</h1>
           <TabsList aria-label="Shooting Cohort admin sections" className="grid h-auto w-full grid-cols-2 gap-0 rounded-none border-b border-white/10 bg-transparent p-0">
           <TabsTrigger

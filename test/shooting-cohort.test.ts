@@ -7,8 +7,8 @@ import {
   getAssessmentTotals,
   getNextShootingCohortProgressCheckpoint,
   projectShootingCohortProgress,
-  getShootingCohortAdmissionStatus,
   getShootingCohortSenderDisplayName,
+  SHOOTING_COHORT_INITIAL_APPLICATION_STATUS,
   shootingCohortApplicationSchema,
   shootingCohortAssessmentSchema,
   shootingCohortProgressCheckInSchema,
@@ -121,10 +121,8 @@ test("cohort film submissions accept YouTube video links and reject other hosts"
   }).success, false);
 });
 
-test("shooting cohort applications fill open seats before using the waitlist", () => {
-  assert.equal(getShootingCohortAdmissionStatus(0, 10), "active");
-  assert.equal(getShootingCohortAdmissionStatus(9, 10), "active");
-  assert.equal(getShootingCohortAdmissionStatus(10, 10), "waitlisted");
+test("new shooting cohort applications wait for explicit admin review", () => {
+  assert.equal(SHOOTING_COHORT_INITIAL_APPLICATION_STATUS, "needs_review");
 });
 
 test("admin status changes reserve seats only for accepted or invited applications", () => {

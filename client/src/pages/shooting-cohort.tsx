@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import {
-  Activity, ArrowRight, ArrowUp, BadgeCheck, CalendarDays, Check, ChevronDown, ChevronRight, CircleHelp,
+  Activity, ArrowRight, ArrowUp, CalendarDays, Check, ChevronDown, CircleHelp,
   ClipboardList, Clock3, Dumbbell, FileVideo, Film, Loader2, LockKeyhole, MessageCircle, Send,
   ShieldCheck, Target, Trophy, Upload, Users, X,
 } from "lucide-react";
@@ -1437,7 +1437,6 @@ function CohortScheduleEditor({
 }
 
 export default function ShootingCohortPage() {
-  const [, navigate] = useLocation();
   const { toast } = useToast();
   const playerQuery = useShootingCohortQuery();
   const submitApplication = useSubmitShootingCohortApplication();
@@ -1490,10 +1489,9 @@ export default function ShootingCohortPage() {
       else await submitApplication.mutateAsync(answers);
       setShowInterestSurvey(false);
       setReapply(false);
-      if (isMember && editing) navigate("/shooting-cohort");
       toast(editing
         ? { title: "Survey updated", description: "Your answers are saved without changing your cohort status." }
-        : { title: "Application received", description: "Your place is now reflected in your cohort status." });
+        : { title: "Application submitted", description: "Your application is ready for admin review." });
     } catch (error) {
       toast({ title: editing ? "Survey not updated" : "Application not sent", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" });
     }
@@ -1541,62 +1539,78 @@ export default function ShootingCohortPage() {
   }
   if (playerQuery.isLoading) return <main className="shooting-cohort-page min-h-full bg-[#100e0b] px-4 py-8 sm:px-8"><div className="mx-auto max-w-6xl space-y-5"><Skeleton className="h-8 w-32 bg-[#29231c]" /><Skeleton className="h-44 rounded-[28px] bg-[#29231c]" /><Skeleton className="h-72 rounded-[28px] bg-[#29231c]" /></div></main>;
   if (playerQuery.isError || !playerQuery.data) return <main className="shooting-cohort-page min-h-full bg-[#100e0b] px-4 py-12 sm:px-8"><section className="mx-auto max-w-xl rounded-3xl border border-[#493a2c] bg-[#17130f] p-8 text-center"><CircleHelp className="mx-auto h-8 w-8 text-[#e09457]" /><h1 className="mt-4 font-heading text-3xl uppercase text-[#fff1de]">Couldn’t load your cohort</h1><p className="mt-2 text-sm text-[#a99b89]">Your application and member access are still safe. Try loading them again.</p><Button onClick={() => playerQuery.refetch()} className="mt-5 bg-primary font-bold text-black hover:bg-primary/90">Retry</Button></section></main>;
-  const status = application ? statusCopy[application.status] : null;
-  return (
-    <main className="shooting-cohort-page min-h-full bg-[#080808] px-4 pb-12 pt-5 text-zinc-100 sm:px-7 sm:pt-8">
-      <div className="mx-auto max-w-6xl">
-        <section className="border-b border-zinc-800 pb-5">
-          <div className="flex flex-row items-center justify-between gap-2">
-            <Button variant="ghost" onClick={() => navigate("/hub")} className="order-1 h-9 shrink-0 px-1 text-zinc-400 hover:bg-transparent hover:text-white">
-              <ChevronRight className="mr-1 h-4 w-4 rotate-180" /> Back
-            </Button>
-            <div className="order-2 min-w-0 flex-1 text-center">
-              <h1 className="font-heading text-xl uppercase leading-tight tracking-wide text-white sm:text-4xl">Build an Effortless Shot</h1>
+  const status = application && !closedApplicationStatus ? statusCopy[application.status] : null;
+  const applicationStatusContent = (
+    <>
+      {status && (
+        <section className={`shrink-0 rounded-xl border px-3 py-2.5 ${status.tone}`}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+              <div>
+                <p className="font-heading text-lg uppercase leading-none">{status.label}</p>
+                <p className="mt-1 text-[11px] leading-4 opacity-80">{status.detail}</p>
+                {application?.appliedAt && <p className="mt-1 font-mono text-[8px] uppercase tracking-[0.12em] opacity-60">Applied {formatDate(application.appliedAt)}</p>}
+              </div>
             </div>
-            <div className="order-3 flex shrink-0 gap-2">
-              {(canStartApplication || isEditingSurvey) && <Button onClick={toggleInterestSurvey} disabled={canStartApplication && !settings?.applicationsOpen && !showInterestSurvey} aria-expanded={showInterestSurvey} aria-controls="shooting-cohort-interest-survey" className="bg-orange-500 font-bold text-black hover:bg-orange-400 disabled:opacity-50">{showInterestSurvey ? "Close survey" : isEditingSurvey ? "Edit Interest Survey" : "Interest Survey"}</Button>}
-            </div>
-          </div>
-          {canStartApplication && !settings?.applicationsOpen && <p className="mt-3 text-xs text-[#9d8f7e]">Applications are paused right now.</p>}
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#493a2c] bg-[#17130f] px-4 py-3">
-                <div><p className="font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-[#9d8f7e]">Players in cohort</p><p className="mt-1 text-xs text-[#817567]">active members</p></div>
-                <p className="font-heading text-3xl leading-none text-[#f2a365]">{settings?.activeCount ?? 0}</p>
-            </div>
-            <div className="flex items-center gap-3 rounded-2xl border border-[#493a2c] bg-[#17130f] px-4 py-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#bf753f]/10 text-[#e79960]"><BadgeCheck className="h-4 w-4" /></span>
-              <div><p className="font-heading text-lg uppercase leading-none text-[#f2e2ce]">Founder-led</p><p className="mt-1 text-[11px] text-[#85796a]">Guidance built around your game</p></div>
-            </div>
-            <div className="flex items-center gap-3 rounded-2xl border border-[#493a2c] bg-[#17130f] px-4 py-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#bf753f]/10 text-[#e79960]"><Target className="h-4 w-4" /></span>
-              <div><p className="font-heading text-lg uppercase leading-none text-[#f2e2ce]">Measurable results</p><p className="mt-1 text-[11px] text-[#85796a]">Private scores and regular retests</p></div>
-            </div>
+            {application?.status === "invited" && (
+              <div className="flex shrink-0 gap-2">
+                <Button variant="outline" onClick={() => void respond("decline")} disabled={invitationBusy} className="h-8 border-current/30 bg-black/10 px-3 text-[10px] text-current hover:bg-black/20">Decline</Button>
+                <Button onClick={() => void respond("accept")} disabled={invitationBusy} className="h-8 bg-primary px-3 text-[10px] font-bold text-black hover:bg-primary/90">{invitationBusy ? "Updating…" : "Accept invitation"}</Button>
+              </div>
+            )}
+            {application?.status === "waitlisted" && (
+              <p className="w-full text-[10px] opacity-65 sm:w-auto">{playerQuery.data.waitlistCount} {playerQuery.data.waitlistCount === 1 ? "player" : "players"} on the waitlist</p>
+            )}
           </div>
         </section>
-
-        {application && !closedApplicationStatus && !isMember && (
-          <section className={`mt-5 flex flex-col gap-4 rounded-[22px] border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 ${status?.tone ?? "border-zinc-700 bg-zinc-900"}`}>
-            <div className="flex items-start gap-3"><span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-black/20"><ShieldCheck className="h-4 w-4" /></span><div><p className="font-heading text-2xl uppercase leading-none">{status?.label}</p><p className="mt-1.5 max-w-xl text-sm leading-5 opacity-80">{status?.detail}</p>{application.appliedAt && <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.14em] opacity-60">Applied {formatDate(application.appliedAt)} · status updates in your portal</p>}</div></div>
-            {application.status === "invited" && <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => void respond("decline")} disabled={invitationBusy} className="border-current/30 bg-black/10 text-current hover:bg-black/20">Decline</Button><Button onClick={() => void respond("accept")} disabled={invitationBusy} className="bg-primary font-bold text-black hover:bg-primary/90">{invitationBusy ? "Updating…" : "Accept invitation"} <Check className="ml-2 h-4 w-4" /></Button></div>}
-          </section>
-        )}
-
-        {showInterestSurvey && (!closedApplicationStatus || reapply) && (
-          <div id="shooting-cohort-interest-survey" className="mt-5">
-            {canStartApplication && !settings?.applicationsOpen && <div className="mb-4 flex items-start gap-3 rounded-2xl border border-[#5b4934] bg-[#211a13] p-4"><Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-[#e9a05e]" /><div><p className="text-sm font-semibold text-[#f0e1ce]">Applications are paused</p><p className="mt-1 text-xs leading-5 text-[#9d8f7e]">The survey stays here; you can submit when applications reopen.</p></div></div>}
-            <ApplicationForm
-              initialAnswers={isEditingSurvey ? application?.answers : undefined}
-              editing={isEditingSurvey}
-              onCancel={closeInterestSurvey}
-              onSubmit={(answers) => void apply(answers)}
-              pending={isEditingSurvey ? updateApplication.isPending : submitApplication.isPending}
-              isOpen={isEditingSurvey || Boolean(settings?.applicationsOpen)}
-            />
-          </div>
-        )}
-
-        {application?.status === "waitlisted" && <section className="mt-5 rounded-2xl border border-[#4a3d2e] bg-[#17130f] p-5"><p className="font-heading text-2xl uppercase text-[#f1e3d2]">Your application is in order.</p><p className="mt-1 max-w-2xl text-sm leading-6 text-[#9d8f7e]">There are {playerQuery.data.waitlistCount} {playerQuery.data.waitlistCount === 1 ? "player" : "players"} on the waitlist. Invitations are sent as seats open; accept or decline here when yours arrives.</p></section>}
-      </div>
-    </main>
+      )}
+      {canStartApplication && !settings?.applicationsOpen && (
+        <p className="shrink-0 px-1 text-[10px] text-zinc-500">Applications are paused right now.</p>
+      )}
+    </>
+  );
+  return (
+    <>
+      <CohortDashboard
+        answers={application?.answers}
+        startDate={application?.acceptedAt || application?.appliedAt || ""}
+        unreadCount={supportUnreadQuery.data?.unreadCount ?? 0}
+        activeSection={activeCohortSection}
+        onSectionChange={changeCohortSection}
+        workoutsContent={null}
+        filmContent={null}
+        messagingContent={null}
+        applicationMode
+        applicationStatusContent={applicationStatusContent}
+        applicationActionLabel={isEditingSurvey ? "Edit application" : "Apply"}
+        applicationActionDisabled={canStartApplication && !settings?.applicationsOpen}
+        onApplicationAction={toggleInterestSurvey}
+      />
+      <Dialog open={showInterestSurvey} onOpenChange={(open) => open ? setShowInterestSurvey(true) : closeInterestSurvey()}>
+        <DialogContent className="max-h-[94dvh] max-w-3xl overflow-y-auto border-zinc-800 bg-[#080808] p-4 text-white sm:p-6">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-2xl uppercase">{isEditingSurvey ? "Edit application" : "Shooting Cohort application"}</DialogTitle>
+            <DialogDescription className="text-xs text-zinc-500">
+              {isEditingSurvey ? "Update your answers for the PLAYR1 team." : "Complete the application for the PLAYR1 team to review."}
+            </DialogDescription>
+          </DialogHeader>
+          {canStartApplication && !settings?.applicationsOpen && (
+            <div className="flex items-start gap-3 rounded-xl border border-zinc-800 bg-zinc-950 p-3">
+              <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" />
+              <div><p className="text-sm font-semibold text-zinc-200">Applications are paused</p><p className="mt-1 text-xs leading-5 text-zinc-500">You can review the form, but you can submit when applications reopen.</p></div>
+            </div>
+          )}
+          <ApplicationForm
+            initialAnswers={isEditingSurvey ? application?.answers : undefined}
+            editing={isEditingSurvey}
+            onCancel={closeInterestSurvey}
+            onSubmit={(answers) => void apply(answers)}
+            pending={isEditingSurvey ? updateApplication.isPending : submitApplication.isPending}
+            isOpen={isEditingSurvey || Boolean(settings?.applicationsOpen)}
+          />
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

@@ -7,7 +7,6 @@ import {
   ClipboardList,
   Clock3,
   Film,
-  LockKeyhole,
   MessageCircle,
   Send,
   ShieldCheck,
@@ -46,8 +45,6 @@ import type {
 
 type AdminView = "cohort" | "applications" | "film-review" | "conversation";
 type ApplicationStatus = "active" | "invited" | "waitlisted" | "needs_review";
-type ApplicationFilter = "all" | ApplicationStatus;
-
 const statusLabels: Record<ApplicationStatus, string> = {
   active: "Accepted",
   invited: "Invited",
@@ -61,13 +58,6 @@ const statusClasses: Record<ApplicationStatus, string> = {
   waitlisted: "border-amber-300/20 bg-amber-300/[0.06] text-amber-100",
   needs_review: "border-rose-300/20 bg-rose-300/[0.06] text-rose-200",
 };
-
-const statusActions: { status: ApplicationStatus; label: string }[] = [
-  { status: "active", label: "Accept" },
-  { status: "invited", label: "Invite" },
-  { status: "waitlisted", label: "Waitlist" },
-  { status: "needs_review", label: "Needs Review" },
-];
 
 const spotLabels: Record<string, string> = {
   leftCorner: "Left corner",
@@ -243,111 +233,90 @@ function ApplicantCard({
   const focusLabels = (answers.focusAreas ?? []).map((focus) => SHOOTING_COHORT_FOCUS_LABELS[focus]);
 
   return (
-    <article className="rounded-2xl border border-white/[0.08] bg-[#151411] p-4 sm:p-5" data-testid={`shooting-cohort-applicant-${applicant.id}`}>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 gap-3">
-          {applicant.profilePhotoUrl
-            ? <img src={applicant.profilePhotoUrl} alt="" className="h-11 w-11 shrink-0 rounded-full border border-white/10 object-cover" />
-            : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-orange-300/15 bg-orange-300/[0.07] font-heading text-lg text-orange-200">{applicantName.trim().slice(0, 1).toUpperCase()}</span>}
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="truncate font-heading text-lg font-bold text-stone-100">{applicantName}</h3>
-              <span className={`rounded-full border px-2 py-1 font-mono text-[9px] uppercase tracking-[0.09em] ${statusClasses[applicant.status as ApplicationStatus] ?? "border-white/10 text-stone-400"}`}>
-                {statusLabels[applicant.status as ApplicationStatus] ?? applicant.status}
-              </span>
-            </div>
-            <p className="mt-1 break-all text-xs text-stone-500">{applicant.email || "No email on file"} <span className="px-1 text-stone-700">/</span> Applied {formatDate(applicant.appliedAt)}</p>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {answers.age != null && <span className="rounded-md border border-white/[0.08] px-2 py-1 font-mono text-[10px] text-stone-400">Age {answers.age}{answers.gradeLevel ? ` · ${answers.gradeLevel}` : ""}</span>}
-              {(answers.positions ?? []).map((position) => <span key={position} className="rounded-md border border-white/[0.08] px-2 py-1 text-[10px] text-stone-300">{position}</span>)}
-              {focusLabels.map((focus) => <span key={focus} className="rounded-md border border-orange-300/15 bg-orange-300/[0.04] px-2 py-1 text-[10px] text-orange-100/90">{focus}</span>)}
-            </div>
-          </div>
-        </div>
-        <Button
-          size="icon"
-          variant="outline"
-          aria-label={`Remove ${applicant.displayName || "applicant"}`}
-          title="Remove application"
-          onClick={onRemove}
-          disabled={pending}
-          className="h-9 w-9 shrink-0 self-end border-white/10 bg-transparent text-stone-500 hover:border-rose-300/30 hover:bg-rose-300/[0.06] hover:text-rose-200 sm:self-start"
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
-      </div>
-
-      <div className="mt-4 flex flex-wrap gap-2 border-t border-white/[0.07] pt-3">
-        {statusActions
-          .filter(({ status }) => status !== applicant.status)
-          .filter(({ status }) => applicant.status !== "active" || status !== "invited")
-          .map(({ status, label }) => {
-          const needsSeat = status === "active" || status === "invited";
-          const disabledForCapacity = needsSeat && !hasSeatRoom;
-          const actionLabel = status === "active" ? "Accept" : status === "invited" ? "Invite" : label;
-          return (
-            <Button
-              key={status}
-              size="sm"
-              variant={status === "active" || status === "invited" ? "default" : "outline"}
-              onClick={() => onStatus(status)}
-              disabled={pending || disabledForCapacity}
-              title={disabledForCapacity ? "No open seat. Increase capacity or free a reserved seat first." : `${actionLabel} applicant`}
-              className={status === "active" || status === "invited"
-                ? "h-8 bg-primary px-3 text-[11px] font-bold text-black hover:bg-primary/90"
-                : "h-8 border-white/10 bg-transparent px-3 text-[11px] text-stone-300 hover:border-orange-300/30 hover:bg-orange-300/[0.05] hover:text-orange-100"}
-            >
-              {status === "active" && <Check className="mr-1.5 h-3.5 w-3.5" />}
-              {actionLabel}
-            </Button>
-          );
-        })}
-        {!hasSeatRoom && <span className="self-center text-[10px] text-stone-600">Capacity reached · reserved seats are protected</span>}
-      </div>
-
+    <article className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#11110f]" data-testid={`shooting-cohort-applicant-${applicant.id}`}>
       <button
         type="button"
         aria-expanded={expanded}
         onClick={() => setExpanded((value) => !value)}
-        className="mt-3 flex w-full items-center justify-between border-t border-white/[0.07] pt-3 text-left text-xs font-semibold text-stone-400 hover:text-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+        className="flex w-full items-center gap-3 p-3.5 text-left transition hover:bg-white/[0.025] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-400 sm:px-4"
       >
-        <span className="inline-flex items-center gap-2"><LockKeyhole className="h-3.5 w-3.5 text-orange-300" />Private application &amp; assessment review</span>
-        {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        {applicant.profilePhotoUrl
+          ? <img src={applicant.profilePhotoUrl} alt="" className="h-10 w-10 shrink-0 rounded-full border border-white/10 object-cover" />
+          : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-orange-300/15 bg-orange-300/[0.07] font-heading text-base text-orange-200">{applicantName.trim().slice(0, 1).toUpperCase()}</span>}
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="truncate font-heading text-base font-bold text-stone-100">{applicantName}</span>
+            <span className={`rounded-full border px-2 py-0.5 font-mono text-[8px] uppercase tracking-[0.09em] ${statusClasses[applicant.status as ApplicationStatus] ?? "border-white/10 text-stone-400"}`}>
+              {statusLabels[applicant.status as ApplicationStatus] ?? applicant.status}
+            </span>
+          </span>
+          <span className="mt-0.5 block truncate text-[10px] text-stone-500">
+            Applied {formatDate(applicant.appliedAt)}
+            {answers.age != null && ` · Age ${answers.age}${answers.gradeLevel ? `, ${answers.gradeLevel}` : ""}`}
+          </span>
+        </span>
+        <span className="hidden shrink-0 text-[10px] font-semibold uppercase tracking-[0.1em] text-stone-500 sm:block">{expanded ? "Close" : "Review"}</span>
+        {expanded ? <ChevronUp className="h-4 w-4 shrink-0 text-orange-200" /> : <ChevronDown className="h-4 w-4 shrink-0 text-stone-500" />}
       </button>
 
       {expanded && (
-        <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-          <section className="space-y-3 rounded-xl border border-white/[0.07] bg-[#10100e] p-3.5">
-            <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-orange-200">Application answers · admin only</p>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
-              <ReviewField label="Name" value={answers.fullName} />
-              <ReviewField label="Age / grade" value={`${answers.age ?? "—"}${answers.gradeLevel ? ` · ${answers.gradeLevel}` : ""}`} />
-              <ReviewField label="Position" value={(answers.positions ?? []).join(", ")} />
-              <ReviewField label="Teams and roles" value={(answers.teams ?? []).map((team) => `${team.name} — ${team.role}`).join("\n")} />
-              <ReviewField label="Training frequency" value={answers.trainingFrequency ? `${answers.trainingFrequency} per ${answers.trainingFrequencyUnit}` : "Not provided"} />
-              <ReviewField label="Next training" value={answers.nextTrainingAt ? formatDate(answers.nextTrainingAt, true) : "Not provided"} />
-              <ReviewField label="Practice days" value={(answers.practiceDays ?? []).join(", ")} />
-              <ReviewField label="Session" value={`${answers.sessionMinutes} min`} />
-              <ReviewField label="Hoop access" value={answers.hoopAccess} />
-              <ReviewField label="Weekly shots" value={(answers.weeklyShots ?? 0).toLocaleString()} />
-              <ReviewField label="Lives in Georgia" value={answers.livesInGeorgia == null ? "Not provided" : answers.livesInGeorgia ? `Yes · ${answers.georgiaCity || "city not provided"}` : "No"} />
-              {answers.livesInGeorgia && <ReviewField label="In-person training" value={answers.wantsInPersonTraining == null ? "Not provided" : answers.wantsInPersonTraining ? "Interested" : "Not interested"} />}
-              {!answers.livesInGeorgia && answers.livesInGeorgia != null && <ReviewField label="Video / phone call" value={answers.wantsVideoOrPhoneCall == null ? "Not provided" : answers.wantsVideoOrPhoneCall ? "Interested" : "Not interested"} />}
-              <ReviewField label="Current 3-point" value={shootingPercentAnswer(answers.currentThreePointPercent, answers.currentThreePointContext)} />
-              <ReviewField label="3-point goal" value={shootingPercentAnswer(answers.goalThreePointPercent, answers.goalThreePointContext)} />
-              <ReviewField label="Current free throw" value={shootingPercentAnswer(answers.currentFreeThrowPercent, answers.currentFreeThrowContext)} />
-              <ReviewField label="Free-throw goal" value={shootingPercentAnswer(answers.goalFreeThrowPercent, answers.goalFreeThrowContext)} />
-              <ReviewField label="Basketball goals" value={(answers.basketballGoals ?? []).map((goal) => goal === "other" ? answers.otherBasketballGoal || basketballGoalLabels.other : basketballGoalLabels[goal] ?? goal).join(", ")} />
+        <div className="border-t border-white/[0.07] p-3.5 sm:p-4">
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+            <section className="space-y-3 rounded-lg border border-white/[0.07] bg-[#0c0c0b] p-3.5">
+              <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-stone-400">Application details</p>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+                <ReviewField label="Name" value={answers.fullName} />
+                <ReviewField label="Age / grade" value={`${answers.age ?? "—"}${answers.gradeLevel ? ` · ${answers.gradeLevel}` : ""}`} />
+                <ReviewField label="Position" value={(answers.positions ?? []).join(", ")} />
+                <ReviewField label="Teams and roles" value={(answers.teams ?? []).map((team) => `${team.name} — ${team.role}`).join("\n")} />
+                <ReviewField label="Training frequency" value={answers.trainingFrequency ? `${answers.trainingFrequency} per ${answers.trainingFrequencyUnit}` : "Not provided"} />
+                <ReviewField label="Next training" value={answers.nextTrainingAt ? formatDate(answers.nextTrainingAt, true) : "Not provided"} />
+                <ReviewField label="Practice days" value={(answers.practiceDays ?? []).join(", ")} />
+                <ReviewField label="Session" value={`${answers.sessionMinutes} min`} />
+                <ReviewField label="Hoop access" value={answers.hoopAccess} />
+                <ReviewField label="Weekly shots" value={(answers.weeklyShots ?? 0).toLocaleString()} />
+                <ReviewField label="Lives in Georgia" value={answers.livesInGeorgia == null ? "Not provided" : answers.livesInGeorgia ? `Yes · ${answers.georgiaCity || "city not provided"}` : "No"} />
+                {answers.livesInGeorgia && <ReviewField label="In-person training" value={answers.wantsInPersonTraining == null ? "Not provided" : answers.wantsInPersonTraining ? "Interested" : "Not interested"} />}
+                {!answers.livesInGeorgia && answers.livesInGeorgia != null && <ReviewField label="Video / phone call" value={answers.wantsVideoOrPhoneCall == null ? "Not provided" : answers.wantsVideoOrPhoneCall ? "Interested" : "Not interested"} />}
+                <ReviewField label="Current 3-point" value={shootingPercentAnswer(answers.currentThreePointPercent, answers.currentThreePointContext)} />
+                <ReviewField label="3-point goal" value={shootingPercentAnswer(answers.goalThreePointPercent, answers.goalThreePointContext)} />
+                <ReviewField label="Current free throw" value={shootingPercentAnswer(answers.currentFreeThrowPercent, answers.currentFreeThrowContext)} />
+                <ReviewField label="Free-throw goal" value={shootingPercentAnswer(answers.goalFreeThrowPercent, answers.goalFreeThrowContext)} />
+                <ReviewField label="Basketball goals" value={(answers.basketballGoals ?? []).map((goal) => goal === "other" ? answers.otherBasketballGoal || basketballGoalLabels.other : basketballGoalLabels[goal] ?? goal).join(", ")} />
+              </div>
+              <ReviewField label="Shooting focus" value={answers.shootingFocus || answers.goal || ""} />
+              {focusLabels.length > 0 && <ReviewField label="Previous focus answers" value={focusLabels.join(", ")} />}
+              {answers.confidence != null && <ReviewField label="Previous confidence rating" value={`${answers.confidence}/5`} />}
+              {answers.currentRoutine && <ReviewField label="Previous routine answer" value={answers.currentRoutine} />}
+            </section>
+            <section className="space-y-3 rounded-lg border border-white/[0.07] bg-[#0c0c0b] p-3.5">
+              <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-stone-400">Shooting tests</p>
+              <AssessmentReview application={applicant} />
+            </section>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={onRemove}
+              disabled={pending}
+              className="h-8 border-white/10 bg-transparent px-3 text-[10px] text-stone-500 hover:border-rose-300/30 hover:bg-rose-300/[0.06] hover:text-rose-200"
+            >
+              <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Remove application
+            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {!hasSeatRoom && <span className="text-[10px] text-stone-600">Capacity reached</span>}
+              <Button
+                size="sm"
+                onClick={() => onStatus("active")}
+                disabled={pending || !hasSeatRoom}
+                title={!hasSeatRoom ? "Increase capacity or free a reserved seat first." : "Accept applicant"}
+                className="h-8 bg-primary px-3 text-[10px] font-bold text-black hover:bg-primary/90"
+              >
+                <Check className="mr-1.5 h-3.5 w-3.5" /> Accept
+              </Button>
             </div>
-            <ReviewField label="Shooting focus" value={answers.shootingFocus || answers.goal || ""} />
-            {focusLabels.length > 0 && <ReviewField label="Previous focus answers" value={focusLabels.join(", ")} />}
-            {answers.confidence != null && <ReviewField label="Previous confidence rating" value={`${answers.confidence}/5`} />}
-            {answers.currentRoutine && <ReviewField label="Previous routine answer" value={answers.currentRoutine} />}
-          </section>
-          <section className="space-y-3 rounded-xl border border-white/[0.07] bg-[#10100e] p-3.5">
-            <p className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.16em] text-orange-200"><ShieldCheck className="h-3 w-3" />Admin-only test results</p>
-            <AssessmentReview application={applicant} />
-          </section>
+          </div>
         </div>
       )}
     </article>
@@ -489,7 +458,6 @@ function CohortOverview({
 
 function ApplicationsView({
   applications,
-  counts,
   occupiedSeats,
   capacity,
   pending,
@@ -497,50 +465,32 @@ function ApplicationsView({
   onRemove,
 }: {
   applications: ShootingCohortAdminApplication[];
-  counts: { active: number; invited: number; waitlisted: number; needsReview: number };
   occupiedSeats: number;
   capacity: number;
   pending: boolean;
   onStatus: (application: ShootingCohortAdminApplication, status: ApplicationStatus) => void;
   onRemove: (application: ShootingCohortAdminApplication) => void;
 }) {
-  const [filter, setFilter] = useState<ApplicationFilter>("all");
-  const filteredApplications = filter === "all" ? applications : applications.filter((application) => application.status === filter);
-  const filters: { id: ApplicationFilter; label: string; count: number }[] = [
-    { id: "all", label: "All", count: applications.length },
-    { id: "needs_review", label: "Needs Review", count: counts.needsReview },
-    { id: "active", label: "Accepted", count: counts.active },
-    { id: "invited", label: "Invited", count: counts.invited },
-    { id: "waitlisted", label: "Waitlisted", count: counts.waitlisted },
-  ];
+  const pendingApplications = applications.filter((application) => application.status !== "active");
 
   return (
     <section className="space-y-4" data-testid="cohort-application-order">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-orange-200">Applications · oldest first</p>
-          <h2 className="mt-1 font-heading text-2xl font-bold text-stone-100">Player review</h2>
-          <p className="mt-1 text-xs text-stone-500">Private answers and shooting tests are visible to admins only.</p>
+          <h2 className="font-heading text-2xl font-bold text-stone-100">Applications</h2>
         </div>
-        <span className="rounded-full border border-white/[0.08] px-3 py-1.5 font-mono text-[9px] text-stone-500">{applications.length} total</span>
+        <span className="rounded-full border border-white/[0.08] px-3 py-1.5 font-mono text-[9px] text-stone-500">{pendingApplications.length}</span>
       </header>
-      <nav aria-label="Filter applications by status" className="flex gap-2 overflow-x-auto pb-1">
-        {filters.map(({ id, label, count }) => (
-          <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} className={`flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 font-mono text-[9px] uppercase tracking-[0.09em] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${filter === id ? "border-orange-300/30 bg-orange-300/[0.08] text-orange-100" : "border-white/[0.07] bg-[#131310] text-stone-500 hover:text-stone-300"}`}>
-            {label}<span className={`rounded px-1.5 py-0.5 ${filter === id ? "bg-orange-300/10 text-orange-100" : "bg-white/[0.04] text-stone-600"}`}>{count}</span>
-          </button>
-        ))}
-      </nav>
 
-      {!filteredApplications.length ? (
-        <div className="rounded-2xl border border-dashed border-white/[0.12] bg-[#131310] px-5 py-12 text-center">
+      {!pendingApplications.length ? (
+        <div className="rounded-xl border border-dashed border-white/[0.12] bg-[#11110f] px-5 py-10 text-center">
           <ClipboardList className="mx-auto h-6 w-6 text-orange-200/70" />
-          <p className="mt-3 font-heading text-lg font-semibold text-stone-200">{applications.length ? `No ${filter === "all" ? "" : statusLabels[filter as ApplicationStatus].toLowerCase() + " "}applications` : "No applications yet"}</p>
-          <p className="mt-1 text-xs text-stone-600">New applications will appear here in the order they arrive.</p>
+          <p className="mt-3 font-heading text-lg font-semibold text-stone-200">No applications yet</p>
+          <p className="mt-1 text-xs text-stone-600">New applications will appear here as they come in.</p>
         </div>
       ) : (
-        <div className="space-y-3">
-          {filteredApplications.map((applicant) => (
+        <div className="space-y-2">
+          {pendingApplications.map((applicant) => (
             <ApplicantCard
               key={applicant.id}
               applicant={applicant}
@@ -895,7 +845,6 @@ export default function AdminShootingCohort({ view }: { view: AdminView }) {
       <div className="shooting-cohort-admin">
         <ApplicationsView
           applications={applications}
-          counts={data.counts}
           occupiedSeats={occupiedSeats}
           capacity={data.settings.capacity}
           pending={statusPending}

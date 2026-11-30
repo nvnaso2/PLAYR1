@@ -11,6 +11,7 @@ export const SHOOTING_COHORT_STATUSES = [
 ] as const;
 
 export type ShootingCohortStatus = typeof SHOOTING_COHORT_STATUSES[number];
+export const SHOOTING_COHORT_INITIAL_APPLICATION_STATUS = "needs_review" as const;
 export const ADMIN_SHOOTING_COHORT_STATUSES = ["active", "invited", "waitlisted", "needs_review"] as const;
 export type AdminShootingCohortStatus = typeof ADMIN_SHOOTING_COHORT_STATUSES[number];
 
@@ -348,10 +349,6 @@ export const shootingCohortWorkoutRequestSchema = z.object({
 });
 
 export type ShootingCohortWorkoutRequestInput = z.infer<typeof shootingCohortWorkoutRequestSchema>;
-
-export function getShootingCohortAdmissionStatus(occupiedSeats: number, capacity: number): "active" | "waitlisted" {
-  return occupiedSeats < capacity ? "active" : "waitlisted";
-}
 
 export function canAssignShootingCohortSeat(
   currentStatus: ShootingCohortStatus,

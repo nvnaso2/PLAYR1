@@ -20,8 +20,8 @@ import type {
 } from "@shared/shooting-cohort";
 import {
   canAssignShootingCohortSeat,
-  getShootingCohortAdmissionStatus,
   getShootingCohortSenderDisplayName,
+  SHOOTING_COHORT_INITIAL_APPLICATION_STATUS,
   SHOOTING_COHORT_FOCUS_LABELS,
 } from "@shared/shooting-cohort";
 
@@ -134,11 +134,7 @@ export async function submitShootingCohortApplication(
       throw new ShootingCohortError("You already have a cohort application.", 409);
     }
 
-    const [seatCount] = await tx.select({ value: count() })
-      .from(shootingCohortApplications)
-      .where(inArray(shootingCohortApplications.status, [...ACTIVE_SEAT_STATUSES]));
-    const occupiedSeats = Number(seatCount?.value || 0);
-    const status = getShootingCohortAdmissionStatus(occupiedSeats, settings.capacity);
+    const status = SHOOTING_COHORT_INITIAL_APPLICATION_STATUS;
     const now = new Date();
 
     if (existing) {
@@ -148,7 +144,7 @@ export async function submitShootingCohortApplication(
           answers,
           appliedAt: now,
           invitedAt: null,
-          acceptedAt: status === "active" ? now : null,
+          acceptedAt: null,
           updatedAt: now,
         })
         .where(eq(shootingCohortApplications.id, existing.id))
@@ -160,7 +156,7 @@ export async function submitShootingCohortApplication(
       userId,
       status,
       answers,
-      acceptedAt: status === "active" ? now : null,
+      acceptedAt: null,
     }).returning();
     return created;
   });

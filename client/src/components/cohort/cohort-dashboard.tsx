@@ -213,8 +213,13 @@ export function CohortDashboard({
   workoutsContent,
   filmContent,
   messagingContent,
+  applicationMode = false,
+  applicationStatusContent,
+  applicationActionLabel = "Apply",
+  applicationActionDisabled = false,
+  onApplicationAction,
 }: {
-  answers: ShootingCohortApplicationAnswers;
+  answers?: ShootingCohortApplicationAnswers;
   startDate: string;
   unreadCount: number;
   activeSection: CohortDashboardSection;
@@ -222,9 +227,14 @@ export function CohortDashboard({
   workoutsContent: ReactNode;
   filmContent: ReactNode;
   messagingContent: ReactNode;
+  applicationMode?: boolean;
+  applicationStatusContent?: ReactNode;
+  applicationActionLabel?: string;
+  applicationActionDisabled?: boolean;
+  onApplicationAction?: () => void;
 }) {
   const { user } = useAuth();
-  const isSamplePreview = import.meta.env.DEV;
+  const isSamplePreview = import.meta.env.DEV && !applicationMode;
   const cohortStartDate = isSamplePreview
     ? new Date(Date.now() - 14 * 86_400_000).toISOString()
     : startDate;
@@ -241,10 +251,6 @@ export function CohortDashboard({
       active: index + 1 === program.week,
     };
   });
-  const sortedPracticeDays = [...answers.practiceDays].sort(
-    (a, b) => ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].indexOf(a)
-      - ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].indexOf(b),
-  );
   const displayUnreadCount = unreadCount || (isSamplePreview ? 2 : 0);
   const sections: Array<{ id: CohortDashboardSection; label: string }> = [
     { id: "progress", label: "Progress" },
@@ -285,21 +291,39 @@ export function CohortDashboard({
                 <h1 className="mt-0.5 truncate text-[22px] font-bold leading-tight text-white sm:text-2xl">{greeting}{user?.firstName ? `, ${user.firstName}` : ""}</h1>
               </div>
             </div>
+            {applicationMode && onApplicationAction && (
+              <Button
+                type="button"
+                onClick={onApplicationAction}
+                disabled={applicationActionDisabled}
+                className="h-9 shrink-0 bg-white px-3 text-[10px] font-bold text-black hover:bg-zinc-200 disabled:opacity-40 sm:px-4 sm:text-xs"
+              >
+                {applicationActionLabel}
+              </Button>
+            )}
           </div>
-          <div className="mt-4 grid grid-cols-8 gap-2" role="list" aria-label="Eight-week cohort timeline">
-            {cohortWeeks.map((week) => (
-              <div key={week.number} role="listitem" className="min-w-0 text-center">
-                <p className={`truncate font-mono text-[9px] tabular-nums ${week.active ? "text-orange-200" : "text-zinc-500"}`}>{week.date}</p>
-                <div className={`mt-2 h-1.5 rounded-full ${week.complete ? "bg-orange-500" : week.active ? "bg-gradient-to-r from-orange-500 to-amber-300" : "bg-white/10"}`} aria-hidden="true" />
-                <p className={`mt-1.5 font-mono text-[9px] ${week.active ? "font-bold text-orange-300" : "text-zinc-600"}`}>{week.number}</p>
+          {applicationMode ? (
+            <p className="mt-3 text-[10px] font-mono uppercase tracking-[0.1em] text-zinc-500">Your cohort plan will appear here after acceptance.</p>
+          ) : (
+            <>
+              <div className="mt-4 grid grid-cols-8 gap-2" role="list" aria-label="Eight-week cohort timeline">
+                {cohortWeeks.map((week) => (
+                  <div key={week.number} role="listitem" className="min-w-0 text-center">
+                    <p className={`truncate font-mono text-[9px] tabular-nums ${week.active ? "text-orange-200" : "text-zinc-500"}`}>{week.date}</p>
+                    <div className={`mt-2 h-1.5 rounded-full ${week.complete ? "bg-orange-500" : week.active ? "bg-gradient-to-r from-orange-500 to-amber-300" : "bg-white/10"}`} aria-hidden="true" />
+                    <p className={`mt-1.5 font-mono text-[9px] ${week.active ? "font-bold text-orange-300" : "text-zinc-600"}`}>{week.number}</p>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-          <div className="mt-3 flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-[0.1em] text-zinc-500">
-            <span>Week {program.week} of 8 · Day {Math.min(program.dayNumber, 56)} of 56</span>
-            <span>{program.nextCheckInDay ? `Next check-in · day ${program.nextCheckInDay}` : "Eight-week block complete"}</span>
-          </div>
+              <div className="mt-3 flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-[0.1em] text-zinc-500">
+                <span>Week {program.week} of 8 · Day {Math.min(program.dayNumber, 56)} of 56</span>
+                <span>{program.nextCheckInDay ? `Next check-in · day ${program.nextCheckInDay}` : "Eight-week block complete"}</span>
+              </div>
+            </>
+          )}
         </header>
+
+        {applicationStatusContent}
 
         <div className="grid shrink-0 grid-cols-4 gap-0 border-b border-white/15 bg-[#080808] px-1 py-0.5" role="tablist" aria-label="Shooting Cohort sections" onKeyDown={handleSectionKeyDown}>
           {sections.map(({ id, label }) => (
@@ -334,7 +358,9 @@ export function CohortDashboard({
           data-testid="cohort-section-progress"
         >
           <div className="space-y-3 pb-3">
-            {activeSection === "progress" && <CohortProgressChart answers={answers} />}
+            {applicationMode ? (
+              <EmptyCohortSection title="Progress" message="Your shooting progress will appear here after you join the cohort." />
+            ) : activeSection === "progress" && answers ? <CohortProgressChart answers={answers} /> : null}
           </div>
         </div>
         <div
@@ -346,7 +372,9 @@ export function CohortDashboard({
           data-testid="cohort-section-workouts"
         >
           <div className="flex h-full min-h-0 flex-col pb-3">
-            {activeSection === "workouts" && workoutsContent}
+            {applicationMode ? (
+              <EmptyCohortSection title="Workouts" message="Your assigned workouts will appear here after you join the cohort." />
+            ) : activeSection === "workouts" && workoutsContent}
           </div>
         </div>
         <div
@@ -357,7 +385,7 @@ export function CohortDashboard({
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
           data-testid="cohort-section-film"
         >
-          <div className="pb-3">{filmContent}</div>
+          <div className="pb-3">{applicationMode ? <EmptyCohortSection title="Film" message="Video reviews and your submissions will appear here after you join the cohort." /> : filmContent}</div>
         </div>
         <div
           id="cohort-panel-messaging"
@@ -367,9 +395,19 @@ export function CohortDashboard({
           className="min-h-0 flex-1 overflow-hidden"
           data-testid="cohort-section-messaging"
         >
-          <div className="flex h-full min-h-0 flex-col pb-1">{messagingContent}</div>
+          <div className="flex h-full min-h-0 flex-col pb-1">{applicationMode ? <EmptyCohortSection title="Messaging" message="Your private Founder conversation will appear here after you join the cohort." /> : messagingContent}</div>
         </div>
       </div>
     </main>
+  );
+}
+
+function EmptyCohortSection({ title, message }: { title: string; message: string }) {
+  return (
+    <section className="flex min-h-[220px] flex-1 flex-col items-center justify-center px-5 py-8 text-center" aria-label={`${title} not available yet`}>
+      <Target className="h-6 w-6 text-zinc-600" aria-hidden="true" />
+      <h2 className="mt-3 font-heading text-xl uppercase text-zinc-300">{title}</h2>
+      <p className="mt-1 max-w-sm text-xs leading-5 text-zinc-500">{message}</p>
+    </section>
   );
 }
