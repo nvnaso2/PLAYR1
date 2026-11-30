@@ -201,7 +201,7 @@ export function CohortProgressChart({
       <div
         className="relative mt-2 h-[clamp(190px,28dvh,230px)] w-full sm:h-[clamp(220px,28dvh,275px)]"
         role="img"
-        aria-label="Shooting progress by day since joining. Confidence scores are plotted on the day each test is completed."
+        aria-label="Shooting progress by cohort milestone. Confidence test scores are pinned to Days 1, 28, and 56."
         data-testid="cohort-progress-chart"
       >
         <ResponsiveContainer width="100%" height="100%">
@@ -257,11 +257,18 @@ export function CohortProgressChart({
                         ? `${Math.round(number)}/100`
                         : `${Math.round(number)}%`;
                       return (
-                        <p key={metric.key} className="text-[10px]" style={{ color: metric.color }}>
-                          {metric.key === "confidence" ? "Confidence" : metric.label}: {isMetricProjected && range
-                            ? `${format(range[0])}–${format(range[1])} range`
-                            : value === null ? "Quiz coming next" : format(value)}
-                        </p>
+                        <div key={metric.key}>
+                          <p className="text-[10px]" style={{ color: metric.color }}>
+                            {metric.key === "confidence" ? "Confidence" : metric.label}: {isMetricProjected && range
+                              ? `${format(range[0])}–${format(range[1])} range`
+                              : value === null ? "Quiz coming next" : format(value)}
+                          </p>
+                          {metric.key === "confidence" && point.confidenceSavedAt && (
+                            <p className="text-[9px] text-zinc-500">
+                              Saved {new Date(point.confidenceSavedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                            </p>
+                          )}
+                        </div>
                       );
                     })}
                   </div>

@@ -509,14 +509,39 @@ export function getShootingConfidenceCohortDayNumber(
   return (current.getTime() - start.getTime()) / 86_400_000 + 1;
 }
 
-export function getShootingConfidenceCheckpointDay(
+export type ShootingConfidenceCheckpointRecord = {
+  createdAt: string | Date;
+};
+
+export function assignShootingConfidenceRecordsToCheckpoints<T extends ShootingConfidenceCheckpointRecord>(
+  cohortStartDate: string | Date,
+  records: readonly T[],
+): Array<{ record: T; checkpointDay: (typeof SHOOTING_CONFIDENCE_CHECKPOINT_DAYS)[number] | null }> {
+  const completedDays = new Set<number>();
+  const chronologicalRecords = [...records].sort((left, right) =>
+    new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime());
+
+  return chronologicalRecords.map((record) => {
+    const dayNumber = getShootingConfidenceCohortDayNumber(cohortStartDate, record.createdAt);
+    const elapsedDay = dayNumber === null ? null : Math.floor(dayNumber);
+    const checkpointDay = elapsedDay === null
+      ? null
+      : SHOOTING_CONFIDENCE_CHECKPOINT_DAYS.find((day) => day <= elapsedDay && !completedDays.has(day)) ?? null;
+    if (checkpointDay !== null) completedDays.add(checkpointDay);
+    return { record, checkpointDay };
+  });
+}
+
+export function getNextShootingConfidenceCheckpointDay(
   cohortStartDate: string | Date,
   at: string | Date = new Date(),
+  completedDays: readonly number[] = [],
 ): (typeof SHOOTING_CONFIDENCE_CHECKPOINT_DAYS)[number] | null {
   const dayNumber = getShootingConfidenceCohortDayNumber(cohortStartDate, at);
   if (dayNumber === null) return null;
-  const day = Math.floor(dayNumber);
-  return SHOOTING_CONFIDENCE_CHECKPOINT_DAYS.find((checkpoint) => checkpoint === day) ?? null;
+  const completed = new Set(completedDays);
+  const elapsedDay = Math.floor(dayNumber);
+  return SHOOTING_CONFIDENCE_CHECKPOINT_DAYS.find((day) => day <= elapsedDay && !completed.has(day)) ?? null;
 }
 
 const SHOT_CHART_ZONES = {

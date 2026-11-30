@@ -86,7 +86,10 @@ import {
   shootingCohortWorkoutRequestSchema,
 } from "@shared/shooting-cohort";
 import {
-  getShootingConfidenceCheckpointDay,
+  assignShootingConfidenceRecordsToCheckpoints,
+  getNextShootingConfidenceCheckpointDay,
+  getShootingConfidenceCohortDayNumber,
+  SHOOTING_CONFIDENCE_CHECKPOINT_DAYS,
   scoreFullAssessment,
   shootingConfidenceSubmissionSchema,
 } from "@shared/shooting-confidence";
@@ -3816,20 +3819,27 @@ ${JSON.stringify(catalogForPrompt)}
         return res.status(403).json({ message: "The confidence test is available to active cohort members." });
       }
       const cohortStartDate = application.acceptedAt || application.appliedAt;
-      const checkpointDay = getShootingConfidenceCheckpointDay(cohortStartDate);
-      if (checkpointDay === null) {
-        return res.status(409).json({ message: "The full confidence test is only available on cohort Days 1, 28, and 56." });
-      }
       const previousTests = await db.select({ createdAt: shootingConfidenceRecords.createdAt })
         .from(shootingConfidenceRecords)
         .where(and(
           eq(shootingConfidenceRecords.userId, userId),
           eq(shootingConfidenceRecords.kind, "full_test"),
         ));
-      const alreadyCompleted = previousTests.some((record) =>
-        getShootingConfidenceCheckpointDay(cohortStartDate, record.createdAt) === checkpointDay);
-      if (alreadyCompleted) {
-        return res.status(409).json({ message: `The Day ${checkpointDay} confidence checkpoint is already complete.` });
+      const completedDays = assignShootingConfidenceRecordsToCheckpoints(cohortStartDate, previousTests)
+        .flatMap(({ checkpointDay }) => checkpointDay === null ? [] : [checkpointDay]);
+      const checkpointDay = getNextShootingConfidenceCheckpointDay(cohortStartDate, new Date(), completedDays);
+      if (checkpointDay === null) {
+        const currentDay = getShootingConfidenceCohortDayNumber(cohortStartDate);
+        const nextDay = currentDay === null
+          ? SHOOTING_CONFIDENCE_CHECKPOINT_DAYS[0]
+          : SHOOTING_CONFIDENCE_CHECKPOINT_DAYS.find((day) =>
+            day > Math.floor(currentDay) && !completedDays.includes(day));
+        const message = completedDays.length === SHOOTING_CONFIDENCE_CHECKPOINT_DAYS.length
+          ? "All three confidence checkpoints are complete."
+          : nextDay
+            ? `The Day ${nextDay} confidence checkpoint opens after that milestone and stays available until completed.`
+            : "The next confidence checkpoint is not available yet.";
+        return res.status(409).json({ message });
       }
 
       const scored = scoreFullAssessment(answers);

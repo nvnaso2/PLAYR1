@@ -57,7 +57,7 @@ function day28Assessment(): ShootingCohortAssessmentRecord {
   };
 }
 
-test("a single confidence result connects to a dated projection and range", () => {
+test("a late Day 1 confidence result is pinned to the Day 1 milestone and projected", () => {
   const points = buildChartData(
     [],
     answers,
@@ -69,13 +69,33 @@ test("a single confidence result connects to a dated projection and range", () =
   const projectionPoint = points.find((point) => point.dayNumber === 56);
 
   assert.ok(scorePoint);
-  assert.ok(scorePoint.dayNumber >= 15 && scorePoint.dayNumber < 16);
+  assert.equal(scorePoint.dayNumber, 1);
   assert.equal(scorePoint.confidenceLogged, 72);
+  assert.equal(scorePoint.confidenceSavedAt, "2026-12-15T00:00:00.000Z");
   assert.equal(scorePoint.confidenceProjected, 72);
   assert.ok(projectionPoint);
   assert.ok((projectionPoint.confidenceProjected ?? 0) > 72);
   assert.ok(projectionPoint.confidenceProjectionRange);
   assert.equal(projectionPoint.catchAndShoot, null);
+  assert.equal(points.some((point) => point.dayNumber >= 15 && point.dayNumber < 16), false);
+});
+
+test("late confidence tests occupy only the Day 1, Day 28, and Day 56 chart locations", () => {
+  const start = "2026-12-01T00:00:00.000Z";
+  const points = buildChartData([], answers, false, [
+    confidenceRecord("2027-02-08T00:00:00.000Z", 88),
+    confidenceRecord("2026-12-18T00:00:00.000Z", 62),
+    confidenceRecord("2027-01-04T00:00:00.000Z", 74),
+  ], start);
+
+  assert.deepEqual(
+    points.filter((point) => point.confidenceKind === "full_test").map((point) => [point.dayNumber, point.confidenceLogged]),
+    [[1, 62], [28, 74], [56, 88]],
+  );
+  assert.equal(points.some((point) => point.dayNumber > 18 && point.dayNumber < 19), false);
+  assert.equal(points.find((point) => point.dayNumber === 1)?.confidenceProjected, null);
+  assert.equal(points.find((point) => point.dayNumber === 28)?.confidenceProjected, null);
+  assert.equal(typeof points.find((point) => point.dayNumber === 56)?.confidenceProjected, "number");
 });
 
 test("a final shooting checkpoint receives a connected forecast beyond Day 56", () => {

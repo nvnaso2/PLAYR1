@@ -27,8 +27,9 @@ import {
   SHOOTER_TYPE_COPY,
   SHOOTER_TYPES,
   SHOOTING_CONFIDENCE_CHECKPOINT_DAYS,
+  assignShootingConfidenceRecordsToCheckpoints,
   getShootingConfidenceCohortDayNumber,
-  getShootingConfidenceCheckpointDay,
+  getNextShootingConfidenceCheckpointDay,
   scoreFullAssessment,
   type LikertAnswer,
   type ShooterRole,
@@ -40,6 +41,8 @@ import {
   type ShootingConfidenceRecord,
 } from "@/lib/shooting-confidence-api";
 import { useShootingCohortQuery } from "@/lib/shooting-cohort-api";
+import { getShooterArchetypeArt } from "@/lib/shooter-archetype-art";
+import { getShooterArchetypeArt } from "@/lib/shooter-archetype-art";
 
 type Mode = "home" | "test" | "types" | "profile";
 type Question = { text: string; sign: number; pillar?: number; dimension?: number };
@@ -244,6 +247,7 @@ function ProfileContent({
     : "IFGS") as ShooterTypeCode;
   const profile = SHOOTER_TYPES[validCode];
   const color = roleColors[profile.role];
+  const archetypeArt = getShooterArchetypeArt(validCode);
   const [fuel, vision, trigger, prep] = validCode;
   const identity = getTypeIdentity(record?.typeCode) ?? "C";
   const fullCode = record ? formattedTypeCode(record.typeCode) : validCode;
@@ -288,9 +292,19 @@ function ProfileContent({
               {[profile.role, ...(record ? [strategy.name] : [])].map((chip) => <span key={chip} className="rounded-full border border-white/20 bg-black/20 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-white">{chip}</span>)}
             </div>
           </div>
-          <div className="rounded-[26px] border border-white/10 bg-[#f4f1eb] p-3 shadow-2xl">
-            <CourtChart code={validCode} />
-            <div className="flex justify-between px-2 pt-1 font-mono text-[9px] uppercase tracking-widest text-[#625d56]"><span>Your confidence hot zones</span><span>PLAYR1</span></div>
+          <div
+            className="rounded-[26px] border bg-[#141311] p-3 shadow-2xl"
+            style={{ borderColor: `${color}70`, boxShadow: `0 24px 60px ${color}1c` }}
+          >
+            <div className="relative overflow-hidden rounded-[19px] bg-[#f4f1eb]">
+              <img src={archetypeArt} alt={`${profile.name} character artwork`} className="aspect-[6/5] w-full object-cover object-top" />
+              <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
+              <div className="absolute bottom-3 left-3">
+                <span className="inline-flex rounded-sm bg-[#f26a1b] px-2 py-1 font-mono text-[9px] font-black tracking-[.15em] text-black">{fullCode}</span>
+                <p className="mt-1 font-heading text-xl uppercase leading-none text-white">{profile.name}</p>
+              </div>
+            </div>
+            <div className="flex justify-between px-2 pt-2 font-mono text-[9px] uppercase tracking-widest text-zinc-500"><span>{profile.role}</span><span>PLAYR1 archetype</span></div>
           </div>
         </div>
       </section>
@@ -578,41 +592,38 @@ export default function ShootingConfidencePage() {
   const currentDayNumber = cohortStartDate
     ? getShootingConfidenceCohortDayNumber(cohortStartDate, now)
     : null;
-  const currentCheckpointDay = cohortStartDate
-    ? getShootingConfidenceCheckpointDay(cohortStartDate, now)
-    : null;
-  const completedCheckpointDays = cohortStartDate
-    ? SHOOTING_CONFIDENCE_CHECKPOINT_DAYS.filter((day) => records.some((record) =>
-      getShootingConfidenceCheckpointDay(cohortStartDate, record.createdAt) === day))
+  const checkpointAssignments = cohortStartDate
+    ? assignShootingConfidenceRecordsToCheckpoints(cohortStartDate, records)
     : [];
-  const checkpointAlreadyCompleted = currentCheckpointDay !== null
-    && completedCheckpointDays.includes(currentCheckpointDay);
+  const completedCheckpointDays = checkpointAssignments.flatMap(({ checkpointDay }) =>
+    checkpointDay === null ? [] : [checkpointDay]);
+  const currentCheckpointDay = cohortStartDate
+    ? getNextShootingConfidenceCheckpointDay(cohortStartDate, now, completedCheckpointDays)
+    : null;
   const allCheckpointsCompleted = completedCheckpointDays.length === SHOOTING_CONFIDENCE_CHECKPOINT_DAYS.length;
   const canTakeTest = application?.status === "active"
     && currentCheckpointDay !== null
-    && !checkpointAlreadyCompleted
     && !cohort.isLoading
     && !history.isLoading
     && !cohort.isError
     && !history.isError;
   const nextCheckpointDay = currentDayNumber === null
     ? null
-    : SHOOTING_CONFIDENCE_CHECKPOINT_DAYS.find((day) => day > Math.floor(currentDayNumber));
+    : SHOOTING_CONFIDENCE_CHECKPOINT_DAYS.find((day) =>
+      day > Math.floor(currentDayNumber) && !completedCheckpointDays.includes(day));
   const testAvailabilityMessage = application?.status !== "active"
     ? cohort.isLoading
       ? "Checking cohort access..."
       : "The confidence test is available to active cohort members."
     : currentCheckpointDay !== null
-      ? checkpointAlreadyCompleted
-        ? `Day ${currentCheckpointDay} is complete.${nextCheckpointDay ? ` Next full test: Day ${nextCheckpointDay}.` : allCheckpointsCompleted ? " All three checkpoints are complete." : " The scheduled test windows are now closed."}`
-        : `The full test is open for Day ${currentCheckpointDay}.`
+      ? `The Day ${currentCheckpointDay} test is open. Take it any time; its score will be saved on Day ${currentCheckpointDay}.`
       : nextCheckpointDay
-        ? `Your next full confidence test opens on Day ${nextCheckpointDay}.`
+        ? `Your Day ${nextCheckpointDay} test opens at that milestone and stays available until completed.`
         : allCheckpointsCompleted
           ? "All three confidence checkpoints are complete."
           : currentDayNumber === null
             ? "Your cohort start date is not available."
-            : "The scheduled confidence test windows have passed.";
+            : "The next confidence checkpoint is not available yet.";
   const latestFull = useMemo(() => records.filter((record) => record.kind === "full_test")
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0], [records]);
   const latestDimensionScores = useMemo(() => {
@@ -749,7 +760,11 @@ export default function ShootingConfidencePage() {
                   key={dimension.key}
                   onClick={() => setSelectedDimensionIndex(index)}
                   className="group w-full rounded-[11px] border bg-[#131210] px-2.5 py-[7px] text-left transition hover:bg-[#191512] focus-visible:outline-none focus-visible:ring-2"
-                  style={{ borderColor: `${accent}55`, boxShadow: `0 0 12px ${accent}20` }}
+                  style={{
+                    borderColor: `${accent}d8`,
+                    boxShadow: `0 0 18px ${accent}55, inset 0 0 14px ${accent}18`,
+                    outlineColor: accent,
+                  }}
                   aria-label={`${dimension.name}: ${dimension.first[1]} ${firstShare} percent, ${dimension.second[1]} ${secondShare} percent. View descriptions.`}
                 >
                   <div className="mb-[5px] flex items-center gap-2">
@@ -799,7 +814,7 @@ export default function ShootingConfidencePage() {
           )}
 
           <Button disabled={!canTakeTest} onClick={startTest} aria-describedby="confidence-test-availability" className="group mt-3 h-[54px] w-full rounded-full bg-[#f26a1b] px-6 font-heading text-[21px] uppercase tracking-[.08em] text-black transition-colors hover:bg-[#ff7a2f] focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none">
-            {canTakeTest ? "Take the test" : currentCheckpointDay !== null && checkpointAlreadyCompleted ? "Checkpoint complete" : "Test unavailable"} {canTakeTest && <ArrowRight className="ml-2 h-4 w-4 transition group-hover:translate-x-1 motion-reduce:transition-none" />}
+            {canTakeTest ? `Take Day ${currentCheckpointDay} test` : allCheckpointsCompleted ? "All checkpoints complete" : nextCheckpointDay ? `Opens Day ${nextCheckpointDay}` : "Test unavailable"} {canTakeTest && <ArrowRight className="ml-2 h-4 w-4 transition group-hover:translate-x-1 motion-reduce:transition-none" />}
           </Button>
           <p id="confidence-test-availability" className="mt-2 text-center text-[10px] leading-4 text-zinc-500">{testAvailabilityMessage}</p>
         </main>
@@ -812,19 +827,46 @@ export default function ShootingConfidencePage() {
                   <DialogDescription className="text-zinc-400">{selectedDimension.question}</DialogDescription>
                 </DialogHeader>
                 <div className="space-y-3">
-                  {[selectedDimension.first, selectedDimension.second].map(([code, name, description], side) => {
-                    const share = side === 0 ? selectedShare : 100 - selectedShare;
-                    return (
-                      <article key={code} className={`rounded-xl border p-3.5 ${side === 0 ? "border-orange-400/25 bg-orange-400/[.06]" : "border-white/15 bg-white/[.04]"}`}>
-                        <div className="flex items-center gap-2">
-                          <span className={`grid h-7 w-7 place-items-center rounded-md font-mono text-[10px] font-bold ${side === 0 ? "bg-orange-400/15 text-orange-300" : "bg-white/10 text-white"}`}>{code}</span>
-                          <h3 className={`font-heading text-xl uppercase leading-none ${side === 0 ? "text-orange-200" : "text-white"}`}>{name}</h3>
-                          <span className="ml-auto font-mono text-[9px] text-zinc-400">{share}%</span>
-                        </div>
-                        <p className="mt-2 text-xs leading-5 text-zinc-300">{description}</p>
-                      </article>
-                    );
-                  })}
+                  {(() => {
+                    const accent = dimensionBarColors[selectedDimensionIndex ?? 0];
+                    return [selectedDimension.first, selectedDimension.second].map(([code, name, description], side) => {
+                      const share = side === 0 ? selectedShare : 100 - selectedShare;
+                      const isLeading = share > 50;
+                      return (
+                        <article
+                          key={code}
+                          className="relative overflow-hidden rounded-2xl border p-4 transition-colors"
+                          style={{
+                            borderColor: isLeading ? `${accent}c8` : `${accent}58`,
+                            background: isLeading
+                              ? `linear-gradient(135deg, ${accent}22, #141311 72%)`
+                              : "linear-gradient(135deg, rgba(255,255,255,.055), #10100f 76%)",
+                            boxShadow: isLeading ? `0 0 18px ${accent}28` : "none",
+                          }}
+                        >
+                          <div className="flex items-center gap-3">
+                            <span
+                              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border font-heading text-xl"
+                              style={{ borderColor: `${accent}a8`, color: accent, backgroundColor: `${accent}16` }}
+                            >
+                              {code}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="font-mono text-[8px] font-bold uppercase tracking-[.18em]" style={{ color: accent }}>
+                                {selectedDimension.name} · {isLeading ? "Your stronger side" : "The other side"}
+                              </p>
+                              <h3 className="mt-1 font-heading text-xl uppercase leading-none text-white">{name}</h3>
+                            </div>
+                            <span className="ml-auto shrink-0 font-mono text-sm font-bold text-white">{share}%</span>
+                          </div>
+                          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
+                            <div className="h-full rounded-full transition-[width]" style={{ width: `${share}%`, backgroundColor: accent }} />
+                          </div>
+                          <p className="mt-3 text-sm leading-6 text-zinc-300">{description}</p>
+                        </article>
+                      );
+                    });
+                  })()}
                 </div>
               </>
             )}

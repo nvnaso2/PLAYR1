@@ -6,7 +6,10 @@ import {
   type ShootingCohortProjectedMetricValues,
   type ShootingCohortProgressCheckpoint,
 } from "../../../shared/shooting-cohort";
-import { getShootingConfidenceCohortDayNumber } from "../../../shared/shooting-confidence";
+import {
+  assignShootingConfidenceRecordsToCheckpoints,
+  getShootingConfidenceCohortDayNumber,
+} from "../../../shared/shooting-confidence";
 import type { ShootingConfidenceRecord } from "./shooting-confidence-api";
 import type { ShootingCohortAssessmentRecord } from "./shooting-cohort-api";
 
@@ -29,6 +32,7 @@ export type CheckpointChartPoint = {
   isProjected: boolean;
   confidenceScore: number | null;
   confidenceKind?: ShootingConfidenceRecord["kind"] | null;
+  confidenceSavedAt?: string | null;
 } & Record<MetricKey, number | null>
   & Record<LoggedSeriesKey, number | null>
   & Record<ProjectedSeriesKey, number | null>
@@ -64,7 +68,7 @@ function getLoggedValues(record?: ShootingCohortAssessmentRecord): ShootingCohor
     catchAndShoot: percent(metrics.catchAndShoot) ?? 0,
     onTheMove: percent(metrics.onTheMove) ?? 0,
     freeThrows: percent(metrics.freeThrows) ?? 0,
-    confidence: metrics.confidence == null ? null : metrics.confidence * 10,
+    confidence: null,
   };
 }
 
@@ -91,6 +95,7 @@ function createEmptyPoint(dayNumber: number, checkpoint: string, isProjected = t
     isProjected,
     confidenceScore: null,
     confidenceKind: null,
+    confidenceSavedAt: null,
   } as CheckpointChartPoint;
 
   for (const { key } of chartMetrics) {
@@ -146,28 +151,22 @@ export function buildChartData(
     return point;
   });
 
-  const confidencePoints = confidenceRecords.flatMap((record) => {
-    const dayNumber = getCohortDayNumber(record.createdAt, cohortStartDate);
-    if (dayNumber === null) return [];
-    const dateLabel = new Date(record.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-    const confidenceLabel = "Full test";
-    const point = createEmptyPoint(dayNumber, `${confidenceLabel} · ${dateLabel}`, false);
+  for (const { record, checkpointDay } of assignShootingConfidenceRecordsToCheckpoints(cohortStartDate, confidenceRecords)) {
+    if (checkpointDay === null) continue;
+    const point = checkpointPoints.find((candidate) => candidate.dayNumber === checkpointDay);
+    if (!point) continue;
     point.confidenceScore = record.overallScore;
     point.confidenceKind = record.kind;
+    point.confidenceSavedAt = record.createdAt;
     point.confidence = record.overallScore;
     point.confidenceLogged = record.overallScore;
-    return [point];
-  });
+  }
 
-  const points = [...checkpointPoints, ...confidencePoints];
+  const points = [...checkpointPoints];
   const confidenceAnchors = [
     ...checkpointPoints.flatMap((point) => {
       const score = point.confidenceLogged;
       return score === null ? [] : [{ dayNumber: point.dayNumber, score, point, priority: 0 }];
-    }),
-    ...confidencePoints.flatMap((point) => {
-      const score = point.confidenceScore;
-      return score === null ? [] : [{ dayNumber: point.dayNumber, score, point, priority: 1 }];
     }),
   ].sort((a, b) => a.dayNumber - b.dayNumber || a.priority - b.priority);
   const confidenceAnchor = confidenceAnchors[confidenceAnchors.length - 1];

@@ -7,8 +7,9 @@ import {
   SHOOTING_CONFIDENCE_CHECKPOINT_DAYS,
   SHOOTER_TYPES,
   SHOOTER_TYPE_QUESTIONS,
+  assignShootingConfidenceRecordsToCheckpoints,
   getShootingConfidenceCohortDayNumber,
-  getShootingConfidenceCheckpointDay,
+  getNextShootingConfidenceCheckpointDay,
   getConfidenceBand,
   scoreFullAssessment,
   shootingConfidenceSubmissionSchema,
@@ -55,17 +56,31 @@ test("confidence bands use the supplied thresholds", () => {
   assert.equal(getConfidenceBand(39).name, "Fragile");
 });
 
-test("confidence tests are available only on cohort Days 1, 28, and 56", () => {
+test("confidence tests stay open after each milestone until that checkpoint is complete", () => {
   const start = new Date("2026-06-01T12:00:00.000Z");
   assert.deepEqual(SHOOTING_CONFIDENCE_CHECKPOINT_DAYS, [1, 28, 56]);
   assert.equal(getShootingConfidenceCohortDayNumber(start, start), 1);
-  assert.equal(getShootingConfidenceCheckpointDay(start, start), 1);
-  assert.equal(getShootingConfidenceCheckpointDay(start, new Date(start.getTime() + 23 * 60 * 60 * 1000)), 1);
-  assert.equal(getShootingConfidenceCheckpointDay(start, new Date(start.getTime() + 24 * 60 * 60 * 1000)), null);
-  assert.equal(getShootingConfidenceCheckpointDay(start, new Date(start.getTime() + 27 * 86_400_000)), 28);
-  assert.equal(getShootingConfidenceCheckpointDay(start, new Date(start.getTime() + 55 * 86_400_000)), 56);
-  assert.equal(getShootingConfidenceCheckpointDay(start, new Date(start.getTime() + 56 * 86_400_000)), null);
-  assert.equal(getShootingConfidenceCheckpointDay(start, new Date(start.getTime() - 1)), null);
+  assert.equal(getNextShootingConfidenceCheckpointDay(start, start), 1);
+  assert.equal(getNextShootingConfidenceCheckpointDay(start, new Date(start.getTime() + 17 * 86_400_000)), 1);
+  assert.equal(getNextShootingConfidenceCheckpointDay(start, new Date(start.getTime() + 17 * 86_400_000), [1]), null);
+  assert.equal(getNextShootingConfidenceCheckpointDay(start, new Date(start.getTime() + 27 * 86_400_000), [1]), 28);
+  assert.equal(getNextShootingConfidenceCheckpointDay(start, new Date(start.getTime() + 55 * 86_400_000), [1, 28]), 56);
+  assert.equal(getNextShootingConfidenceCheckpointDay(start, new Date(start.getTime() + 60 * 86_400_000), [1, 28, 56]), null);
+  assert.equal(getNextShootingConfidenceCheckpointDay(start, new Date(start.getTime() - 1)), null);
+});
+
+test("saved confidence tests fill the earliest available cohort checkpoint in order", () => {
+  const start = new Date("2026-06-01T12:00:00.000Z");
+  const assignments = assignShootingConfidenceRecordsToCheckpoints(start, [
+    { id: "day-70", createdAt: new Date(start.getTime() + 69 * 86_400_000) },
+    { id: "day-18", createdAt: new Date(start.getTime() + 17 * 86_400_000) },
+    { id: "day-35", createdAt: new Date(start.getTime() + 34 * 86_400_000) },
+  ]);
+  assert.deepEqual(assignments.map(({ record, checkpointDay }) => [record.id, checkpointDay]), [
+    ["day-18", 1],
+    ["day-35", 28],
+    ["day-70", 56],
+  ]);
 });
 
 test("server submission validation only accepts the full confidence test", () => {
