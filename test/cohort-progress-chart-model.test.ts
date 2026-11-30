@@ -48,6 +48,15 @@ function day56Assessment(): ShootingCohortAssessmentRecord {
   };
 }
 
+function day28Assessment(): ShootingCohortAssessmentRecord {
+  return {
+    ...day56Assessment(),
+    id: "day-28",
+    type: "retest",
+    weekNumber: 4,
+  };
+}
+
 test("a single confidence result connects to a dated projection and range", () => {
   const points = buildChartData(
     [],
@@ -86,5 +95,25 @@ test("a final shooting checkpoint receives a connected forecast beyond Day 56", 
     assert.equal(checkpoint[getMetricProjectedKey(metric)], checkpoint[getMetricSeriesKey(metric)]);
     assert.ok(forecast[getMetricProjectedKey(metric)] !== null);
     assert.ok(forecast[getMetricRangeKey(metric)]);
+  }
+});
+
+test("a saved Day 28 checkpoint stays marked as logged and keeps its dot value", () => {
+  const points = buildChartData(
+    [day28Assessment()],
+    answers,
+    false,
+    [],
+    "2026-12-01T00:00:00.000Z",
+  );
+  const checkpoint = points.find((point) => point.checkpoint === "Day 28");
+
+  assert.ok(checkpoint);
+  assert.equal(checkpoint.isProjected, false);
+  for (const metric of ["catchAndShoot", "onTheMove", "freeThrows"] as const) {
+    const loggedValue = checkpoint[getMetricSeriesKey(metric)];
+    assert.equal(typeof loggedValue, "number");
+    assert.equal(checkpoint[metric], loggedValue);
+    assert.equal(checkpoint[getMetricProjectedKey(metric)], loggedValue);
   }
 });

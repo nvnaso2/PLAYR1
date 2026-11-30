@@ -495,11 +495,11 @@ function ConfidenceQuestion({ question, index, answer, onChange }: {
   onChange: (answer: LikertAnswer) => void;
 }) {
   return (
-    <fieldset className="py-4 sm:py-5">
+    <fieldset className="py-5 sm:py-6">
       <legend className="mx-auto max-w-3xl text-center font-sans text-[18px] font-extrabold leading-[1.3] tracking-tight text-white sm:text-[24px]">
         {question.text}
       </legend>
-      <div className="mx-auto mt-4 grid max-w-3xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:mt-5 sm:gap-4">
+      <div className="mx-auto mt-2 grid max-w-3xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:mt-2 sm:gap-4">
         <span className="font-sans text-[9px] font-extrabold uppercase tracking-wide text-[#f26a1b] sm:text-xs">Agree</span>
         <div className="grid min-w-0 grid-cols-7 gap-0 sm:gap-2">
           {LIKERT_ANSWERS.map((value, answerIndex) => {
@@ -866,7 +866,6 @@ export default function ShootingConfidencePage() {
                 </Button>}
             </div>
           </div>
-          {!pageComplete && <p className="mt-3 text-right text-xs text-zinc-500">Answer each statement to continue.</p>}
         </div>
       </div>
     );

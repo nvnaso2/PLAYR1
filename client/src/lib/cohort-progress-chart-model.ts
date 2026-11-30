@@ -244,7 +244,6 @@ export function buildChartData(
       const range = ranges[key];
       point[getMetricRangeKey(key)] = range ? [range.low, range.high] : null;
     }
-    points.push(point);
   }
 
   return points.sort((a, b) => a.dayNumber - b.dayNumber);

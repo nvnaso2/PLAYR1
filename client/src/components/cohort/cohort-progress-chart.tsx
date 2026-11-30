@@ -54,8 +54,9 @@ function CheckpointDot({
   stroke?: string;
   active?: boolean;
 }) {
-  if (cx === undefined || cy === undefined || !payload || !stroke || typeof value !== "number" || !Number.isFinite(value)) return null;
-  if (payload.isProjected || !dataKey?.endsWith("Logged")) return null;
+  if (cx === undefined || cy === undefined || !payload || !stroke || !dataKey?.endsWith("Logged")) return null;
+  const plottedValue = (payload as unknown as Record<string, unknown>)[dataKey] ?? value;
+  if (typeof plottedValue !== "number" || !Number.isFinite(plottedValue)) return null;
   return (
     <circle
       cx={cx}

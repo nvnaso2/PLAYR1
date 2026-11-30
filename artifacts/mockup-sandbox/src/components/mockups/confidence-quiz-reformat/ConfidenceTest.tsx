@@ -134,11 +134,11 @@ export function ConfidenceTest() {
           </header>
           <div className="mx-auto w-full max-w-[700px]">
             {sampleQuestions.map((question, questionIndex) => (
-              <fieldset key={question} className="py-4 sm:py-5">
+              <fieldset key={question} className="py-5 sm:py-6">
                 <legend className="mx-auto max-w-[700px] text-center font-sans text-[18px] font-extrabold leading-[1.3] tracking-tight text-white sm:text-[24px]">
                   {question}
                 </legend>
-                <div className="mx-auto mt-4 grid max-w-[700px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:mt-5 sm:gap-4">
+                <div className="mx-auto mt-2 grid max-w-[700px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:mt-2 sm:gap-4">
                   <span className="font-sans text-[9px] font-extrabold uppercase tracking-wide text-[#f26a1b] sm:text-xs">Agree</span>
                   <div className="grid min-w-0 grid-cols-7 gap-0 sm:gap-2">
                     {likertValues.map((value) => {
