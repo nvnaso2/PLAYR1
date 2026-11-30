@@ -539,7 +539,7 @@ function ApplicationForm({ onSubmit, pending, isOpen, initialAnswers, editing = 
                   ] as const).map(([title, valueKey, contextKey]) => (
                     <div key={title} className="grid grid-cols-[minmax(0,1fr)_minmax(120px,0.75fr)] items-end gap-3">
                       <label className={`grid gap-2 ${labelClass}`}>{title} %
-                        <div className="relative"><Input type="number" inputMode="decimal" min="0" max="100" step="0.1" value={answers[valueKey]} onChange={(event) => setAnswers({ ...answers, [valueKey]: event.target.value })} placeholder="Not sure yet" className={`${pillInputClass} pr-9`} /><span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-zinc-500">%</span></div>
+                        <div className="relative"><Input type="number" inputMode="decimal" min="0" max="100" step="0.1" value={answers[valueKey]} onChange={(event) => setAnswers({ ...answers, [valueKey]: event.target.value })} placeholder="Not sure yet" className={`${pillInputClass} input-no-spinner pr-9`} /><span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-zinc-500">%</span></div>
                       </label>
                       {answers[valueKey] !== "" && <label className={`grid gap-2 ${labelClass}`}>For
                         <select value={answers[contextKey]} onChange={(event) => setAnswers({ ...answers, [contextKey]: event.target.value as "practice" | "game" | "" })} className={`${pillInputClass} appearance-none bg-[#0a0a0a] px-4`}>

@@ -294,6 +294,7 @@ export function CohortDashboard({
             {applicationMode && onApplicationAction && (
               <Button
                 type="button"
+                variant="ghost"
                 onClick={onApplicationAction}
                 disabled={applicationActionDisabled}
                 className="h-9 shrink-0 bg-white px-3 text-[10px] font-bold text-black hover:bg-zinc-200 disabled:opacity-40 sm:px-4 sm:text-xs"
