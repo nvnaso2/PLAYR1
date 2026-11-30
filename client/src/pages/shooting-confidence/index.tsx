@@ -1,0 +1,849 @@
+import { useMemo, useState } from "react";
+import { useLocation } from "wouter";
+import { ArrowLeft, ArrowRight, ChevronRight, CircleHelp, Loader2, RotateCcw, Target } from "lucide-react";
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { Button } from "@/components/ui/button";
+import {
+  CONFIDENCE_PILLARS,
+  FULL_QUESTIONNAIRE,
+  getConfidenceBand,
+  getShotChartHeat,
+  LIKERT_ANSWERS,
+  LIKERT_LABELS,
+  PILLAR_FIXES,
+  SHOOTER_DIMENSIONS,
+  SHOOTER_ROLES,
+  SHOOTER_STRATEGIES,
+  SHOOTER_TYPE_CODES,
+  SHOOTER_TYPE_COPY,
+  SHOOTER_TYPES,
+  WEEKLY_PULSE_QUESTIONS,
+  scoreFullAssessment,
+  scoreWeeklyPulse,
+  type LikertAnswer,
+  type ShooterRole,
+  type ShooterTypeCode,
+} from "@shared/shooting-confidence";
+import {
+  useSaveShootingConfidenceRecord,
+  useShootingConfidenceHistoryQuery,
+  type ShootingConfidenceRecord,
+} from "@/lib/shooting-confidence-api";
+
+type Mode = "home" | "test" | "pulse" | "types" | "profile";
+type Question = { text: string; sign: number; pillar?: number; dimension?: number };
+
+const roleColors: Record<ShooterRole, string> = {
+  Shotmakers: "#f26a1b",
+  Conductors: "#16899c",
+  Marksmen: "#5b4bd6",
+  Engineers: "#d1376b",
+};
+
+function cleanTypeCode(code?: string | null): string {
+  return (code ?? "").replace(/[^A-Z]/gi, "").toUpperCase().slice(0, 4);
+}
+
+function formattedTypeCode(code?: string | null): string {
+  const letters = (code ?? "").replace(/[^A-Z]/gi, "").toUpperCase();
+  const base = letters.slice(0, 4);
+  const identity = letters.slice(4, 5);
+  return base && identity ? `${base}-${identity}` : base;
+}
+
+function getTypeIdentity(code?: string | null): "C" | "H" | null {
+  const letters = (code ?? "").replace(/[^A-Z]/gi, "").toUpperCase();
+  const identity = letters.slice(4, 5);
+  return identity === "C" || identity === "H" ? identity : null;
+}
+
+function dateLabel(value: string) {
+  return new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
+
+function readableError(error: unknown, fallback: string) {
+  if (!(error instanceof Error)) return fallback;
+  const raw = error.message.replace(/^\d{3}:\s*/, "");
+  try {
+    const parsed = JSON.parse(raw) as { message?: unknown };
+    if (typeof parsed.message === "string") return parsed.message;
+  } catch {
+    // Keep a plain network or server message as-is.
+  }
+  return raw || fallback;
+}
+
+function CourtChart({ code, compact = false }: { code: string; compact?: boolean }) {
+  const { zones, heat } = getShotChartHeat(cleanTypeCode(code) || "IFGS");
+  const zoneLabels: Record<string, string> = {
+    lc: "Left corner", rc: "Right corner", lw: "Left wing", rw: "Right wing", top: "Top of key",
+    le: "Left elbow", re: "Right elbow", ft: "Free throw line", paint: "Paint", deep: "Deep range",
+    dl: "Left deep", dr: "Right deep",
+  };
+  return (
+    <svg viewBox="0 0 200 180" role="img" aria-label={`${cleanTypeCode(code)} shooting confidence shot chart`} className="h-full w-full">
+      <rect x="5" y="5" width="190" height="170" rx="9" fill="#f4f1eb" />
+      <path d="M5 18h190M5 5v170h190V5M65 5v25m70-25v25M65 30h70M65 30a35 35 0 0 0 70 0M78 30v37h44V30M78 67a22 22 0 0 0 44 0" fill="none" stroke="#aaa59d" strokeWidth="1.5" />
+      <circle cx="100" cy="20" r="5" fill="none" stroke="#77716a" strokeWidth="1.5" />
+      {Object.entries(zones).map(([zone, [x, y]]) => {
+        const intensity = heat[zone as keyof typeof heat];
+        return (
+          <g key={zone}>
+            <circle cx={x} cy={y} r={compact ? 5 + intensity * 3 : 6 + intensity * 5} fill="#f26a1b" opacity={0.2 + intensity * 0.66} />
+            {!compact && <title>{zoneLabels[zone]} · {Math.round(intensity * 100)}% emphasis</title>}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function ScoreRing({ score, color }: { score: number; color: string }) {
+  return (
+    <div
+      className="grid h-32 w-32 shrink-0 place-items-center rounded-full"
+      style={{ background: `conic-gradient(${color} ${score}%, #272522 0)` }}
+      role="img"
+      aria-label={`Confidence score ${score} out of 100`}
+    >
+      <div className="grid h-[104px] w-[104px] content-center justify-items-center rounded-full bg-[#11100f]">
+        <strong className="font-heading text-5xl leading-none text-white">{score}</strong>
+        <span className="mt-1 font-mono text-[10px] uppercase tracking-[.2em] text-zinc-500">out of 100</span>
+      </div>
+    </div>
+  );
+}
+
+function ConfidenceHistoryChart({ records }: { records: ShootingConfidenceRecord[] }) {
+  const chartData = useMemo(() => [...records]
+    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+    .slice(-12)
+    .map((record) => ({
+      date: new Date(record.createdAt).toLocaleDateString(undefined, { month: "numeric", day: "numeric" }),
+      score: record.overallScore,
+      kind: record.kind === "full_test" ? "Full test" : "Weekly pulse",
+      typeCode: formattedTypeCode(record.typeCode),
+    })), [records]);
+  if (chartData.length < 2) {
+    return <p className="text-sm text-zinc-500">This is your baseline. Take the weekly pulse to start tracking how your confidence grows.</p>;
+  }
+  return (
+    <div className="h-[190px] w-full" role="img" aria-label="Saved shooting confidence history, scored from zero to one hundred">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={chartData} margin={{ top: 10, right: 12, bottom: 4, left: -10 }}>
+          <CartesianGrid stroke="rgba(255,255,255,.09)" strokeDasharray="4 6" vertical={false} />
+          <XAxis dataKey="date" tick={{ fill: "#a1a1aa", fontSize: 10 }} axisLine={{ stroke: "rgba(255,255,255,.15)" }} tickLine={false} />
+          <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fill: "#71717a", fontSize: 9 }} axisLine={false} tickLine={false} width={30} />
+          <Tooltip
+            content={({ active, payload, label }) => {
+              const point = payload?.[0]?.payload as (typeof chartData)[number] | undefined;
+              if (!active || !point) return null;
+              return <div className="rounded-lg border border-white/10 bg-[#171513] px-3 py-2 text-xs shadow-xl">
+                <p className="font-bold text-white">{label} · {point.kind}</p>
+                <p className="mt-1 font-mono text-orange-200">{point.score}/100 · {point.typeCode}</p>
+              </div>;
+            }}
+          />
+          <Line dataKey="score" name="Confidence" type="monotone" stroke="#f26a1b" strokeWidth={3} dot={{ r: 4, fill: "#f26a1b", strokeWidth: 0 }} activeDot={{ r: 6, fill: "#ffb16b", stroke: "#f26a1b", strokeWidth: 2 }} />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+function getPillarFixText(pillarIndex: number, code: string) {
+  const typeCode = cleanTypeCode(code);
+  const dimensionLetters = [typeCode[3], typeCode[1], typeCode[0], typeCode[2], typeCode[3]];
+  const letter = dimensionLetters[pillarIndex];
+  const key = pillarIndex === 1
+    ? letter === "F" ? "F" : "M"
+    : pillarIndex === 2
+      ? letter === "I" ? "I" : "E"
+      : pillarIndex === 3
+        ? letter === "G" ? "G" : "R"
+        : letter === "P" ? "P" : "S";
+  return (PILLAR_FIXES[pillarIndex] as unknown as Record<string, string>)[key] ?? "";
+}
+
+function ProfileContent({
+  code,
+  record,
+  historyRecords,
+  onBack,
+  onTakePulse,
+  onShowTypes,
+  onRetake,
+  onTakeTest,
+}: {
+  code: string;
+  record?: ShootingConfidenceRecord;
+  historyRecords: ShootingConfidenceRecord[];
+  onBack?: () => void;
+  onTakePulse?: () => void;
+  onShowTypes?: () => void;
+  onRetake?: () => void;
+  onTakeTest?: () => void;
+}) {
+  const [copyMessage, setCopyMessage] = useState("");
+  const validCode = (SHOOTER_TYPE_CODES.includes(cleanTypeCode(code) as ShooterTypeCode)
+    ? cleanTypeCode(code)
+    : "IFGS") as ShooterTypeCode;
+  const profile = SHOOTER_TYPES[validCode];
+  const color = roleColors[profile.role];
+  const [fuel, vision, trigger, prep] = validCode;
+  const identity = getTypeIdentity(record?.typeCode) ?? "C";
+  const fullCode = record ? formattedTypeCode(record.typeCode) : validCode;
+  const identityCopy = identity === "C"
+    ? `A Cold-blooded ${profile.name.replace("The ", "")} lets misses go and plays loose. A Hungry ${profile.name.replace("The ", "")} feels every miss and turns it into work. Same shooter, different fuel.`
+    : `A Hungry ${profile.name.replace("The ", "")} feels every miss and turns it into work. A Cold-blooded ${profile.name.replace("The ", "")} lets misses go and plays loose. Same shooter, different fuel.`;
+  const strategyKey = `${fuel}${identity}` as keyof typeof SHOOTER_STRATEGIES;
+  const strategy = SHOOTER_STRATEGIES[strategyKey];
+  const dimensionLetters = [fuel, vision, trigger, prep, identity];
+  const orderedPillars = record
+    ? record.pillarScores.map((score, index) => ({ score, index })).sort((a, b) => a.score - b.score)
+    : [];
+  const lowestPillar = orderedPillars[0]?.index;
+  const highestPillar = orderedPillars[4]?.index;
+  const secondLowestPillar = orderedPillars[1];
+  const chronologicalHistory = [...historyRecords].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  const currentHistoryIndex = record ? chronologicalHistory.findIndex((item) => item.id === record.id) : -1;
+  const previousRecord = currentHistoryIndex >= 0 ? chronologicalHistory[currentHistoryIndex + 1] : undefined;
+  const scoreDelta = previousRecord ? record!.overallScore - previousRecord.overallScore : null;
+  const copyResult = async () => {
+    if (!record) return;
+    const resultText = `I’m ${profile.name} (${validCode}-${identity}) on the Shooter Types test. Confidence score: ${record.overallScore}/100 (${getConfidenceBand(record.overallScore).name}). ${profile.tagline} “${profile.motto}”`;
+    try {
+      await navigator.clipboard.writeText(resultText);
+      setCopyMessage("Copied. Paste it anywhere.");
+    } catch {
+      setCopyMessage(resultText);
+    }
+  };
+
+  return (
+    <div className="min-h-full bg-[#0b0b0a] text-[#f4f1eb]">
+      <section className="relative overflow-hidden border-b border-white/10" style={{ background: `linear-gradient(115deg, ${color}35, #11100f 58%)` }}>
+        <div className="mx-auto grid max-w-6xl gap-8 px-5 py-10 sm:px-8 md:grid-cols-[1.1fr_.8fr] md:items-center md:py-16">
+          <div>
+            {onBack && <button type="button" onClick={onBack} className="mb-7 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-400 hover:text-white"><ArrowLeft className="h-4 w-4" /> {record ? "Back to results" : "Back to confidence"}</button>}
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[.24em]" style={{ color }}>{record ? "Your shooter type is" : profile.role}</p>
+            <h1 className="mt-3 font-heading text-5xl uppercase leading-[.92] text-white sm:text-7xl">{profile.name}</h1>
+            <p className="mt-4 font-mono text-lg font-bold tracking-[.16em] text-zinc-300">{fullCode}</p>
+            <p className="mt-3 max-w-xl text-lg leading-7 text-zinc-200">{profile.tagline}</p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              {[profile.role, ...(record ? [strategy.name] : [])].map((chip) => <span key={chip} className="rounded-full border border-white/20 bg-black/20 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-white">{chip}</span>)}
+            </div>
+          </div>
+          <div className="rounded-[26px] border border-white/10 bg-[#f4f1eb] p-3 shadow-2xl">
+            <CourtChart code={validCode} />
+            <div className="flex justify-between px-2 pt-1 font-mono text-[9px] uppercase tracking-widest text-[#625d56]"><span>Your confidence hot zones</span><span>PLAYR1</span></div>
+          </div>
+        </div>
+      </section>
+      <nav className="sticky top-0 z-10 border-b border-white/10 bg-[#0b0b0a]/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-zinc-400">
+          {[
+            ["profile-read", record ? "Introduction" : "Introduction"],
+            ...(record ? [["profile-confidence", "Confidence score"]] : []),
+            ["profile-traits", "Traits"],
+            ["profile-strengths", "Strengths & weaknesses"],
+            ["profile-pressure", "Under pressure"],
+            ["profile-cold", "When you’re cold"],
+            ["profile-training", "Practice"],
+            ["profile-coaching", "For coaches"],
+            ["profile-next", "Next level"],
+          ].map(([id, label]) => <a key={id} href={`#${id}`} className="shrink-0 rounded-lg px-3 py-2 hover:bg-white/5 hover:text-white">{label}</a>)}
+        </div>
+      </nav>
+      {record && <section className="border-b border-white/10 bg-[#11100f]">
+        <div className="mx-auto grid max-w-6xl gap-5 px-5 py-5 sm:px-8 md:grid-cols-[auto_1fr] md:items-center">
+          <div className="flex items-center gap-4">
+            <ScoreRing score={record.overallScore} color={color} />
+            <div><p className="font-mono text-[9px] font-bold uppercase tracking-[.18em] text-orange-300">Your saved result · {dateLabel(record.createdAt)}</p><p className="mt-1 font-heading text-2xl uppercase text-white">{getConfidenceBand(record.overallScore).name} confidence</p><p className="max-w-md text-xs leading-5 text-zinc-500">{getConfidenceBand(record.overallScore).description}</p></div>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-5">
+            {CONFIDENCE_PILLARS.map((pillar, index) => <div key={pillar.name} className="rounded-xl border border-white/[.08] bg-black/20 px-3 py-2">
+              <div className="flex justify-between gap-2 text-[9px]"><span className="truncate font-bold text-zinc-400">{pillar.name}</span><span className="font-mono text-white">{record.pillarScores[index]}</span></div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full" style={{ width: `${record.pillarScores[index]}%`, backgroundColor: color }} /></div>
+            </div>)}
+          </div>
+        </div>
+      </section>}
+      {record && <>
+        <section id="profile-confidence" className="scroll-mt-12 border-b border-white/10 bg-[#0e0d0c]">
+          <div className="mx-auto max-w-4xl px-5 py-8 sm:px-8">
+            <h2 className="font-heading text-3xl uppercase text-white">Your shooting confidence score</h2>
+            <p className="mt-2 text-sm leading-6 text-zinc-400">
+              Your type is <i>how</i> your confidence works. This score is <i>how strong</i> it is right now. It comes from 20 separate statements, so no type scores higher just because of its type.
+            </p>
+            <div className="mt-6 grid gap-5 rounded-2xl border border-white/10 bg-[#141311] p-5 md:grid-cols-[auto_1fr] md:items-center">
+              <ScoreRing score={record.overallScore} color={color} />
+              <div>
+                <p className="font-heading text-2xl uppercase" style={{ color }}>
+                  {getConfidenceBand(record.overallScore).name}
+                  {scoreDelta !== null && <span className={`ml-3 font-mono text-xs ${scoreDelta >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{scoreDelta >= 0 ? "▲" : "▼"} {Math.abs(scoreDelta)} since last check</span>}
+                </p>
+                <p className="mt-1 text-sm leading-6 text-zinc-400">{getConfidenceBand(record.overallScore).description}</p>
+                <div className="mt-4 grid gap-2 sm:grid-cols-5">
+                  {CONFIDENCE_PILLARS.map((pillar, index) => <div key={pillar.name} className="rounded-xl border border-white/[.08] bg-black/30 p-3">
+                    <p className="text-[10px] font-bold text-white">{pillar.name}</p>
+                    <p className="mt-0.5 text-[9px] leading-4 text-zinc-500">{pillar.question}</p>
+                    <p className="mt-2 font-mono text-lg font-bold text-orange-200">{record.pillarScores[index]}</p>
+                  </div>)}
+                </div>
+              </div>
+            </div>
+            {lowestPillar !== undefined && highestPillar !== undefined && secondLowestPillar && <div className="mt-4 grid gap-3 md:grid-cols-2">
+              <article className="rounded-xl border border-rose-300/20 bg-rose-300/[.05] p-4">
+                <p className="font-mono text-[9px] font-bold uppercase tracking-[.18em] text-rose-200">Your bottleneck: {CONFIDENCE_PILLARS[lowestPillar].name}</p>
+                <p className="mt-2 text-xs leading-5 text-zinc-300">{PILLAR_FIXES[lowestPillar].why}</p>
+                <p className="mt-2 text-xs leading-5 text-zinc-300"><b>How {profile.name.replace("The ", "a ").replace(/^a ([AEIOU])/, "an $1")} builds it:</b> {getPillarFixText(lowestPillar, validCode)}</p>
+                <p className="mt-2 text-xs leading-5 text-zinc-300"><b>Drill:</b> {PILLAR_FIXES[lowestPillar].drill}</p>
+                <p className="mt-1 text-[10px] text-zinc-500">Track alongside it: {PILLAR_FIXES[lowestPillar].watch}</p>
+              </article>
+              <article className="rounded-xl border border-orange-300/20 bg-orange-300/[.04] p-4">
+                <p className="font-mono text-[9px] font-bold uppercase tracking-[.18em] text-orange-200">Your anchor: {CONFIDENCE_PILLARS[highestPillar].name}</p>
+                <p className="mt-2 text-xs leading-5 text-zinc-300">This is your most reliable source of confidence. When things go sideways, lean on it first.</p>
+                <p className="mt-2 text-xs leading-5 text-zinc-400"><b>Second-lowest:</b> {CONFIDENCE_PILLARS[secondLowestPillar.index].name} ({secondLowestPillar.score}). Work on it once your bottleneck moves.</p>
+              </article>
+            </div>}
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+              <h3 className="font-heading text-xl uppercase text-white">Your confidence over time</h3>
+              {onTakePulse && <Button type="button" onClick={onTakePulse} className="rounded-full bg-orange-500 px-4 text-xs font-bold text-black hover:bg-orange-400">Take the weekly pulse (1 min)</Button>}
+            </div>
+            <div className="mt-2 rounded-xl border border-white/10 bg-black/30 p-3"><ConfidenceHistoryChart records={historyRecords} /></div>
+            <details className="mt-4 rounded-xl bg-white/[.03] p-4">
+              <summary className="cursor-pointer text-sm font-bold text-zinc-200">How the score works</summary>
+              <p className="mt-3 text-xs leading-6 text-zinc-500">{SHOOTER_TYPE_COPY.scoreMethod}</p>
+            </details>
+          </div>
+        </section>
+        {record.dimensionScores && <section id="profile-traits" className="scroll-mt-12 border-b border-white/10 bg-[#0b0b0a]">
+          <div className="mx-auto max-w-4xl px-5 py-9 sm:px-8">
+            <h2 className="font-heading text-3xl uppercase text-white">Your five scales</h2>
+            <p className="mt-2 text-sm leading-6 text-zinc-400">This is where you sit on each spectrum. The further from the middle, the more strongly the trait shapes your shooting.</p>
+            <div className="mt-6 space-y-6">
+              {SHOOTER_DIMENSIONS.map((dimension, index) => {
+                const percentage = record.dimensionScores![index];
+                const firstSide = percentage > 50;
+                const side = firstSide ? dimension.first : dimension.second;
+                const sideValue = firstSide ? percentage : 100 - percentage;
+                return <article key={dimension.key} className="border-b border-white/10 pb-5 last:border-0">
+                  <p className="text-xs font-bold text-zinc-300">{dimension.name}: {dimension.question.toLowerCase()}</p>
+                  <div className="relative mt-3 h-2 rounded-full bg-gradient-to-r from-orange-500 via-zinc-600 to-violet-500">
+                    <span className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 bg-[#0b0b0a]" style={{ left: `${100 - percentage}%`, borderColor: firstSide ? "#f26a1b" : "#5b4bd6" }} />
+                  </div>
+                  <div className="mt-2 flex justify-between gap-3 text-[10px] font-bold">
+                    <span className="text-orange-300">{dimension.first[1]}</span><span className="text-violet-300">{dimension.second[1]}</span>
+                  </div>
+                  <p className="mt-1 text-sm font-bold text-white">{sideValue}% {side[1]} <span className="font-mono text-[10px] text-zinc-500">({side[0]})</span></p>
+                  <p className="mt-1 text-xs leading-5 text-zinc-500">{side[2]}</p>
+                </article>;
+              })}
+            </div>
+          </div>
+        </section>}
+      </>}
+      <div className="mx-auto max-w-4xl px-5 pb-16 sm:px-8">
+        <section id="profile-read" className="scroll-mt-16 border-b border-white/10 py-10">
+          <h2 className="font-heading text-3xl uppercase text-white">{record ? "Who you are as a shooter" : "Introduction"}</h2>
+          {profile.introduction.map((paragraph) => <p key={paragraph} className="mt-5 text-base leading-7 text-zinc-300 sm:text-lg sm:leading-8">{paragraph}</p>)}
+          <blockquote className="mt-7 border-l-2 pl-5 font-heading text-2xl uppercase leading-tight text-white sm:text-3xl" style={{ borderColor: color }}>“{profile.motto}”</blockquote>
+        </section>
+        {!record?.dimensionScores && <section id="profile-traits" className="scroll-mt-16 border-b border-white/10 py-10">
+          <h2 className="font-heading text-3xl uppercase text-white">What the letters mean</h2>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            {SHOOTER_DIMENSIONS.slice(0, 4).map((dimension, index) => {
+              const side = dimensionLetters[index] === dimension.first[0] ? dimension.first : dimension.second;
+              return <article key={dimension.key} className="rounded-xl border border-white/10 bg-[#141311] p-4">
+                <p className="font-heading text-lg uppercase text-white">{side[1]} <span className="font-mono text-xs text-zinc-500">({side[0]}) · {dimension.name}</span></p>
+                <p className="mt-2 text-sm leading-6 text-zinc-400">{side[2]}</p>
+              </article>;
+            })}
+            <article className="rounded-xl border border-white/10 bg-[#141311] p-4 sm:col-span-2">
+              <p className="font-heading text-lg uppercase text-white">Cold-blooded (-C) or Hungry (-H) <span className="font-mono text-xs text-zinc-500">· Identity</span></p>
+              <p className="mt-2 text-sm leading-6 text-zinc-400">Every type comes in both versions. Cold-blooded shooters have short memories. Hungry shooters feel misses and use them as fuel.</p>
+            </article>
+          </div>
+        </section>}
+        <section id="profile-strengths" className="scroll-mt-16 border-b border-white/10 py-10">
+          <h2 className="font-heading text-3xl uppercase text-white">Strengths &amp; weaknesses</h2>
+          <div className="mt-6 grid gap-5 sm:grid-cols-2">
+            <div className="rounded-2xl border border-white/10 bg-[#141311] p-5">
+              <p className="mb-4 font-mono text-[10px] font-bold uppercase tracking-[.2em] text-emerald-300">Strengths</p>
+              <ul className="space-y-4">{profile.strengths.map(([title, detail]) => <li key={title}><b className="text-sm text-white">{title}</b><p className="mt-1 text-sm leading-6 text-zinc-400">{detail}</p></li>)}</ul>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-[#141311] p-5">
+              <p className="mb-4 font-mono text-[10px] font-bold uppercase tracking-[.2em] text-rose-300">Weaknesses</p>
+              <ul className="space-y-4">{profile.weaknesses.map(([title, detail]) => <li key={title}><b className="text-sm text-white">{title}</b><p className="mt-1 text-sm leading-6 text-zinc-400">{detail}</p></li>)}</ul>
+            </div>
+          </div>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            {SHOOTER_DIMENSIONS.map((dimension, index) => {
+              const left = dimensionLetters[index] === dimension.first[0];
+              return <div key={dimension.key} className="rounded-xl border border-white/10 px-4 py-3">
+                <p className="font-mono text-[9px] uppercase tracking-widest text-zinc-500">{dimension.name} · {dimension.question}</p>
+                <p className="mt-1 text-sm font-bold text-white">{left ? dimension.first[1] : dimension.second[1]}</p>
+              </div>;
+            })}
+          </div>
+        </section>
+        <section id="profile-pressure" className="scroll-mt-16 border-b border-white/10 py-10">
+          <h2 className="font-heading text-3xl uppercase text-white">Under pressure</h2>
+          <p className="mt-4 text-base leading-7 text-zinc-300">{profile.pressure}</p>
+        </section>
+        <section id="profile-cold" className="scroll-mt-16 border-b border-white/10 py-10">
+          <h2 className="font-heading text-3xl uppercase text-white">When the shots stop falling</h2>
+          <div className="mt-6 rounded-2xl border border-orange-400/20 bg-orange-400/[.07] p-5">
+            <p className="mt-3 text-sm leading-7 text-zinc-300">{profile.cold}</p>
+          </div>
+        </section>
+        <section id="profile-training" className="scroll-mt-16 border-b border-white/10 py-10">
+          <h2 className="font-heading text-3xl uppercase text-white">How you should practice</h2>
+          <ol className="mt-5 space-y-3">{profile.practice.map((item, index) => <li key={item} className="flex gap-4 rounded-xl bg-[#141311] p-4 text-sm leading-6 text-zinc-300"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full font-mono text-xs font-bold text-black" style={{ background: color }}>{index + 1}</span>{item}</li>)}</ol>
+        </section>
+        <section id="profile-coaching" className="scroll-mt-16 py-10">
+          <h2 className="font-heading text-3xl uppercase text-white">What your coach should know</h2>
+          <p className="mt-4 rounded-2xl border border-white/10 bg-[#141311] p-5 text-base leading-7 text-zinc-300">{profile.coach}</p>
+        </section>
+        <section id="profile-next" className="scroll-mt-16 border-t border-white/10 py-10">
+          <h2 className="font-heading text-3xl uppercase text-white">Your next level</h2>
+          <p className="mt-4 text-lg leading-7 text-white">{profile.nextLevel}</p>
+          <div className="mt-6 grid gap-3 md:grid-cols-2">
+            <article className="rounded-xl border border-white/10 bg-[#141311] p-4">
+              <p className="mb-2 inline-flex rounded-full bg-orange-500 px-3 py-1 text-[10px] font-bold uppercase text-white">Role: {profile.role}</p>
+              <p className="text-sm leading-6 text-zinc-300">{SHOOTER_ROLES[profile.role].description}</p>
+            </article>
+            <article className="rounded-xl border border-white/10 bg-[#141311] p-4">
+              <p className="mb-2 inline-flex rounded-full bg-white/10 px-3 py-1 text-[10px] font-bold uppercase text-white">{record ? `Strategy: ${strategy.name}` : "-C vs -H"}</p>
+              <p className="text-sm leading-6 text-zinc-300">{record ? strategy.description : identityCopy}</p>
+            </article>
+          </div>
+          <div className="mt-6 flex flex-wrap gap-2">
+            {record ? <>
+              <Button type="button" onClick={() => void copyResult()} className="rounded-full bg-orange-500 px-5 font-bold text-black hover:bg-orange-400">Copy my result</Button>
+              <Button type="button" variant="outline" onClick={onShowTypes} className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10">Compare all 16 types</Button>
+              <Button type="button" variant="outline" onClick={onRetake} className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10">Retake the test</Button>
+            </> : <>
+              <Button type="button" onClick={onTakeTest} className="rounded-full bg-orange-500 px-5 font-bold text-black hover:bg-orange-400">Take the test</Button>
+              <Button type="button" variant="outline" onClick={onShowTypes} className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10">All types</Button>
+            </>}
+          </div>
+          {copyMessage && <p aria-live="polite" className="mt-3 text-xs text-zinc-400">{copyMessage}</p>}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function ConfidenceQuestion({ question, index, answer, onChange }: {
+  question: Question;
+  index: number;
+  answer?: LikertAnswer;
+  onChange: (answer: LikertAnswer) => void;
+}) {
+  return (
+    <fieldset className="border-b border-white/[.09] py-7 last:border-0">
+      <legend className="mx-auto max-w-2xl text-center text-base font-semibold leading-7 text-zinc-100 sm:text-lg">{question.text}</legend>
+      <div className="mt-5 grid grid-cols-7 gap-1.5 sm:mx-auto sm:max-w-2xl sm:gap-3">
+        {LIKERT_ANSWERS.map((value, answerIndex) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => onChange(value)}
+            aria-label={`${LIKERT_LABELS[answerIndex]} for question ${index + 1}`}
+            aria-pressed={answer === value}
+            title={LIKERT_LABELS[answerIndex]}
+            className="mx-auto grid h-11 w-full place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300"
+          >
+            <span
+              aria-hidden="true"
+              className={`block rounded-full border transition-colors ${
+                Math.abs(value) === 3 ? "h-8 w-8" : Math.abs(value) === 2 ? "h-7 w-7" : Math.abs(value) === 1 ? "h-6 w-6" : "h-4 w-4"
+              } ${
+                answer === value
+                  ? value > 0 ? "border-orange-400 bg-orange-500" : value < 0 ? "border-violet-400 bg-violet-500" : "border-zinc-300 bg-zinc-300"
+                  : value > 0 ? "border-orange-400/75 hover:bg-orange-500/30"
+                    : value < 0 ? "border-violet-400/75 hover:bg-violet-500/30"
+                      : "border-zinc-400 hover:bg-white/20"
+              }`}
+            />
+          </button>
+        ))}
+      </div>
+      <div className="mt-3 flex justify-between gap-2 px-1 text-[9px] font-bold uppercase tracking-wider sm:mx-auto sm:max-w-2xl sm:text-[10px]">
+        <span className="text-orange-300">Agree</span><span className="text-zinc-500">Neutral</span><span className="text-violet-300">Disagree</span>
+      </div>
+    </fieldset>
+  );
+}
+
+function RecordHistory({ records, onOpenType }: { records: ShootingConfidenceRecord[]; onOpenType: (code: string) => void }) {
+  if (!records.length) return <div className="rounded-2xl border border-dashed border-white/15 p-5 text-sm text-zinc-500">Your saved scores will appear here after your first assessment.</div>;
+  const ordered = [...records].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  return (
+    <div className="divide-y divide-white/[.08]">
+      {ordered.map((record) => <div key={record.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+        <div className="min-w-0">
+          <p className="text-xs font-bold text-white">{record.kind === "full_test" ? "Full assessment" : "Weekly pulse"} <span className="ml-1 font-normal text-zinc-500">· {dateLabel(record.createdAt)}</span></p>
+          <button type="button" onClick={() => onOpenType(record.typeCode)} className="mt-1 text-left font-mono text-[10px] font-bold tracking-widest text-orange-300 hover:text-orange-200">{formattedTypeCode(record.typeCode)} <span className="font-sans font-normal tracking-normal text-zinc-500">{SHOOTER_TYPES[cleanTypeCode(record.typeCode) as ShooterTypeCode]?.name}</span></button>
+        </div>
+        <span className="font-heading text-2xl text-white">{record.overallScore}<small className="ml-1 font-mono text-[9px] text-zinc-500">/100</small></span>
+      </div>)}
+    </div>
+  );
+}
+
+export default function ShootingConfidencePage() {
+  const [, setLocation] = useLocation();
+  const history = useShootingConfidenceHistoryQuery();
+  const saveMutation = useSaveShootingConfidenceRecord();
+  const records = history.data ?? [];
+  const latestFull = useMemo(() => records.filter((record) => record.kind === "full_test")
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0], [records]);
+  const [mode, setMode] = useState<Mode>("home");
+  const [selectedCode, setSelectedCode] = useState("IFGS");
+  const [answers, setAnswers] = useState<Array<LikertAnswer | undefined>>([]);
+  const [pulseAnswers, setPulseAnswers] = useState<Array<LikertAnswer | undefined>>([]);
+  const [questionPage, setQuestionPage] = useState(0);
+  const [savedRecord, setSavedRecord] = useState<ShootingConfidenceRecord | null>(null);
+  const [saveError, setSaveError] = useState("");
+  const [showPulseResult, setShowPulseResult] = useState(false);
+
+  const goHome = () => {
+    setMode("home");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const openTypes = () => {
+    setMode("types");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const startTest = () => {
+    setAnswers(Array(FULL_QUESTIONNAIRE.length).fill(undefined));
+    setQuestionPage(0);
+    setSaveError("");
+    setSavedRecord(null);
+    setMode("test");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const startPulse = () => {
+    setPulseAnswers(Array(WEEKLY_PULSE_QUESTIONS.length).fill(undefined));
+    setQuestionPage(0);
+    setSaveError("");
+    setShowPulseResult(false);
+    setMode("pulse");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const openProfile = (code: string) => {
+    setSelectedCode(cleanTypeCode(code));
+    setMode("profile");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const completeAssessment = async () => {
+    if (answers.some((answer) => answer === undefined)) return;
+    setSaveError("");
+    try {
+      const submittedAnswers = answers as LikertAnswer[];
+      const calculated = scoreFullAssessment(submittedAnswers);
+      const payload = await saveMutation.mutateAsync({ kind: "full_test", answers: submittedAnswers });
+      setSavedRecord(payload.record);
+      setSelectedCode(cleanTypeCode(payload.record.typeCode || calculated.typeCode));
+      setMode("profile");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (error) {
+      setSaveError(readableError(error, "Your result could not be saved. Please try again."));
+    }
+  };
+  const completePulse = async () => {
+    if (pulseAnswers.some((answer) => answer === undefined)) return;
+    setSaveError("");
+    try {
+      const submittedAnswers = pulseAnswers as LikertAnswer[];
+      const calculated = scoreWeeklyPulse(submittedAnswers);
+      const payload = await saveMutation.mutateAsync({ kind: "weekly_pulse", answers: submittedAnswers });
+      setSavedRecord({
+        ...payload.record,
+        overallScore: payload.record.overallScore ?? calculated.overall,
+        pillarScores: payload.record.pillarScores ?? calculated.pillars,
+      });
+      setShowPulseResult(true);
+      goHome();
+    } catch (error) {
+      setSaveError(readableError(error, "Your pulse could not be saved. Please try again."));
+    }
+  };
+
+  if (mode === "profile") {
+    const resultRecord = savedRecord?.kind === "full_test" && cleanTypeCode(savedRecord.typeCode) === selectedCode
+      ? savedRecord
+      : latestFull && cleanTypeCode(latestFull.typeCode) === selectedCode ? latestFull : undefined;
+    return <ProfileContent
+      code={selectedCode}
+      record={resultRecord}
+      historyRecords={records}
+      onBack={goHome}
+      onTakePulse={latestFull ? startPulse : undefined}
+      onShowTypes={openTypes}
+      onRetake={startTest}
+      onTakeTest={startTest}
+    />;
+  }
+
+  const isPulse = mode === "pulse";
+  const questionItems: Question[] = isPulse
+    ? WEEKLY_PULSE_QUESTIONS
+    : FULL_QUESTIONNAIRE;
+  const currentAnswers = isPulse ? pulseAnswers : answers;
+  const setCurrentAnswers = isPulse ? setPulseAnswers : setAnswers;
+  const pageSize = isPulse ? 10 : 8;
+  const pageCount = Math.ceil(questionItems.length / pageSize);
+  const firstQuestion = questionPage * pageSize;
+  const pageQuestions = questionItems.slice(firstQuestion, firstQuestion + pageSize);
+  const pageComplete = pageQuestions.every((_, index) => currentAnswers[firstQuestion + index] !== undefined);
+  const complete = currentAnswers.length === questionItems.length && currentAnswers.every((value) => value !== undefined);
+
+  if (mode === "test" || mode === "pulse") {
+    return (
+      <div className="min-h-full bg-[#0b0b0a] text-[#f4f1eb]">
+        <div className="sticky top-0 z-20 border-b border-white/10 bg-[#0b0b0a]/95 px-4 py-3 backdrop-blur">
+          <div className="mx-auto max-w-3xl">
+            <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[.16em] text-zinc-400">
+              <span>{isPulse ? "Weekly pulse" : `Page ${questionPage + 1} of ${pageCount}`}</span>
+            </div>
+            <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Assessment progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((currentAnswers.filter((answer) => answer !== undefined).length / questionItems.length) * 100)}>
+              <div className="h-full rounded-full bg-orange-500 transition-[width] duration-300" style={{ width: `${(currentAnswers.filter((answer) => answer !== undefined).length / questionItems.length) * 100}%` }} />
+            </div>
+          </div>
+        </div>
+        <div className="mx-auto max-w-3xl px-4 pb-12 pt-7 sm:px-6">
+          {isPulse ? (
+            <div className="mb-3 rounded-xl border border-orange-400/20 bg-orange-400/[.06] p-4">
+              <h2 className="font-heading text-xl uppercase text-white">Weekly confidence pulse</h2>
+              <p className="mt-1 text-xs leading-5 text-zinc-300">10 statements, about a minute. Answer for how you’ve felt shooting <b>this past week</b>.</p>
+            </div>
+          ) : (
+            <div className="mb-3 flex items-start gap-3 rounded-xl border border-orange-400/20 bg-orange-400/[.06] p-4">
+              <CircleHelp className="mt-0.5 h-4 w-4 shrink-0 text-orange-300" />
+              <p className="text-xs leading-5 text-zinc-300">{SHOOTER_TYPE_COPY.steps[0][1]}</p>
+            </div>
+          )}
+          {pageQuestions.map((question, localIndex) => {
+            const index = firstQuestion + localIndex;
+            return <ConfidenceQuestion
+              key={`${mode}-${index}`}
+              question={question}
+              index={index}
+              answer={currentAnswers[index]}
+              onChange={(value) => setCurrentAnswers((existing) => existing.map((answer, answerIndex) => answerIndex === index ? value : answer))}
+            />;
+          })}
+          {saveError && <p role="alert" className="mt-5 rounded-xl border border-rose-400/30 bg-rose-400/10 p-3 text-sm text-rose-200">{saveError}</p>}
+          <div className="mt-6 flex flex-wrap justify-between gap-3">
+            <Button variant="outline" onClick={() => { goHome(); setSaveError(""); }} className="rounded-full border-white/15 bg-transparent text-zinc-200 hover:bg-white/10 hover:text-white"><ArrowLeft className="mr-2 h-4 w-4" /> Exit</Button>
+            <div className="flex gap-2">
+              {questionPage > 0 && <Button variant="outline" onClick={() => setQuestionPage((page) => page - 1)} className="rounded-full border-white/15 bg-transparent text-white hover:bg-white/10"><ArrowLeft className="mr-2 h-4 w-4" />Back</Button>}
+              {questionPage < pageCount - 1
+                ? <Button disabled={!pageComplete} onClick={() => { setQuestionPage((page) => page + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-full bg-orange-500 px-6 font-bold text-black hover:bg-orange-400">Next <ArrowRight className="ml-2 h-4 w-4" /></Button>
+                : <Button disabled={!complete || saveMutation.isPending} onClick={() => void (isPulse ? completePulse() : completeAssessment())} className="rounded-full bg-orange-500 px-6 font-bold text-black hover:bg-orange-400">
+                  {saveMutation.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving</> : <>{isPulse ? "Update my score" : "See my results"} <ArrowRight className="ml-2 h-4 w-4" /></>}
+                </Button>}
+            </div>
+          </div>
+          {!pageComplete && <p className="mt-3 text-right text-xs text-zinc-500">Answer each statement to continue.</p>}
+        </div>
+      </div>
+    );
+  }
+
+  if (mode === "types") {
+    return (
+      <div className="min-h-full bg-[#0b0b0a] text-[#f4f1eb]">
+        <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
+          <button type="button" onClick={goHome} className="mb-7 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-400 hover:text-white"><ArrowLeft className="h-4 w-4" /> Back to confidence</button>
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[.22em] text-orange-300">Sixteen ways to trust your shot</p>
+          <h1 className="mt-3 font-heading text-5xl uppercase leading-none text-white sm:text-7xl">The 16 shooter types</h1>
+          <p className="mt-4 max-w-2xl text-base leading-7 text-zinc-400">Every shooter has a confidence fingerprint. Tap any type to read its full profile.</p>
+          {Object.keys(SHOOTER_ROLES).map((roleName) => {
+            const role = roleName as ShooterRole;
+            const roleData = SHOOTER_ROLES[role];
+            const types = SHOOTER_TYPE_CODES.filter((code) => SHOOTER_TYPES[code].role === role);
+            return <section key={role} className="mt-10">
+              <div className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-white/10 pb-3">
+                <div><p className="font-mono text-[9px] font-bold uppercase tracking-[.2em]" style={{ color: roleColors[role] }}>{roleData.label}</p><h2 className="mt-1 font-heading text-3xl uppercase text-white">{role}</h2></div>
+                <p className="max-w-lg text-sm text-zinc-500">{roleData.description}</p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {types.map((code) => {
+                  const profile = SHOOTER_TYPES[code];
+                  return <button key={code} type="button" onClick={() => openProfile(code)} className="group overflow-hidden rounded-2xl border border-white/10 bg-[#151412] p-3 text-left transition-colors hover:border-white/30 hover:bg-[#1b1916]">
+                    <div className="rounded-xl bg-[#f4f1eb] p-2"><CourtChart code={code} compact /></div>
+                    <p className="mt-3 font-mono text-[9px] font-bold tracking-[.18em]" style={{ color: roleColors[role] }}>{code}</p>
+                    <p className="mt-1 font-heading text-xl uppercase text-white">{profile.name}</p>
+                    <p className="mt-1 text-xs leading-5 text-zinc-500">{profile.tagline}</p>
+                    <span className="mt-3 inline-flex items-center text-[10px] font-bold uppercase tracking-wider text-zinc-300 group-hover:text-white">Read profile <ChevronRight className="ml-1 h-3 w-3" /></span>
+                  </button>;
+                })}
+              </div>
+            </section>;
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  const activeRecord = savedRecord ?? latestFull;
+  const currentType = activeRecord ? cleanTypeCode(activeRecord.typeCode) : "";
+  const scoreBand = activeRecord ? getConfidenceBand(activeRecord.overallScore) : null;
+  const bestType = (SHOOTER_TYPE_CODES.includes(currentType as ShooterTypeCode) ? currentType : "IFGS") as ShooterTypeCode;
+  const recordColor = activeRecord ? roleColors[SHOOTER_TYPES[bestType].role] : "#f26a1b";
+  const lowestPillarIndex = activeRecord ? activeRecord.pillarScores.indexOf(Math.min(...activeRecord.pillarScores)) : -1;
+  const profile = activeRecord ? SHOOTER_TYPES[bestType] : null;
+  const pillarFix = lowestPillarIndex >= 0 ? PILLAR_FIXES[lowestPillarIndex] : null;
+  const fixText = activeRecord && lowestPillarIndex >= 0
+    ? getPillarFixText(lowestPillarIndex, activeRecord.typeCode)
+    : "";
+
+  return (
+    <div className="min-h-full bg-[#0b0b0a] text-[#f4f1eb]">
+      <header className="sticky top-0 z-20 border-b border-white/10 bg-[#0b0b0a]/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-8">
+          <button type="button" onClick={() => setLocation("/shooting-cohort")} className="flex items-center gap-2 font-heading text-lg uppercase tracking-wide text-white"><span className="grid h-7 w-7 place-items-center rounded-full bg-orange-500 text-sm font-black text-black">P</span> Shooter Types <span className="hidden font-sans text-[10px] font-medium normal-case text-zinc-500 sm:inline">by PLAYR1</span></button>
+          <nav className="flex gap-1">
+            <button type="button" onClick={goHome} className="rounded-lg px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:bg-white/5 hover:text-white">Overview</button>
+            <button type="button" onClick={openTypes} className="rounded-lg px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:bg-white/5 hover:text-white">16 types</button>
+            {latestFull && <button type="button" onClick={() => openProfile(latestFull.typeCode)} className="rounded-lg px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-orange-300 hover:bg-orange-500/10">My result</button>}
+          </nav>
+        </div>
+      </header>
+      <main className="mx-auto max-w-6xl px-5 sm:px-8">
+        <section className="grid gap-8 border-b border-white/10 py-10 md:grid-cols-[1.05fr_.95fr] md:items-center md:py-16">
+          <div>
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[.22em] text-orange-300">PLAYR1 · Shooter Types</p>
+            <h1 className="mt-4 max-w-2xl font-heading text-5xl uppercase leading-[.92] text-white sm:text-7xl">{SHOOTER_TYPE_COPY.introTitle}</h1>
+            <p className="mt-5 max-w-xl text-base leading-7 text-zinc-400">{SHOOTER_TYPE_COPY.introLead}</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Button onClick={startTest} className="h-12 rounded-full bg-orange-500 px-6 font-bold text-black hover:bg-orange-400">Take the test <ArrowRight className="ml-2 h-4 w-4" /></Button>
+              <Button variant="outline" onClick={openTypes} className="h-12 rounded-full border-white/20 bg-transparent px-5 font-bold text-white hover:bg-white/10">All types</Button>
+            </div>
+          </div>
+          <div className="relative rounded-[26px] border border-white/10 bg-[#f4f1eb] p-3 shadow-2xl">
+            <CourtChart code={latestFull?.typeCode ?? "IFGS"} />
+            <div className="flex items-center justify-between px-2 pt-2 text-[#171614]"><span className="font-heading text-lg uppercase">{profile?.name ?? "The Assassin"}</span><span className="font-mono text-xs font-bold tracking-widest">{activeRecord ? formattedTypeCode(activeRecord.typeCode) : "IFGS"}</span></div>
+          </div>
+        </section>
+
+        <section className="grid gap-3 border-b border-white/10 py-8 md:grid-cols-3">
+          {SHOOTER_TYPE_COPY.steps.map(([title, description], index) => <article key={title} className="relative rounded-2xl border border-white/[.08] bg-[#121110] p-5">
+            <span className="font-mono text-[10px] font-bold tracking-widest text-orange-300">0{index + 1}</span>
+            <h2 className="mt-3 font-heading text-xl uppercase text-white">{title.replace(/^\d\.\s*/, "")}</h2>
+            <p className="mt-2 text-sm leading-6 text-zinc-500">{description}</p>
+          </article>)}
+        </section>
+
+        {history.isLoading && <section className="border-b border-white/10 py-8" aria-label="Loading saved confidence"><div className="h-6 w-48 animate-pulse rounded bg-white/10" /><div className="mt-4 h-24 animate-pulse rounded-2xl bg-white/[.06]" /></section>}
+        {history.isError && <section className="my-8 flex items-center justify-between gap-4 rounded-xl border border-rose-400/25 bg-rose-400/[.06] p-4 text-sm text-rose-200"><span>Saved confidence history could not load.</span><Button variant="outline" onClick={() => void history.refetch()} className="border-rose-300/30 bg-transparent text-rose-100">Retry</Button></section>}
+
+        {activeRecord && <section className="grid gap-6 border-b border-white/10 py-8 md:grid-cols-[1.15fr_.85fr]">
+          <div className="rounded-[22px] border border-white/10 bg-[#141311] p-5 sm:p-7">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div><p className="font-mono text-[9px] font-bold uppercase tracking-[.2em] text-orange-300">Your saved confidence · {dateLabel(activeRecord.createdAt)}</p><h2 className="mt-2 font-heading text-3xl uppercase text-white">Your baseline</h2><p className="mt-1 text-sm leading-6 text-zinc-400">{SHOOTER_TYPE_COPY.fullConfidenceIntro}</p></div>
+              <ScoreRing score={activeRecord.overallScore} color={recordColor} />
+            </div>
+            <p className="mt-5 font-heading text-2xl uppercase text-white">{profile?.name} <span className="font-mono text-sm text-zinc-500">{currentType}</span></p>
+            <p className="mt-1 text-sm text-zinc-400"><b className="text-white">{scoreBand?.name}</b> · {scoreBand?.description}</p>
+            <div className="mt-6 space-y-3">
+              {CONFIDENCE_PILLARS.map((pillar, index) => <div key={pillar.name}>
+                <div className="mb-1 flex justify-between gap-3 text-xs"><span className="font-bold text-zinc-200">{pillar.name}</span><span className="font-mono text-zinc-400">{activeRecord.pillarScores[index]}</span></div>
+                <div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full" style={{ width: `${activeRecord.pillarScores[index]}%`, background: index === lowestPillarIndex ? "#f26a1b" : recordColor }} /></div>
+              </div>)}
+            </div>
+            {pillarFix && profile && <div className="mt-6 rounded-xl border border-orange-400/20 bg-orange-400/[.06] p-4">
+              <p className="font-mono text-[9px] font-bold uppercase tracking-[.18em] text-orange-300">Your biggest lever · {CONFIDENCE_PILLARS[lowestPillarIndex].name}</p>
+              <p className="mt-2 text-sm leading-6 text-zinc-300">{pillarFix.why}</p>
+              <p className="mt-2 text-sm leading-6 text-white">{fixText}</p>
+              <p className="mt-2 text-xs leading-5 text-zinc-500"><b className="text-zinc-300">Try:</b> {pillarFix.drill} <span className="text-orange-200">Track: {pillarFix.watch}</span></p>
+            </div>}
+            {activeRecord.kind === "full_test" && <p className="mt-4 text-xs leading-5 text-zinc-500">{SHOOTER_TYPE_COPY.historyBaseline}</p>}
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Button onClick={() => openProfile(activeRecord.typeCode)} className="rounded-full bg-orange-500 px-5 font-bold text-black hover:bg-orange-400">Read my full profile <ArrowRight className="ml-2 h-4 w-4" /></Button>
+              {latestFull && <Button variant="outline" onClick={startPulse} className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10">Weekly pulse <RotateCcw className="ml-2 h-4 w-4" /></Button>}
+            </div>
+          </div>
+          <aside className="rounded-[22px] border border-white/10 bg-[#11100f] p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-3"><h3 className="font-heading text-2xl uppercase text-white">Confidence log</h3><Target className="h-5 w-5 text-orange-300" /></div>
+            <p className="mt-1 text-xs leading-5 text-zinc-500">Your saved test and weekly pulse scores, newest first.</p>
+            <h4 className="mt-5 font-heading text-lg uppercase text-white">Your confidence over time</h4>
+            <div className="mt-2"><ConfidenceHistoryChart records={records} /></div>
+            <div className="mt-5"><RecordHistory records={records} onOpenType={openProfile} /></div>
+            {latestFull && <div className="mt-5 border-t border-white/10 pt-4">
+              <p className="font-mono text-[9px] font-bold uppercase tracking-[.16em] text-zinc-500">Weekly pulse · 1 minute</p>
+              <p className="mt-2 text-sm leading-6 text-zinc-400">Ten statements. Five confidence pillars. Same score scale, so the trend stays clear.</p>
+              <Button onClick={startPulse} className="mt-3 h-10 rounded-full bg-[#29241e] px-4 text-xs font-bold text-orange-200 hover:bg-[#382b20]">Take this week’s pulse <ArrowRight className="ml-2 h-3.5 w-3.5" /></Button>
+            </div>}
+          </aside>
+        </section>}
+
+        {!activeRecord && !history.isLoading && <section className="grid gap-5 border-b border-white/10 py-8 md:grid-cols-[1fr_.8fr]">
+          <div className="rounded-[22px] border border-orange-400/20 bg-[#17120e] p-6">
+            <p className="font-mono text-[9px] font-bold uppercase tracking-[.2em] text-orange-300">Start with a baseline</p>
+            <h2 className="mt-2 font-heading text-3xl uppercase text-white">The first score is yours to set.</h2>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-zinc-400">Take the full assessment to meet your shooter type and save a confidence score. Your results stay with your PLAYR1 history.</p>
+            <Button onClick={startTest} className="mt-5 rounded-full bg-orange-500 px-6 font-bold text-black hover:bg-orange-400">Start the full test <ArrowRight className="ml-2 h-4 w-4" /></Button>
+          </div>
+          <div className="rounded-[22px] border border-white/10 bg-[#121110] p-6">
+            <p className="font-mono text-[9px] font-bold uppercase tracking-[.2em] text-zinc-500">Three steps, one clear read</p>
+            <p className="mt-3 text-sm leading-6 text-zinc-300">Answer honestly. Meet your type. Track what changes.</p>
+            <p className="mt-4 text-xs leading-5 text-zinc-500">A weekly pulse becomes available after your full-test result is saved.</p>
+          </div>
+        </section>}
+
+        <section className="grid gap-8 border-b border-white/10 py-10 md:grid-cols-[.75fr_1.25fr]">
+          <div><p className="font-mono text-[9px] font-bold uppercase tracking-[.2em] text-orange-300">The framework</p><h2 className="mt-2 font-heading text-3xl uppercase text-white">Five scales of shooting confidence</h2><p className="mt-3 text-sm leading-6 text-zinc-500">{SHOOTER_TYPE_COPY.scaleIntro}</p></div>
+          <div className="divide-y divide-white/10">
+            {SHOOTER_DIMENSIONS.map((dimension) => <article key={dimension.key} className="grid gap-2 py-4 first:pt-0 sm:grid-cols-[125px_1fr_1fr] sm:gap-4">
+              <div><p className="font-heading text-xl uppercase text-white">{dimension.name}</p><p className="text-[10px] text-zinc-600">{dimension.question}</p></div>
+              {[dimension.first, dimension.second].map(([letter, title, description]) => <div key={letter}><p className="font-mono text-[9px] font-bold uppercase tracking-widest text-orange-300">{letter} · {title}</p><p className="mt-1 text-xs leading-5 text-zinc-500">{description}</p></div>)}
+            </article>)}
+          </div>
+        </section>
+
+        <section className="py-10">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div><p className="font-mono text-[9px] font-bold uppercase tracking-[.2em] text-orange-300">Four families · four strategies</p><h2 className="mt-2 font-heading text-3xl uppercase text-white">A map of your game</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-500">{SHOOTER_TYPE_COPY.roleIntro}</p></div>
+            <button type="button" onClick={openTypes} className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-widest text-orange-300 hover:text-orange-200">Explore all types <ArrowRight className="h-3.5 w-3.5" /></button>
+          </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            {(Object.keys(SHOOTER_ROLES) as ShooterRole[]).map((role) => <article key={role} className="rounded-2xl border border-white/10 bg-[#141311] p-5" style={{ borderTopColor: roleColors[role], borderTopWidth: 2 }}>
+              <p className="font-mono text-[9px] font-bold uppercase tracking-widest" style={{ color: roleColors[role] }}>{SHOOTER_ROLES[role].label} · FAMILY</p><h3 className="mt-2 font-heading text-2xl uppercase text-white">{role}</h3>
+              <p className="mt-1 text-sm leading-6 text-zinc-400">{SHOOTER_ROLES[role].description}</p><p className="mt-3 font-mono text-[9px] leading-5 tracking-wider text-zinc-600">{SHOOTER_ROLES[role].codes}</p>
+            </article>)}
+          </div>
+        </section>
+        <section className="border-t border-white/10 py-8">
+          <details className="group rounded-xl border border-white/10 bg-[#121110] p-4">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-bold text-zinc-200">How the confidence score works <span className="font-mono text-xs text-zinc-500 group-open:rotate-90">›</span></summary>
+            <p className="mt-3 max-w-4xl text-xs leading-6 text-zinc-500">{SHOOTER_TYPE_COPY.scoreMethod}</p>
+          </details>
+          <p className="mt-6 pb-8 text-center text-[10px] text-zinc-600">Shooter Types by PLAYR1. A self-reflection tool for players and coaches, not a clinical assessment.</p>
+        </section>
+      </main>
+      {showPulseResult && savedRecord && <div className="fixed inset-0 z-40 grid place-items-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-labelledby="pulse-result-title">
+        <div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#171513] p-6 shadow-2xl">
+          <p className="font-mono text-[9px] font-bold uppercase tracking-[.2em] text-orange-300">Saved · {dateLabel(savedRecord.createdAt)}</p>
+          <h2 id="pulse-result-title" className="mt-2 font-heading text-3xl uppercase text-white">Your weekly pulse</h2>
+          <div className="mt-5 flex items-center gap-5"><ScoreRing score={savedRecord.overallScore} color="#f26a1b" /><p className="text-sm leading-6 text-zinc-400">Your confidence is {savedRecord.overallScore} out of 100. Keep showing up for the work.</p></div>
+          <div className="mt-5 space-y-2">{CONFIDENCE_PILLARS.map((pillar, index) => <div key={pillar.name} className="flex justify-between border-b border-white/[.08] py-2 text-xs"><span className="text-zinc-400">{pillar.name}</span><span className="font-mono font-bold text-white">{savedRecord.pillarScores[index]}</span></div>)}</div>
+          <Button onClick={() => setShowPulseResult(false)} className="mt-5 w-full rounded-full bg-orange-500 font-bold text-black hover:bg-orange-400">Back to confidence history</Button>
+        </div>
+      </div>}
+    </div>
+  );
+}

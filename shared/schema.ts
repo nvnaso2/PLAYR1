@@ -2084,6 +2084,22 @@ export const leadMagnetSubmissions = pgTable("lead_magnet_submissions", {
 
 export type LeadMagnetSubmission = typeof leadMagnetSubmissions.$inferSelect;
 
+export const shootingConfidenceRecords = pgTable("shooting_confidence_records", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: varchar("kind", { length: 20 }).$type<"full_test" | "weekly_pulse">().notNull(),
+  answers: jsonb("answers").$type<number[]>().notNull(),
+  typeCode: varchar("type_code", { length: 8 }).notNull(),
+  overallScore: integer("overall_score").notNull(),
+  pillarScores: jsonb("pillar_scores").$type<[number, number, number, number, number]>().notNull(),
+  dimensionScores: jsonb("dimension_scores").$type<[number, number, number, number, number]>(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  userCreatedAtIdx: index("shooting_confidence_user_created_idx").on(table.userId, table.createdAt),
+}));
+
+export type ShootingConfidenceRecord = typeof shootingConfidenceRecords.$inferSelect;
+
 // ─── Analytics Insights (cached AI-generated insights & anomaly alerts) ────
 
 export const analyticsInsights = pgTable("analytics_insights", {

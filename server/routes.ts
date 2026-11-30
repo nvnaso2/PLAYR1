@@ -45,7 +45,7 @@ import {
 } from "./push";
 import { ensureOnboardingSchema, getDiagnosticSummary, getFixCategory, validateMicroQuizPayload } from "./onboarding";
 import { getMicroQuiz } from "@shared/micro-quizzes";
-import { insertTrainingLogSchema, insertUserVideoSchema, insertUserProfileSchema, insertDrillSchema, insertDrillMetricSchema, insertVideoLibrarySchema, insertPdfLibrarySchema, insertMetricTemplateSchema, insertCareerProfileSchema, insertChallengeSchema, insertTeamAwardSchema, insertSeasonSchema, insertGameSchema, insertPlayerProfileSchema, PROFILE_DISPLAY_STAT_KEYS, PLAYER_CARD_CAREER_STAT_KEYS, insertTrainerTeamSchema, insertDrillAssignmentSchema, insertTeamClubSchema, insertLeagueSchema, games, seasons, personalRecords, teamAwards, userProfiles, teamClubs, leagues, trainerProfiles, trainerVideos, insertTrainerVideoSchema, trainerPlayerAssignments, insertTrainingLocationSchema, insertTrainerProfileLocationSchema, trainingSessions, trainerPlayers, messages, careerProfiles, playerTrainerConnections, playerProfiles, playerSetupProfiles, drills, trainingLogs, trainingLogMetrics, feedbackComments, insertProgramSchema, insertProgramItemSchema, insertEventSchema, events, insertStatChallengeSchema, programEnrollments, coachPUsage, friendships, userFollows, analyticsEvents, leadMagnetSubmissions, streakChallengeParticipants, FRIEND_ACTIVITY_TYPES, type FriendActivityType, CUSTOM_WORKOUT_REQUEST_STATUSES, DRILL_REVIEW_STAGES, DRILL_TAG_REVIEW_NEEDS, DRILL_CATEGORIES, DIFFICULTY_LEVELS } from "@shared/schema";
+import { insertTrainingLogSchema, insertUserVideoSchema, insertUserProfileSchema, insertDrillSchema, insertDrillMetricSchema, insertVideoLibrarySchema, insertPdfLibrarySchema, insertMetricTemplateSchema, insertCareerProfileSchema, insertChallengeSchema, insertTeamAwardSchema, insertSeasonSchema, insertGameSchema, insertPlayerProfileSchema, PROFILE_DISPLAY_STAT_KEYS, PLAYER_CARD_CAREER_STAT_KEYS, insertTrainerTeamSchema, insertDrillAssignmentSchema, insertTeamClubSchema, insertLeagueSchema, games, seasons, personalRecords, teamAwards, userProfiles, teamClubs, leagues, trainerProfiles, trainerVideos, insertTrainerVideoSchema, trainerPlayerAssignments, insertTrainingLocationSchema, insertTrainerProfileLocationSchema, trainingSessions, trainerPlayers, messages, careerProfiles, playerTrainerConnections, playerProfiles, playerSetupProfiles, drills, trainingLogs, trainingLogMetrics, feedbackComments, insertProgramSchema, insertProgramItemSchema, insertEventSchema, events, insertStatChallengeSchema, programEnrollments, coachPUsage, friendships, userFollows, analyticsEvents, leadMagnetSubmissions, shootingConfidenceRecords, streakChallengeParticipants, FRIEND_ACTIVITY_TYPES, type FriendActivityType, CUSTOM_WORKOUT_REQUEST_STATUSES, DRILL_REVIEW_STAGES, DRILL_TAG_REVIEW_NEEDS, DRILL_CATEGORIES, DIFFICULTY_LEVELS } from "@shared/schema";
 import { getUncachableStripeClient } from "./stripeClient";
 import { WebhookHandlers } from "./webhookHandlers";
 import { JOURNAL_PROMPTS } from "@shared/journalPrompts";
@@ -85,6 +85,12 @@ import {
   shootingCohortYouTubeVideoSubmissionSchema,
   shootingCohortWorkoutRequestSchema,
 } from "@shared/shooting-cohort";
+import {
+  scoreFullAssessment,
+  scoreWeeklyPulse,
+  shootingConfidenceSubmissionSchema,
+  type LikertAnswer,
+} from "@shared/shooting-confidence";
 import {
   createShootingCohortVideoSubmission,
   createShootingCohortAssessment,
@@ -3770,6 +3776,88 @@ ${JSON.stringify(catalogForPrompt)}
   // ===== WORKOUTS =====
 
   // ===== TALK THROUGH YOUR GAME SHOOTING COHORT =====
+  app.get("/api/shooting-confidence/history", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    try {
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+      const records = await db.select({
+        id: shootingConfidenceRecords.id,
+        kind: shootingConfidenceRecords.kind,
+        answers: shootingConfidenceRecords.answers,
+        typeCode: shootingConfidenceRecords.typeCode,
+        overallScore: shootingConfidenceRecords.overallScore,
+        pillarScores: shootingConfidenceRecords.pillarScores,
+        dimensionScores: shootingConfidenceRecords.dimensionScores,
+        createdAt: shootingConfidenceRecords.createdAt,
+      })
+        .from(shootingConfidenceRecords)
+        .where(eq(shootingConfidenceRecords.userId, req.user.claims.sub))
+        .orderBy(desc(shootingConfidenceRecords.createdAt));
+      res.json(records);
+    } catch (error) {
+      console.error("Error loading shooting confidence history:", error);
+      res.status(500).json({ message: "Failed to load shooting confidence history" });
+    }
+  });
+
+  app.post("/api/shooting-confidence/records", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    const parsed = shootingConfidenceSubmissionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: "The confidence test answers are incomplete or invalid.", errors: parsed.error.flatten() });
+    }
+
+    try {
+      const userId = req.user.claims.sub;
+      const { kind, answers } = parsed.data;
+      let typeCode: string;
+      let result: { overall: number; pillars: [number, number, number, number, number] };
+      let dimensionScores: [number, number, number, number, number] | null = null;
+
+      if (kind === "full_test") {
+        const scored = scoreFullAssessment(answers as LikertAnswer[]);
+        typeCode = scored.typeCode;
+        dimensionScores = scored.dimensionPercentages;
+        result = { overall: scored.overall, pillars: scored.pillars };
+      } else {
+        const [latestFullTest] = await db.select({ typeCode: shootingConfidenceRecords.typeCode })
+          .from(shootingConfidenceRecords)
+          .where(and(
+            eq(shootingConfidenceRecords.userId, userId),
+            eq(shootingConfidenceRecords.kind, "full_test"),
+          ))
+          .orderBy(desc(shootingConfidenceRecords.createdAt))
+          .limit(1);
+        if (!latestFullTest) {
+          return res.status(409).json({ message: "Complete the Shooter Types assessment before taking a weekly pulse." });
+        }
+        typeCode = latestFullTest.typeCode;
+        result = scoreWeeklyPulse(answers as LikertAnswer[]);
+      }
+
+      const [record] = await db.insert(shootingConfidenceRecords).values({
+        userId,
+        kind,
+        answers,
+        typeCode,
+        overallScore: result.overall,
+        pillarScores: result.pillars,
+        dimensionScores,
+      }).returning({
+        id: shootingConfidenceRecords.id,
+        kind: shootingConfidenceRecords.kind,
+        answers: shootingConfidenceRecords.answers,
+        typeCode: shootingConfidenceRecords.typeCode,
+        overallScore: shootingConfidenceRecords.overallScore,
+        pillarScores: shootingConfidenceRecords.pillarScores,
+        dimensionScores: shootingConfidenceRecords.dimensionScores,
+        createdAt: shootingConfidenceRecords.createdAt,
+      });
+      res.status(201).json({ record });
+    } catch (error) {
+      console.error("Error saving shooting confidence result:", error);
+      res.status(500).json({ message: "Failed to save shooting confidence result" });
+    }
+  });
+
   app.get("/api/shooting-cohort", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
