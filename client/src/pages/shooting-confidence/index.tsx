@@ -11,6 +11,7 @@ import {
   YAxis,
 } from "recharts";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   CONFIDENCE_PILLARS,
   FULL_QUESTIONNAIRE,
@@ -47,6 +48,9 @@ const roleColors: Record<ShooterRole, string> = {
   Marksmen: "#5b4bd6",
   Engineers: "#d1376b",
 };
+
+const confidencePillarColors = ["#f26a1b", "#16899c", "#f59e0b", "#d1376b", "#5b4bd6"] as const;
+const dimensionBarColors = ["#f26a1b", "#2ab5a0", "#628bde", "#d99b30", "#db6a85"] as const;
 
 function cleanTypeCode(code?: string | null): string {
   return (code ?? "").replace(/[^A-Z]/gi, "").toUpperCase().slice(0, 4);
@@ -117,6 +121,46 @@ function ScoreRing({ score, color }: { score: number; color: string }) {
       <div className="grid h-[104px] w-[104px] content-center justify-items-center rounded-full bg-[#11100f]">
         <strong className="font-heading text-5xl leading-none text-white">{score}</strong>
         <span className="mt-1 font-mono text-[10px] uppercase tracking-[.2em] text-zinc-500">out of 100</span>
+      </div>
+    </div>
+  );
+}
+
+function confidenceArcPath(radius: number, startDegrees: number, endDegrees: number) {
+  const point = (degrees: number) => {
+    const angle = (degrees * Math.PI) / 180;
+    return { x: 80 + radius * Math.cos(angle), y: 80 + radius * Math.sin(angle) };
+  };
+  const start = point(startDegrees);
+  const end = point(endDegrees);
+  const largeArc = endDegrees - startDegrees > 180 ? 1 : 0;
+  return `M ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArc} 1 ${end.x} ${end.y}`;
+}
+
+function ConfidencePillarRing({ record }: { record?: ShootingConfidenceRecord }) {
+  return (
+    <div
+      className="relative h-[148px] w-[148px] shrink-0"
+      role="img"
+      aria-label={record ? `Confidence score ${record.overallScore} out of 100` : "Confidence score not yet recorded"}
+    >
+      <svg viewBox="0 0 160 160" className="h-full w-full overflow-visible" aria-hidden="true">
+        {CONFIDENCE_PILLARS.map((pillar, index) => {
+          const start = -90 + index * 72 + 2;
+          const end = start + 68;
+          const score = record?.pillarScores[index] ?? 50;
+          const activeEnd = start + (68 * score) / 100;
+          return (
+            <g key={pillar.name}>
+              <path d={confidenceArcPath(67, start, end)} fill="none" stroke="#34312d" strokeWidth="11" strokeLinecap="round" />
+              <path d={confidenceArcPath(67, start, activeEnd)} fill="none" stroke={confidencePillarColors[index]} strokeWidth="11" strokeLinecap="round" className="transition-[stroke] duration-700 motion-reduce:transition-none" />
+            </g>
+          );
+        })}
+      </svg>
+      <div className="absolute inset-[25px] grid place-content-center rounded-full border border-white/[.07] bg-[#121110] text-center shadow-[inset_0_0_20px_rgba(0,0,0,.35)]">
+        <strong className="font-heading text-[42px] leading-[.9] tracking-wide text-white">{record?.overallScore ?? "—"}</strong>
+        <span className="mt-1.5 font-mono text-[8px] uppercase tracking-[.19em] text-zinc-500">confidence</span>
       </div>
     </div>
   );
@@ -509,7 +553,16 @@ export default function ShootingConfidencePage() {
   const records = history.data ?? [];
   const latestFull = useMemo(() => records.filter((record) => record.kind === "full_test")
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0], [records]);
+  const latestDimensionScores = useMemo(() => {
+    if (!latestFull) return null;
+    if (latestFull.dimensionScores) return latestFull.dimensionScores;
+    if (latestFull.answers.length === FULL_QUESTIONNAIRE.length) {
+      return scoreFullAssessment(latestFull.answers).dimensionPercentages;
+    }
+    return [50, 50, 50, 50, 50] as const;
+  }, [latestFull]);
   const [mode, setMode] = useState<Mode>("home");
+  const [selectedDimensionIndex, setSelectedDimensionIndex] = useState<number | null>(null);
   const [selectedCode, setSelectedCode] = useState("IFGS");
   const [answers, setAnswers] = useState<Array<LikertAnswer | undefined>>([]);
   const [pulseAnswers, setPulseAnswers] = useState<Array<LikertAnswer | undefined>>([]);
@@ -528,6 +581,7 @@ export default function ShootingConfidencePage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const startTest = () => {
+    setSelectedDimensionIndex(null);
     setAnswers(Array(FULL_QUESTIONNAIRE.length).fill(undefined));
     setQuestionPage(0);
     setSaveError("");
@@ -606,61 +660,139 @@ export default function ShootingConfidencePage() {
         </div>
       );
     }
+    const dimensionShares = latestDimensionScores ?? ([50, 50, 50, 50, 50] as const);
+    const currentTypeCode = latestFull ? cleanTypeCode(latestFull.typeCode) : "";
+    const currentProfile = currentTypeCode
+      ? SHOOTER_TYPES[currentTypeCode as ShooterTypeCode] ?? null
+      : null;
+    const selectedDimension = selectedDimensionIndex === null
+      ? null
+      : SHOOTER_DIMENSIONS[selectedDimensionIndex];
+    const selectedShare = selectedDimensionIndex === null
+      ? 50
+      : dimensionShares[selectedDimensionIndex] ?? 50;
     return (
       <div className="min-h-full bg-[#0b0b0a] text-[#f4f1eb]">
-        <main className="mx-auto max-w-5xl px-4 pb-5 pt-3 sm:px-8 sm:pb-8 sm:pt-5">
-          <header className="flex items-center justify-between gap-3 border-b border-white/10 pb-2">
-            <h1 className="font-heading text-[28px] uppercase leading-none tracking-wide text-white sm:text-4xl">Confidence Test</h1>
-            <span className="shrink-0 rounded-full border border-white/15 px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[.12em] text-zinc-300">5 min</span>
+        <main className="mx-auto flex w-full max-w-xl flex-col px-4 pb-6 pt-3 sm:px-6">
+          <header className="flex items-center justify-between gap-3 border-b border-white/[.11] pb-2.5">
+            <h1 className="font-heading text-[29px] uppercase leading-none tracking-[.045em] text-white">Confidence Test</h1>
+            <span className="shrink-0 rounded-full border border-white/[.16] px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[.12em] text-zinc-300">5 minutes</span>
           </header>
 
-          <section className="mx-auto mt-2.5 grid max-w-3xl gap-1.5" aria-label="Five confidence traits">
-            {SHOOTER_DIMENSIONS.map((dimension, index) => (
-              <article key={dimension.key} className="overflow-hidden rounded-lg border border-white/[.12] bg-[#121110]">
-                <div className="flex items-center gap-2 border-b border-white/[.08] px-2.5 py-1.5">
-                  <span className="font-mono text-[9px] font-bold tracking-widest text-orange-400">0{index + 1}</span>
-                  <h2 className="font-heading text-[18px] uppercase leading-none text-white">{dimension.name}</h2>
-                  <span className="ml-auto text-right font-mono text-[9px] leading-tight text-zinc-400">{dimension.question}</span>
+          <section className="mt-2.5 rounded-[17px] border border-white/[.09] bg-[radial-gradient(ellipse_at_10%_5%,rgba(222,97,39,.10),transparent_50%),#11100f] px-3 py-2.5" aria-label="Confidence score and pillars">
+            <div className="flex items-center gap-3">
+              <ConfidencePillarRing record={latestFull} />
+              <div className="min-w-0 flex-1">
+                <div className="mb-1.5 flex items-center justify-between">
+                  <p className="font-mono text-[8px] font-bold uppercase tracking-[.18em] text-zinc-400">Your five pillars</p>
+                  {latestFull && <span className="font-mono text-[9px] text-zinc-300">/ 100</span>}
                 </div>
-                <div className="grid grid-cols-2 divide-x divide-white/[.08]">
-                  {[dimension.first, dimension.second].map(([code, label, copy], poleIndex) => (
-                    <div key={code} className="min-w-0 px-2.5 py-2">
-                      <div className={`flex items-center gap-1 font-bold leading-none ${poleIndex === 0 ? "text-[#ff8a45]" : "text-[#b5a6ff]"}`}>
-                        <span className="grid h-4 w-4 shrink-0 place-items-center rounded-[4px] bg-white/[.08] font-mono text-[8px]">{code}</span>
-                        <span className="text-[10px]">{label} ({code})</span>
-                      </div>
-                      <p className="mt-1 text-[9px] leading-[1.3] text-zinc-200">{copy}</p>
+                <div className="space-y-[5px]">
+                  {CONFIDENCE_PILLARS.map((pillar, index) => (
+                    <div key={pillar.name} className="flex items-center gap-1.5 leading-none">
+                      <span className="h-[6px] w-[6px] shrink-0 rounded-full" style={{ backgroundColor: confidencePillarColors[index] }} />
+                      <span className="min-w-0 flex-1 truncate text-[10px] font-semibold text-zinc-200">{pillar.name}</span>
+                      {latestFull && <span className="font-mono text-[9px] tabular-nums text-zinc-400">{latestFull.pillarScores[index]}</span>}
                     </div>
                   ))}
                 </div>
-              </article>
-            ))}
-          </section>
-
-          <section className="mx-auto mt-2 flex max-w-3xl items-center gap-2.5 rounded-lg border border-orange-500/25 bg-[#17130f] px-3 py-2" aria-label="Confidence score outcome">
-            <div className="flex h-10 shrink-0 items-center border-r border-orange-500/45 pr-3 font-heading text-[21px] leading-none text-orange-400">0–100</div>
-            <div className="min-w-0">
-              <p className="font-mono text-[9px] font-bold uppercase tracking-[.14em] text-orange-300">Your confidence score</p>
-              <p className="mt-0.5 text-[10px] leading-4 text-zinc-200">Track your shooting confidence week to week.</p>
+              </div>
             </div>
-            <div aria-hidden="true" className="ml-auto h-8 w-8 shrink-0 rounded-full border-[3px] border-white/10 border-t-orange-400 border-r-orange-400" />
+            <p className="mt-1 text-center font-mono text-[8px] uppercase tracking-[.12em] text-zinc-500">
+              {latestFull ? "Your latest full-test read" : "A read on how ready you feel"}
+            </p>
           </section>
 
-          <div className="mx-auto mt-2.5 max-w-3xl">
-            <Button onClick={startTest} className="h-11 w-full rounded-full bg-orange-500 px-6 text-sm font-extrabold uppercase tracking-wide text-black hover:bg-orange-400">
-              Take the test <ArrowRight className="ml-2 h-4 w-4" />
-            </Button>
-            {latestFull && (
-              <button
-                type="button"
-                onClick={() => openProfile(latestFull.typeCode)}
-                className="mx-auto mt-1.5 block min-h-5 px-3 font-mono text-[8px] uppercase tracking-[.12em] text-zinc-400 underline decoration-white/20 underline-offset-2 hover:text-zinc-200"
-              >
-                View saved result · {latestFull.overallScore}/100
-              </button>
-            )}
-          </div>
+          <section className="mt-2.5 space-y-1.5" aria-label="Five shooter traits">
+            {SHOOTER_DIMENSIONS.map((dimension, index) => {
+              const firstShare = dimensionShares[index] ?? 50;
+              const secondShare = 100 - firstShare;
+              const accent = dimensionBarColors[index] ?? "#f26a1b";
+              return (
+                <button
+                  type="button"
+                  key={dimension.key}
+                  onClick={() => setSelectedDimensionIndex(index)}
+                  className="group w-full rounded-[11px] border border-white/[.09] bg-[#131210] px-2.5 py-[7px] text-left transition hover:border-orange-500/50 hover:bg-[#191512] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+                  aria-label={`${dimension.name}: ${dimension.first[1]} ${firstShare} percent, ${dimension.second[1]} ${secondShare} percent. View descriptions.`}
+                >
+                  <div className="mb-[5px] flex items-center gap-2">
+                    <span className="w-[58px] shrink-0 font-heading text-[15px] uppercase leading-none tracking-wide text-white">{dimension.name}</span>
+                    <span className="ml-auto font-mono text-[8px] uppercase tracking-[.1em] text-zinc-500">Tap to explore</span>
+                    <ChevronRight className="h-3 w-3 text-zinc-500 transition group-hover:translate-x-0.5 group-hover:text-orange-300" />
+                  </div>
+                  <div className="flex h-[19px] overflow-hidden rounded-[5px] bg-[#302d29] font-mono text-[8px] font-bold uppercase tracking-[.025em]">
+                    <div className="flex min-w-0 items-center justify-between gap-1 px-1.5 text-black transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${firstShare}%`, backgroundColor: accent }}>
+                      <span className="truncate">{dimension.first[1]}</span>
+                      <span className="shrink-0 opacity-80">{firstShare}%</span>
+                    </div>
+                    <div className="flex min-w-0 flex-1 items-center justify-between gap-1 bg-[#514945] px-1.5 text-[#f4e9df]">
+                      <span className="truncate">{dimension.second[1]}</span>
+                      <span className="shrink-0 text-[#d2bfb1]">{secondShare}%</span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </section>
+
+          <button
+            type="button"
+            onClick={openTypes}
+            className={`mt-2.5 flex min-h-[62px] w-full items-center gap-3 rounded-[13px] border px-3 text-left transition hover:bg-[#211811] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${latestFull ? "border-orange-400/35 bg-[linear-gradient(100deg,rgba(205,87,39,.15),rgba(24,20,17,.92))]" : "border-white/[.12] bg-[#141311]"}`}
+            aria-label={latestFull ? `View archetype ${currentProfile?.name ?? "profile"} and all 16 types` : "Explore all 16 shooter archetypes"}
+          >
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-orange-400/30 bg-orange-500/10 font-heading text-[16px] text-orange-300">{latestFull ? currentTypeCode.slice(0, 1) : "?"}</div>
+            <div className="min-w-0 flex-1">
+              <p className="font-mono text-[8px] font-bold uppercase tracking-[.17em] text-orange-200/80">{latestFull ? "Your shooter archetype" : "Your archetype"}</p>
+              <p className="mt-0.5 truncate font-heading text-[19px] uppercase leading-none tracking-wide text-[#fff4e8]">{latestFull ? currentProfile?.name ?? "Your saved profile" : "Find your shooter type"}</p>
+              <p className="mt-1 truncate text-[9px] leading-none text-zinc-400">{latestFull ? currentProfile?.tagline ?? "Your saved confidence profile" : "16 types. One style that feels like you."}</p>
+            </div>
+            {latestFull && <span className="shrink-0 font-mono text-[9px] font-bold tracking-wider text-orange-200">{formattedTypeCode(latestFull.typeCode)}</span>}
+            <ChevronRight className="h-4 w-4 shrink-0 text-orange-200/70" />
+          </button>
+
+          {latestFull && (
+            <button
+              type="button"
+              onClick={() => openProfile(latestFull.typeCode)}
+              className="mx-auto mt-1.5 block min-h-5 px-3 font-mono text-[8px] uppercase tracking-[.12em] text-zinc-400 underline decoration-white/20 underline-offset-2 hover:text-zinc-200"
+            >
+              View full result · {latestFull.overallScore}/100
+            </button>
+          )}
+
+          <Button onClick={startTest} className="group mt-3 h-[50px] w-full rounded-full bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400 px-6 font-heading text-[20px] uppercase tracking-[.07em] text-black shadow-[0_7px_22px_rgba(232,98,43,.2)] transition hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(232,98,43,.32)] focus-visible:ring-2 focus-visible:ring-orange-200 motion-reduce:transition-none">
+            Take the test <ArrowRight className="ml-2 h-4 w-4 transition group-hover:translate-x-1 motion-reduce:transition-none" />
+          </Button>
         </main>
+        <Dialog open={selectedDimension !== null} onOpenChange={(open) => { if (!open) setSelectedDimensionIndex(null); }}>
+          <DialogContent className="max-h-[88dvh] max-w-md overflow-y-auto border-white/10 bg-[#141311] text-[#f4f1eb]">
+            {selectedDimension && (
+              <>
+                <DialogHeader className="pr-6">
+                  <DialogTitle className="font-heading text-2xl uppercase text-white">{selectedDimension.name}</DialogTitle>
+                  <DialogDescription className="text-zinc-400">{selectedDimension.question}</DialogDescription>
+                </DialogHeader>
+                <div className="space-y-3">
+                  {[selectedDimension.first, selectedDimension.second].map(([code, name, description], side) => {
+                    const share = side === 0 ? selectedShare : 100 - selectedShare;
+                    return (
+                      <article key={code} className={`rounded-xl border p-3.5 ${side === 0 ? "border-orange-400/25 bg-orange-400/[.06]" : "border-white/15 bg-white/[.04]"}`}>
+                        <div className="flex items-center gap-2">
+                          <span className={`grid h-7 w-7 place-items-center rounded-md font-mono text-[10px] font-bold ${side === 0 ? "bg-orange-400/15 text-orange-300" : "bg-white/10 text-white"}`}>{code}</span>
+                          <h3 className={`font-heading text-xl uppercase leading-none ${side === 0 ? "text-orange-200" : "text-white"}`}>{name}</h3>
+                          <span className="ml-auto font-mono text-[9px] text-zinc-400">{share}%</span>
+                        </div>
+                        <p className="mt-2 text-xs leading-5 text-zinc-300">{description}</p>
+                      </article>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }
