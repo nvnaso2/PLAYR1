@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useLocation } from "wouter";
-import { ArrowLeft, ArrowRight, ChevronRight, CircleHelp, Loader2, RotateCcw, Target } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, Loader2, RotateCcw, Target } from "lucide-react";
 import {
   CartesianGrid,
   Line,
@@ -470,9 +470,9 @@ function ConfidenceQuestion({ question, index, answer, onChange }: {
                 Math.abs(value) === 3 ? "h-8 w-8" : Math.abs(value) === 2 ? "h-7 w-7" : Math.abs(value) === 1 ? "h-6 w-6" : "h-4 w-4"
               } ${
                 answer === value
-                  ? value > 0 ? "border-orange-400 bg-orange-500" : value < 0 ? "border-violet-400 bg-violet-500" : "border-zinc-300 bg-zinc-300"
+                  ? value > 0 ? "border-orange-400 bg-orange-500" : value < 0 ? "border-white bg-white" : "border-zinc-300 bg-zinc-300"
                   : value > 0 ? "border-orange-400/75 hover:bg-orange-500/30"
-                    : value < 0 ? "border-violet-400/75 hover:bg-violet-500/30"
+                    : value < 0 ? "border-white/75 hover:bg-white/20"
                       : "border-zinc-400 hover:bg-white/20"
               }`}
             />
@@ -480,7 +480,7 @@ function ConfidenceQuestion({ question, index, answer, onChange }: {
         ))}
       </div>
       <div className="mt-3 flex justify-between gap-2 px-1 text-[9px] font-bold uppercase tracking-wider sm:mx-auto sm:max-w-2xl sm:text-[10px]">
-        <span className="text-orange-300">Agree</span><span className="text-zinc-500">Neutral</span><span className="text-violet-300">Disagree</span>
+        <span className="text-orange-300">Agree</span><span className="text-zinc-500">Neutral</span><span className="text-white/80">Disagree</span>
       </div>
     </fieldset>
   );
@@ -517,6 +517,7 @@ export default function ShootingConfidencePage() {
   const [savedRecord, setSavedRecord] = useState<ShootingConfidenceRecord | null>(null);
   const [saveError, setSaveError] = useState("");
   const [showPulseResult, setShowPulseResult] = useState(false);
+  const activeRecord = savedRecord ?? latestFull;
 
   const goHome = () => {
     setMode("home");
@@ -597,6 +598,80 @@ export default function ShootingConfidencePage() {
     />;
   }
 
+  if (mode === "home" && !activeRecord) {
+    if (history.isLoading) {
+      return (
+        <div className="grid min-h-[60vh] place-items-center bg-[#0b0b0a] text-zinc-400" role="status" aria-label="Loading confidence test">
+          <Loader2 className="h-6 w-6 animate-spin text-orange-400" />
+        </div>
+      );
+    }
+    return (
+      <div className="min-h-full bg-[#0b0b0a] text-[#f4f1eb]">
+        <header className="border-b border-white/10">
+          <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-5 py-3 sm:px-8">
+            <button type="button" onClick={() => setLocation("/shooting-cohort")} className="flex items-center gap-2 font-heading text-lg uppercase tracking-wide text-white">
+              <span className="grid h-7 w-7 place-items-center rounded-full bg-orange-500 text-sm font-black text-black">P</span>
+              Shooter Types
+            </button>
+            <span className="font-mono text-[8px] font-bold uppercase tracking-[.18em] text-zinc-500 sm:text-[9px]">Shooting confidence</span>
+          </div>
+        </header>
+        <main className="mx-auto max-w-5xl px-5 pb-8 pt-6 sm:px-8 sm:pb-12 sm:pt-10">
+          <section className="mx-auto max-w-3xl">
+            <p className="font-mono text-[9px] font-bold uppercase tracking-[.22em] text-orange-300 sm:text-[10px]">A read on your shot</p>
+            <h1 className="mt-3 font-heading text-4xl uppercase leading-[.95] text-white sm:text-6xl">
+              {SHOOTER_TYPE_COPY.introTitle}
+            </h1>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400 sm:mt-4 sm:text-base sm:leading-7">
+              {SHOOTER_TYPE_COPY.introLead.split(" You get ")[0]}
+            </p>
+          </section>
+
+          <section className="mx-auto mt-6 max-w-3xl sm:mt-8" aria-labelledby="confidence-traits-title">
+            <div className="mb-3 flex items-end justify-between gap-3">
+              <div>
+                <p className="font-mono text-[8px] font-bold uppercase tracking-[.2em] text-orange-300 sm:text-[9px]">The five traits</p>
+                <h2 id="confidence-traits-title" className="mt-1 font-heading text-2xl uppercase text-white sm:text-3xl">Five scales of shooting confidence</h2>
+              </div>
+              <span className="hidden font-mono text-[9px] text-zinc-600 sm:block">01 — 05</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 sm:gap-3">
+              {SHOOTER_DIMENSIONS.map((dimension, index) => {
+                return (
+                  <article key={dimension.key} className={`min-w-0 rounded-xl border border-white/[.09] bg-[#121110] p-3 sm:rounded-2xl sm:p-4 ${index === 4 ? "col-span-2 sm:col-span-1" : ""}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[8px] tracking-wider text-zinc-600">0{index + 1}</span>
+                      <span className={`h-1.5 w-1.5 rounded-full ${index === 0 ? "bg-orange-500" : "bg-white/20"}`} />
+                    </div>
+                    <h3 className="mt-2 font-heading text-lg uppercase leading-none text-white sm:text-xl">{dimension.name}</h3>
+                    <p className="mt-1 text-[10px] leading-4 text-zinc-500 sm:text-[11px]">{dimension.question}</p>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="mx-auto mt-4 flex max-w-3xl items-center gap-4 rounded-2xl border border-white/10 bg-[#141311] p-4 sm:mt-5 sm:gap-5 sm:p-5" aria-label="Confidence score out of 100">
+            <div className="grid h-[76px] w-[76px] shrink-0 place-items-center rounded-full border-[5px] border-orange-500/80 border-r-white/15 border-b-white/15">
+              <span className="font-heading text-xl leading-none text-white">0–100</span>
+            </div>
+            <div className="min-w-0">
+              <p className="font-mono text-[8px] font-bold uppercase tracking-[.2em] text-orange-300 sm:text-[9px]">Your confidence score</p>
+              <p className="mt-1 text-xs leading-5 text-zinc-300 sm:text-sm">A confidence score out of 100 that you can track week to week.</p>
+            </div>
+          </section>
+
+          <div className="mx-auto mt-5 max-w-3xl sm:mt-6">
+            <Button onClick={startTest} className="h-12 w-full rounded-full bg-orange-500 px-6 text-sm font-extrabold uppercase tracking-wide text-black hover:bg-orange-400 sm:w-auto sm:min-w-56">
+              Take the test <ArrowRight className="ml-2 h-4 w-4" />
+            </Button>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   const isPulse = mode === "pulse";
   const questionItems: Question[] = isPulse
     ? WEEKLY_PULSE_QUESTIONS
@@ -629,12 +704,7 @@ export default function ShootingConfidencePage() {
               <h2 className="font-heading text-xl uppercase text-white">Weekly confidence pulse</h2>
               <p className="mt-1 text-xs leading-5 text-zinc-300">10 statements, about a minute. Answer for how you’ve felt shooting <b>this past week</b>.</p>
             </div>
-          ) : (
-            <div className="mb-3 flex items-start gap-3 rounded-xl border border-orange-400/20 bg-orange-400/[.06] p-4">
-              <CircleHelp className="mt-0.5 h-4 w-4 shrink-0 text-orange-300" />
-              <p className="text-xs leading-5 text-zinc-300">{SHOOTER_TYPE_COPY.steps[0][1]}</p>
-            </div>
-          )}
+          ) : null}
           {pageQuestions.map((question, localIndex) => {
             const index = firstQuestion + localIndex;
             return <ConfidenceQuestion
@@ -699,7 +769,6 @@ export default function ShootingConfidencePage() {
     );
   }
 
-  const activeRecord = savedRecord ?? latestFull;
   const currentType = activeRecord ? cleanTypeCode(activeRecord.typeCode) : "";
   const scoreBand = activeRecord ? getConfidenceBand(activeRecord.overallScore) : null;
   const bestType = (SHOOTER_TYPE_CODES.includes(currentType as ShooterTypeCode) ? currentType : "IFGS") as ShooterTypeCode;
