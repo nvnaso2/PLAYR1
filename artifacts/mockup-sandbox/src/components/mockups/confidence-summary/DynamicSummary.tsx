@@ -18,7 +18,7 @@ const completedPreview: PreviewRecord = {
   typeCode: "IFGP-C",
 };
 
-const pillarColors = ["#f26a1b", "#16899c", "#f59e0b", "#d1376b", "#5b4bd6"];
+const pillarColors = ["#f26a1b", "#ffffff", "#f26a1b", "#ffffff", "#f26a1b"];
 const answerValues = [3, 2, 1, 0, -1, -2, -3];
 const typeIdentity = (code: string) => code.replace(/[^A-Z]/gi, "").toUpperCase();
 
@@ -142,8 +142,8 @@ export function DynamicSummary() {
                   <div className="flex min-w-0 items-center justify-between gap-1 bg-[#d96832] px-1.5 text-[#1b100b] transition-[width] duration-500" style={{ width: `${firstShare}%` }}>
                     <span className="truncate">{dimension.first[1]}</span><span className="shrink-0 opacity-80">{firstShare}%</span>
                   </div>
-                  <div className="flex min-w-0 flex-1 items-center justify-between gap-1 bg-[#514945] px-1.5 text-[#f4e9df]">
-                    <span className="truncate">{dimension.second[1]}</span><span className="shrink-0 text-[#d2bfb1]">{secondShare}%</span>
+                  <div className="flex min-w-0 flex-1 items-center justify-between gap-1 bg-white px-1.5 text-black">
+                    <span className="truncate">{dimension.second[1]}</span><span className="shrink-0 opacity-70">{secondShare}%</span>
                   </div>
                 </div>
               </button>
@@ -154,21 +154,21 @@ export function DynamicSummary() {
         <button
           type="button"
           onClick={() => setShowTypes(true)}
-          className={`mt-2.5 flex min-h-[62px] w-full items-center gap-3 rounded-[13px] border px-3 text-left transition hover:bg-[#211811] ${record ? "border-[#ee783c]/35 bg-[linear-gradient(100deg,rgba(205,87,39,.15),rgba(24,20,17,.92))]" : "border-white/[.12] bg-[#141311]"}`}
+          className="mt-2.5 flex min-h-[62px] w-full items-center gap-3 rounded-xl border border-white/15 bg-[#10100f] px-3 text-left transition hover:border-[#f26a1b]/60 hover:bg-[#14110f]"
           aria-label={record ? `View archetype ${activeType?.name ?? "profile"}` : "Explore shooter archetypes"}
         >
-          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-[#ec783d]/30 bg-[#e37237]/10 font-heading text-[16px] text-[#ff9a5c]">{record ? typeIdentity(record.typeCode).slice(0, 1) : "?"}</div>
+          <span aria-hidden="true" className="h-10 w-1 shrink-0 rounded-full bg-[#f26a1b]" />
           <div className="min-w-0 flex-1">
-            <p className="font-mono text-[8px] font-bold uppercase tracking-[.17em] text-[#bd7652]">{record ? "Your shooter archetype" : "Your archetype"}</p>
-            <p className="mt-0.5 truncate font-heading text-[19px] uppercase leading-none tracking-wide text-[#fff4e8]">{record ? activeType?.name ?? "Profile saved" : "Find your shooter type"}</p>
-            <p className="mt-1 truncate text-[9px] leading-none text-[#a89e93]">{record ? activeType?.tagline : "16 types. One style that feels like you."}</p>
+            <p className="font-mono text-[8px] font-bold uppercase tracking-[.17em] text-white/60">{record ? "Your archetype" : "Archetype"}</p>
+            <p className="mt-0.5 truncate font-heading text-[20px] uppercase leading-none tracking-wide text-white">{record ? activeType?.name ?? "Your saved profile" : "Discover your shooter type"}</p>
+            <p className="mt-1 truncate text-[9px] leading-none text-white/60">{record ? activeType?.tagline : "Explore all 16 confidence styles."}</p>
           </div>
-          {record && <span className="shrink-0 font-mono text-[9px] font-bold tracking-wider text-[#f39a68]">{record.typeCode}</span>}
-          <ChevronRight className="h-4 w-4 shrink-0 text-[#a47a61]" />
+          {record && <span className="shrink-0 font-mono text-[9px] font-bold tracking-wider text-[#f26a1b]">{record.typeCode}</span>}
+          <ChevronRight className="h-4 w-4 shrink-0 text-white/70" />
         </button>
 
         <div className="mt-auto pt-2.5">
-          <button type="button" onClick={() => setShowStart(true)} className="group flex h-[50px] w-full items-center justify-center rounded-full bg-[#f47739] px-6 font-heading text-[20px] uppercase tracking-[.07em] text-[#160d08] shadow-[0_7px_22px_rgba(232,98,43,.18)] transition hover:-translate-y-0.5 hover:bg-[#ff8a4d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd1b7]">
+          <button type="button" onClick={() => setShowStart(true)} className="group flex h-[54px] w-full items-center justify-center rounded-full bg-[#f26a1b] px-6 font-heading text-[21px] uppercase tracking-[.08em] text-black transition-colors hover:bg-[#ff7a2f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
             Take the test <ArrowRight className="ml-2 h-4 w-4 transition group-hover:translate-x-1" />
           </button>
           <div className="mt-2 flex items-center justify-center gap-2">
@@ -185,10 +185,10 @@ export function DynamicSummary() {
         <Sheet title={SHOOTER_DIMENSIONS[activeDimension].name} eyebrow={SHOOTER_DIMENSIONS[activeDimension].question} onClose={() => setActiveDimension(null)}>
           <div className="space-y-3">
             {[SHOOTER_DIMENSIONS[activeDimension].first, SHOOTER_DIMENSIONS[activeDimension].second].map(([code, label, copy], side) => (
-              <article key={code} className="rounded-[13px] border border-white/[.09] bg-[#201d1a] p-3.5">
+              <article key={code} className="rounded-[13px] border border-white/[.12] bg-[#10100f] p-3.5">
                 <div className="flex items-center gap-2">
-                  <span className={`grid h-7 w-7 place-items-center rounded-md font-mono text-[10px] font-bold ${side === 0 ? "bg-[#d96832]/20 text-[#ff9a64]" : "bg-[#6c5e91]/30 text-[#c5b8ef]"}`}>{code}</span>
-                  <h3 className={`font-heading text-[20px] uppercase leading-none ${side === 0 ? "text-[#ff9a64]" : "text-[#c5b8ef]"}`}>{label}</h3>
+                  <span className={`grid h-7 w-7 place-items-center rounded-md border font-mono text-[10px] font-bold ${side === 0 ? "border-[#f26a1b]/50 text-[#f26a1b]" : "border-white/40 text-white"}`}>{code}</span>
+                  <h3 className={`font-heading text-[20px] uppercase leading-none ${side === 0 ? "text-[#f26a1b]" : "text-white"}`}>{label}</h3>
                   <span className="ml-auto font-mono text-[9px] text-[#877f76]">{side === 0 ? `${record?.dimensionScores[activeDimension] ?? 50}%` : `${100 - (record?.dimensionScores[activeDimension] ?? 50)}%`}</span>
                 </div>
                 <p className="mt-2 text-[12px] leading-[1.55] text-[#d2cbc2]">{copy}</p>
@@ -204,11 +204,11 @@ export function DynamicSummary() {
             {Object.entries(SHOOTER_TYPES).map(([code, profile]) => {
               const selected = record && code === typeIdentity(record.typeCode).slice(0, 4);
               return (
-                <article key={code} className={`rounded-[12px] border p-3 ${selected ? "border-[#ec783d]/55 bg-[#392219]/55" : "border-white/[.08] bg-[#201d1a]"}`}>
+                <article key={code} className={`rounded-[12px] border p-3 ${selected ? "border-[#f26a1b]/60 bg-[#f26a1b]/[.06]" : "border-white/[.10] bg-[#10100f]"}`}>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-[9px] font-bold tracking-[.13em] text-[#e88850]">{code}{selected ? `-${typeIdentity(record.typeCode).slice(4)}` : ""}</span>
+                    <span className="font-mono text-[9px] font-bold tracking-[.13em] text-[#f26a1b]">{code}{selected ? `-${typeIdentity(record.typeCode).slice(4)}` : ""}</span>
                     <h3 className="font-heading text-[18px] uppercase leading-none text-[#fff4e8]">{profile.name}</h3>
-                    <span className="ml-auto text-right font-mono text-[8px] uppercase tracking-wide text-[#81786f]">{profile.role}</span>
+                    <span className="ml-auto text-right font-mono text-[8px] uppercase tracking-wide text-white/60">{profile.role}</span>
                   </div>
                   <p className="mt-1 text-[10px] leading-[1.4] text-[#b9b0a6]">{profile.tagline}</p>
                 </article>

@@ -44,13 +44,13 @@ type Question = { text: string; sign: number; pillar?: number; dimension?: numbe
 
 const roleColors: Record<ShooterRole, string> = {
   Shotmakers: "#f26a1b",
-  Conductors: "#16899c",
-  Marksmen: "#5b4bd6",
-  Engineers: "#d1376b",
+  Conductors: "#f26a1b",
+  Marksmen: "#f26a1b",
+  Engineers: "#f26a1b",
 };
 
-const confidencePillarColors = ["#f26a1b", "#16899c", "#f59e0b", "#d1376b", "#5b4bd6"] as const;
-const dimensionBarColors = ["#f26a1b", "#2ab5a0", "#628bde", "#d99b30", "#db6a85"] as const;
+const confidencePillarColors = ["#f26a1b", "#ffffff", "#f26a1b", "#ffffff", "#f26a1b"] as const;
+const dimensionBarColors = ["#f26a1b", "#f26a1b", "#f26a1b", "#f26a1b", "#f26a1b"] as const;
 
 function cleanTypeCode(code?: string | null): string {
   return (code ?? "").replace(/[^A-Z]/gi, "").toUpperCase().slice(0, 4);
@@ -274,11 +274,11 @@ function ProfileContent({
 
   return (
     <div className="min-h-full bg-[#0b0b0a] text-[#f4f1eb]">
-      <section className="relative overflow-hidden border-b border-white/10" style={{ background: `linear-gradient(115deg, ${color}35, #11100f 58%)` }}>
+      <section className="relative overflow-hidden border-b border-white/10 bg-[#10100f]">
         <div className="mx-auto grid max-w-6xl gap-8 px-5 py-10 sm:px-8 md:grid-cols-[1.1fr_.8fr] md:items-center md:py-16">
           <div>
             {onBack && <button type="button" onClick={onBack} className="mb-7 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-400 hover:text-white"><ArrowLeft className="h-4 w-4" /> {record ? "Back to results" : "Back to confidence"}</button>}
-            <p className="font-mono text-[10px] font-bold uppercase tracking-[.24em]" style={{ color }}>{record ? "Your shooter type is" : profile.role}</p>
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[.24em] text-[#f26a1b]">{record ? "Your shooter type is" : profile.role}</p>
             <h1 className="mt-3 font-heading text-5xl uppercase leading-[.92] text-white sm:text-7xl">{profile.name}</h1>
             <p className="mt-4 font-mono text-lg font-bold tracking-[.16em] text-zinc-300">{fullCode}</p>
             <p className="mt-3 max-w-xl text-lg leading-7 text-zinc-200">{profile.tagline}</p>
@@ -333,7 +333,7 @@ function ProfileContent({
               <div>
                 <p className="font-heading text-2xl uppercase" style={{ color }}>
                   {getConfidenceBand(record.overallScore).name}
-                  {scoreDelta !== null && <span className={`ml-3 font-mono text-xs ${scoreDelta >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{scoreDelta >= 0 ? "▲" : "▼"} {Math.abs(scoreDelta)} since last check</span>}
+                  {scoreDelta !== null && <span className={`ml-3 font-mono text-xs ${scoreDelta >= 0 ? "text-[#f26a1b]" : "text-white"}`}>{scoreDelta >= 0 ? "▲" : "▼"} {Math.abs(scoreDelta)} since last check</span>}
                 </p>
                 <p className="mt-1 text-sm leading-6 text-zinc-400">{getConfidenceBand(record.overallScore).description}</p>
                 <div className="mt-4 grid gap-2 sm:grid-cols-5">
@@ -346,8 +346,8 @@ function ProfileContent({
               </div>
             </div>
             {lowestPillar !== undefined && highestPillar !== undefined && secondLowestPillar && <div className="mt-4 grid gap-3 md:grid-cols-2">
-              <article className="rounded-xl border border-rose-300/20 bg-rose-300/[.05] p-4">
-                <p className="font-mono text-[9px] font-bold uppercase tracking-[.18em] text-rose-200">Your bottleneck: {CONFIDENCE_PILLARS[lowestPillar].name}</p>
+              <article className="rounded-xl border border-white/15 bg-black/30 p-4">
+                <p className="font-mono text-[9px] font-bold uppercase tracking-[.18em] text-white">Your bottleneck: {CONFIDENCE_PILLARS[lowestPillar].name}</p>
                 <p className="mt-2 text-xs leading-5 text-zinc-300">{PILLAR_FIXES[lowestPillar].why}</p>
                 <p className="mt-2 text-xs leading-5 text-zinc-300"><b>How {profile.name.replace("The ", "a ").replace(/^a ([AEIOU])/, "an $1")} builds it:</b> {getPillarFixText(lowestPillar, validCode)}</p>
                 <p className="mt-2 text-xs leading-5 text-zinc-300"><b>Drill:</b> {PILLAR_FIXES[lowestPillar].drill}</p>
@@ -382,11 +382,11 @@ function ProfileContent({
                 const sideValue = firstSide ? percentage : 100 - percentage;
                 return <article key={dimension.key} className="border-b border-white/10 pb-5 last:border-0">
                   <p className="text-xs font-bold text-zinc-300">{dimension.name}: {dimension.question.toLowerCase()}</p>
-                  <div className="relative mt-3 h-2 rounded-full bg-gradient-to-r from-orange-500 via-zinc-600 to-violet-500">
-                    <span className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 bg-[#0b0b0a]" style={{ left: `${100 - percentage}%`, borderColor: firstSide ? "#f26a1b" : "#5b4bd6" }} />
+                  <div className="relative mt-3 h-2 rounded-full bg-gradient-to-r from-[#f26a1b] via-zinc-700 to-white">
+                    <span className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 bg-[#0b0b0a]" style={{ left: `${100 - percentage}%`, borderColor: firstSide ? "#f26a1b" : "#ffffff" }} />
                   </div>
                   <div className="mt-2 flex justify-between gap-3 text-[10px] font-bold">
-                    <span className="text-orange-300">{dimension.first[1]}</span><span className="text-violet-300">{dimension.second[1]}</span>
+                    <span className="text-orange-300">{dimension.first[1]}</span><span className="text-white">{dimension.second[1]}</span>
                   </div>
                   <p className="mt-1 text-sm font-bold text-white">{sideValue}% {side[1]} <span className="font-mono text-[10px] text-zinc-500">({side[0]})</span></p>
                   <p className="mt-1 text-xs leading-5 text-zinc-500">{side[2]}</p>
@@ -422,11 +422,11 @@ function ProfileContent({
           <h2 className="font-heading text-3xl uppercase text-white">Strengths &amp; weaknesses</h2>
           <div className="mt-6 grid gap-5 sm:grid-cols-2">
             <div className="rounded-2xl border border-white/10 bg-[#141311] p-5">
-              <p className="mb-4 font-mono text-[10px] font-bold uppercase tracking-[.2em] text-emerald-300">Strengths</p>
+              <p className="mb-4 font-mono text-[10px] font-bold uppercase tracking-[.2em] text-orange-300">Strengths</p>
               <ul className="space-y-4">{profile.strengths.map(([title, detail]) => <li key={title}><b className="text-sm text-white">{title}</b><p className="mt-1 text-sm leading-6 text-zinc-400">{detail}</p></li>)}</ul>
             </div>
             <div className="rounded-2xl border border-white/10 bg-[#141311] p-5">
-              <p className="mb-4 font-mono text-[10px] font-bold uppercase tracking-[.2em] text-rose-300">Weaknesses</p>
+              <p className="mb-4 font-mono text-[10px] font-bold uppercase tracking-[.2em] text-white">Weaknesses</p>
               <ul className="space-y-4">{profile.weaknesses.map(([title, detail]) => <li key={title}><b className="text-sm text-white">{title}</b><p className="mt-1 text-sm leading-6 text-zinc-400">{detail}</p></li>)}</ul>
             </div>
           </div>
@@ -495,36 +495,47 @@ function ConfidenceQuestion({ question, index, answer, onChange }: {
   onChange: (answer: LikertAnswer) => void;
 }) {
   return (
-    <fieldset className="border-b border-white/[.09] py-7 last:border-0">
-      <legend className="mx-auto max-w-2xl text-center text-base font-semibold leading-7 text-zinc-100 sm:text-lg">{question.text}</legend>
-      <div className="mt-5 grid grid-cols-7 gap-1.5 sm:mx-auto sm:max-w-2xl sm:gap-3">
-        {LIKERT_ANSWERS.map((value, answerIndex) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => onChange(value)}
-            aria-label={`${LIKERT_LABELS[answerIndex]} for question ${index + 1}`}
-            aria-pressed={answer === value}
-            title={LIKERT_LABELS[answerIndex]}
-            className="mx-auto grid h-11 w-full place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300"
-          >
-            <span
-              aria-hidden="true"
-              className={`block rounded-full border transition-colors ${
-                Math.abs(value) === 3 ? "h-8 w-8" : Math.abs(value) === 2 ? "h-7 w-7" : Math.abs(value) === 1 ? "h-6 w-6" : "h-4 w-4"
-              } ${
-                answer === value
-                  ? value > 0 ? "border-orange-400 bg-orange-500" : value < 0 ? "border-white bg-white" : "border-zinc-300 bg-zinc-300"
-                  : value > 0 ? "border-orange-400/75 hover:bg-orange-500/30"
-                    : value < 0 ? "border-white/75 hover:bg-white/20"
-                      : "border-zinc-400 hover:bg-white/20"
-              }`}
-            />
-          </button>
-        ))}
-      </div>
-      <div className="mt-3 flex justify-between gap-2 px-1 text-[9px] font-bold uppercase tracking-wider sm:mx-auto sm:max-w-2xl sm:text-[10px]">
-        <span className="text-orange-300">Agree</span><span className="text-zinc-500">Neutral</span><span className="text-white/80">Disagree</span>
+    <fieldset className="border-b border-white/[.14] py-7 last:border-0 sm:py-9">
+      <legend className="mx-auto max-w-3xl text-center font-sans text-[18px] font-extrabold leading-[1.3] tracking-tight text-white sm:text-[24px]">
+        {question.text}
+      </legend>
+      <div className="mx-auto mt-7 grid max-w-3xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:mt-9 sm:gap-4">
+        <span className="font-sans text-[9px] font-extrabold uppercase tracking-wide text-[#f26a1b] sm:text-xs">Agree</span>
+        <div className="grid min-w-0 grid-cols-7 gap-0 sm:gap-2">
+          {LIKERT_ANSWERS.map((value, answerIndex) => {
+            const size = Math.abs(value);
+            const diameter = size === 3
+              ? "h-8 w-8 sm:h-16 sm:w-16"
+              : size === 2
+                ? "h-7 w-7 sm:h-14 sm:w-14"
+                : size === 1
+                  ? "h-6 w-6 sm:h-12 sm:w-12"
+                  : "h-4 w-4 sm:h-8 sm:w-8";
+            const tone = answer === value
+              ? value > 0
+                ? "border-[#f26a1b] bg-[#f26a1b]"
+                : "border-white bg-white"
+              : value > 0
+                ? "border-[#f26a1b] hover:bg-[#f26a1b]/20"
+                : value < 0
+                  ? "border-white hover:bg-white/20"
+                  : "border-white/60 hover:bg-white/15";
+            return (
+              <button
+                key={value}
+                type="button"
+                onClick={() => onChange(value)}
+                aria-label={`${LIKERT_LABELS[answerIndex]} for question ${index + 1}`}
+                aria-pressed={answer === value}
+                title={LIKERT_LABELS[answerIndex]}
+                className="grid h-10 min-w-0 place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f26a1b] sm:h-16"
+              >
+                <span aria-hidden="true" className={`block rounded-full border-2 transition-colors ${diameter} ${tone}`} />
+              </button>
+            );
+          })}
+        </div>
+        <span className="font-sans text-[9px] font-extrabold uppercase tracking-wide text-white sm:text-xs">Disagree</span>
       </div>
     </fieldset>
   );
@@ -726,9 +737,9 @@ export default function ShootingConfidencePage() {
                       <span className="truncate">{dimension.first[1]}</span>
                       <span className="shrink-0 opacity-80">{firstShare}%</span>
                     </div>
-                    <div className="flex min-w-0 flex-1 items-center justify-between gap-1 bg-[#514945] px-1.5 text-[#f4e9df]">
+                    <div className="flex min-w-0 flex-1 items-center justify-between gap-1 bg-white px-1.5 text-black">
                       <span className="truncate">{dimension.second[1]}</span>
-                      <span className="shrink-0 text-[#d2bfb1]">{secondShare}%</span>
+                      <span className="shrink-0 opacity-70">{secondShare}%</span>
                     </div>
                   </div>
                 </button>
@@ -739,17 +750,17 @@ export default function ShootingConfidencePage() {
           <button
             type="button"
             onClick={openTypes}
-            className={`mt-2.5 flex min-h-[62px] w-full items-center gap-3 rounded-[13px] border px-3 text-left transition hover:bg-[#211811] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${latestFull ? "border-orange-400/35 bg-[linear-gradient(100deg,rgba(205,87,39,.15),rgba(24,20,17,.92))]" : "border-white/[.12] bg-[#141311]"}`}
+            className="mt-2.5 flex min-h-[62px] w-full items-center gap-3 rounded-xl border border-white/15 bg-[#10100f] px-3 text-left transition hover:border-orange-500/60 hover:bg-[#14110f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
             aria-label={latestFull ? `View archetype ${currentProfile?.name ?? "profile"} and all 16 types` : "Explore all 16 shooter archetypes"}
           >
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-orange-400/30 bg-orange-500/10 font-heading text-[16px] text-orange-300">{latestFull ? currentTypeCode.slice(0, 1) : "?"}</div>
+            <span aria-hidden="true" className="h-10 w-1 shrink-0 rounded-full bg-[#f26a1b]" />
             <div className="min-w-0 flex-1">
-              <p className="font-mono text-[8px] font-bold uppercase tracking-[.17em] text-orange-200/80">{latestFull ? "Your shooter archetype" : "Your archetype"}</p>
-              <p className="mt-0.5 truncate font-heading text-[19px] uppercase leading-none tracking-wide text-[#fff4e8]">{latestFull ? currentProfile?.name ?? "Your saved profile" : "Find your shooter type"}</p>
-              <p className="mt-1 truncate text-[9px] leading-none text-zinc-400">{latestFull ? currentProfile?.tagline ?? "Your saved confidence profile" : "16 types. One style that feels like you."}</p>
+              <p className="font-mono text-[8px] font-bold uppercase tracking-[.17em] text-white/60">{latestFull ? "Your archetype" : "Archetype"}</p>
+              <p className="mt-0.5 truncate font-heading text-[20px] uppercase leading-none tracking-wide text-white">{latestFull ? currentProfile?.name ?? "Your saved profile" : "Discover your shooter type"}</p>
+              <p className="mt-1 truncate text-[9px] leading-none text-white/60">{latestFull ? currentProfile?.tagline ?? "Your saved confidence profile" : "Explore all 16 confidence styles."}</p>
             </div>
-            {latestFull && <span className="shrink-0 font-mono text-[9px] font-bold tracking-wider text-orange-200">{formattedTypeCode(latestFull.typeCode)}</span>}
-            <ChevronRight className="h-4 w-4 shrink-0 text-orange-200/70" />
+            {latestFull && <span className="shrink-0 font-mono text-[9px] font-bold tracking-wider text-[#f26a1b]">{formattedTypeCode(latestFull.typeCode)}</span>}
+            <ChevronRight className="h-4 w-4 shrink-0 text-white/70" />
           </button>
 
           {latestFull && (
@@ -762,7 +773,7 @@ export default function ShootingConfidencePage() {
             </button>
           )}
 
-          <Button onClick={startTest} className="group mt-3 h-[50px] w-full rounded-full bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400 px-6 font-heading text-[20px] uppercase tracking-[.07em] text-black shadow-[0_7px_22px_rgba(232,98,43,.2)] transition hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(232,98,43,.32)] focus-visible:ring-2 focus-visible:ring-orange-200 motion-reduce:transition-none">
+          <Button onClick={startTest} className="group mt-3 h-[54px] w-full rounded-full bg-[#f26a1b] px-6 font-heading text-[21px] uppercase tracking-[.08em] text-black transition-colors hover:bg-[#ff7a2f] focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none">
             Take the test <ArrowRight className="ml-2 h-4 w-4 transition group-hover:translate-x-1 motion-reduce:transition-none" />
           </Button>
         </main>
@@ -809,17 +820,20 @@ export default function ShootingConfidencePage() {
   const pageQuestions = questionItems.slice(firstQuestion, firstQuestion + pageSize);
   const pageComplete = pageQuestions.every((_, index) => currentAnswers[firstQuestion + index] !== undefined);
   const complete = currentAnswers.length === questionItems.length && currentAnswers.every((value) => value !== undefined);
+  const answeredCount = currentAnswers.filter((answer) => answer !== undefined).length;
+  const progressPercent = Math.round((answeredCount / questionItems.length) * 100);
 
   if (mode === "test" || mode === "pulse") {
     return (
       <div className="min-h-full bg-[#0b0b0a] text-[#f4f1eb]">
-        <div className="sticky top-0 z-20 border-b border-white/10 bg-[#0b0b0a]/95 px-4 py-3 backdrop-blur">
+        <div className="sticky top-0 z-20 border-b border-white/10 bg-[#0b0b0a]/95 px-4 py-4 backdrop-blur">
           <div className="mx-auto max-w-3xl">
-            <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[.16em] text-zinc-400">
+            <div className="flex items-center justify-between font-sans text-xs font-extrabold text-white">
               <span>{isPulse ? "Weekly pulse" : `Page ${questionPage + 1} of ${pageCount}`}</span>
+              <span className="tabular-nums">{progressPercent}%</span>
             </div>
-            <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Assessment progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((currentAnswers.filter((answer) => answer !== undefined).length / questionItems.length) * 100)}>
-              <div className="h-full rounded-full bg-orange-500 transition-[width] duration-300" style={{ width: `${(currentAnswers.filter((answer) => answer !== undefined).length / questionItems.length) * 100}%` }} />
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/15" role="progressbar" aria-label="Assessment progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent}>
+              <div className="h-full rounded-full bg-[#f26a1b] transition-[width] duration-300" style={{ width: `${progressPercent}%` }} />
             </div>
           </div>
         </div>
@@ -842,12 +856,12 @@ export default function ShootingConfidencePage() {
           })}
           {saveError && <p role="alert" className="mt-5 rounded-xl border border-rose-400/30 bg-rose-400/10 p-3 text-sm text-rose-200">{saveError}</p>}
           <div className="mt-6 flex flex-wrap justify-between gap-3">
-            <Button variant="outline" onClick={() => { goHome(); setSaveError(""); }} className="rounded-full border-white/15 bg-transparent text-zinc-200 hover:bg-white/10 hover:text-white"><ArrowLeft className="mr-2 h-4 w-4" /> Exit</Button>
+            <Button variant="outline" onClick={() => { goHome(); setSaveError(""); }} className="h-12 rounded-full border-white/25 bg-transparent px-5 font-bold text-white hover:bg-white/10"><ArrowLeft className="mr-2 h-4 w-4" /> Exit</Button>
             <div className="flex gap-2">
-              {questionPage > 0 && <Button variant="outline" onClick={() => setQuestionPage((page) => page - 1)} className="rounded-full border-white/15 bg-transparent text-white hover:bg-white/10"><ArrowLeft className="mr-2 h-4 w-4" />Back</Button>}
+              {questionPage > 0 && <Button variant="outline" onClick={() => setQuestionPage((page) => page - 1)} className="h-12 rounded-full border-white/25 bg-transparent px-5 font-bold text-white hover:bg-white/10"><ArrowLeft className="mr-2 h-4 w-4" />Back</Button>}
               {questionPage < pageCount - 1
-                ? <Button disabled={!pageComplete} onClick={() => { setQuestionPage((page) => page + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-full bg-orange-500 px-6 font-bold text-black hover:bg-orange-400">Next <ArrowRight className="ml-2 h-4 w-4" /></Button>
-                : <Button disabled={!complete || saveMutation.isPending} onClick={() => void (isPulse ? completePulse() : completeAssessment())} className="rounded-full bg-orange-500 px-6 font-bold text-black hover:bg-orange-400">
+                ? <Button disabled={!pageComplete} onClick={() => { setQuestionPage((page) => page + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="h-12 rounded-full bg-[#f26a1b] px-7 font-extrabold text-black hover:bg-[#ff7a2f]">Next <ArrowRight className="ml-2 h-4 w-4" /></Button>
+                : <Button disabled={!complete || saveMutation.isPending} onClick={() => void (isPulse ? completePulse() : completeAssessment())} className="h-12 rounded-full bg-[#f26a1b] px-7 font-extrabold text-black hover:bg-[#ff7a2f]">
                   {saveMutation.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving</> : <>{isPulse ? "Update my score" : "See my results"} <ArrowRight className="ml-2 h-4 w-4" /></>}
                 </Button>}
             </div>

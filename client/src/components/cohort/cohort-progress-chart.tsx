@@ -14,7 +14,10 @@ import { CheckCircle2 } from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { CohortBaselineWorkoutDialog } from "@/components/cohort/cohort-baseline-workout-dialog";
-import { useShootingConfidenceHistoryQuery } from "@/lib/shooting-confidence-api";
+import {
+  useShootingConfidenceHistoryQuery,
+  type ShootingConfidenceRecord,
+} from "@/lib/shooting-confidence-api";
 import {
   useShootingCohortProgressQuery,
   type ShootingCohortAssessmentRecord,
@@ -33,7 +36,7 @@ const chartMetrics = [
   { key: "catchAndShoot", label: "Catch & Shoot", color: "#ffd84d" },
   { key: "onTheMove", label: "On the Move", color: "#ff5364" },
   { key: "freeThrows", label: "Free Throws", color: "#70f06a" },
-  { key: "confidence", label: "Confidence · /100", color: "#63c9f2" },
+  { key: "confidence", label: "Confidence · /100", color: "#f26a1b" },
 ] as const;
 type ChartMetric = (typeof chartMetrics)[number];
 type MetricKey = ChartMetric["key"];
@@ -45,6 +48,7 @@ type CheckpointChartPoint = {
   dayNumber: number;
   isProjected: boolean;
   confidenceScore: number | null;
+  confidenceKind?: ShootingConfidenceRecord["kind"] | null;
 } & Record<MetricKey, number | null>
   & Record<LoggedSeriesKey, number | null>
   & Record<ProjectionRangeKey, [number, number] | null>;
@@ -91,10 +95,23 @@ function getMetricRangeKey(metric: MetricKey): ProjectionRangeKey {
   return `${metric}ProjectionRange` as ProjectionRangeKey;
 }
 
+function getCohortDayNumber(createdAt: string, cohortStartDate: string): number | null {
+  const completedAt = new Date(createdAt);
+  const cohortStartedAt = new Date(cohortStartDate);
+  if (Number.isNaN(completedAt.getTime()) || Number.isNaN(cohortStartedAt.getTime())) return null;
+
+  const localCalendarDay = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const elapsedCalendarDays = Math.round((localCalendarDay(completedAt) - localCalendarDay(cohortStartedAt)) / 86_400_000);
+  const timeOfDay = (completedAt.getHours() * 60 + completedAt.getMinutes()) / 1_440;
+  return elapsedCalendarDays + 1 + timeOfDay;
+}
+
 function buildChartData(
   records: ShootingCohortAssessmentRecord[],
   answers: ShootingCohortApplicationAnswers,
   includeDevelopmentPreview: boolean,
+  confidenceRecords: ShootingConfidenceRecord[],
+  cohortStartDate: string,
 ): CheckpointChartPoint[] {
   const loggedValues = SHOOTING_COHORT_PROGRESS_CHECKPOINTS.map((checkpoint, index) => {
     const recordValues = getLoggedValues(getRecordForCheckpoint(records, checkpoint));
@@ -116,7 +133,7 @@ function buildChartData(
     }
   }
 
-  return SHOOTING_COHORT_PROGRESS_CHECKPOINTS.map((checkpoint, index) => {
+  const checkpointPoints = SHOOTING_COHORT_PROGRESS_CHECKPOINTS.map((checkpoint, index) => {
     const logged = loggedValues[index];
     const projected = projectedValues[index];
     const effective = logged ?? projected;
@@ -135,6 +152,29 @@ function buildChartData(
     }
     return point;
   });
+
+  const confidencePoints = confidenceRecords.flatMap((record) => {
+    const dayNumber = getCohortDayNumber(record.createdAt, cohortStartDate);
+    if (dayNumber === null) return [];
+    const dateLabel = new Date(record.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    const confidenceLabel = record.kind === "full_test" ? "Full test" : "Weekly pulse";
+    const point = {
+      checkpoint: `${confidenceLabel} · ${dateLabel}`,
+      dayNumber,
+      isProjected: false,
+      confidenceScore: record.overallScore,
+      confidenceKind: record.kind,
+    } as CheckpointChartPoint;
+
+    for (const { key } of chartMetrics) {
+      point[key] = key === "confidence" ? record.overallScore : null;
+      point[getMetricSeriesKey(key)] = key === "confidence" ? record.overallScore : null;
+      point[getMetricRangeKey(key)] = null;
+    }
+    return [point];
+  });
+
+  return [...checkpointPoints, ...confidencePoints].sort((a, b) => a.dayNumber - b.dayNumber);
 }
 
 function CheckpointDot({
@@ -170,6 +210,7 @@ function getChartDomain(
   points: CheckpointChartPoint[],
   metrics: readonly ChartMetric[],
 ): [number, number] {
+  if (metrics.length === 1 && metrics[0].key === "confidence") return [0, 100];
   const values = points.flatMap((point) =>
     metrics.flatMap(({ key }) => {
       const range = point[getMetricRangeKey(key)];
@@ -193,7 +234,25 @@ function getChartDomain(
   return [min, max];
 }
 
-export function CohortProgressChart({ answers }: { answers: ShootingCohortApplicationAnswers }) {
+function getChartDayAxis(points: CheckpointChartPoint[]) {
+  const confidenceDays = points.filter((point) => point.confidenceKind).map((point) => point.dayNumber);
+  const minConfidenceDay = confidenceDays.length ? Math.min(...confidenceDays) : 1;
+  const maxConfidenceDay = confidenceDays.length ? Math.max(...confidenceDays) : 56;
+  const min = Math.min(1, Math.floor(minConfidenceDay));
+  const max = maxConfidenceDay <= 56 ? 56 : Math.ceil(maxConfidenceDay / 28) * 28;
+  const ticks = [1, 28, 56].filter((tick) => tick >= min && tick <= max);
+  for (let tick = 84; tick <= max; tick += 28) ticks.push(tick);
+  for (let tick = -27; tick >= min; tick -= 28) ticks.unshift(tick);
+  return { domain: [min, max] as [number, number], ticks };
+}
+
+export function CohortProgressChart({
+  answers,
+  cohortStartDate,
+}: {
+  answers: ShootingCohortApplicationAnswers;
+  cohortStartDate: string;
+}) {
   const progressQuery = useShootingCohortProgressQuery();
   const confidenceQuery = useShootingConfidenceHistoryQuery();
   const [showForm, setShowForm] = useState(false);
@@ -205,15 +264,21 @@ export function CohortProgressChart({ answers }: { answers: ShootingCohortApplic
   );
   const nextCheckpoint = getNextShootingCohortProgressCheckpoint(records);
   const isDevelopmentPreview = import.meta.env.DEV && records.length === 0;
+  const confidenceChartRecords = useMemo(
+    () => [...(confidenceQuery.data ?? [])]
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
+    [confidenceQuery.data],
+  );
   const chartData = useMemo(
-    () => buildChartData(records, answers, isDevelopmentPreview),
-    [answers, isDevelopmentPreview, records],
+    () => buildChartData(records, answers, isDevelopmentPreview, confidenceChartRecords, cohortStartDate),
+    [answers, cohortStartDate, confidenceChartRecords, isDevelopmentPreview, records],
   );
   const visibleMetrics = useMemo(
     () => selectedMetric ? chartMetrics.filter((metric) => metric.key === selectedMetric) : chartMetrics,
     [selectedMetric],
   );
   const chartDomain = useMemo(() => getChartDomain(chartData, visibleMetrics), [chartData, visibleMetrics]);
+  const chartDayAxis = useMemo(() => getChartDayAxis(chartData), [chartData]);
   const chartTicks = useMemo(() => {
     const [min, max] = chartDomain;
     return Array.from({ length: Math.floor((max - min) / 5) + 1 }, (_, index) => min + index * 5);
@@ -223,10 +288,8 @@ export function CohortProgressChart({ answers }: { answers: ShootingCohortApplic
     return chartTicks.filter((tick) => tick % labelStep === 0);
   }, [chartDomain, chartTicks]);
   const confidenceRecords = useMemo(
-    () => [...(confidenceQuery.data ?? [])]
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-      .slice(0, 4),
-    [confidenceQuery.data],
+    () => [...confidenceChartRecords].reverse().slice(0, 4),
+    [confidenceChartRecords],
   );
   const latestConfidence = confidenceRecords[0];
   const openWorkoutSheet = () => {
@@ -287,7 +350,7 @@ export function CohortProgressChart({ answers }: { answers: ShootingCohortApplic
       <div
         className="relative mt-2 h-[clamp(190px,28dvh,230px)] w-full sm:h-[clamp(220px,28dvh,275px)]"
         role="img"
-        aria-label="Shooting progress at Day 1, Day 28, and Day 56. Logged results are solid lines; future projections are shown as widening ranges."
+        aria-label="Shooting progress by day since joining. Confidence scores are plotted on the day each test is completed."
         data-testid="cohort-progress-chart"
       >
         <ResponsiveContainer width="100%" height="100%">
@@ -302,11 +365,16 @@ export function CohortProgressChart({ answers }: { answers: ShootingCohortApplic
               />
             ))}
             <XAxis
-              dataKey="checkpoint"
+              dataKey="dayNumber"
+              type="number"
+              domain={chartDayAxis.domain}
+              ticks={chartDayAxis.ticks}
+              tickFormatter={(value: number) => `Day ${Math.round(Number(value))}`}
               tick={{ fill: "#b5bac2", fontSize: 10, fontWeight: 700 }}
               axisLine={{ stroke: "rgba(255,255,255,0.6)" }}
               tickLine={false}
               tickMargin={5}
+              allowDataOverflow
             />
             <YAxis
               domain={chartDomain}
@@ -327,7 +395,7 @@ export function CohortProgressChart({ answers }: { answers: ShootingCohortApplic
                 if (!visibleLines.length) return null;
                 return (
                   <div className="rounded-lg border border-white/10 bg-[#11100e] px-2.5 py-2 shadow-xl">
-                    <p className="mb-1 text-[9px] font-bold uppercase tracking-wide text-stone-300">{label}</p>
+                    <p className="mb-1 text-[9px] font-bold uppercase tracking-wide text-stone-300">{point.checkpoint || label}</p>
                     {visibleLines.map((metric) => {
                       const range = point[getMetricRangeKey(metric.key)];
                       const value = point[metric.key];
@@ -357,7 +425,7 @@ export function CohortProgressChart({ answers }: { answers: ShootingCohortApplic
                 strokeWidth={1}
                 fill={metric.color}
                 fillOpacity={0.16}
-                connectNulls={false}
+                connectNulls
                 isAnimationActive={false}
               />
             ))}
@@ -373,7 +441,7 @@ export function CohortProgressChart({ answers }: { answers: ShootingCohortApplic
                 strokeLinejoin="round"
                 dot={<CheckpointDot />}
                 activeDot={<CheckpointDot active />}
-                connectNulls={false}
+                connectNulls
                 isAnimationActive={false}
               />
             ))}

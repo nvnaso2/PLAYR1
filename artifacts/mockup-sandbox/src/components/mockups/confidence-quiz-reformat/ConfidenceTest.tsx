@@ -34,13 +34,20 @@ const traits = [
   },
 ];
 
-const answers = [3, 2, 1, 0, -1, -2, -3];
-const firstQuestion = "When I’m shooting well, I’m not thinking about anything at all.";
+const likertValues = [3, 2, 1, 0, -1, -2, -3];
+const sampleQuestions = [
+  "When I’m shooting well, I’m not thinking about anything at all.",
+  "A loud, hostile crowd makes me want to shoot more, not less.",
+  "If I miss five in a row, I’m still taking the sixth.",
+  "When I catch an open shot, I expect it to go in.",
+];
 
 export function ConfidenceTest() {
-  const [started, setStarted] = useState(false);
-  const [answer, setAnswer] = useState<number | null>(null);
+  const [started, setStarted] = useState(() => new URLSearchParams(window.location.search).get("state") === "question");
+  const [responses, setResponses] = useState<(number | null)[]>(() => sampleQuestions.map(() => null));
   const [showSaved, setShowSaved] = useState(false);
+  const answeredCount = responses.filter((response) => response !== null).length;
+  const progressPercent = Math.round((answeredCount / 80) * 100);
 
   return (
     <div className="confidence-quiz-preview min-h-[100dvh] bg-[#0b0b0a] text-[#f4f1eb]">
@@ -62,7 +69,7 @@ export function ConfidenceTest() {
                 <div className="grid grid-cols-2 divide-x divide-white/[.08]">
                   {[trait.a, trait.b].map(([code, label, copy], poleIndex) => (
                     <div key={code} className="min-w-0 px-2.5 py-2">
-                      <div className={`flex items-center gap-1 font-bold leading-none ${poleIndex === 0 ? "text-[#ff8a45]" : "text-[#b5a6ff]"}`}>
+                      <div className={`flex items-center gap-1 font-bold leading-none ${poleIndex === 0 ? "text-[#f26a1b]" : "text-white"}`}>
                         <span className="grid h-4 w-4 place-items-center rounded-[4px] bg-current/10 font-mono text-[8px]">{code}</span>
                         <span className="text-[10px]">{label} ({code})</span>
                       </div>
@@ -87,7 +94,7 @@ export function ConfidenceTest() {
             <button
               type="button"
               onClick={() => { setStarted(true); setShowSaved(false); }}
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-orange-500 font-heading text-[18px] uppercase tracking-wide text-[#17110d] transition-transform hover:scale-[1.01] active:scale-[.99]"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#f26a1b] font-heading text-[19px] uppercase tracking-[.08em] text-black transition-colors hover:bg-[#ff7a2f]"
             >
               Take the test <span aria-hidden="true">→</span>
             </button>
@@ -112,35 +119,62 @@ export function ConfidenceTest() {
         </main>
       ) : (
         <main className="mx-auto flex min-h-[100dvh] max-w-[480px] flex-col px-5 pb-5 pt-4">
-          <header className="flex items-center justify-between border-b border-white/10 pb-3">
-            <button type="button" onClick={() => { setStarted(false); setAnswer(null); }} className="font-mono text-[9px] uppercase tracking-widest text-zinc-400 hover:text-white">← Back</button>
-            <span className="font-mono text-[9px] font-bold uppercase tracking-widest text-orange-300">Page 1 <span className="text-zinc-600">of 10</span></span>
+          <header className="sticky top-0 z-20 -mx-5 border-b border-white/10 bg-[#0b0b0a]/95 px-5 py-4 backdrop-blur">
+            <div className="flex items-center justify-between font-sans text-xs font-extrabold text-white">
+              <span>Page 1 of 10</span>
+              <span>{progressPercent}%</span>
+            </div>
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/15">
+              <div className="h-full rounded-full bg-[#f26a1b] transition-[width] duration-300" style={{ width: `${progressPercent}%` }} />
+            </div>
           </header>
-          <div className="mt-4 h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full w-[2%] rounded-full bg-orange-500" /></div>
-          <p className="mt-12 text-center font-mono text-[9px] font-bold uppercase tracking-[.2em] text-orange-300">Vision · Feel</p>
-          <h1 className="mx-auto mt-4 max-w-[340px] text-center font-heading text-[31px] uppercase leading-[1.05] text-white">{firstQuestion}</h1>
-          <p className="mt-3 text-center text-[11px] text-zinc-500">Choose what feels most true for you.</p>
-          <div className="mt-8">
-            <div className="grid grid-cols-7 gap-1">
-              {answers.map((value) => {
-                const diameter = value === 0 ? "h-4 w-4" : Math.abs(value) === 1 ? "h-6 w-6" : Math.abs(value) === 2 ? "h-7 w-7" : "h-8 w-8";
-                const tone = value > 0
-                  ? answer === value ? "border-orange-400 bg-orange-500" : "border-orange-400/75 hover:bg-orange-500/25"
-                  : value < 0
-                    ? answer === value ? "border-white bg-white" : "border-white/75 hover:bg-white/20"
-                    : answer === value ? "border-zinc-300 bg-zinc-300" : "border-zinc-500 hover:bg-white/15";
-                return (
-                  <button key={value} type="button" aria-pressed={answer === value} onClick={() => setAnswer(value)} aria-label={`Answer ${value}`} className="grid h-12 place-items-center rounded-full">
-                    <span className={`block rounded-full border transition-colors ${diameter} ${tone}`} />
-                  </button>
-                );
-              })}
-            </div>
-            <div className="mt-2 flex justify-between text-[9px] font-bold uppercase tracking-wider">
-              <span className="text-orange-300">Agree</span><span className="text-zinc-500">Neutral</span><span className="text-white/80">Disagree</span>
-            </div>
+          <div className="mx-auto w-full max-w-[700px]">
+            {sampleQuestions.map((question, questionIndex) => (
+              <fieldset key={question} className="border-b border-white/[.14] py-6 last:border-0 sm:py-8">
+                <legend className="mx-auto max-w-[700px] text-center font-sans text-[18px] font-extrabold leading-[1.3] tracking-tight text-white sm:text-[24px]">
+                  {question}
+                </legend>
+                <div className="mx-auto mt-6 grid max-w-[700px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:mt-8 sm:gap-4">
+                  <span className="font-sans text-[9px] font-extrabold uppercase tracking-wide text-[#f26a1b] sm:text-xs">Agree</span>
+                  <div className="grid min-w-0 grid-cols-7 gap-0 sm:gap-2">
+                    {likertValues.map((value) => {
+                      const size = Math.abs(value);
+                      const diameter = size === 3
+                        ? "h-8 w-8 sm:h-16 sm:w-16"
+                        : size === 2
+                          ? "h-7 w-7 sm:h-14 sm:w-14"
+                          : size === 1
+                            ? "h-6 w-6 sm:h-12 sm:w-12"
+                            : "h-4 w-4 sm:h-8 sm:w-8";
+                      const selected = responses[questionIndex] === value;
+                      const tone = value > 0
+                        ? selected ? "border-[#f26a1b] bg-[#f26a1b]" : "border-[#f26a1b] hover:bg-[#f26a1b]/20"
+                        : value < 0
+                          ? selected ? "border-white bg-white" : "border-white hover:bg-white/20"
+                          : selected ? "border-white bg-white" : "border-white/60 hover:bg-white/15";
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => setResponses((current) => current.map((response, index) => index === questionIndex ? value : response))}
+                          aria-label={`Answer ${value} for statement ${questionIndex + 1}`}
+                          className="grid h-10 min-w-0 place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f26a1b] sm:h-16"
+                        >
+                          <span className={`block rounded-full border-2 transition-colors ${diameter} ${tone}`} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="font-sans text-[9px] font-extrabold uppercase tracking-wide text-white sm:text-xs">Disagree</span>
+                </div>
+              </fieldset>
+            ))}
           </div>
-          <button type="button" disabled={answer === null} className="mt-auto h-11 rounded-full bg-orange-500 font-heading text-lg uppercase text-black disabled:cursor-not-allowed disabled:opacity-40">Continue →</button>
+          <div className="mt-auto flex justify-between gap-3 pt-8">
+            <button type="button" onClick={() => { setStarted(false); setResponses(sampleQuestions.map(() => null)); }} className="h-12 rounded-full border border-white/25 px-5 font-sans text-xs font-extrabold uppercase text-white">Exit</button>
+            <button type="button" disabled={answeredCount < sampleQuestions.length} className="h-12 rounded-full bg-[#f26a1b] px-7 font-sans text-xs font-extrabold uppercase text-black disabled:cursor-not-allowed disabled:opacity-40">Continue →</button>
+          </div>
         </main>
       )}
     </div>

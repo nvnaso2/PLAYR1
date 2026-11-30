@@ -361,7 +361,7 @@ export function CohortDashboard({
           <div className="space-y-3 pb-3">
             {applicationMode ? (
               <EmptyCohortSection title="Progress" message="Your shooting progress will appear here after you join the cohort." />
-            ) : activeSection === "progress" && answers ? <CohortProgressChart answers={answers} /> : null}
+            ) : activeSection === "progress" && answers ? <CohortProgressChart answers={answers} cohortStartDate={cohortStartDate} /> : null}
           </div>
         </div>
         <div
