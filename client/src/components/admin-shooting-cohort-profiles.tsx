@@ -239,6 +239,7 @@ export default function AdminShootingCohortProfiles() {
   const [, navigate] = useLocation();
   const adminQuery = useShootingCohortAdminQuery();
   const [search, setSearch] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [builderPlayerId, setBuilderPlayerId] = useState<string | null>(null);
   const { data: assignments = [] } = useQuery<AdminWorkoutAssignment[]>({ queryKey: ["/api/admin/custom-workout-assignments"] });
@@ -258,8 +259,8 @@ export default function AdminShootingCohortProfiles() {
   }, [activeMembers, search]);
 
   useEffect(() => {
-    if (!visibleMembers.some((member) => member.userId === selectedUserId)) {
-      setSelectedUserId(visibleMembers[0]?.userId ?? null);
+    if (selectedUserId && !visibleMembers.some((member) => member.userId === selectedUserId)) {
+      setSelectedUserId(null);
     }
   }, [selectedUserId, visibleMembers]);
 
@@ -277,45 +278,53 @@ export default function AdminShootingCohortProfiles() {
 
   return (
     <div className="space-y-5" data-testid="admin-shooting-cohort-profiles">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-orange-200">Active cohort members</p>
-          <h2 className="mt-1 font-heading text-2xl font-bold text-white">Player Profiles</h2>
-          <p className="mt-1 text-xs text-zinc-500">Review progress, assigned sessions, private film, and direct coaching for each player.</p>
-        </div>
-        <span className="rounded-full border border-white/[0.08] px-3 py-1.5 font-mono text-[9px] text-zinc-400">{activeMembers.length} active</span>
-      </header>
-
-      <div className="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <aside className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#11110f]">
-          <div className="border-b border-white/[0.07] p-3">
-            <label className="relative block">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-600" />
-              <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find a player" aria-label="Search active cohort players" className="h-9 border-white/[0.08] bg-black/30 pl-9 text-xs text-white placeholder:text-zinc-600" />
-            </label>
-          </div>
-          <div className="max-h-[420px] overflow-y-auto p-2">
-            {visibleMembers.length ? visibleMembers.map((member) => (
-              <button key={member.id} type="button" onClick={() => setSelectedUserId(member.userId)} aria-current={selectedUserId === member.userId ? "true" : undefined} className={`mb-1 flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition ${selectedUserId === member.userId ? "bg-orange-400/[0.09] ring-1 ring-orange-300/25" : "hover:bg-white/[0.04]"}`}>
+      {!selected ? (
+        <>
+          <header className="flex min-h-9 items-center justify-end gap-2">
+            {searchOpen && (
+              <label className="relative block w-full max-w-[220px]">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-600" />
+                <Input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search cohort players" className="h-8 border-white/[0.08] bg-black/30 pl-9 text-xs text-white" />
+              </label>
+            )}
+            <button
+              type="button"
+              aria-label={searchOpen ? "Close player search" : "Search players"}
+              aria-expanded={searchOpen}
+              onClick={() => {
+                if (searchOpen) setSearch("");
+                setSearchOpen((open) => !open);
+              }}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-[#11110f] text-zinc-300 transition hover:border-white/25 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+            >
+              <Search className="h-3.5 w-3.5" />
+            </button>
+          </header>
+          <div className="space-y-2" data-testid="cohort-profile-list">
+            {visibleMembers.map((member) => (
+              <button
+                key={member.id}
+                type="button"
+                onClick={() => setSelectedUserId(member.userId)}
+                aria-label={`Open ${displayName(member)} profile`}
+                className="flex w-full items-center gap-3 rounded-xl border border-white/[0.08] bg-[#11110f] px-3.5 py-3 text-left transition hover:border-white/20 hover:bg-white/[0.025] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+              >
                 {member.profilePhotoUrl
                   ? <img src={member.profilePhotoUrl} alt="" className="h-10 w-10 shrink-0 rounded-full border border-white/10 object-cover" />
-                  : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-orange-300/20 bg-orange-300/[0.08] text-orange-100"><UserRound className="h-4 w-4" /></span>}
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-semibold text-white">{displayName(member)}</span>
-                  <span className="mt-0.5 block truncate text-[9px] text-zinc-500">Week {getCohortWeek(member)} · {member.answers.trainingFrequency ? `${member.answers.trainingFrequency} per ${member.answers.trainingFrequencyUnit}` : `${member.answers.practiceDays.length} training days`}</span>
-                </span>
-                <ChevronRight className={`h-4 w-4 shrink-0 ${selectedUserId === member.userId ? "text-orange-300" : "text-zinc-700"}`} />
+                  : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-zinc-400"><UserRound className="h-4 w-4" /></span>}
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{displayName(member)}</span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-zinc-600" />
               </button>
-            )) : (
-              <div className="px-4 py-10 text-center">
-                <UserRound className="mx-auto h-6 w-6 text-zinc-700" />
-                <p className="mt-2 text-xs text-zinc-500">{activeMembers.length ? "No players match that search." : "Accepted players will appear here."}</p>
-              </div>
-            )}
+            ))}
           </div>
-        </aside>
-
-        {selected ? (
+        </>
+      ) : (
+        <>
+          <header className="flex min-h-9 items-center">
+            <Button type="button" variant="ghost" onClick={() => setSelectedUserId(null)} className="h-8 px-2 text-xs text-zinc-400 hover:text-white">
+              <ChevronRight className="mr-1 h-4 w-4 rotate-180" /> Profiles
+            </Button>
+          </header>
           <div className="min-w-0 space-y-4">
             <section className="rounded-2xl border border-white/[0.08] bg-[#141311] p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-4">
@@ -384,10 +393,8 @@ export default function AdminShootingCohortProfiles() {
 
             <AdminShootingCohortFilmReview playerId={selected.userId} compact />
           </div>
-        ) : (
-          <div className="flex min-h-72 items-center justify-center rounded-2xl border border-dashed border-white/[0.1] bg-[#11110f] p-6 text-center text-sm text-zinc-500">Select a player profile to review their cohort progress and coaching tools.</div>
-        )}
-      </div>
+        </>
+      )}
 
       {builderMember && (
         <AdminCustomWorkoutRequests
