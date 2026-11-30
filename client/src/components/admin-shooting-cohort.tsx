@@ -3,7 +3,6 @@ import {
   CalendarDays,
   Check,
   ChevronDown,
-  ChevronUp,
   ClipboardList,
   Clock3,
   Film,
@@ -16,6 +15,7 @@ import {
   Video,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -233,93 +233,99 @@ function ApplicantCard({
   const focusLabels = (answers.focusAreas ?? []).map((focus) => SHOOTING_COHORT_FOCUS_LABELS[focus]);
 
   return (
-    <article className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#11110f]" data-testid={`shooting-cohort-applicant-${applicant.id}`}>
-      <button
-        type="button"
-        aria-expanded={expanded}
-        onClick={() => setExpanded((value) => !value)}
-        className="flex w-full items-center gap-3 p-3.5 text-left transition hover:bg-white/[0.025] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-400 sm:px-4"
-      >
-        {applicant.profilePhotoUrl
-          ? <img src={applicant.profilePhotoUrl} alt="" className="h-10 w-10 shrink-0 rounded-full border border-white/10 object-cover" />
-          : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-orange-300/15 bg-orange-300/[0.07] font-heading text-base text-orange-200">{applicantName.trim().slice(0, 1).toUpperCase()}</span>}
-        <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="truncate font-heading text-base font-bold text-stone-100">{applicantName}</span>
-            <span className={`rounded-full border px-2 py-0.5 font-mono text-[8px] uppercase tracking-[0.09em] ${statusClasses[applicant.status as ApplicationStatus] ?? "border-white/10 text-stone-400"}`}>
-              {statusLabels[applicant.status as ApplicationStatus] ?? applicant.status}
+    <Dialog open={expanded} onOpenChange={setExpanded}>
+      <article className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#11110f]" data-testid={`shooting-cohort-applicant-${applicant.id}`}>
+        <DialogTrigger asChild>
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            className="flex w-full items-center gap-3 p-3.5 text-left transition hover:bg-white/[0.025] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-400 sm:px-4"
+          >
+            {applicant.profilePhotoUrl
+              ? <img src={applicant.profilePhotoUrl} alt="" className="h-10 w-10 shrink-0 rounded-full border border-white/10 object-cover" />
+              : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-orange-300/15 bg-orange-300/[0.07] font-heading text-base text-orange-200">{applicantName.trim().slice(0, 1).toUpperCase()}</span>}
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="truncate font-heading text-base font-bold text-stone-100">{applicantName}</span>
+                <span className={`rounded-full border px-2 py-0.5 font-mono text-[8px] uppercase tracking-[0.09em] ${statusClasses[applicant.status as ApplicationStatus] ?? "border-white/10 text-stone-400"}`}>
+                  {statusLabels[applicant.status as ApplicationStatus] ?? applicant.status}
+                </span>
+              </span>
+              <span className="mt-0.5 block truncate text-[10px] text-stone-500">
+                Applied {formatDate(applicant.appliedAt)}
+                {answers.age != null && ` · Age ${answers.age}${answers.gradeLevel ? `, ${answers.gradeLevel}` : ""}`}
+              </span>
             </span>
-          </span>
-          <span className="mt-0.5 block truncate text-[10px] text-stone-500">
-            Applied {formatDate(applicant.appliedAt)}
-            {answers.age != null && ` · Age ${answers.age}${answers.gradeLevel ? `, ${answers.gradeLevel}` : ""}`}
-          </span>
-        </span>
-        <span className="hidden shrink-0 text-[10px] font-semibold uppercase tracking-[0.1em] text-stone-500 sm:block">{expanded ? "Close" : "Review"}</span>
-        {expanded ? <ChevronUp className="h-4 w-4 shrink-0 text-orange-200" /> : <ChevronDown className="h-4 w-4 shrink-0 text-stone-500" />}
-      </button>
-
-      {expanded && (
-        <div className="border-t border-white/[0.07] p-3.5 sm:p-4">
-          <div className="grid gap-3 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-            <section className="space-y-3 rounded-lg border border-white/[0.07] bg-[#0c0c0b] p-3.5">
-              <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-stone-400">Application details</p>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
-                <ReviewField label="Name" value={answers.fullName} />
-                <ReviewField label="Age / grade" value={`${answers.age ?? "—"}${answers.gradeLevel ? ` · ${answers.gradeLevel}` : ""}`} />
-                <ReviewField label="Position" value={(answers.positions ?? []).join(", ")} />
-                <ReviewField label="Teams and roles" value={(answers.teams ?? []).map((team) => `${team.name} — ${team.role}`).join("\n")} />
-                <ReviewField label="Training frequency" value={answers.trainingFrequency ? `${answers.trainingFrequency} per ${answers.trainingFrequencyUnit}` : "Not provided"} />
-                <ReviewField label="Next training" value={answers.nextTrainingAt ? formatDate(answers.nextTrainingAt, true) : "Not provided"} />
-                <ReviewField label="Practice days" value={(answers.practiceDays ?? []).join(", ")} />
-                <ReviewField label="Session" value={`${answers.sessionMinutes} min`} />
-                <ReviewField label="Hoop access" value={answers.hoopAccess} />
-                <ReviewField label="Weekly shots" value={(answers.weeklyShots ?? 0).toLocaleString()} />
-                <ReviewField label="Lives in Georgia" value={answers.livesInGeorgia == null ? "Not provided" : answers.livesInGeorgia ? `Yes · ${answers.georgiaCity || "city not provided"}` : "No"} />
-                {answers.livesInGeorgia && <ReviewField label="In-person training" value={answers.wantsInPersonTraining == null ? "Not provided" : answers.wantsInPersonTraining ? "Interested" : "Not interested"} />}
-                {!answers.livesInGeorgia && answers.livesInGeorgia != null && <ReviewField label="Video / phone call" value={answers.wantsVideoOrPhoneCall == null ? "Not provided" : answers.wantsVideoOrPhoneCall ? "Interested" : "Not interested"} />}
-                <ReviewField label="Current 3-point" value={shootingPercentAnswer(answers.currentThreePointPercent, answers.currentThreePointContext)} />
-                <ReviewField label="3-point goal" value={shootingPercentAnswer(answers.goalThreePointPercent, answers.goalThreePointContext)} />
-                <ReviewField label="Current free throw" value={shootingPercentAnswer(answers.currentFreeThrowPercent, answers.currentFreeThrowContext)} />
-                <ReviewField label="Free-throw goal" value={shootingPercentAnswer(answers.goalFreeThrowPercent, answers.goalFreeThrowContext)} />
-                <ReviewField label="Basketball goals" value={(answers.basketballGoals ?? []).map((goal) => goal === "other" ? answers.otherBasketballGoal || basketballGoalLabels.other : basketballGoalLabels[goal] ?? goal).join(", ")} />
-              </div>
-              <ReviewField label="Shooting focus" value={answers.shootingFocus || answers.goal || ""} />
-              {focusLabels.length > 0 && <ReviewField label="Previous focus answers" value={focusLabels.join(", ")} />}
-              {answers.confidence != null && <ReviewField label="Previous confidence rating" value={`${answers.confidence}/5`} />}
-              {answers.currentRoutine && <ReviewField label="Previous routine answer" value={answers.currentRoutine} />}
-            </section>
-            <section className="space-y-3 rounded-lg border border-white/[0.07] bg-[#0c0c0b] p-3.5">
-              <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-stone-400">Shooting tests</p>
-              <AssessmentReview application={applicant} />
-            </section>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3">
+            <span className="hidden shrink-0 text-[10px] font-semibold uppercase tracking-[0.1em] text-stone-500 sm:block">Review</span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-stone-500" />
+          </button>
+        </DialogTrigger>
+      </article>
+      <DialogContent className="max-h-[90dvh] max-w-[calc(100vw-2rem)] overflow-y-auto border border-white/10 bg-[#10100f] p-4 text-stone-100 sm:max-w-5xl sm:p-6">
+        <DialogHeader>
+          <DialogTitle className="font-heading text-2xl">{applicantName}</DialogTitle>
+          <DialogDescription className="text-xs text-stone-500">
+            Applied {formatDate(applicant.appliedAt)} · {statusLabels[applicant.status as ApplicationStatus] ?? applicant.status}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+          <section className="space-y-3 rounded-lg border border-white/[0.07] bg-[#0c0c0b] p-3.5">
+            <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-stone-400">Application details</p>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+              <ReviewField label="Name" value={answers.fullName} />
+              <ReviewField label="Age / grade" value={`${answers.age ?? "—"}${answers.gradeLevel ? ` · ${answers.gradeLevel}` : ""}`} />
+              <ReviewField label="Position" value={(answers.positions ?? []).join(", ")} />
+              <ReviewField label="Teams and roles" value={(answers.teams ?? []).map((team) => `${team.name} — ${team.role}`).join("\n")} />
+              <ReviewField label="Training frequency" value={answers.trainingFrequency ? `${answers.trainingFrequency} per ${answers.trainingFrequencyUnit}` : "Not provided"} />
+              <ReviewField label="Next training" value={answers.nextTrainingAt ? formatDate(answers.nextTrainingAt, true) : "Not provided"} />
+              <ReviewField label="Practice days" value={(answers.practiceDays ?? []).join(", ")} />
+              <ReviewField label="Session" value={`${answers.sessionMinutes} min`} />
+              <ReviewField label="Hoop access" value={answers.hoopAccess} />
+              <ReviewField label="Weekly shots" value={(answers.weeklyShots ?? 0).toLocaleString()} />
+              <ReviewField label="Lives in Georgia" value={answers.livesInGeorgia == null ? "Not provided" : answers.livesInGeorgia ? `Yes · ${answers.georgiaCity || "city not provided"}` : "No"} />
+              {answers.livesInGeorgia && <ReviewField label="In-person training" value={answers.wantsInPersonTraining == null ? "Not provided" : answers.wantsInPersonTraining ? "Interested" : "Not interested"} />}
+              {!answers.livesInGeorgia && answers.livesInGeorgia != null && <ReviewField label="Video / phone call" value={answers.wantsVideoOrPhoneCall == null ? "Not provided" : answers.wantsVideoOrPhoneCall ? "Interested" : "Not interested"} />}
+              <ReviewField label="Current 3-point" value={shootingPercentAnswer(answers.currentThreePointPercent, answers.currentThreePointContext)} />
+              <ReviewField label="3-point goal" value={shootingPercentAnswer(answers.goalThreePointPercent, answers.goalThreePointContext)} />
+              <ReviewField label="Current free throw" value={shootingPercentAnswer(answers.currentFreeThrowPercent, answers.currentFreeThrowContext)} />
+              <ReviewField label="Free-throw goal" value={shootingPercentAnswer(answers.goalFreeThrowPercent, answers.goalFreeThrowContext)} />
+              <ReviewField label="Basketball goals" value={(answers.basketballGoals ?? []).map((goal) => goal === "other" ? answers.otherBasketballGoal || basketballGoalLabels.other : basketballGoalLabels[goal] ?? goal).join(", ")} />
+            </div>
+            <ReviewField label="Shooting focus" value={answers.shootingFocus || answers.goal || ""} />
+            {focusLabels.length > 0 && <ReviewField label="Previous focus answers" value={focusLabels.join(", ")} />}
+            {answers.confidence != null && <ReviewField label="Previous confidence rating" value={`${answers.confidence}/5`} />}
+            {answers.currentRoutine && <ReviewField label="Previous routine answer" value={answers.currentRoutine} />}
+          </section>
+          <section className="space-y-3 rounded-lg border border-white/[0.07] bg-[#0c0c0b] p-3.5">
+            <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-stone-400">Shooting tests</p>
+            <AssessmentReview application={applicant} />
+          </section>
+        </div>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onRemove}
+            disabled={pending}
+            className="h-8 border-white/10 bg-transparent px-3 text-[10px] text-stone-500 hover:border-rose-300/30 hover:bg-rose-300/[0.06] hover:text-rose-200"
+          >
+            <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Remove application
+          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {!hasSeatRoom && <span className="text-[10px] text-stone-600">Capacity reached</span>}
             <Button
               size="sm"
-              variant="outline"
-              onClick={onRemove}
-              disabled={pending}
-              className="h-8 border-white/10 bg-transparent px-3 text-[10px] text-stone-500 hover:border-rose-300/30 hover:bg-rose-300/[0.06] hover:text-rose-200"
+              onClick={() => onStatus("active")}
+              disabled={pending || !hasSeatRoom}
+              title={!hasSeatRoom ? "Increase capacity or free a reserved seat first." : "Accept applicant"}
+              className="h-8 bg-primary px-3 text-[10px] font-bold text-black hover:bg-primary/90"
             >
-              <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Remove application
+              <Check className="mr-1.5 h-3.5 w-3.5" /> Accept
             </Button>
-            <div className="flex flex-wrap items-center gap-2">
-              {!hasSeatRoom && <span className="text-[10px] text-stone-600">Capacity reached</span>}
-              <Button
-                size="sm"
-                onClick={() => onStatus("active")}
-                disabled={pending || !hasSeatRoom}
-                title={!hasSeatRoom ? "Increase capacity or free a reserved seat first." : "Accept applicant"}
-                className="h-8 bg-primary px-3 text-[10px] font-bold text-black hover:bg-primary/90"
-              >
-                <Check className="mr-1.5 h-3.5 w-3.5" /> Accept
-              </Button>
-            </div>
           </div>
         </div>
-      )}
-    </article>
+      </DialogContent>
+    </Dialog>
   );
 }
 
