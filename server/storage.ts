@@ -3609,13 +3609,24 @@ export class DatabaseStorage {
     const rows = await db.execute(sql`
       WITH support_messages AS (
         SELECT
-          CASE WHEN sender_id = ${adminId} THEN receiver_id ELSE sender_id END AS player_id,
-          COALESCE(NULLIF(attachment_title, ''), content) AS content,
-          created_at,
-          receiver_id,
-          is_read
-        FROM messages
-        WHERE (sender_id = ${adminId} OR receiver_id = ${adminId})
+          CASE WHEN m.sender_id = ${adminId} THEN m.receiver_id ELSE m.sender_id END AS player_id,
+          COALESCE(NULLIF(m.attachment_title, ''), m.content) AS content,
+          m.created_at,
+          m.receiver_id,
+          m.is_read
+        FROM messages m
+        WHERE (m.sender_id = ${adminId} OR m.receiver_id = ${adminId})
+          AND NOT EXISTS (
+            SELECT 1
+            FROM shooting_cohort_applications application
+            WHERE application.user_id = CASE WHEN m.sender_id = ${adminId} THEN m.receiver_id ELSE m.sender_id END
+              AND application.status = 'active'
+              AND (
+                m.attachment_url LIKE '/objects/cohort-private/%'
+                OR m.attachment_url ILIKE '%youtu.be/%'
+                OR m.attachment_url ILIKE '%youtube.com/%'
+              )
+          )
       ),
       latest_per_player AS (
         SELECT DISTINCT ON (player_id)

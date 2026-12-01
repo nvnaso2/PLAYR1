@@ -9,11 +9,13 @@ import {
   LineChart,
   Search,
   UserRound,
+  Video,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import AdminShootingCohortFilmReview from "@/components/admin-shooting-cohort-film-review";
 import {
   AdminShootingCohortProgressDialog,
@@ -21,6 +23,7 @@ import {
 } from "@/components/admin-shooting-cohort-player-actions";
 import { SHOOTING_COHORT_FOCUS_LABELS, type ShootingCohortProgressMetrics } from "@shared/shooting-cohort";
 import {
+  useAcknowledgeShootingCohortPlayerClips,
   useShootingCohortAdminQuery,
   type ShootingCohortAdminApplication,
   type ShootingCohortAssessmentRecord,
@@ -215,6 +218,9 @@ export default function AdminShootingCohortProfiles() {
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [progressOpen, setProgressOpen] = useState(false);
   const [sendClipOpen, setSendClipOpen] = useState(false);
+  const [playerClipsOpen, setPlayerClipsOpen] = useState(false);
+  const { toast } = useToast();
+  const acknowledgeClips = useAcknowledgeShootingCohortPlayerClips();
   const { data: assignments = [] } = useQuery<AdminWorkoutAssignment[]>({ queryKey: ["/api/admin/custom-workout-assignments"] });
   const { data: requests = [] } = useQuery<AdminWorkoutRequest[]>({ queryKey: ["/api/admin/custom-workout-requests"] });
   const confidenceQuery = useQuery<Array<{ overallScore: number; createdAt: string }>>({
@@ -309,7 +315,7 @@ export default function AdminShootingCohortProfiles() {
         ))}
       </div>
 
-      <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open) { setSelectedUserId(null); setProgressOpen(false); setSendClipOpen(false); } }}>
+      <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open) { setSelectedUserId(null); setProgressOpen(false); setSendClipOpen(false); setPlayerClipsOpen(false); } }}>
         <DialogContent className="max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-3xl overflow-y-auto border border-white/10 bg-[#10100f] p-4 text-stone-100 sm:p-6">
           {selected && (
             <>
@@ -360,7 +366,7 @@ export default function AdminShootingCohortProfiles() {
                   confidenceError={confidenceQuery.isError}
                 />
 
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="group" aria-label="Player coaching actions">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4" role="group" aria-label="Player coaching actions">
                   <Button type="button" variant="outline" onClick={() => setProgressOpen(true)} className="h-11 justify-start border-white/10 bg-white/[0.025] px-3 text-left text-[10px] font-semibold text-zinc-100 hover:border-sky-300/40 hover:bg-sky-300/[0.06]" data-testid="button-cohort-player-progress">
                     <LineChart className="mr-2 h-4 w-4 shrink-0 text-sky-300" />
                     <span>Player progress chart</span>
@@ -399,13 +405,34 @@ export default function AdminShootingCohortProfiles() {
                     <span>Send film review clip</span>
                     <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-600" />
                   </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setPlayerClipsOpen(true);
+                      acknowledgeClips.mutate(selected.id, {
+                        onError: (error) => toast({
+                          title: "Could not mark clips as seen",
+                          description: error.message,
+                          variant: "destructive",
+                        }),
+                      });
+                    }}
+                    disabled={acknowledgeClips.isPending}
+                    className="h-11 justify-start border-white/10 bg-white/[0.025] px-3 text-left text-[10px] font-semibold text-zinc-100 hover:border-sky-300/40 hover:bg-sky-300/[0.06]"
+                    data-testid="button-cohort-player-clips"
+                  >
+                    <Video className="mr-2 h-4 w-4 shrink-0 text-sky-300" />
+                    <span>Player clips</span>
+                    <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-600" />
+                  </Button>
                 </div>
 
                 <MemberWorkouts application={selected} assignments={assignments} requests={requests} />
 
                 <details className="group border-t border-white/[0.08] pt-3">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[10px] font-semibold text-zinc-400 hover:text-white">
-                    Player goals, routines, and submitted film
+                    Player goals and routines
                     <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />
                   </summary>
                   <div className="mt-3 space-y-3">
@@ -421,13 +448,29 @@ export default function AdminShootingCohortProfiles() {
                       {(selected.answers.shootingFocus || selected.answers.goal) && <p className="whitespace-pre-wrap text-[10px] leading-5 text-zinc-300 sm:col-span-2"><span className="text-zinc-600">Shooting focus:</span> {selected.answers.shootingFocus || selected.answers.goal}</p>}
                       {selected.answers.currentRoutine && <p className="whitespace-pre-wrap text-[10px] leading-5 text-zinc-300 sm:col-span-2"><span className="text-zinc-600">Current routine:</span> {selected.answers.currentRoutine}</p>}
                     </div>
-                    <div className="border-t border-white/[0.07] pt-3">
-                      <AdminShootingCohortFilmReview playerId={selected.userId} compact />
-                    </div>
                   </div>
                 </details>
               </div>
             </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={playerClipsOpen && Boolean(selected)} onOpenChange={setPlayerClipsOpen}>
+        <DialogContent className="max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-4xl overflow-y-auto border border-white/10 bg-[#10100f] p-4 text-stone-100 sm:p-6">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-2xl uppercase tracking-wide">Player clips</DialogTitle>
+            <DialogDescription className="text-xs text-zinc-500">
+              {selected ? `Private clips submitted by ${selectedName}.` : "Private clips submitted by this player."}
+            </DialogDescription>
+          </DialogHeader>
+          {selected && (
+            <AdminShootingCohortFilmReview
+              playerId={selected.userId}
+              applicationId={selected.id}
+              enabled={playerClipsOpen}
+              compact
+            />
           )}
         </DialogContent>
       </Dialog>

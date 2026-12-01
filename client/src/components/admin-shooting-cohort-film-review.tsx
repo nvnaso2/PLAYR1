@@ -6,6 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 import { getShootingCohortYouTubeVideoId } from "@shared/shooting-cohort";
 import {
   useAllAdminShootingCohortVideoSubmissionsQuery,
+  useAdminShootingCohortVideoSubmissionsQuery,
   useUpdateShootingCohortVideoFeedback,
   type ShootingCohortVideoSubmission,
 } from "@/lib/shooting-cohort-api";
@@ -36,9 +37,12 @@ function FilmReviewCard({
             <h3 className="mt-1 break-words font-heading text-lg font-semibold text-stone-100">{submission.title}</h3>
             {submission.email && <p className="mt-1 break-all text-[10px] text-stone-500">{submission.email}</p>}
           </div>
-          <time className="shrink-0 rounded-full border border-white/[0.08] px-2.5 py-1 font-mono text-[9px] text-stone-500">
-            {new Date(submission.createdAt).toLocaleDateString()}
-          </time>
+          <div className="flex shrink-0 items-center gap-2">
+            {!submission.adminViewedAt && <span className="rounded-full bg-orange-400/15 px-2 py-1 font-mono text-[8px] font-bold uppercase tracking-wide text-orange-200">New</span>}
+            <time className="rounded-full border border-white/[0.08] px-2.5 py-1 font-mono text-[9px] text-stone-500">
+              Week {submission.cohortWeek ?? "—"} · {new Date(submission.createdAt).toLocaleDateString()}
+            </time>
+          </div>
         </div>
         {submission.description && <p className="whitespace-pre-wrap text-xs leading-5 text-stone-400">{submission.description}</p>}
         <p className={`text-[10px] ${submission.publicUseConsent ? "text-emerald-300" : "text-stone-500"}`}>
@@ -83,13 +87,19 @@ function FilmReviewCard({
 
 export default function AdminShootingCohortFilmReview({
   playerId,
+  applicationId,
+  enabled = true,
   compact = false,
 }: {
   playerId?: string;
+  applicationId?: string;
+  enabled?: boolean;
   compact?: boolean;
 } = {}) {
   const { toast } = useToast();
-  const query = useAllAdminShootingCohortVideoSubmissionsQuery();
+  const allQuery = useAllAdminShootingCohortVideoSubmissionsQuery(enabled && !applicationId);
+  const playerQuery = useAdminShootingCohortVideoSubmissionsQuery(applicationId ?? "", enabled && Boolean(applicationId));
+  const query = applicationId ? playerQuery : allQuery;
   const updateFeedback = useUpdateShootingCohortVideoFeedback();
   const submissions = (query.data ?? []).filter((submission) => !playerId || submission.userId === playerId);
 

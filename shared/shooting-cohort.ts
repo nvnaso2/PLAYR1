@@ -25,6 +25,18 @@ export function getShootingCohortStartDate(application: {
   return startDate instanceof Date ? startDate.toISOString() : startDate;
 }
 
+export function getShootingCohortWeekNumber(
+  activityDate: string | Date,
+  cohortStartDate: string | Date,
+): number | null {
+  const activity = new Date(activityDate).getTime();
+  const start = new Date(cohortStartDate).getTime();
+  if (!Number.isFinite(activity) || !Number.isFinite(start)) return null;
+
+  const elapsedDays = Math.floor((activity - start) / 86_400_000);
+  return Math.min(8, Math.max(1, Math.floor(elapsedDays / 7) + 1));
+}
+
 export function getShootingCohortSenderDisplayName(
   displayName: string | null | undefined,
   isAdmin: boolean | null | undefined,
@@ -330,6 +342,24 @@ export function getShootingCohortYouTubeVideoId(value: string): string | null {
     return null;
   }
 }
+
+export function isShootingCohortFilmAttachment(value: string | null | undefined): boolean {
+  return Boolean(value && (
+    value.startsWith("/objects/cohort-private/")
+    || getShootingCohortYouTubeVideoId(value)
+  ));
+}
+
+export const shootingCohortCoachClipSchema = z.object({
+  title: z.string().trim().min(1).max(100),
+  videoUrl: z.string().trim().min(1).max(2048).refine(
+    (value) => Boolean(getShootingCohortYouTubeVideoId(value)),
+    "Paste a valid YouTube video link.",
+  ),
+  coachNote: z.string().trim().max(4000).optional().default(""),
+});
+
+export type ShootingCohortCoachClipInput = z.infer<typeof shootingCohortCoachClipSchema>;
 
 export const shootingCohortVideoSubmissionSchema = z.object({
   title: z.string().trim().min(1).max(100),

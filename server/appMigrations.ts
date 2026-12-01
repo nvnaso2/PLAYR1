@@ -256,6 +256,35 @@ export async function runApplicationMigrations(): Promise<void> {
        ALTER TABLE shooting_cohort_video_submissions ADD COLUMN IF NOT EXISTS feedback_updated_by varchar;
         ALTER TABLE shooting_cohort_video_submissions ADD COLUMN IF NOT EXISTS public_use_consent boolean NOT NULL DEFAULT false;
         ALTER TABLE shooting_cohort_video_submissions ADD COLUMN IF NOT EXISTS public_use_consent_at timestamp;
+        ALTER TABLE shooting_cohort_video_submissions ADD COLUMN IF NOT EXISTS cohort_week integer;
+        ALTER TABLE shooting_cohort_video_submissions ADD COLUMN IF NOT EXISTS admin_viewed_at timestamp;
+        UPDATE shooting_cohort_video_submissions
+        SET admin_viewed_at = COALESCE(created_at, now())
+        WHERE cohort_week IS NULL AND admin_viewed_at IS NULL;
+        CREATE INDEX IF NOT EXISTS shooting_cohort_video_submissions_player_week_idx
+          ON shooting_cohort_video_submissions (user_id, cohort_week);
+        UPDATE shooting_cohort_video_submissions AS submission
+        SET cohort_week = LEAST(8, GREATEST(1, FLOOR(
+          GREATEST(0, EXTRACT(EPOCH FROM (
+            COALESCE(submission.created_at, now())
+            - COALESCE(application.cohort_start_at, application.accepted_at, application.applied_at)
+          )) / 86400 / 7
+        )::integer + 1)))
+        FROM shooting_cohort_applications AS application
+        WHERE application.user_id = submission.user_id
+          AND submission.cohort_week IS NULL;
+        CREATE TABLE IF NOT EXISTS shooting_cohort_coach_clips (
+          id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+          user_id varchar NOT NULL,
+          sent_by varchar NOT NULL,
+          title varchar NOT NULL,
+          video_url varchar NOT NULL,
+          coach_note text,
+          cohort_week integer NOT NULL,
+          created_at timestamp NOT NULL DEFAULT now()
+        );
+        CREATE INDEX IF NOT EXISTS shooting_cohort_coach_clips_player_created_idx
+          ON shooting_cohort_coach_clips (user_id, created_at);
         ALTER TABLE messages ADD COLUMN IF NOT EXISTS attachment_url varchar;
         ALTER TABLE messages ADD COLUMN IF NOT EXISTS attachment_title varchar;
       CREATE TABLE IF NOT EXISTS notification_preferences (

@@ -5,17 +5,9 @@ export type CohortWeekAssignment = {
   createdAt: string;
 };
 
-export function getShootingCohortWeekNumber(
-  activityDate: string | Date,
-  cohortStartDate: string | Date,
-): number | null {
-  const activity = new Date(activityDate).getTime();
-  const start = new Date(cohortStartDate).getTime();
-  if (!Number.isFinite(activity) || !Number.isFinite(start)) return null;
+import { getShootingCohortWeekNumber } from "@shared/shooting-cohort";
 
-  const elapsedDays = Math.floor((activity - start) / 86_400_000);
-  return Math.min(8, Math.max(1, Math.floor(elapsedDays / 7) + 1));
-}
+export { getShootingCohortWeekNumber };
 
 export function getCohortAssignmentsForWeek<T extends CohortWeekAssignment>(
   assignments: T[],
@@ -35,12 +27,12 @@ export function getCohortAssignmentsForWeek<T extends CohortWeekAssignment>(
   });
 }
 
-export function getItemsForCohortWeek<T extends { createdAt: string }>(
+export function getItemsForCohortWeek<T extends { createdAt: string; cohortWeek?: number | null }>(
   items: T[],
   cohortStartDate: string,
   selectedWeek: number,
 ): T[] {
-  return items.filter((item) =>
-    getShootingCohortWeekNumber(item.createdAt, cohortStartDate) === selectedWeek,
-  );
+  return items.filter((item) => (
+    item.cohortWeek ?? getShootingCohortWeekNumber(item.createdAt, cohortStartDate)
+  ) === selectedWeek);
 }

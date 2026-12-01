@@ -817,13 +817,31 @@ export const shootingCohortVideoSubmissions = pgTable("shooting_cohort_video_sub
   founderFeedback: text("founder_feedback"),
   feedbackUpdatedAt: timestamp("feedback_updated_at"),
   feedbackUpdatedBy: varchar("feedback_updated_by"),
+  cohortWeek: integer("cohort_week"),
+  adminViewedAt: timestamp("admin_viewed_at"),
   publicUseConsent: boolean("public_use_consent").notNull().default(false),
   publicUseConsentAt: timestamp("public_use_consent_at"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (table) => ({
+  byPlayerAndWeek: index("shooting_cohort_video_submissions_player_week_idx").on(table.userId, table.cohortWeek),
+}));
+
+export const shootingCohortCoachClips = pgTable("shooting_cohort_coach_clips", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  sentBy: varchar("sent_by").notNull(),
+  title: varchar("title").notNull(),
+  videoUrl: varchar("video_url").notNull(),
+  coachNote: text("coach_note"),
+  cohortWeek: integer("cohort_week").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => ({
+  byPlayerAndCreatedAt: index("shooting_cohort_coach_clips_player_created_idx").on(table.userId, table.createdAt),
+}));
 
 export type ShootingCohortVideoSubmission = typeof shootingCohortVideoSubmissions.$inferSelect;
 export type InsertShootingCohortVideoSubmission = typeof shootingCohortVideoSubmissions.$inferInsert;
+export type ShootingCohortCoachClip = typeof shootingCohortCoachClips.$inferSelect;
 
 // User drill progress - aggregated stats per drill
 export const drillProgress = pgTable("drill_progress", {

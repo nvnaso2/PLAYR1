@@ -81,11 +81,14 @@ import {
   ADMIN_SHOOTING_COHORT_STATUSES,
   shootingCohortApplicationSchema,
   shootingCohortAssessmentSchema,
+  shootingCohortCoachClipSchema,
   shootingCohortProgressCheckInSchema,
   shootingCohortYouTubeVideoSubmissionSchema,
   shootingCohortWorkoutRequestSchema,
   getShootingCohortStartDate,
   getShootingCohortYouTubeVideoId,
+  getShootingCohortWeekNumber,
+  isShootingCohortFilmAttachment,
 } from "@shared/shooting-cohort";
 import {
   assignShootingConfidenceRecordsToCheckpoints,
@@ -97,6 +100,7 @@ import {
 } from "@shared/shooting-confidence";
 import {
   createShootingCohortVideoSubmission,
+  createShootingCohortCoachClip,
   createShootingCohortAssessment,
   createShootingCohortProgressCheckIn,
   createShootingCohortWorkoutRequest,
@@ -106,9 +110,12 @@ import {
   getShootingCohortAdminOverview,
   getShootingCohortNotificationCounts,
   getShootingCohortStatus,
+  getShootingCohortCoachClipsForPlayer,
+  getShootingCohortStartDateForPlayer,
   getShootingCohortVideoSubmissionForPlayer,
   getShootingCohortVideoSubmissionsForAdmin,
   getShootingCohortVideoSubmissionsForPlayer,
+  acknowledgeShootingCohortPlayerClipsForAdmin,
   hasActiveShootingCohortMembership,
   inviteShootingCohortApplicant,
   removeShootingCohortApplication,
@@ -3985,28 +3992,44 @@ ${JSON.stringify(catalogForPrompt)}
         return res.status(403).json({ message: "Active cohort members only." });
       }
       const recipient = await resolveSupportAdmin();
-      if (!recipient) return res.json([]);
-      const messages = await storage.getSupportMessages(userId, recipient.id);
+      const [messages, coachClips, cohortStartDate] = await Promise.all([
+        recipient ? storage.getSupportMessages(userId, recipient.id) : Promise.resolve([]),
+        getShootingCohortCoachClipsForPlayer(userId),
+        getShootingCohortStartDateForPlayer(userId),
+      ]);
       const objectStorage = new ObjectStorageService();
-      const videos = await Promise.all(messages
-        .filter((message) => message.senderId === recipient.id && (
-          message.attachmentUrl?.startsWith("/objects/cohort-private/")
-          || Boolean(message.attachmentUrl && getShootingCohortYouTubeVideoId(message.attachmentUrl))
-        ))
+      const legacyVideos = await Promise.all(messages
+        .filter((message) => message.senderId === recipient?.id && isShootingCohortFilmAttachment(message.attachmentUrl))
         .map(async (message) => {
+          const createdAt = message.createdAt ?? new Date();
           const isPrivateObject = message.attachmentUrl?.startsWith("/objects/cohort-private/") ?? false;
           const youtubeId = isPrivateObject ? null : getShootingCohortYouTubeVideoId(message.attachmentUrl || "");
           return {
             id: message.id,
             title: message.attachmentTitle || "Video from your coach",
             message: message.content,
-            createdAt: message.createdAt,
+            createdAt,
+            cohortWeek: cohortStartDate ? getShootingCohortWeekNumber(createdAt, cohortStartDate) : null,
+            direction: "coach" as const,
             mediaUrl: isPrivateObject
               ? await objectStorage.getObjectEntityReadURL(message.attachmentUrl!, 600)
               : message.attachmentUrl!,
             youtubeId,
           };
         }));
+      const videos = [
+        ...legacyVideos,
+        ...coachClips.map((clip) => ({
+          id: clip.id,
+          title: clip.title,
+          message: clip.coachNote || "",
+          createdAt: clip.createdAt,
+          cohortWeek: clip.cohortWeek,
+          direction: "coach" as const,
+          mediaUrl: clip.videoUrl,
+          youtubeId: getShootingCohortYouTubeVideoId(clip.videoUrl),
+        })),
+      ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
       res.json(videos);
     } catch (error) {
@@ -4041,7 +4064,7 @@ ${JSON.stringify(catalogForPrompt)}
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
       const objectStorage = new ObjectStorageService();
       const submissions = await getShootingCohortVideoSubmissionsForPlayer(userId);
-      const safeSubmissions = await Promise.all(submissions.map(async ({ videoUrl, ...submission }) => ({
+      const safeSubmissions = await Promise.all(submissions.map(async ({ videoUrl, adminViewedAt: _adminViewedAt, ...submission }) => ({
         ...submission,
         mediaUrl: videoUrl.startsWith("/objects/cohort-private/")
           ? await objectStorage.getObjectEntityReadURL(videoUrl, 600)
@@ -4065,6 +4088,11 @@ ${JSON.stringify(catalogForPrompt)}
         return res.status(403).json({ message: "Active cohort members only." });
       }
       const submission = await createShootingCohortVideoSubmission(userId, parsed.data);
+      sendPushToAdmins({
+        title: "New player film clip",
+        body: "A cohort player submitted a clip for review.",
+        url: "/admin/shooting-cohort",
+      }, "adminInbox").catch(() => {});
       res.status(201).json({ id: submission.id });
     } catch (error) {
       console.error("Error saving shooting cohort video:", error);
@@ -4211,6 +4239,37 @@ ${JSON.stringify(catalogForPrompt)}
     }
   });
 
+  app.post("/api/admin/shooting-cohort/applications/:id/videos/acknowledge", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const acknowledged = await acknowledgeShootingCohortPlayerClipsForAdmin(req.params.id);
+      res.json({ ok: true, acknowledged });
+    } catch (error) {
+      if (error instanceof ShootingCohortError) return res.status(error.statusCode).json({ message: error.message });
+      console.error("Error acknowledging cohort player clips:", error);
+      res.status(500).json({ message: "Failed to acknowledge player clips" });
+    }
+  });
+
+  app.post("/api/admin/shooting-cohort/applications/:id/coach-clips", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
+    const parsed = shootingCohortCoachClipSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: "Add a title and valid YouTube clip link before sending." });
+    }
+    try {
+      const clip = await createShootingCohortCoachClip(req.params.id, req.user.claims.sub, parsed.data);
+      sendPushNotification(clip.userId, {
+        title: "New film review clip",
+        body: clip.title,
+        url: "/shooting-cohort",
+      }, "support").catch(() => {});
+      res.status(201).json({ id: clip.id, cohortWeek: clip.cohortWeek, createdAt: clip.createdAt });
+    } catch (error) {
+      if (error instanceof ShootingCohortError) return res.status(error.statusCode).json({ message: error.message });
+      console.error("Error sending cohort coach clip:", error);
+      res.status(500).json({ message: "Failed to send film review clip" });
+    }
+  });
+
   app.patch("/api/admin/shooting-cohort/settings", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
     const parsed = z.object({
       capacity: z.number().int().min(1).max(5000),
@@ -4308,6 +4367,13 @@ ${JSON.stringify(catalogForPrompt)}
         });
       }
       const requesterName = await getDisplayNameForUser(userId);
+      if (result.video) {
+        sendPushToAdmins({
+          title: "New player film clip",
+          body: `${requesterName} included a clip for review.`,
+          url: "/admin/shooting-cohort",
+        }, "adminInbox").catch(() => {});
+      }
       sendPushToAdmins({
         title: "New custom workout request",
         body: `${requesterName} requested a custom workout: ${result.request.improvementFocus.substring(0, 120)}`,
@@ -9805,7 +9871,10 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       }
       const activeCohortMember = await hasActiveShootingCohortMembership(playerId);
       const objectStorage = new ObjectStorageService();
-      const privateMessages = await Promise.all(supportMessages.map(async (message) => ({
+      const visibleMessages = activeCohortMember
+        ? supportMessages.filter((message) => !isShootingCohortFilmAttachment(message.attachmentUrl))
+        : supportMessages;
+      const privateMessages = await Promise.all(visibleMessages.map(async (message) => ({
         ...message,
         attachmentUrl: activeCohortMember && message.senderId === recipient.id && message.attachmentUrl
           ? message.attachmentUrl.startsWith("/objects/cohort-private/")
@@ -9901,7 +9970,10 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       const supportMessages = await storage.getSupportMessages(req.params.playerId, recipient.id);
       await storage.markMessagesRead(recipient.id, req.params.playerId);
       const objectStorage = new ObjectStorageService();
-      const privateMessages = await Promise.all(supportMessages.map(async (message) => ({
+      const visibleMessages = cohortMember
+        ? supportMessages.filter((message) => !isShootingCohortFilmAttachment(message.attachmentUrl))
+        : supportMessages;
+      const privateMessages = await Promise.all(visibleMessages.map(async (message) => ({
         ...message,
         attachmentUrl: cohortMember && message.senderId === recipient.id && message.attachmentUrl
           ? message.attachmentUrl.startsWith("/objects/cohort-private/")
@@ -9948,6 +10020,9 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       const cohortMember = await hasActiveShootingCohortMembership(req.params.playerId);
       if (!hasConversation && !cohortMember) {
         return res.status(404).json({ message: "Support conversation not found" });
+      }
+      if (cohortMember && parsed.data.attachmentUrl) {
+        return res.status(400).json({ message: "Send cohort film clips from the player profile, not chat." });
       }
       if (parsed.data.attachmentUrl && !cohortMember) {
         return res.status(403).json({ message: "Private video attachments are available to active cohort members only." });

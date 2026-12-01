@@ -100,6 +100,8 @@ export type ShootingCohortFounderVideo = {
   message: string;
   createdAt: string;
   mediaUrl: string;
+  cohortWeek?: number | null;
+  direction?: "coach";
   youtubeId?: string | null;
 };
 
@@ -114,6 +116,8 @@ export type ShootingCohortVideoSubmission = {
   workoutRequestId?: string | null;
   founderFeedback?: string | null;
   feedbackUpdatedAt?: string | null;
+  cohortWeek?: number | null;
+  adminViewedAt?: string | null;
   publicUseConsent?: boolean;
   publicUseConsentAt?: string | null;
   displayName?: string | null;
@@ -267,9 +271,10 @@ export function useAdminShootingCohortVideoSubmissionsQuery(applicationId: strin
   });
 }
 
-export function useAllAdminShootingCohortVideoSubmissionsQuery() {
+export function useAllAdminShootingCohortVideoSubmissionsQuery(enabled = true) {
   return useQuery<ShootingCohortVideoSubmission[]>({
     queryKey: ["/api/admin/shooting-cohort/videos"],
+    enabled,
     refetchInterval: 30000,
   });
 }
@@ -285,6 +290,9 @@ export function useUpdateShootingCohortVideoFeedback() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["/api/admin/shooting-cohort/videos"] }),
+        queryClient.invalidateQueries({
+          predicate: (query) => String(query.queryKey[0]).startsWith("/api/admin/shooting-cohort/applications/"),
+        }),
         queryClient.invalidateQueries({ queryKey: ["/api/shooting-cohort/videos"] }),
         queryClient.invalidateQueries({ queryKey: SHOOTING_COHORT_NOTIFICATION_COUNTS_QUERY_KEY }),
       ]);
@@ -297,7 +305,30 @@ export function useCreateShootingCohortVideoSubmission() {
     mutationFn: (submission: ShootingCohortVideoSubmissionInput) =>
       requestJson<{ id: string }>("POST", "/api/shooting-cohort/videos", submission),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["/api/shooting-cohort/videos"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["/api/shooting-cohort/videos"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/shooting-cohort/videos"] }),
+        queryClient.invalidateQueries({ queryKey: SHOOTING_COHORT_NOTIFICATION_COUNTS_QUERY_KEY }),
+      ]);
+    },
+  });
+}
+
+export function useAcknowledgeShootingCohortPlayerClips() {
+  return useMutation({
+    mutationFn: (applicationId: string) =>
+      requestJson<{ ok: true; acknowledged: number }>(
+        "POST",
+        `/api/admin/shooting-cohort/applications/${encodeURIComponent(applicationId)}/videos/acknowledge`,
+      ),
+    onSuccess: async (_result, applicationId) => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: [`/api/admin/shooting-cohort/applications/${encodeURIComponent(applicationId)}/videos`],
+        }),
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/shooting-cohort/videos"] }),
+        queryClient.invalidateQueries({ queryKey: SHOOTING_COHORT_NOTIFICATION_COUNTS_QUERY_KEY }),
+      ]);
     },
   });
 }

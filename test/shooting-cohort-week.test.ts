@@ -45,3 +45,12 @@ test("film records can be filtered by their upload or send week", () => {
   assert.deepEqual(getItemsForCohortWeek(clips, cohortStart, 1).map(({ id }) => id), ["one"]);
   assert.deepEqual(getItemsForCohortWeek(clips, cohortStart, 2).map(({ id }) => id), ["two"]);
 });
+
+test("saved clip week takes precedence over recalculating from its timestamp", () => {
+  const clips = [
+    { id: "saved-week", createdAt: "2026-01-02T00:00:00.000Z", cohortWeek: 3 },
+  ];
+
+  assert.deepEqual(getItemsForCohortWeek(clips, "2026-01-01T00:00:00.000Z", 3).map(({ id }) => id), ["saved-week"]);
+  assert.deepEqual(getItemsForCohortWeek(clips, "2026-01-01T00:00:00.000Z", 1), []);
+});

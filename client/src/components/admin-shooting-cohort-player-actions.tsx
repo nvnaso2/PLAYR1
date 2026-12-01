@@ -193,10 +193,10 @@ export function AdminShootingCohortSendClipDialog({
   const sendClip = useMutation({
     mutationFn: async () => {
       if (!player || !youtubeId) throw new Error("Paste a valid YouTube video link.");
-      const response = await apiRequest("POST", `/api/admin/support-messages/${encodeURIComponent(player.userId)}`, {
-        content: note.trim(),
-        attachmentUrl: videoUrl.trim(),
-        attachmentTitle: title.trim() || "Film review clip",
+      const response = await apiRequest("POST", `/api/admin/shooting-cohort/applications/${encodeURIComponent(player.id)}/coach-clips`, {
+        title: title.trim() || "Film review clip",
+        videoUrl: videoUrl.trim(),
+        coachNote: note.trim(),
       });
       return response.json();
     },

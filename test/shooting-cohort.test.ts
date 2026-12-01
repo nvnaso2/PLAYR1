@@ -4,6 +4,7 @@ import {
   canAssignShootingCohortSeat,
   getShootingCohortProjectionRanges,
   getShootingCohortYouTubeVideoId,
+  isShootingCohortFilmAttachment,
   getAssessmentTotals,
   getShootingCohortStartDate,
   getNextShootingCohortProgressCheckpoint,
@@ -12,6 +13,7 @@ import {
   SHOOTING_COHORT_INITIAL_APPLICATION_STATUS,
   shootingCohortApplicationSchema,
   shootingCohortAssessmentSchema,
+  shootingCohortCoachClipSchema,
   shootingCohortProgressCheckInSchema,
   shootingCohortVideoSubmissionSchema,
   shootingCohortYouTubeVideoSubmissionSchema,
@@ -130,6 +132,30 @@ test("cohort film submissions accept YouTube video links and reject other hosts"
     title: "Corner reps",
     videoUrl: "/objects/cohort-private/old-upload",
   }).success, false);
+});
+
+test("coach-sent cohort clips require YouTube links and keep notes with the clip", () => {
+  const result = shootingCohortCoachClipSchema.safeParse({
+    title: "Late closeout",
+    videoUrl: "https://youtu.be/abcDEF123_-",
+    coachNote: "Load your hips sooner.",
+  });
+  assert.equal(result.success, true);
+  assert.equal(shootingCohortCoachClipSchema.safeParse({
+    title: "Late closeout",
+    videoUrl: "https://vimeo.com/123456789",
+  }).success, false);
+  assert.equal(shootingCohortCoachClipSchema.safeParse({
+    title: "Late closeout",
+    videoUrl: "/objects/cohort-private/upload",
+  }).success, false);
+});
+
+test("cohort film attachment detection covers private uploads and YouTube links", () => {
+  assert.equal(isShootingCohortFilmAttachment("/objects/cohort-private/private.mp4"), true);
+  assert.equal(isShootingCohortFilmAttachment("https://youtu.be/abcDEF123_-"), true);
+  assert.equal(isShootingCohortFilmAttachment("https://example.com/clip.mp4"), false);
+  assert.equal(isShootingCohortFilmAttachment(null), false);
 });
 
 test("new shooting cohort applications wait for explicit admin review", () => {

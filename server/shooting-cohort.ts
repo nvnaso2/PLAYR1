@@ -1,18 +1,21 @@
-import { and, asc, count, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "./db";
 import {
   shootingCohortApplications,
   shootingCohortAssessments,
+  shootingCohortCoachClips,
   shootingCohortMessages,
   shootingCohortSettings,
   shootingCohortVideoSubmissions,
   customWorkoutRequests,
   userProfiles,
 } from "@shared/schema";
+import type { ShootingCohortCoachClip } from "@shared/schema";
 import type {
   AdminShootingCohortStatus,
   ShootingCohortApplicationAnswers,
   ShootingCohortAssessmentInput,
+  ShootingCohortCoachClipInput,
   ShootingCohortProgressCheckInInput,
   ShootingCohortStatus,
   ShootingCohortVideoSubmissionInput,
@@ -20,7 +23,9 @@ import type {
 } from "@shared/shooting-cohort";
 import {
   canAssignShootingCohortSeat,
+  getShootingCohortStartDate,
   getShootingCohortSenderDisplayName,
+  getShootingCohortWeekNumber,
   SHOOTING_COHORT_INITIAL_APPLICATION_STATUS,
   SHOOTING_COHORT_FOCUS_LABELS,
 } from "@shared/shooting-cohort";
@@ -33,6 +38,14 @@ export class ShootingCohortError extends Error {
     super(message);
     this.name = "ShootingCohortError";
   }
+}
+
+function activityWeekForApplication(
+  application: { cohortStartAt?: string | Date | null; acceptedAt?: string | Date | null; appliedAt?: string | Date | null },
+  activityDate: Date,
+) {
+  const cohortStart = getShootingCohortStartDate(application) ?? activityDate;
+  return getShootingCohortWeekNumber(activityDate, cohortStart) ?? 1;
 }
 
 async function ensureSettingsRow() {
@@ -182,14 +195,103 @@ export async function createShootingCohortVideoSubmission(
   userId: string,
   submission: ShootingCohortVideoSubmissionInput,
 ) {
+  const [application] = await db.select({
+    status: shootingCohortApplications.status,
+    cohortStartAt: shootingCohortApplications.cohortStartAt,
+    acceptedAt: shootingCohortApplications.acceptedAt,
+    appliedAt: shootingCohortApplications.appliedAt,
+  })
+    .from(shootingCohortApplications)
+    .where(eq(shootingCohortApplications.userId, userId))
+    .limit(1);
+  if (!application || application.status !== "active") {
+    throw new ShootingCohortError("Active cohort member not found.", 404);
+  }
+  const createdAt = new Date();
   const [created] = await db.insert(shootingCohortVideoSubmissions)
     .values({
       ...submission,
       userId,
+      cohortWeek: activityWeekForApplication(application, createdAt),
+      createdAt,
       publicUseConsentAt: submission.publicUseConsent ? new Date() : null,
     })
     .returning();
   return created;
+}
+
+export async function createShootingCohortCoachClip(
+  applicationId: string,
+  adminId: string,
+  clip: ShootingCohortCoachClipInput,
+): Promise<ShootingCohortCoachClip> {
+  const [application] = await db.select({
+    userId: shootingCohortApplications.userId,
+    status: shootingCohortApplications.status,
+    cohortStartAt: shootingCohortApplications.cohortStartAt,
+    acceptedAt: shootingCohortApplications.acceptedAt,
+    appliedAt: shootingCohortApplications.appliedAt,
+  })
+    .from(shootingCohortApplications)
+    .where(eq(shootingCohortApplications.id, applicationId))
+    .limit(1);
+  if (!application || application.status !== "active") {
+    throw new ShootingCohortError("Active cohort member not found.", 404);
+  }
+  const createdAt = new Date();
+  const [created] = await db.insert(shootingCohortCoachClips)
+    .values({
+      userId: application.userId,
+      sentBy: adminId,
+      title: clip.title,
+      videoUrl: clip.videoUrl,
+      coachNote: clip.coachNote?.trim() || null,
+      cohortWeek: activityWeekForApplication(application, createdAt),
+      createdAt,
+    })
+    .returning();
+  return created;
+}
+
+export async function getShootingCohortCoachClipsForPlayer(userId: string) {
+  return db.select().from(shootingCohortCoachClips)
+    .where(eq(shootingCohortCoachClips.userId, userId))
+    .orderBy(desc(shootingCohortCoachClips.createdAt));
+}
+
+export async function getShootingCohortStartDateForPlayer(userId: string) {
+  const [application] = await db.select({
+    status: shootingCohortApplications.status,
+    cohortStartAt: shootingCohortApplications.cohortStartAt,
+    acceptedAt: shootingCohortApplications.acceptedAt,
+    appliedAt: shootingCohortApplications.appliedAt,
+  })
+    .from(shootingCohortApplications)
+    .where(eq(shootingCohortApplications.userId, userId))
+    .limit(1);
+  if (!application || application.status !== "active") return null;
+  return getShootingCohortStartDate(application);
+}
+
+export async function acknowledgeShootingCohortPlayerClipsForAdmin(applicationId: string) {
+  const [application] = await db.select({
+    userId: shootingCohortApplications.userId,
+    status: shootingCohortApplications.status,
+  })
+    .from(shootingCohortApplications)
+    .where(eq(shootingCohortApplications.id, applicationId))
+    .limit(1);
+  if (!application || application.status !== "active") {
+    throw new ShootingCohortError("Active cohort member not found.", 404);
+  }
+  const updated = await db.update(shootingCohortVideoSubmissions)
+    .set({ adminViewedAt: new Date() })
+    .where(and(
+      eq(shootingCohortVideoSubmissions.userId, application.userId),
+      isNull(shootingCohortVideoSubmissions.adminViewedAt),
+    ))
+    .returning({ id: shootingCohortVideoSubmissions.id });
+  return updated.length;
 }
 
 export async function getShootingCohortVideoSubmissionsForPlayer(userId: string) {
@@ -235,6 +337,8 @@ export async function getAllActiveShootingCohortVideoSubmissionsForAdmin() {
     feedbackUpdatedAt: shootingCohortVideoSubmissions.feedbackUpdatedAt,
     publicUseConsent: shootingCohortVideoSubmissions.publicUseConsent,
     publicUseConsentAt: shootingCohortVideoSubmissions.publicUseConsentAt,
+    cohortWeek: shootingCohortVideoSubmissions.cohortWeek,
+    adminViewedAt: shootingCohortVideoSubmissions.adminViewedAt,
     createdAt: shootingCohortVideoSubmissions.createdAt,
     displayName: userProfiles.displayName,
     email: userProfiles.email,
@@ -268,6 +372,7 @@ export async function updateShootingCohortVideoFeedback(
       founderFeedback: founderFeedback || null,
       feedbackUpdatedAt: new Date(),
       feedbackUpdatedBy: adminId,
+      adminViewedAt: new Date(),
     })
     .where(eq(shootingCohortVideoSubmissions.id, videoId))
     .returning();
@@ -335,6 +440,7 @@ export async function createShootingCohortWorkoutRequest(
         ...input.video,
         userId,
         workoutRequestId: request.id,
+        cohortWeek: activityWeekForApplication(application, new Date()),
       }).returning()
       : [null];
 
@@ -517,10 +623,7 @@ export async function getShootingCohortNotificationCounts() {
         eq(shootingCohortApplications.userId, shootingCohortVideoSubmissions.userId),
         eq(shootingCohortApplications.status, "active"),
       ))
-      .where(or(
-        isNull(shootingCohortVideoSubmissions.founderFeedback),
-        eq(shootingCohortVideoSubmissions.founderFeedback, ""),
-      )),
+      .where(isNull(shootingCohortVideoSubmissions.adminViewedAt)),
     db.select({ value: count() })
       .from(customWorkoutRequests)
       .where(inArray(customWorkoutRequests.status, ["submitted", "in_progress"])),
