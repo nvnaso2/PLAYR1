@@ -387,7 +387,7 @@ export default function AuthPage({
                   setMode("register");
                   if (previewMode) onPreviewModeChange?.("register");
                 } else {
-                  navigate("/app-setup");
+                  navigate("/auth?mode=register");
                 }
               }}
               previewMode={previewMode}

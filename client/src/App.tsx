@@ -38,7 +38,6 @@ import MicroQuizPage from "@/pages/micro-quiz";
 // the blank skeleton on first tab visit.
 const Drills = lazy(pageLoaders.drills);
 const DrillPage = lazy(pageLoaders.drill);
-const AppOnboardingPage = lazy(() => import("@/pages/app-onboarding"));
 const WelcomeTrailerPage = lazy(() => import("@/pages/welcome-trailer"));
 const TrainingLog = lazy(pageLoaders.trainingLog);
 const ShootingTracker = lazy(pageLoaders.shootingTracker);
@@ -126,9 +125,8 @@ function PageLoader() {
   );
 }
 
-function SplashScreen({ isAuthLoading, isAuthenticated, onComplete }: {
+function SplashScreen({ isAuthLoading, onComplete }: {
   isAuthLoading: boolean;
-  isAuthenticated: boolean;
   onComplete: () => void;
 }) {
   const [progress, setProgress] = useState(0);
@@ -154,12 +152,10 @@ function SplashScreen({ isAuthLoading, isAuthenticated, onComplete }: {
   }, []);
 
   useEffect(() => {
-    if (barFull && !isAuthLoading && isAuthenticated) {
+    if (barFull && !isAuthLoading) {
       onComplete();
     }
-  }, [barFull, isAuthLoading, isAuthenticated, onComplete]);
-
-  const showButton = barFull && !isAuthLoading && !isAuthenticated;
+  }, [barFull, isAuthLoading, onComplete]);
 
   return (
     <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-12 bg-black px-6">
@@ -178,16 +174,6 @@ function SplashScreen({ isAuthLoading, isAuthenticated, onComplete }: {
             style={{ width: `${progress}%`, transition: "width 80ms linear" }}
           />
         </div>
-        {showButton && (
-          <Button
-            onClick={onComplete}
-            className="h-14 w-full rounded-full border border-orange-300 bg-orange-500 text-[12px] font-bold tracking-[0.04em] text-black shadow-[0_8px_28px_rgba(249,115,22,0.28)] transition-colors hover:bg-orange-400 hover:text-black focus-visible:ring-2 focus-visible:ring-[#ffd0b5] focus-visible:ring-offset-2 focus-visible:ring-offset-black"
-            size="lg"
-            data-testid="button-get-started"
-          >
-            Start Your PLAYR1 Journey
-          </Button>
-        )}
       </div>
     </div>
   );
@@ -302,103 +288,8 @@ function LoadingScreen() {
   );
 }
 
-function PlayerSetupGate({ children }: { children: React.ReactNode }) {
-  const [location] = useLocation();
-  const role = useRole();
-  const { isAdmin, isLoading: adminLoading } = useAdmin();
-  const { data: setup, isLoading: setupLoading } = useQuery<{ completed: boolean; answers?: Record<string, unknown> }>({
-    queryKey: ["/api/player-setup"],
-    retry: false,
-  });
-  const { data: leadMagnetData, isLoading: leadMagnetLoading } = useQuery<{
-    submission?: { clientSubmissionId: string; leadMagnetId: string } | null;
-  }>({
-    queryKey: ["/api/lead-magnets/latest"],
-    enabled: !setupLoading && setup?.completed !== true,
-    retry: false,
-  });
-  const { data: parentChildren, isLoading: parentLoading } = useQuery<any[]>({
-    queryKey: ["/api/parent/children"],
-  });
-  const { data: careerProfile, isLoading: careerLoading } = useQuery<any>({
-    queryKey: ["/api/career"],
-    retry: false,
-  });
-
-  if (role.isLoading || adminLoading || setupLoading || parentLoading || careerLoading || leadMagnetLoading) return <LoadingScreen />;
-  const isParentOnlyAccount =
-    (parentChildren?.length || 0) > 0 && (!careerProfile || !careerProfile.onboardingCompleted);
-  const journeyComplete = setup?.answers?.leadMagnetOnboardingComplete === true;
-  const hasLeadMagnetResult = !!leadMagnetData?.submission;
-  const params = new URLSearchParams(location.split("?")[1] || "");
-  const onSevenDayHub = location.split("?")[0] === "/hub" && params.get("onboarding") === "7day";
-  if (
-    isAdmin ||
-    !role.isPlayer ||
-    role.activeView === "trainer" ||
-    isParentOnlyAccount ||
-    setup?.completed ||
-    journeyComplete
-  ) {
-    return <>{children}</>;
-  }
-  if (hasLeadMagnetResult) {
-    if (onSevenDayHub) return <>{children}</>;
-    if (!["/", "/hub"].includes(location.split("?")[0])) return <>{children}</>;
-    const savedDay = Number(setup?.answers?.leadMagnetOnboardingDay);
-    const day = Number.isInteger(savedDay) && savedDay >= 1 && savedDay <= 7 ? savedDay : 1;
-    const answers = setup?.answers ?? {};
-    const needsProfileStep = day >= 2 && (
-      !answers.currentSituation ||
-      !answers.primaryGoal ||
-      !Array.isArray(answers.positions) ||
-      answers.positions.length === 0 ||
-      answers.experienceYears === undefined ||
-      answers.experienceYears === ""
-    );
-    return <Redirect to={needsProfileStep
-      ? "/hub?onboarding=7day&step=player-profile"
-      : `/hub?onboarding=7day&day=${day}`} />;
-  }
-  return <Redirect to="/app-setup" />;
-}
-
 function SetupAwareLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <PlayerSetupGate>
-      <AuthenticatedLayout>{children}</AuthenticatedLayout>
-    </PlayerSetupGate>
-  );
-}
-
-function PlayerSetupRoute() {
-  const role = useRole();
-  const { isAdmin, isLoading: adminLoading } = useAdmin();
-  const { data: setup, isLoading: setupLoading } = useQuery<{ completed: boolean }>({
-    queryKey: ["/api/player-setup"],
-    retry: false,
-  });
-  const { data: parentChildren, isLoading: parentLoading } = useQuery<any[]>({
-    queryKey: ["/api/parent/children"],
-  });
-  const { data: careerProfile, isLoading: careerLoading } = useQuery<any>({
-    queryKey: ["/api/career"],
-    retry: false,
-  });
-
-  if (role.isLoading || adminLoading || setupLoading || parentLoading || careerLoading) return <LoadingScreen />;
-  if (isAdmin) return <Redirect to="/admin" />;
-  const isParentOnlyAccount =
-    (parentChildren?.length || 0) > 0 && (!careerProfile || !careerProfile.onboardingCompleted);
-  if (isParentOnlyAccount) return <Redirect to="/parent" />;
-  if (!role.isPlayer || role.activeView === "trainer") return <Redirect to="/trainer" />;
-  if (setup?.completed) return <Redirect to="/" />;
-
-  return (
-    <Suspense fallback={<LoadingScreen />}>
-      <AppOnboardingPage />
-    </Suspense>
-  );
+  return <AuthenticatedLayout>{children}</AuthenticatedLayout>;
 }
 
 function HomeRedirect() {
@@ -459,6 +350,7 @@ function Router() {
   const isQuizDeepLink = currentPath === "/quiz" || currentPath.startsWith("/quiz/");
   const isLeadMagnetDeepLink = currentPath === "/lead-magnets" || currentPath.startsWith("/lead-magnets/");
   const isLeadMagnetAuthRoute = currentPath === "/auth" && new URLSearchParams(window.location.search).get("flow") === "lead-magnet";
+  const isLoginRoute = currentPath === "/auth" || currentPath === "/app-setup";
   const isPublicPlayerCardDeepLink = /^\/player\/[^/]+\/card\/?$/.test(currentPath);
 
   useEffect(() => {
@@ -499,11 +391,10 @@ function Router() {
       : <Suspense fallback={<LoadingScreen />}><LeadMagnets /></Suspense>;
   }
 
-  if (!splashDone && !isQuizDeepLink && !isLeadMagnetAuthRoute && !isPublicPlayerCardDeepLink) {
+  if (!splashDone && !isQuizDeepLink && !isLeadMagnetAuthRoute && !isLoginRoute && !isPublicPlayerCardDeepLink) {
     return (
       <SplashScreen
         isAuthLoading={isLoading}
-        isAuthenticated={isAuthenticated ?? false}
         onComplete={() => setSplashDone(true)}
       />
     );
@@ -519,20 +410,15 @@ function Router() {
       <Route path="/auth">{() => {
         const authParams = new URLSearchParams(window.location.search);
         if (isAuthenticated) return <Redirect to={authParams.get("returnTo")?.startsWith("/") ? authParams.get("returnTo")! : "/"} />;
-        if (authParams.get("mode") === "register" && authParams.get("flow") !== "lead-magnet") {
-          return <Redirect to="/app-setup" />;
-        }
         return <AuthPage />;
       }}</Route>
-      <Route path="/app-setup">{() => isAuthenticated
-        ? <PlayerSetupRoute />
-        : <Suspense fallback={<LoadingScreen />}><AppOnboardingPage signupMode /></Suspense>}</Route>
+      <Route path="/app-setup">{() => <Redirect to={isAuthenticated ? "/hub" : "/auth"} />}</Route>
       <Route path="/quiz/:quizId" component={MicroQuizPage} />
       <Route path="/quiz" component={MicroQuizPage} />
       <Route path="/assessment">{() => isAuthenticated
         ? <WelcomePage authenticatedMode />
         : <Redirect to="/auth?returnTo=/assessment" />}</Route>
-      <Route path="/welcome">{() => <Redirect to={isAuthenticated ? "/" : "/app-setup"} />}</Route>
+      <Route path="/welcome">{() => <Redirect to={isAuthenticated ? "/" : "/auth"} />}</Route>
       <Route path="/forgot-password" component={ForgotPassword} />
       <Route path="/reset-password" component={ResetPassword} />
       <Route path="/privacy" component={Privacy} />
@@ -555,7 +441,7 @@ function Router() {
       <Route>
         {() => {
           if (!isAuthenticated) {
-            return <Redirect to="/app-setup" />;
+            return <Redirect to="/auth" />;
           }
           return (
             <SetupAwareLayout>
