@@ -100,6 +100,7 @@ export type ShootingCohortFounderVideo = {
   message: string;
   createdAt: string;
   mediaUrl: string;
+  youtubeId?: string | null;
 };
 
 export type ShootingCohortVideoSubmission = {

@@ -907,7 +907,7 @@ type CohortWorkoutRequest = {
   availableTime: number;
   createdAt: string;
   workout?: { workout?: { name: string; description?: string | null } } | null;
-  assignment?: { workoutId: string; status: string } | null;
+  assignment?: { workoutId: string; cohortDay?: string | null; status: string } | null;
 };
 
 type CohortDirectWorkoutAssignment = {
@@ -915,6 +915,7 @@ type CohortDirectWorkoutAssignment = {
   workoutId: string;
   requestId?: string | null;
   cohortWeek?: number | null;
+  cohortDay?: string | null;
   status: string;
   createdAt: string;
   workout?: {
@@ -1142,7 +1143,7 @@ function CohortWorkoutsSection({
       name: assignment.workout?.workout?.name || "Assigned workout",
       description: assignment.workout?.workout?.description,
       estimatedDuration: assignment.workout?.workout?.estimatedDuration,
-      status: orderedDays.length ? orderedDays[index % orderedDays.length] : "Unscheduled",
+      status: assignment.cohortDay || (orderedDays.length ? orderedDays[index % orderedDays.length] : "Unscheduled"),
       drills: assignment.workout?.drills ?? [],
     }));
   }, [displayedAssignments, orderedDays]);

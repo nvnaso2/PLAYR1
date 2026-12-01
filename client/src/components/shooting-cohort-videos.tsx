@@ -65,7 +65,12 @@ function ClipCard({
 }
 
 function founderClip(video: ShootingCohortFounderVideo): FilmClip {
-  return { title: video.title, mediaUrl: video.mediaUrl, notes: video.message };
+  return {
+    title: video.title,
+    mediaUrl: video.mediaUrl,
+    notes: video.message,
+    youtubeId: video.youtubeId ?? getShootingCohortYouTubeVideoId(video.mediaUrl),
+  };
 }
 
 function submissionClip(video: ShootingCohortVideoSubmission): FilmClip {
@@ -168,6 +173,7 @@ export function ShootingCohortVideos({ cohortStartDate = new Date().toISOString(
                   key={video.id}
                   title={video.title}
                   mediaUrl={video.mediaUrl}
+                  thumbnailUrl={video.youtubeId ? `https://img.youtube.com/vi/${video.youtubeId}/hqdefault.jpg` : null}
                   onClick={() => setActiveClip(clip)}
                 />
               );

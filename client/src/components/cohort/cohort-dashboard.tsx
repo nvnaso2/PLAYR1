@@ -25,6 +25,7 @@ type CohortAssignment = {
   id: string;
   workoutId: string;
   cohortWeek?: number | null;
+  cohortDay?: string | null;
   status: string;
   createdAt: string;
   coverUrl?: string;
@@ -148,7 +149,7 @@ function ThisWeekWorkouts({
     { id: "sample-library-workout-2", workoutId: DAY_TWO_RANGE_WORKOUT_ID, cohortWeek: week, status: "assigned", createdAt: "", coverUrl: workoutTwoCover, summary: "125 shots", number: "2", workout: { workout: { name: "Find Your Shooting Range", estimatedDuration: 35 }, drills: [] } },
     { id: "sample-library-workout-3", workoutId: DAY_FIVE_GAME_LIKE_WORKOUT_ID, cohortWeek: week, status: "assigned", createdAt: "", coverUrl: workoutThreeCover, summary: "140 shots", number: "3", workout: { workout: { name: "Game-Like Reps", estimatedDuration: 40 }, drills: [] } },
   ];
-  const displayedAssignments = showSampleData ? featuredWorkouts : assignments;
+  const displayedAssignments = showSampleData && assignments.length === 0 ? featuredWorkouts : assignments;
   const showingUnscheduled = displayedAssignments.length > 0 && displayedAssignments.every((assignment) => assignment.cohortWeek == null);
 
   return (
@@ -181,7 +182,7 @@ function ThisWeekWorkouts({
             <WorkoutCard
               key={assignment.id}
               assignment={assignment}
-              scheduledDay={practiceDays.length ? practiceDays[displayedAssignments.indexOf(assignment) % practiceDays.length] : "Practice"}
+              scheduledDay={assignment.cohortDay || (practiceDays.length ? practiceDays[displayedAssignments.indexOf(assignment) % practiceDays.length] : "Practice")}
               onStart={onStart}
             />
           ))

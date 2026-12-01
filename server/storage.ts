@@ -1321,6 +1321,7 @@ export class DatabaseStorage {
     playerId: string;
     assignedBy: string;
     cohortWeek?: number | null;
+    cohortDay?: string | null;
     workout: InsertWorkout;
     drills: WorkoutDrillInput[];
     notes?: string | null;
@@ -1343,10 +1344,51 @@ export class DatabaseStorage {
         assignedBy: input.assignedBy,
         workoutId: workout.id,
         cohortWeek: input.cohortWeek ?? null,
+        cohortDay: input.cohortDay ?? null,
         notes: input.notes ?? null,
         status: "assigned",
       }).returning();
       return { request: null, assignment, workout };
+    });
+  }
+
+  async createDirectCustomWorkoutAssignments(input: {
+    playerId: string;
+    assignedBy: string;
+    cohortWeek: number;
+    assignments: Array<{
+      cohortDay: string;
+      workout: InsertWorkout;
+      drills: WorkoutDrillInput[];
+      notes?: string | null;
+    }>;
+  }): Promise<Array<{ assignment: CustomWorkoutAssignment; workout: Workout }>> {
+    return db.transaction(async (tx) => {
+      const created: Array<{ assignment: CustomWorkoutAssignment; workout: Workout }> = [];
+      for (const entry of input.assignments) {
+        const [workout] = await tx.insert(workouts).values(entry.workout as any).returning();
+        await tx.insert(workoutDrills).values(entry.drills.map((drill, index) => ({
+          workoutId: workout.id,
+          drillId: drill.drillId,
+          sortOrder: drill.sortOrder ?? index,
+          defaultDuration: drill.defaultDuration ?? null,
+          defaultSets: drill.defaultSets ?? null,
+          defaultReps: drill.defaultReps ?? null,
+          coachingNotes: drill.coachingNotes ?? null,
+        })));
+        const [assignment] = await tx.insert(customWorkoutAssignments).values({
+          requestId: null,
+          playerId: input.playerId,
+          assignedBy: input.assignedBy,
+          workoutId: workout.id,
+          cohortWeek: input.cohortWeek,
+          cohortDay: entry.cohortDay,
+          notes: entry.notes ?? null,
+          status: "assigned",
+        }).returning();
+        created.push({ assignment, workout });
+      }
+      return created;
     });
   }
 

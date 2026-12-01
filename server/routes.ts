@@ -85,6 +85,7 @@ import {
   shootingCohortYouTubeVideoSubmissionSchema,
   shootingCohortWorkoutRequestSchema,
   getShootingCohortStartDate,
+  getShootingCohortYouTubeVideoId,
 } from "@shared/shooting-cohort";
 import {
   assignShootingConfidenceRecordsToCheckpoints,
@@ -3988,14 +3989,24 @@ ${JSON.stringify(catalogForPrompt)}
       const messages = await storage.getSupportMessages(userId, recipient.id);
       const objectStorage = new ObjectStorageService();
       const videos = await Promise.all(messages
-        .filter((message) => message.senderId === recipient.id && message.attachmentUrl?.startsWith("/objects/cohort-private/"))
-        .map(async (message) => ({
-          id: message.id,
-          title: message.attachmentTitle || "Video from your coach",
-          message: message.content,
-          createdAt: message.createdAt,
-          mediaUrl: await objectStorage.getObjectEntityReadURL(message.attachmentUrl!, 600),
-        })));
+        .filter((message) => message.senderId === recipient.id && (
+          message.attachmentUrl?.startsWith("/objects/cohort-private/")
+          || Boolean(message.attachmentUrl && getShootingCohortYouTubeVideoId(message.attachmentUrl))
+        ))
+        .map(async (message) => {
+          const isPrivateObject = message.attachmentUrl?.startsWith("/objects/cohort-private/") ?? false;
+          const youtubeId = isPrivateObject ? null : getShootingCohortYouTubeVideoId(message.attachmentUrl || "");
+          return {
+            id: message.id,
+            title: message.attachmentTitle || "Video from your coach",
+            message: message.content,
+            createdAt: message.createdAt,
+            mediaUrl: isPrivateObject
+              ? await objectStorage.getObjectEntityReadURL(message.attachmentUrl!, 600)
+              : message.attachmentUrl!,
+            youtubeId,
+          };
+        }));
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
       res.json(videos);
     } catch (error) {
@@ -4113,6 +4124,34 @@ ${JSON.stringify(catalogForPrompt)}
     } catch (error) {
       console.error("Error loading admin shooting cohort:", error);
       res.status(500).json({ message: "Failed to load shooting cohort management" });
+    }
+  });
+
+  app.get("/api/admin/shooting-confidence/history/:userId", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      if (!(await hasActiveShootingCohortMembership(req.params.userId))) {
+        return res.status(404).json({ message: "Active cohort player not found." });
+      }
+      const records = await db.select({
+        id: shootingConfidenceRecords.id,
+        kind: shootingConfidenceRecords.kind,
+        typeCode: shootingConfidenceRecords.typeCode,
+        overallScore: shootingConfidenceRecords.overallScore,
+        pillarScores: shootingConfidenceRecords.pillarScores,
+        createdAt: shootingConfidenceRecords.createdAt,
+      })
+        .from(shootingConfidenceRecords)
+        .where(and(
+          eq(shootingConfidenceRecords.userId, req.params.userId),
+          eq(shootingConfidenceRecords.kind, "full_test"),
+        ))
+        .orderBy(desc(shootingConfidenceRecords.createdAt))
+        .limit(64);
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+      res.json(records);
+    } catch (error) {
+      console.error("Error loading cohort player's confidence history:", error);
+      res.status(500).json({ message: "Failed to load player confidence history" });
     }
   });
 
@@ -4469,6 +4508,7 @@ ${JSON.stringify(catalogForPrompt)}
         description: z.string().trim().max(2000).optional().nullable(),
         estimatedDuration: z.number().int().min(1).max(240).optional().nullable(),
         cohortWeek: z.number().int().min(1).max(8).optional().nullable(),
+        cohortDay: z.enum(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]).optional().nullable(),
         notes: z.string().trim().max(2000).optional().nullable(),
         drills: z.array(z.object({
           drillId: z.string().min(1),
@@ -4500,6 +4540,7 @@ ${JSON.stringify(catalogForPrompt)}
         playerId: player.id,
         assignedBy: adminId,
         cohortWeek: parsed.data.cohortWeek ?? null,
+        cohortDay: parsed.data.cohortDay ?? null,
         workout: {
           name: parsed.data.name,
           description: parsed.data.description || null,
@@ -4519,6 +4560,86 @@ ${JSON.stringify(catalogForPrompt)}
     } catch (error) {
       console.error("Error creating direct custom workout:", error);
       res.status(500).json({ message: "Failed to create custom workout" });
+    }
+  });
+
+  app.post("/api/admin/custom-workout-assignments/batch", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const parsed = z.object({
+        playerId: z.string().min(1),
+        cohortWeek: z.number().int().min(1).max(8),
+        assignments: z.array(z.object({
+          cohortDay: z.enum(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]),
+          name: z.string().trim().min(1).max(120),
+          description: z.string().trim().max(2000).optional().nullable(),
+          estimatedDuration: z.number().int().min(1).max(240).optional().nullable(),
+          notes: z.string().trim().max(2000).optional().nullable(),
+          drills: z.array(z.object({
+            drillId: z.string().min(1),
+            sortOrder: z.number().int().min(0).optional(),
+            defaultDuration: z.number().int().min(1).max(240).optional().nullable(),
+            defaultSets: z.number().int().min(1).max(20).optional().nullable(),
+            defaultReps: z.number().int().min(1).max(500).optional().nullable(),
+            coachingNotes: z.string().trim().max(500).optional().nullable(),
+          })).min(1).max(50),
+        })).min(1).max(7),
+      }).safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: "Check the workout for every practice day.", errors: parsed.error.flatten() });
+
+      const player = await storage.getUser(parsed.data.playerId);
+      if (!player) return res.status(404).json({ message: "Player not found." });
+      if (!(await hasActiveShootingCohortMembership(player.id))) {
+        return res.status(403).json({ message: "Active cohort members only." });
+      }
+      const member = (await getShootingCohortAdminOverview()).applications.find(
+        (application) => application.userId === player.id && application.status === "active",
+      );
+      const scheduledDays = Array.isArray(member?.answers.practiceDays) ? member.answers.practiceDays : [];
+      const assignedDays = parsed.data.assignments.map((assignment) => assignment.cohortDay);
+      if (!scheduledDays.length || scheduledDays.length !== assignedDays.length
+        || new Set(assignedDays).size !== assignedDays.length
+        || scheduledDays.some((day) => !assignedDays.includes(day))) {
+        return res.status(400).json({ message: "Build exactly one workout for each saved practice day." });
+      }
+
+      for (const assignment of parsed.data.assignments) {
+        if (!hasUniqueDrillIds(assignment.drills.map((drill) => drill.drillId))) {
+          return res.status(400).json({ message: `${assignment.cohortDay} cannot contain the same drill twice.` });
+        }
+      }
+      const drillIds = [...new Set(parsed.data.assignments.flatMap((assignment) => assignment.drills.map((drill) => drill.drillId)))];
+      const catalogDrills = await Promise.all(drillIds.map((id) => storage.getDrillById(id)));
+      if (catalogDrills.some((drill) => !isPlayr1CatalogDrill(drill))) {
+        return res.status(400).json({ message: "Assignments may only use existing PLAYR1 drills." });
+      }
+
+      const result = await storage.createDirectCustomWorkoutAssignments({
+        playerId: player.id,
+        assignedBy: req.user.claims.sub,
+        cohortWeek: parsed.data.cohortWeek,
+        assignments: parsed.data.assignments.map((assignment) => ({
+          cohortDay: assignment.cohortDay,
+          workout: {
+            name: assignment.name,
+            description: assignment.description || null,
+            category: null,
+            estimatedDuration: assignment.estimatedDuration ?? null,
+            userId: player.id,
+            isFavorite: false,
+          },
+          drills: assignment.drills,
+          notes: assignment.notes || null,
+        })),
+      });
+      sendPushNotification(player.id, {
+        title: "Your cohort workouts are ready",
+        body: `${result.length} workouts are ready for your training week.`,
+        url: "/log",
+      }, "drills").catch(() => {});
+      res.status(201).json({ assignments: result, count: result.length });
+    } catch (error) {
+      console.error("Error creating cohort workouts by practice day:", error);
+      res.status(500).json({ message: "Failed to assign the practice-day workouts" });
     }
   });
 
@@ -9571,8 +9692,10 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       const objectStorage = new ObjectStorageService();
       const privateMessages = await Promise.all(supportMessages.map(async (message) => ({
         ...message,
-        attachmentUrl: activeCohortMember && message.attachmentUrl?.startsWith("/objects/cohort-private/")
-          ? await objectStorage.getObjectEntityReadURL(message.attachmentUrl, 600)
+        attachmentUrl: activeCohortMember && message.senderId === recipient.id && message.attachmentUrl
+          ? message.attachmentUrl.startsWith("/objects/cohort-private/")
+            ? await objectStorage.getObjectEntityReadURL(message.attachmentUrl, 600)
+            : getShootingCohortYouTubeVideoId(message.attachmentUrl) ? message.attachmentUrl : null
           : null,
       })));
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
@@ -9665,8 +9788,10 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       const objectStorage = new ObjectStorageService();
       const privateMessages = await Promise.all(supportMessages.map(async (message) => ({
         ...message,
-        attachmentUrl: cohortMember && message.attachmentUrl?.startsWith("/objects/cohort-private/")
-          ? await objectStorage.getObjectEntityReadURL(message.attachmentUrl, 600)
+        attachmentUrl: cohortMember && message.senderId === recipient.id && message.attachmentUrl
+          ? message.attachmentUrl.startsWith("/objects/cohort-private/")
+            ? await objectStorage.getObjectEntityReadURL(message.attachmentUrl, 600)
+            : getShootingCohortYouTubeVideoId(message.attachmentUrl) ? message.attachmentUrl : null
           : null,
       })));
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
@@ -9691,7 +9816,10 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
     try {
       const parsed = z.object({
         content: z.string().trim().max(4000, "Message is too long").optional().default(""),
-        attachmentUrl: z.string().trim().startsWith("/objects/cohort-private/").optional(),
+        attachmentUrl: z.string().trim().max(2048).refine(
+          (value) => value.startsWith("/objects/cohort-private/") || Boolean(getShootingCohortYouTubeVideoId(value)),
+          "Use a private cohort video or valid YouTube link.",
+        ).optional(),
         attachmentTitle: z.string().trim().max(100).optional(),
       }).refine((value) => Boolean(value.content || value.attachmentUrl), {
         message: "Add a message or a video before sending.",
@@ -9717,14 +9845,15 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
         receiverId: req.params.playerId,
         content: parsed.data.content || (parsed.data.attachmentUrl ? "Shared a video" : ""),
         attachmentUrl: parsed.data.attachmentUrl,
-        attachmentTitle: parsed.data.attachmentTitle,
+        attachmentTitle: parsed.data.attachmentTitle || (parsed.data.attachmentUrl ? "Film review clip" : undefined),
         teamId: null,
         isRead: false,
       });
+      const isYoutubeClip = Boolean(parsed.data.attachmentUrl && getShootingCohortYouTubeVideoId(parsed.data.attachmentUrl));
       sendPushNotification(req.params.playerId, {
-        title: "New PLAYR1 Support Reply",
+        title: isYoutubeClip ? "New film review clip" : "New PLAYR1 Support Reply",
         body: `${recipient.displayName}: ${(parsed.data.content || parsed.data.attachmentTitle || "Shared a video").substring(0, 100)}`,
-        url: "/contact",
+        url: isYoutubeClip ? "/shooting-cohort" : "/contact",
       }, "support").catch(() => {});
       res.status(201).json(message);
     } catch (error) {
