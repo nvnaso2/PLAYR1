@@ -1370,6 +1370,7 @@ export class DatabaseStorage {
         await tx.insert(workoutDrills).values(entry.drills.map((drill, index) => ({
           workoutId: workout.id,
           drillId: drill.drillId,
+          variationId: drill.variationId ?? null,
           sortOrder: drill.sortOrder ?? index,
           defaultDuration: drill.defaultDuration ?? null,
           defaultSets: drill.defaultSets ?? null,
@@ -10492,6 +10493,7 @@ export const storage: DatabaseStorage & IStorage = new DatabaseStorage() as Data
 
 export type WorkoutDrillInput = {
   drillId: string;
+  variationId?: string | null;
   sortOrder?: number;
   defaultDuration?: number | null;
   defaultSets?: number | null;

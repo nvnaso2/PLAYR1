@@ -5,6 +5,7 @@ import {
   hasUniqueDrillIds,
   isAssignableCohortDrill,
   isPlayr1CatalogDrill,
+  isValidDrillVariation,
 } from "../server/custom-workout";
 
 test("custom workout request lifecycle only permits forward transitions", () => {
@@ -30,6 +31,16 @@ test("cohort assignments allow catalog, shared, and coach-owned drills only", ()
   assert.equal(isAssignableCohortDrill({ userId: "player-2", isShared: true } as any, "coach-1"), true);
   assert.equal(isAssignableCohortDrill({ userId: "player-2", isShared: false } as any, "coach-1"), false);
   assert.equal(isAssignableCohortDrill(undefined, "coach-1"), false);
+});
+
+test("cohort workout variations must belong to the selected drill", () => {
+  const drill = {
+    drillVariations: [{ id: "makes-20" }, { id: "makes-40" }],
+  } as any;
+  assert.equal(isValidDrillVariation(drill), true);
+  assert.equal(isValidDrillVariation(drill, "makes-20"), true);
+  assert.equal(isValidDrillVariation(drill, "another-drill-variation"), false);
+  assert.equal(isValidDrillVariation(undefined, "makes-20"), false);
 });
 
 test("custom workout builders reject duplicate drills while preserving selected order", () => {

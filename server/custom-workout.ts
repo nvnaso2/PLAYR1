@@ -30,6 +30,11 @@ export function isAssignableCohortDrill(drill: Drill | undefined, adminUserId: s
   );
 }
 
+export function isValidDrillVariation(drill: Drill | undefined, variationId?: string | null): boolean {
+  if (!variationId) return true;
+  return Boolean(drill?.drillVariations?.some((variation) => variation.id === variationId));
+}
+
 export function hasUniqueDrillIds(drillIds: string[]): boolean {
   return new Set(drillIds).size === drillIds.length;
 }

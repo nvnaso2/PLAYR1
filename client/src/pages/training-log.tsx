@@ -1180,13 +1180,22 @@ export default function TrainingLogPage() {
 
       track("workout_started", { workoutId, drillCount: data.drills.length });
       const entries = (await Promise.all(data.drills.map(async (wd) => {
-        const rounds = await buildDrillEntries(wd.drillId, wd.drill, wd.defaultReps);
+        const variation = wd.drill.drillVariations?.find((item) => item.id === wd.variationId);
+        const selectedDrill = variation?.videoUrl
+          ? { ...wd.drill, videoUrl: variation.videoUrl }
+          : wd.drill;
+        const variationDuration = variation?.durationSeconds
+          ? Math.max(1, Math.ceil(variation.durationSeconds / 60))
+          : undefined;
+        const selectedReps = wd.defaultReps ?? variation?.targetReps;
+        const rounds = await buildDrillEntries(wd.drillId, selectedDrill, selectedReps);
         return rounds.map((entry) => ({
           ...entry,
-          duration: wd.defaultDuration || entry.duration,
+          duration: wd.defaultDuration || variationDuration || entry.duration,
           plannedSets: wd.defaultSets,
-          plannedReps: wd.defaultReps,
+          plannedReps: selectedReps,
           coachingNotes: wd.coachingNotes,
+          courseVariationLabel: variation?.title,
         }));
       }))).flat();
 

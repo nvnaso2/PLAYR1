@@ -22,6 +22,7 @@ export async function runApplicationMigrations(): Promise<void> {
       ALTER TABLE program_items ADD COLUMN IF NOT EXISTS key_takeaways text[];
       UPDATE programs SET is_pro = true WHERE is_published = true;
       ALTER TABLE workout_drills ADD COLUMN IF NOT EXISTS coaching_notes text;
+      ALTER TABLE workout_drills ADD COLUMN IF NOT EXISTS variation_id varchar;
       ALTER TABLE drills ADD COLUMN IF NOT EXISTS tag_review_stage varchar NOT NULL DEFAULT 'complete';
       ALTER TABLE drills ADD COLUMN IF NOT EXISTS variation_of_drill_id varchar;
       ALTER TABLE drills ADD COLUMN IF NOT EXISTS drill_variations jsonb NOT NULL DEFAULT '[]'::jsonb;

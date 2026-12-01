@@ -73,7 +73,7 @@ import {
   type CoachPContextMode,
 } from "./coach-p-flows";
 import type { WorkoutDrillInput } from "./storage";
-import { canTransitionCustomWorkoutRequest, hasUniqueDrillIds, isAssignableCohortDrill, isPlayr1CatalogDrill } from "./custom-workout";
+import { canTransitionCustomWorkoutRequest, hasUniqueDrillIds, isAssignableCohortDrill, isPlayr1CatalogDrill, isValidDrillVariation } from "./custom-workout";
 import { NOTIFICATION_CATALOG } from "@shared/notification-catalog";
 import { selectHubRecommendation, type HubRecommendationCandidate } from "./hub-recommendations";
 import type { HubRecommendationResponse } from "@shared/hub-recommendations";
@@ -4576,6 +4576,7 @@ ${JSON.stringify(catalogForPrompt)}
           notes: z.string().trim().max(2000).optional().nullable(),
           drills: z.array(z.object({
             drillId: z.string().min(1),
+            variationId: z.string().min(1).optional().nullable(),
             sortOrder: z.number().int().min(0).optional(),
             defaultDuration: z.number().int().min(1).max(240).optional().nullable(),
             defaultSets: z.number().int().min(1).max(20).optional().nullable(),
@@ -4612,6 +4613,11 @@ ${JSON.stringify(catalogForPrompt)}
       if (catalogDrills.some((drill) => !isAssignableCohortDrill(drill, req.user.claims.sub))) {
         return res.status(400).json({ message: "Choose PLAYR1 drills, community-shared drills, or drills from your own library." });
       }
+      const drillsById = new Map(catalogDrills.filter(Boolean).map((drill) => [drill!.id, drill!]));
+      const hasInvalidVariation = parsed.data.assignments.some((assignment) =>
+        assignment.drills.some((entry) => !isValidDrillVariation(drillsById.get(entry.drillId), entry.variationId)),
+      );
+      if (hasInvalidVariation) return res.status(400).json({ message: "Choose a variation that belongs to its selected drill." });
 
       const result = await storage.createDirectCustomWorkoutAssignments({
         playerId: player.id,

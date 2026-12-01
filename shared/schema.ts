@@ -634,6 +634,7 @@ export const workoutDrills = pgTable("workout_drills", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   workoutId: varchar("workout_id").notNull(),
   drillId: varchar("drill_id").notNull(),
+  variationId: varchar("variation_id"),
   sortOrder: integer("sort_order").default(0),
   defaultDuration: integer("default_duration"), // suggested duration in minutes
   defaultSets: integer("default_sets"),
