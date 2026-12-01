@@ -635,6 +635,7 @@ export default function ShootingConfidencePage() {
   }, [latestFull]);
   const [mode, setMode] = useState<Mode>("home");
   const [selectedDimensionIndex, setSelectedDimensionIndex] = useState<number | null>(null);
+  const [hoveredDimensionIndex, setHoveredDimensionIndex] = useState<number | null>(null);
   const [selectedCode, setSelectedCode] = useState("IFGS");
   const [answers, setAnswers] = useState<Array<LikertAnswer | undefined>>([]);
   const [questionPage, setQuestionPage] = useState(0);
@@ -756,15 +757,23 @@ export default function ShootingConfidencePage() {
               const firstShare = dimensionShares[index] ?? 50;
               const secondShare = 100 - firstShare;
               const accent = dimensionBarColors[index] ?? "#f26a1b";
+              const isEmphasized = selectedDimensionIndex === index || hoveredDimensionIndex === index;
               return (
                 <button
                   type="button"
                   key={dimension.key}
                   onClick={() => setSelectedDimensionIndex(index)}
-                  className="group w-full rounded-[11px] border bg-[#131210] px-2.5 py-[7px] text-left transition hover:bg-[#191512] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                  onMouseEnter={() => setHoveredDimensionIndex(index)}
+                  onMouseLeave={() => setHoveredDimensionIndex(null)}
+                  onFocus={() => setHoveredDimensionIndex(index)}
+                  onBlur={() => setHoveredDimensionIndex(null)}
+                  aria-expanded={selectedDimensionIndex === index}
+                  className="group w-full rounded-[11px] border bg-[#131210] px-2.5 py-[7px] text-left transition-all duration-300 hover:bg-[#191512] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                   style={{
-                    borderColor: `${accent}f0`,
-                    boxShadow: `0 0 24px ${accent}68, inset 0 0 18px ${accent}22`,
+                    borderColor: isEmphasized ? `${accent}ed` : `${accent}32`,
+                    boxShadow: isEmphasized
+                      ? `0 0 24px ${accent}68, inset 0 0 18px ${accent}22`
+                      : `0 0 3px ${accent}0a, inset 0 0 2px ${accent}05`,
                     outlineColor: accent,
                   }}
                   aria-label={`${dimension.name}: ${dimension.first[1]} ${firstShare} percent, ${dimension.second[1]} ${secondShare} percent. View descriptions.`}

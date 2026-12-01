@@ -94,6 +94,7 @@ export function DynamicSummary() {
     const value = Number(traitParam);
     return Number.isInteger(value) && value >= 0 && value < SHOOTER_DIMENSIONS.length ? value : null;
   });
+  const [hoveredDimension, setHoveredDimension] = useState<number | null>(null);
   const [showTypes, setShowTypes] = useState(() => previewParams.get("state") === "types");
   const [showStart, setShowStart] = useState(false);
   const [testAnswer, setTestAnswer] = useState<number | null>(null);
@@ -142,13 +143,25 @@ export function DynamicSummary() {
             const firstShare = record?.dimensionScores[index] ?? 50;
             const secondShare = 100 - firstShare;
             const traitColor = traitColors[index];
+            const isEmphasized = activeDimension === index || hoveredDimension === index;
             return (
               <button
                 type="button"
                 key={dimension.key}
                 onClick={() => setActiveDimension(index)}
-                className="group w-full rounded-[11px] border border-white/[.09] bg-[#131210] px-2.5 py-[7px] text-left transition hover:bg-[#191512] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
-                style={{ borderColor: `${traitColor}f0`, boxShadow: `0 0 24px ${traitColor}68, inset 0 0 18px ${traitColor}22` }}
+                onMouseEnter={() => setHoveredDimension(index)}
+                onMouseLeave={() => setHoveredDimension(null)}
+                onFocus={() => setHoveredDimension(index)}
+                onBlur={() => setHoveredDimension(null)}
+                aria-expanded={activeDimension === index}
+                className="group w-full rounded-[11px] border bg-[#131210] px-2.5 py-[7px] text-left transition-all duration-300 hover:bg-[#191512] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                style={{
+                  borderColor: isEmphasized ? `${traitColor}ed` : `${traitColor}32`,
+                  boxShadow: isEmphasized
+                    ? `0 0 24px ${traitColor}68, inset 0 0 18px ${traitColor}22`
+                    : `0 0 3px ${traitColor}0a, inset 0 0 2px ${traitColor}05`,
+                  outlineColor: traitColor,
+                }}
                 aria-label={`${dimension.name}: ${dimension.first[1]} ${firstShare} percent, ${dimension.second[1]} ${secondShare} percent. View descriptions.`}
               >
                 <div className="mb-[5px] flex items-center gap-2">
