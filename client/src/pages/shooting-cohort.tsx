@@ -51,6 +51,7 @@ import {
   type ShootingCohortApplicationAnswers,
   type ShootingCohortAssessmentInput,
 } from "@shared/shooting-cohort";
+import { getCohortAssignmentsForWeek } from "@/lib/shooting-cohort-week";
 import {
   useRespondToShootingCohortInvitation,
   useSendShootingCohortMessage,
@@ -1111,22 +1112,21 @@ function CohortWorkoutRequestForm({
 }
 
 function CohortWorkoutsSection({
-  startDate,
+  week,
   practiceDays: scheduledPracticeDays,
   onOpenSchedule,
 }: {
-  startDate: string;
+  week: number;
   practiceDays: ShootingCohortApplicationAnswers["practiceDays"];
   onOpenSchedule: () => void;
 }) {
   const [, navigate] = useLocation();
   const workoutsQuery = useCohortWorkoutRequestsQuery();
-  const elapsedDays = Math.max(0, Math.floor((Date.now() - new Date(startDate).getTime()) / 86_400_000));
-  const week = Math.min(8, Math.floor(elapsedDays / 7) + 1);
   const assigned = workoutsQuery.data?.assignments ?? [];
-  const thisWeek = assigned.filter((assignment) => assignment.cohortWeek === week && assignment.status !== "cancelled");
-  const unscheduled = assigned.filter((assignment) => assignment.cohortWeek == null && assignment.status !== "cancelled");
-  const displayedAssignments = thisWeek.length ? thisWeek : unscheduled;
+  const displayedAssignments = useMemo(
+    () => getCohortAssignmentsForWeek(assigned, week),
+    [assigned, week],
+  );
   const orderedDays = [...scheduledPracticeDays].sort((a, b) => practiceDays.indexOf(a) - practiceDays.indexOf(b));
 
   const items = useMemo(() => {
@@ -1185,7 +1185,7 @@ function CohortWorkoutsSection({
   return (
     <section className="flex h-full min-h-0 flex-1 flex-col gap-3" aria-label="Assigned shooting workouts">
       <header className="flex shrink-0 items-center justify-between gap-3">
-        <h2 className="font-heading text-xl uppercase text-white sm:text-2xl">Your Workouts</h2>
+        <h2 className="font-heading text-xl uppercase text-white sm:text-2xl">Week {week} Workouts</h2>
         <Button
           type="button"
           variant="outline"
@@ -1204,7 +1204,7 @@ function CohortWorkoutsSection({
         </div>
       ) : !displayedItems.length && !workoutsQuery.isLoading ? (
         <div className="flex min-h-0 flex-1 items-center justify-center rounded-xl border border-dashed border-white/15 text-sm text-zinc-500">
-          No workouts have been assigned yet.
+          No workouts have been assigned for Week {week} yet.
         </div>
       ) : (
         <WorkoutLibraryBrowser
@@ -1516,14 +1516,14 @@ export default function ShootingCohortPage() {
           unreadCount={supportUnreadQuery.data?.unreadCount ?? 0}
           activeSection={activeCohortSection}
           onSectionChange={changeCohortSection}
-          workoutsContent={
+          workoutsContent={(selectedWeek) => (
             <CohortWorkoutsSection
-              startDate={cohortStartDate}
+              week={selectedWeek}
               practiceDays={application.answers.practiceDays}
               onOpenSchedule={() => setShowScheduleEditor(true)}
             />
-          }
-          filmContent={<ShootingCohortVideos cohortStartDate={cohortStartDate} />}
+          )}
+          filmContent={(selectedWeek) => <ShootingCohortVideos cohortStartDate={cohortStartDate} selectedWeek={selectedWeek} />}
           messagingContent={<ShootingCohortPrivateChat />}
         />
 

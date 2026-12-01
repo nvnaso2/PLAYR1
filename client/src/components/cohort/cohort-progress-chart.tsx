@@ -4,6 +4,7 @@ import {
   CartesianGrid,
   ComposedChart,
   Line,
+  ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -100,9 +101,11 @@ function getChartDomain(
 export function CohortProgressChart({
   answers,
   cohortStartDate,
+  selectedWeek,
 }: {
   answers: ShootingCohortApplicationAnswers;
   cohortStartDate: string;
+  selectedWeek: number;
 }) {
   const progressQuery = useShootingCohortProgressQuery();
   const confidenceQuery = useShootingConfidenceHistoryQuery();
@@ -112,6 +115,13 @@ export function CohortProgressChart({
   const records = useMemo(
     () => (progressQuery.data ?? []).filter((record) => record.cohortMetrics),
     [progressQuery.data],
+  );
+  const selectedWeekCheckIn = useMemo(
+    () => records
+      .filter((record) => record.type === "retest" && record.weekNumber === selectedWeek)
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+      .at(-1),
+    [records, selectedWeek],
   );
   const nextCheckpoint = getNextShootingCohortProgressCheckpoint(records);
   const isDevelopmentPreview = import.meta.env.DEV && records.length === 0;
@@ -160,7 +170,7 @@ export function CohortProgressChart({
       data-testid="cohort-dashboard-progress"
     >
       <div className="flex items-center justify-between gap-1">
-        <h2 className="shrink-0 whitespace-nowrap font-heading text-[13px] uppercase tracking-wide text-white sm:text-xl">Progress milestones</h2>
+        <h2 className="shrink-0 whitespace-nowrap font-heading text-[13px] uppercase tracking-wide text-white sm:text-xl">Progress milestones · Week {selectedWeek}</h2>
         <div className="flex shrink-0 items-center gap-1">
           <Link
             href="/shooting-confidence"
@@ -201,12 +211,20 @@ export function CohortProgressChart({
       <div
         className="relative mt-2 h-[clamp(190px,28dvh,230px)] w-full sm:h-[clamp(220px,28dvh,275px)]"
         role="img"
-        aria-label="Shooting progress by cohort milestone. Confidence test scores are pinned to Days 1, 28, and 56."
+        aria-label={`Shooting progress by cohort milestone. Week ${selectedWeek} is highlighted. Confidence test scores are pinned to Days 1, 28, and 56.`}
         data-testid="cohort-progress-chart"
       >
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={chartData} margin={{ top: 18, right: 12, bottom: 8, left: 0 }}>
             <CartesianGrid stroke="rgba(255,255,255,0.08)" strokeDasharray="3 6" vertical horizontal={false} />
+            <ReferenceArea
+              x1={(selectedWeek - 1) * 7 + 1}
+              x2={selectedWeek * 7}
+              fill="#ffffff"
+              fillOpacity={0.04}
+              stroke="#ffffff"
+              strokeOpacity={0.08}
+            />
             {chartTicks.filter((tick) => tick !== chartDomain[0]).map((tick) => (
               <ReferenceLine
                 key={tick}
@@ -329,6 +347,32 @@ export function CohortProgressChart({
         {!progressQuery.isLoading && chartData.every((point) => chartMetrics.every(({ key }) => point[key] === null)) && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center pb-4 text-center text-[10px] text-zinc-500">
             Log your Day 1 baseline to start your projection
+          </div>
+        )}
+      </div>
+      <div
+        className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-white/10 bg-black/50 px-2.5 py-2"
+        aria-live="polite"
+        data-testid="cohort-selected-week-progress"
+      >
+        <div className="min-w-0">
+          <p className="font-mono text-[8px] font-bold uppercase tracking-[0.14em] text-zinc-400">Week {selectedWeek} check-in</p>
+          <p className="mt-0.5 text-[9px] text-zinc-500">
+            {progressQuery.isLoading
+              ? "Loading weekly progress…"
+              : progressQuery.isError
+                ? "Weekly progress is unavailable."
+                : selectedWeekCheckIn
+                  ? `Logged ${new Date(selectedWeekCheckIn.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
+                  : `No shooting check-in logged for Week ${selectedWeek}.`}
+          </p>
+        </div>
+        {selectedWeekCheckIn?.cohortMetrics && (
+          <div className="flex flex-wrap gap-x-2.5 gap-y-1 font-mono text-[8px] text-zinc-300">
+            <span>C&amp;S {Math.round((selectedWeekCheckIn.cohortMetrics.catchAndShoot.made / selectedWeekCheckIn.cohortMetrics.catchAndShoot.attempts) * 100)}%</span>
+            <span>Move {Math.round((selectedWeekCheckIn.cohortMetrics.onTheMove.made / selectedWeekCheckIn.cohortMetrics.onTheMove.attempts) * 100)}%</span>
+            <span>FT {Math.round((selectedWeekCheckIn.cohortMetrics.freeThrows.made / selectedWeekCheckIn.cohortMetrics.freeThrows.attempts) * 100)}%</span>
+            {selectedWeekCheckIn.cohortMetrics.confidence != null && <span>Confidence {selectedWeekCheckIn.cohortMetrics.confidence}/10</span>}
           </div>
         )}
       </div>

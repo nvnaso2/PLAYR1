@@ -1,4 +1,4 @@
-import { useMemo, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -204,6 +204,7 @@ function ThisWeekWorkouts({
 }
 
 export type CohortDashboardSection = "progress" | "workouts" | "film" | "messaging";
+type WeekAwareContent = ReactNode | ((selectedWeek: number) => ReactNode);
 
 export function CohortDashboard({
   answers,
@@ -225,8 +226,8 @@ export function CohortDashboard({
   unreadCount: number;
   activeSection: CohortDashboardSection;
   onSectionChange: (section: CohortDashboardSection) => void;
-  workoutsContent: ReactNode;
-  filmContent: ReactNode;
+  workoutsContent: WeekAwareContent;
+  filmContent: WeekAwareContent;
   messagingContent: ReactNode;
   applicationMode?: boolean;
   applicationStatusContent?: ReactNode;
@@ -242,6 +243,10 @@ export function CohortDashboard({
     ? new Date(Date.now() - 14 * 86_400_000).toISOString()
     : startDate;
   const program = getProgramProgress(cohortStartDate);
+  const [selectedWeek, setSelectedWeek] = useState(program.week);
+  useEffect(() => {
+    setSelectedWeek(program.week);
+  }, [cohortStartDate, program.week]);
   const currentDate = new Date();
   const greeting = currentDate.getHours() < 12 ? "Good morning" : currentDate.getHours() < 17 ? "Good afternoon" : "Good evening";
   const cohortWeeks = Array.from({ length: 8 }, (_, index) => {
@@ -310,17 +315,30 @@ export function CohortDashboard({
             <p className="mt-3 text-[10px] font-mono uppercase tracking-[0.1em] text-zinc-500">Your cohort plan will appear here after acceptance.</p>
           ) : (
             <>
-              <div className="mt-4 grid grid-cols-8 gap-2" role="list" aria-label="Eight-week cohort timeline">
+              <div className="mt-4 grid grid-cols-8 gap-1 sm:gap-2" role="group" aria-label="Select a cohort week">
                 {cohortWeeks.map((week) => (
-                  <div key={week.number} role="listitem" className="min-w-0 text-center">
-                    <p className={`truncate font-mono text-[9px] tabular-nums ${week.active ? "text-orange-200" : "text-zinc-500"}`}>{week.date}</p>
-                    <div className={`mt-2 h-1.5 rounded-full ${week.complete ? "bg-orange-500" : week.active ? "bg-gradient-to-r from-orange-500 to-amber-300" : "bg-white/10"}`} aria-hidden="true" />
-                    <p className={`mt-1.5 font-mono text-[9px] ${week.active ? "font-bold text-orange-300" : "text-zinc-600"}`}>{week.number}</p>
-                  </div>
+                  <button
+                    key={week.number}
+                    type="button"
+                    aria-pressed={selectedWeek === week.number}
+                    aria-current={week.active ? "step" : undefined}
+                    aria-label={`Show Week ${week.number}, starting ${week.date}${week.active ? ", current week" : ""}${week.complete ? ", complete" : ""}`}
+                    onClick={() => setSelectedWeek(week.number)}
+                    className={`min-w-0 rounded-lg px-0.5 py-1 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 sm:px-1 ${
+                      selectedWeek === week.number
+                        ? "bg-white/[0.08] ring-1 ring-white/30"
+                        : "hover:bg-white/[0.04]"
+                    }`}
+                    data-testid={`button-cohort-week-${week.number}`}
+                  >
+                    <span className={`block truncate font-mono text-[8px] tabular-nums sm:text-[9px] ${week.active ? "text-orange-200" : "text-zinc-500"}`}>{week.date}</span>
+                    <span className={`mt-2 block h-1.5 rounded-full ${week.complete ? "bg-orange-500" : week.active ? "bg-gradient-to-r from-orange-500 to-amber-300" : "bg-white/10"}`} aria-hidden="true" />
+                    <span className={`mt-1.5 block font-mono text-[9px] ${selectedWeek === week.number ? "font-bold text-white" : week.active ? "font-bold text-orange-300" : "text-zinc-600"}`}>W{week.number}</span>
+                  </button>
                 ))}
               </div>
-              <div className="mt-3 flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-[0.1em] text-zinc-500">
-                <span>Week {program.week} of 8 · Day {Math.min(program.dayNumber, 56)} of 56</span>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[9px] font-mono uppercase tracking-[0.1em] text-zinc-500 sm:text-[10px]">
+                <span>Week {selectedWeek} selected · Week {program.week} current</span>
                 <span>{program.nextCheckInDay ? `Next check-in · day ${program.nextCheckInDay}` : "Eight-week block complete"}</span>
               </div>
             </>
@@ -364,7 +382,7 @@ export function CohortDashboard({
           <div className="space-y-3 pb-3">
             {applicationMode ? (
               <EmptyCohortSection title="Progress" message="Your shooting progress will appear here after you join the cohort." />
-            ) : activeSection === "progress" && answers ? <CohortProgressChart answers={answers} cohortStartDate={cohortStartDate} /> : null}
+            ) : activeSection === "progress" && answers ? <CohortProgressChart answers={answers} cohortStartDate={cohortStartDate} selectedWeek={selectedWeek} /> : null}
           </div>
         </div>
         <div
@@ -378,7 +396,7 @@ export function CohortDashboard({
           <div className="flex h-full min-h-0 flex-col pb-3">
             {applicationMode ? (
               <EmptyCohortSection title="Workouts" message="Your assigned workouts will appear here after you join the cohort." />
-            ) : activeSection === "workouts" && workoutsContent}
+            ) : activeSection === "workouts" && (typeof workoutsContent === "function" ? workoutsContent(selectedWeek) : workoutsContent)}
           </div>
         </div>
         <div
@@ -389,7 +407,7 @@ export function CohortDashboard({
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
           data-testid="cohort-section-film"
         >
-          <div className="pb-3">{applicationMode ? <EmptyCohortSection title="Film" message="Video reviews and your submissions will appear here after you join the cohort." /> : filmContent}</div>
+          <div className="pb-3">{applicationMode ? <EmptyCohortSection title="Film" message="Video reviews and your submissions will appear here after you join the cohort." /> : typeof filmContent === "function" ? filmContent(selectedWeek) : filmContent}</div>
         </div>
         <div
           id="cohort-panel-messaging"

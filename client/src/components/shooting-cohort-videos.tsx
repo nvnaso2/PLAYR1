@@ -14,6 +14,7 @@ import {
   type ShootingCohortFounderVideo,
   type ShootingCohortVideoSubmission,
 } from "@/lib/shooting-cohort-api";
+import { getItemsForCohortWeek, getShootingCohortWeekNumber } from "@/lib/shooting-cohort-week";
 import { getShootingCohortYouTubeVideoId } from "@shared/shooting-cohort";
 
 type FilmClip = {
@@ -23,18 +24,6 @@ type FilmClip = {
   founderFeedback?: string | null;
   youtubeId?: string | null;
 };
-
-function isInCurrentCohortWeek(createdAt: string, startDate: string) {
-  const sentAt = new Date(createdAt);
-  const cohortStart = new Date(startDate);
-  if (Number.isNaN(sentAt.getTime()) || Number.isNaN(cohortStart.getTime())) return false;
-  const elapsedDays = Math.max(0, Math.floor((Date.now() - cohortStart.getTime()) / 86_400_000));
-  const weekStart = new Date(cohortStart);
-  weekStart.setDate(weekStart.getDate() + Math.floor(elapsedDays / 7) * 7);
-  const weekEnd = new Date(weekStart);
-  weekEnd.setDate(weekEnd.getDate() + 7);
-  return sentAt >= weekStart && sentAt < weekEnd;
-}
 
 function ClipCard({
   title,
@@ -83,7 +72,13 @@ function submissionClip(video: ShootingCohortVideoSubmission): FilmClip {
   };
 }
 
-export function ShootingCohortVideos({ cohortStartDate = new Date().toISOString() }: { cohortStartDate?: string } = {}) {
+export function ShootingCohortVideos({
+  cohortStartDate = new Date().toISOString(),
+  selectedWeek,
+}: {
+  cohortStartDate?: string;
+  selectedWeek?: number;
+} = {}) {
   const { toast } = useToast();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [activeClip, setActiveClip] = useState<FilmClip | null>(null);
@@ -95,12 +90,17 @@ export function ShootingCohortVideos({ cohortStartDate = new Date().toISOString(
   const submissionsQuery = useShootingCohortVideoSubmissionsQuery();
   const createSubmission = useCreateShootingCohortVideoSubmission();
   const updateVideoConsent = useUpdateShootingCohortVideoConsent();
+  const displayWeek = selectedWeek ?? getShootingCohortWeekNumber(new Date(), cohortStartDate) ?? 1;
   const youtubeId = getShootingCohortYouTubeVideoId(videoUrl.trim());
   const weeklyFounderVideos = useMemo(
-    () => (founderVideosQuery.data ?? [])
-      .filter((video) => isInCurrentCohortWeek(video.createdAt, cohortStartDate))
+    () => getItemsForCohortWeek(founderVideosQuery.data ?? [], cohortStartDate, displayWeek)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
-    [founderVideosQuery.data, cohortStartDate],
+    [founderVideosQuery.data, cohortStartDate, displayWeek],
+  );
+  const weeklySubmissions = useMemo(
+    () => getItemsForCohortWeek(submissionsQuery.data ?? [], cohortStartDate, displayWeek)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+    [submissionsQuery.data, cohortStartDate, displayWeek],
   );
   const clearUpload = () => {
     setTitle("");
@@ -152,10 +152,10 @@ export function ShootingCohortVideos({ cohortStartDate = new Date().toISOString(
         </Button>
       </div>
 
-      <section aria-label="This week's Founder videos">
+      <section aria-label={`Week ${displayWeek} coach reviews`}>
         <div className="mb-3 flex items-center gap-2">
           <Film className="h-4 w-4 text-zinc-400" />
-          <h2 className="font-heading text-lg uppercase text-white">This Week’s Videos</h2>
+          <h2 className="font-heading text-lg uppercase text-white">Week {displayWeek} · Coach Reviews</h2>
         </div>
         {founderVideosQuery.isLoading ? (
           <p className="py-4 text-xs text-zinc-500">Loading videos…</p>
@@ -180,17 +180,25 @@ export function ShootingCohortVideos({ cohortStartDate = new Date().toISOString(
             })}
           </div>
         ) : (
-          <p className="py-4 text-sm text-zinc-500">No new videos this week.</p>
+          <p className="py-4 text-sm text-zinc-500">No coach reviews for Week {displayWeek} yet.</p>
         )}
       </section>
 
-      {(submissionsQuery.data?.length ?? 0) > 0 && (
-        <details className="border-t border-white/10 pt-4">
-          <summary className="cursor-pointer text-xs font-semibold text-zinc-300">
-            Your submissions <span className="ml-1 text-zinc-600">{submissionsQuery.data?.length}</span>
-          </summary>
-          <div className="mt-3 divide-y divide-white/[0.08]">
-            {submissionsQuery.data?.map((video) => (
+      <section className="border-t border-white/10 pt-4" aria-label={`Week ${displayWeek} player submissions`}>
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <h2 className="font-heading text-lg uppercase text-white">Week {displayWeek} · Your Submissions</h2>
+          <span className="font-mono text-[9px] text-zinc-500">{weeklySubmissions.length}</span>
+        </div>
+        {submissionsQuery.isLoading ? (
+          <p className="py-3 text-xs text-zinc-500">Loading your submissions…</p>
+        ) : submissionsQuery.isError ? (
+          <div className="py-3 text-xs text-zinc-400">
+            Your submissions could not load.
+            <button type="button" className="ml-2 underline" onClick={() => void submissionsQuery.refetch()}>Try again</button>
+          </div>
+        ) : weeklySubmissions.length ? (
+          <div className="divide-y divide-white/[0.08]">
+            {weeklySubmissions.map((video) => (
               <div key={video.id} className="flex items-center justify-between gap-3 py-3">
                 <button type="button" onClick={() => setActiveClip(submissionClip(video))} className="min-w-0 text-left">
                   <span className="block truncate text-xs font-medium text-zinc-200">{video.title}</span>
@@ -208,8 +216,10 @@ export function ShootingCohortVideos({ cohortStartDate = new Date().toISOString(
               </div>
             ))}
           </div>
-        </details>
-      )}
+        ) : (
+          <p className="py-3 text-sm text-zinc-500">No player clips submitted in Week {displayWeek}.</p>
+        )}
+      </section>
 
       <Dialog open={uploadOpen} onOpenChange={(open) => { setUploadOpen(open); if (!open) clearUpload(); }}>
         <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto border-zinc-800 bg-[#0b0b0b] text-white">
