@@ -5,6 +5,7 @@ import {
   getShootingCohortProjectionRanges,
   getShootingCohortYouTubeVideoId,
   getAssessmentTotals,
+  getShootingCohortStartDate,
   getNextShootingCohortProgressCheckpoint,
   projectShootingCohortProgress,
   getShootingCohortSenderDisplayName,
@@ -16,6 +17,16 @@ import {
   shootingCohortYouTubeVideoSubmissionSchema,
   shootingCohortWorkoutRequestSchema,
 } from "../shared/shooting-cohort";
+
+test("the cohort timeline can move independently of application history", () => {
+  const appliedAt = "2026-11-30T17:29:39.189Z";
+  const acceptedAt = "2026-11-30T18:06:19.213Z";
+  const cohortStartAt = "2026-11-04T00:00:00.000Z";
+
+  assert.equal(getShootingCohortStartDate({ appliedAt, acceptedAt, cohortStartAt }), cohortStartAt);
+  assert.equal(getShootingCohortStartDate({ appliedAt, acceptedAt }), acceptedAt);
+  assert.equal(getShootingCohortStartDate({ appliedAt }), appliedAt);
+});
 
 const validApplication = {
   fullName: "Taylor Brooks",

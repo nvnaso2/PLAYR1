@@ -12,8 +12,8 @@ type PreviewRecord = {
 };
 
 const completedPreview: PreviewRecord = {
-  overallScore: 62,
-  pillarScores: [61, 64, 58, 65, 62],
+  overallScore: 77,
+  pillarScores: [69, 82, 71, 78, 85],
   dimensionScores: [68, 54, 84, 42, 68],
   typeCode: "IFGP-C",
 };
@@ -133,20 +133,20 @@ export function DynamicSummary() {
               </div>
             </div>
           </div>
-          <div className="mt-2 rounded-lg border border-sky-300/10 bg-sky-300/[.025] px-2 py-1.5" role="img" aria-label={record ? "Preview only: Day 1 confidence score 62, Day 28 projected score 77, and the Day 28 test is open." : "Preview only: Day 1 test is open."}>
+          <div className="mt-2 rounded-lg border border-sky-300/10 bg-sky-300/[.025] px-2 py-1.5" role="img" aria-label={record ? "Preview only: Day 1 confidence score 77, Day 28 checkpoint unfilled, and the Day 28 test is open." : "Preview only: Day 1 test is open."}>
             <div className="grid grid-cols-[1fr_58px_1fr] items-center gap-2">
               <div>
                 <p className="font-mono text-[7px] font-bold uppercase tracking-[.13em] text-[#9ba6aa]">Day 1 · saved</p>
-                <p className="font-heading text-[17px] leading-none text-white">{record ? "62" : "—"}</p>
+                <p className="font-heading text-[17px] leading-none text-white">{record ? "77" : "—"}</p>
               </div>
               <svg viewBox="0 0 58 22" className="h-6 w-full overflow-visible" aria-hidden="true">
-                <path d="M3 18 C20 18 35 7 55 4" fill="none" stroke="#63c9f2" strokeWidth="2" strokeDasharray="3 3" />
-                <circle cx="4" cy="18" r="3.5" fill="#63c9f2" />
-                <circle cx="54" cy="4" r="4" fill="#11100f" stroke="#63c9f2" strokeWidth="2" />
+                <path d="M4 11 H54" fill="none" stroke="#63c9f2" strokeWidth="1.5" strokeDasharray="2 3" />
+                <circle cx="4" cy="11" r="3.5" fill="#63c9f2" />
+                <circle cx="54" cy="11" r="4" fill="#11100f" stroke="#63c9f2" strokeWidth="2" />
               </svg>
               <div className="text-right">
-                <p className="font-mono text-[7px] font-bold uppercase tracking-[.13em] text-[#9ba6aa]">Day 28 · projected</p>
-                <p className="font-heading text-[17px] leading-none text-[#63c9f2]">{record ? "77" : "—"}</p>
+                <p className="font-mono text-[7px] font-bold uppercase tracking-[.13em] text-[#9ba6aa]">Day 28 · test open</p>
+                <p className="font-mono text-[10px] font-black leading-none tracking-[.12em] text-[#63c9f2]">{record ? "OPEN" : "—"}</p>
               </div>
             </div>
             <p className="mt-1 text-center font-mono text-[7px] font-bold uppercase tracking-[.12em] text-[#63c9f2]">

@@ -707,6 +707,7 @@ export const shootingCohortApplications = pgTable("shooting_cohort_applications"
   appliedAt: timestamp("applied_at").notNull().defaultNow(),
   invitedAt: timestamp("invited_at"),
   acceptedAt: timestamp("accepted_at"),
+  cohortStartAt: timestamp("cohort_start_at"),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => ({
   byStatusAndAppliedAt: index("shooting_cohort_applications_status_applied_idx").on(table.status, table.appliedAt),

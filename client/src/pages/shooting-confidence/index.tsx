@@ -42,6 +42,7 @@ import {
 } from "@/lib/shooting-confidence-api";
 import { useShootingCohortQuery } from "@/lib/shooting-cohort-api";
 import { getShooterArchetypeArt } from "@/lib/shooter-archetype-art";
+import { getShootingCohortStartDate } from "@shared/shooting-cohort";
 
 type Mode = "home" | "test" | "types" | "profile";
 type Question = { text: string; sign: number; pillar?: number; dimension?: number };
@@ -587,7 +588,7 @@ export default function ShootingConfidencePage() {
     return () => window.clearInterval(timer);
   }, []);
   const application = cohort.data?.application;
-  const cohortStartDate = application?.acceptedAt || application?.appliedAt || null;
+  const cohortStartDate = getShootingCohortStartDate(application);
   const currentDayNumber = cohortStartDate
     ? getShootingConfidenceCohortDayNumber(cohortStartDate, now)
     : null;

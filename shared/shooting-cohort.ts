@@ -15,6 +15,16 @@ export const SHOOTING_COHORT_INITIAL_APPLICATION_STATUS = "needs_review" as cons
 export const ADMIN_SHOOTING_COHORT_STATUSES = ["active", "invited", "waitlisted", "needs_review"] as const;
 export type AdminShootingCohortStatus = typeof ADMIN_SHOOTING_COHORT_STATUSES[number];
 
+export function getShootingCohortStartDate(application: {
+  cohortStartAt?: string | Date | null;
+  acceptedAt?: string | Date | null;
+  appliedAt?: string | Date | null;
+} | null | undefined): string | null {
+  const startDate = application?.cohortStartAt ?? application?.acceptedAt ?? application?.appliedAt;
+  if (!startDate) return null;
+  return startDate instanceof Date ? startDate.toISOString() : startDate;
+}
+
 export function getShootingCohortSenderDisplayName(
   displayName: string | null | undefined,
   isAdmin: boolean | null | undefined,

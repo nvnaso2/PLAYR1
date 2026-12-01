@@ -234,7 +234,9 @@ export function CohortDashboard({
   onApplicationAction?: () => void;
 }) {
   const { user } = useAuth();
-  const isSamplePreview = import.meta.env.DEV && !applicationMode;
+  const isSamplePreview = import.meta.env.DEV
+    && !applicationMode
+    && new URLSearchParams(window.location.search).get("cohortPreview") === "sample";
   const cohortStartDate = isSamplePreview
     ? new Date(Date.now() - 14 * 86_400_000).toISOString()
     : startDate;

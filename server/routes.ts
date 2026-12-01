@@ -84,6 +84,7 @@ import {
   shootingCohortProgressCheckInSchema,
   shootingCohortYouTubeVideoSubmissionSchema,
   shootingCohortWorkoutRequestSchema,
+  getShootingCohortStartDate,
 } from "@shared/shooting-cohort";
 import {
   assignShootingConfidenceRecordsToCheckpoints,
@@ -3818,7 +3819,7 @@ ${JSON.stringify(catalogForPrompt)}
       if (!application || application.status !== "active") {
         return res.status(403).json({ message: "The confidence test is available to active cohort members." });
       }
-      const cohortStartDate = application.acceptedAt || application.appliedAt;
+      const cohortStartDate = getShootingCohortStartDate(application) ?? application.appliedAt;
       const previousTests = await db.select({ createdAt: shootingConfidenceRecords.createdAt })
         .from(shootingConfidenceRecords)
         .where(and(

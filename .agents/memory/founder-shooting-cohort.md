@@ -65,6 +65,12 @@ For the player Progress section, match the Day 1 Hub chart style with percentage
 
 The player’s last-used Shooting Cohort section persists across visits. Keep Film simple: Upload opens a compact black modal requiring a YouTube video link, title, optional notes, and a separate optional social-content permission. Below it, show Founder-sent clips from the current cohort week as vertical previews; tapping one opens playback with the Founder’s notes. Keep the player’s submission history available with per-video permission revocation.
 
+Keep cohort application dates as application history. When an individual’s cohort timeline needs adjustment, use a separate cohort start date for its day/week calculations rather than rewriting the submitted or accepted dates.
+
+**Why:** The user chose a separate cohort start date to preserve their actual application and acceptance history while moving the cohort timeline.
+
+**How to apply:** Use the cohort start date for the member timeline, progress, workouts, videos, and confidence checkpoints; fall back to acceptance or application date when no separate date is set.
+
 **Why:** The player wants separate space for the four cohort sections, a clean video-review workflow, and to return to the section they last used.
 
 **How to apply:** Save only the active section choice between visits; do not change global app navigation or expose private cohort links outside the member/admin routes.

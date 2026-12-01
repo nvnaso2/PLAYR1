@@ -47,6 +47,7 @@ import {
   getShootingCohortYouTubeVideoId,
   SHOOTING_COHORT_FOCUS_AREAS,
   SHOOTING_COHORT_FOCUS_LABELS,
+  getShootingCohortStartDate,
   type ShootingCohortApplicationAnswers,
   type ShootingCohortAssessmentInput,
 } from "@shared/shooting-cohort";
@@ -1505,22 +1506,23 @@ export default function ShootingCohortPage() {
     }
   };
   if (isMember && application?.answers) {
+    const cohortStartDate = getShootingCohortStartDate(application) ?? "";
     return (
       <>
         <CohortDashboard
           answers={application.answers}
-          startDate={application.acceptedAt || application.appliedAt}
+          startDate={cohortStartDate}
           unreadCount={supportUnreadQuery.data?.unreadCount ?? 0}
           activeSection={activeCohortSection}
           onSectionChange={changeCohortSection}
           workoutsContent={
             <CohortWorkoutsSection
-              startDate={application.acceptedAt || application.appliedAt}
+              startDate={cohortStartDate}
               practiceDays={application.answers.practiceDays}
               onOpenSchedule={() => setShowScheduleEditor(true)}
             />
           }
-          filmContent={<ShootingCohortVideos cohortStartDate={application.acceptedAt || application.appliedAt} />}
+          filmContent={<ShootingCohortVideos cohortStartDate={cohortStartDate} />}
           messagingContent={<ShootingCohortPrivateChat />}
         />
 
@@ -1574,7 +1576,7 @@ export default function ShootingCohortPage() {
     <>
       <CohortDashboard
         answers={application?.answers}
-        startDate={application?.acceptedAt || application?.appliedAt || ""}
+        startDate={getShootingCohortStartDate(application) ?? ""}
         unreadCount={supportUnreadQuery.data?.unreadCount ?? 0}
         activeSection={activeCohortSection}
         onSectionChange={changeCohortSection}

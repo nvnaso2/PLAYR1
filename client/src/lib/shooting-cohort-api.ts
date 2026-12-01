@@ -52,6 +52,7 @@ export type ShootingCohortApplicationRecord = {
   appliedAt: string;
   invitedAt?: string | null;
   acceptedAt?: string | null;
+  cohortStartAt?: string | null;
 };
 
 export type ShootingCohortPlayerData = {

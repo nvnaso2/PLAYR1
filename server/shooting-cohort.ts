@@ -103,6 +103,7 @@ export async function getShootingCohortStatus(userId: string) {
       appliedAt: application.appliedAt,
       invitedAt: application.invitedAt,
       acceptedAt: application.acceptedAt,
+      cohortStartAt: application.cohortStartAt,
     } : null,
     assessments,
     waitlistCount,
