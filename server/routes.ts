@@ -4563,6 +4563,115 @@ ${JSON.stringify(catalogForPrompt)}
     }
   });
 
+  app.get("/api/admin/shooting-cohort-workout-drafts/:playerId", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const latest = req.query.week === "latest";
+      const cohortWeek = latest ? null : Number(req.query.week);
+      if (!latest && (!Number.isInteger(cohortWeek) || cohortWeek! < 1 || cohortWeek! > 8)) {
+        return res.status(400).json({ message: "Choose a valid cohort week." });
+      }
+      if (!(await hasActiveShootingCohortMembership(req.params.playerId))) {
+        return res.status(403).json({ message: "Active cohort members only." });
+      }
+      const draft = latest
+        ? await storage.getLatestCohortWorkoutBuildDraft(req.params.playerId)
+        : await storage.getCohortWorkoutBuildDraft(req.params.playerId, cohortWeek!);
+      res.json({
+        drafts: draft?.drafts ?? {},
+        currentDayIndex: draft?.currentDayIndex ?? 0,
+        updatedAt: draft?.updatedAt ?? null,
+        cohortWeek: draft?.cohortWeek ?? null,
+      });
+    } catch (error) {
+      console.error("Error loading cohort workout draft:", error);
+      res.status(500).json({ message: "Failed to load the saved workout draft." });
+    }
+  });
+
+  app.put("/api/admin/shooting-cohort-workout-drafts/:playerId", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const drillDraftSchema = z.object({
+        drillId: z.string().trim().min(1).max(200),
+        variationId: z.string().max(200),
+        defaultDuration: z.string().max(3).regex(/^\d*$/),
+        defaultReps: z.string().max(4).regex(/^\d*$/),
+      });
+      const dayDraftSchema = z.object({
+        name: z.string().max(120),
+        duration: z.string().max(3).regex(/^\d*$/),
+        notes: z.string().max(2000),
+        drills: z.array(drillDraftSchema).max(50),
+        saved: z.boolean(),
+      });
+      const parsed = z.object({
+        cohortWeek: z.number().int().min(1).max(8),
+        currentDayIndex: z.number().int().min(0).max(6),
+        drafts: z.record(z.string(), dayDraftSchema),
+      }).safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "The saved workout draft is invalid.", errors: parsed.error.flatten() });
+      }
+
+      const member = (await getShootingCohortAdminOverview()).applications.find(
+        (application) => application.userId === req.params.playerId && application.status === "active",
+      );
+      if (!member) return res.status(403).json({ message: "Active cohort members only." });
+      const scheduledDays = Array.isArray(member.answers.practiceDays) ? member.answers.practiceDays : [];
+      if (!scheduledDays.length || parsed.data.currentDayIndex >= scheduledDays.length) {
+        return res.status(400).json({ message: "This player has no matching practice-day schedule." });
+      }
+
+      const scheduledDaySet = new Set<string>(scheduledDays);
+      const draftDays = Object.keys(parsed.data.drafts);
+      if (draftDays.some((day) => !scheduledDaySet.has(day))) {
+        return res.status(400).json({ message: "Drafts can only be saved for the player's scheduled practice days." });
+      }
+
+      for (const [day, draft] of Object.entries(parsed.data.drafts)) {
+        if (draft.drills.some((drill) => {
+          const duration = drill.defaultDuration ? Number(drill.defaultDuration) : null;
+          const reps = drill.defaultReps ? Number(drill.defaultReps) : null;
+          return (duration !== null && (duration < 1 || duration > 240))
+            || (reps !== null && (reps < 1 || reps > 500));
+        })) {
+          return res.status(400).json({ message: `${day} has an invalid drill target.` });
+        }
+        if (!hasUniqueDrillIds(draft.drills.map((drill) => drill.drillId))) {
+          return res.status(400).json({ message: `${day} cannot contain the same drill twice.` });
+        }
+      }
+
+      const drillIds = [...new Set(draftDays.flatMap((day) => parsed.data.drafts[day].drills.map((drill) => drill.drillId)))];
+      const catalogDrills = await Promise.all(drillIds.map((id) => storage.getDrillById(id)));
+      if (catalogDrills.some((drill) => !isAssignableCohortDrill(drill, req.user.claims.sub))) {
+        return res.status(400).json({ message: "Choose PLAYR1 drills, community-shared drills, or drills from your own library." });
+      }
+      const drillsById = new Map(catalogDrills.filter(Boolean).map((drill) => [drill!.id, drill!]));
+      const hasInvalidVariation = draftDays.some((day) =>
+        parsed.data.drafts[day].drills.some((drill) => !isValidDrillVariation(drillsById.get(drill.drillId), drill.variationId)),
+      );
+      if (hasInvalidVariation) {
+        return res.status(400).json({ message: "Choose a variation that belongs to its selected drill." });
+      }
+
+      const draft = await storage.saveCohortWorkoutBuildDraft({
+        playerId: req.params.playerId,
+        cohortWeek: parsed.data.cohortWeek,
+        savedBy: req.user.claims.sub,
+        currentDayIndex: parsed.data.currentDayIndex,
+        drafts: parsed.data.drafts,
+      });
+      res.json({
+        drafts: draft.drafts,
+        currentDayIndex: draft.currentDayIndex,
+        updatedAt: draft.updatedAt,
+      });
+    } catch (error) {
+      console.error("Error saving cohort workout draft:", error);
+      res.status(500).json({ message: "Failed to save the workout draft." });
+    }
+  });
+
   app.post("/api/admin/custom-workout-assignments/batch", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
     try {
       const parsed = z.object({

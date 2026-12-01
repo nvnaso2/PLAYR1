@@ -251,6 +251,15 @@ export default function AdminShootingCohortProfiles() {
   const selectedWeek = selected ? getCohortWeek(selected) : 1;
   const selectedName = selected ? displayName(selected) : "";
   const practiceDays = selected?.answers.practiceDays ?? [];
+  const latestWorkoutDraftQuery = useQuery<{ cohortWeek: number | null }>({
+    queryKey: [selected
+      ? `/api/admin/shooting-cohort-workout-drafts/${encodeURIComponent(selected.userId)}?week=latest`
+      : "/api/admin/shooting-cohort-workout-drafts/none?week=latest"],
+    enabled: Boolean(selected),
+    retry: false,
+    refetchOnMount: "always",
+  });
+  const latestWorkoutDraftWeek = latestWorkoutDraftQuery.data?.cohortWeek ?? null;
 
   if (adminQuery.isLoading) {
     return <div className="space-y-2" aria-label="Loading cohort profiles">{[0, 1, 2].map((index) => <div key={index} className="h-16 animate-pulse rounded-xl border border-white/[0.08] bg-white/[0.03]" />)}</div>;
@@ -357,17 +366,34 @@ export default function AdminShootingCohortProfiles() {
                     <span>Player progress chart</span>
                     <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-600" />
                   </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setLocation(`/drills?build=1&cohortAssign=1&cohortPlayerId=${encodeURIComponent(selected.userId)}&cohortWeek=${selectedWeek}`)}
-                    className="h-11 justify-start border-white/10 bg-white/[0.025] px-3 text-left text-[10px] font-semibold text-zinc-100 hover:border-orange-300/40 hover:bg-orange-300/[0.06]"
-                    data-testid="button-cohort-build-workout"
-                  >
-                    <Dumbbell className="mr-2 h-4 w-4 shrink-0 text-orange-300" />
-                    <span>Assign workout</span>
-                    <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-600" />
-                  </Button>
+                  <div className="space-y-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={latestWorkoutDraftQuery.isLoading}
+                      onClick={() => {
+                        const week = latestWorkoutDraftWeek ?? selectedWeek;
+                        setLocation(`/drills?build=1&cohortAssign=1&cohortPlayerId=${encodeURIComponent(selected.userId)}&cohortWeek=${week}`);
+                      }}
+                      className="h-11 w-full justify-start border-white/10 bg-white/[0.025] px-3 text-left text-[10px] font-semibold text-zinc-100 hover:border-orange-300/40 hover:bg-orange-300/[0.06]"
+                      data-testid={latestWorkoutDraftWeek ? "button-cohort-resume-workout" : "button-cohort-build-workout"}
+                    >
+                      <Dumbbell className="mr-2 h-4 w-4 shrink-0 text-orange-300" />
+                      <span>{latestWorkoutDraftWeek ? `Resume Week ${latestWorkoutDraftWeek}` : "Assign workout"}</span>
+                      <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-600" />
+                    </Button>
+                    {latestWorkoutDraftWeek !== null && latestWorkoutDraftWeek !== selectedWeek && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => setLocation(`/drills?build=1&cohortAssign=1&cohortPlayerId=${encodeURIComponent(selected.userId)}&cohortWeek=${selectedWeek}`)}
+                        className="h-7 w-full text-[9px] text-zinc-500 hover:text-zinc-200"
+                        data-testid="button-cohort-build-current-week"
+                      >
+                        Build Week {selectedWeek} instead
+                      </Button>
+                    )}
+                  </div>
                   <Button type="button" variant="outline" onClick={() => setSendClipOpen(true)} className="h-11 justify-start border-white/10 bg-white/[0.025] px-3 text-left text-[10px] font-semibold text-zinc-100 hover:border-orange-300/40 hover:bg-orange-300/[0.06]" data-testid="button-cohort-send-film-review">
                     <Film className="mr-2 h-4 w-4 shrink-0 text-orange-300" />
                     <span>Send film review clip</span>

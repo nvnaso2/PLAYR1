@@ -23,6 +23,18 @@ export async function runApplicationMigrations(): Promise<void> {
       UPDATE programs SET is_pro = true WHERE is_published = true;
       ALTER TABLE workout_drills ADD COLUMN IF NOT EXISTS coaching_notes text;
       ALTER TABLE workout_drills ADD COLUMN IF NOT EXISTS variation_id varchar;
+      CREATE TABLE IF NOT EXISTS cohort_workout_build_drafts (
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        player_id varchar NOT NULL,
+        cohort_week integer NOT NULL,
+        saved_by varchar NOT NULL,
+        current_day_index integer NOT NULL DEFAULT 0,
+        drafts jsonb NOT NULL DEFAULT '{}'::jsonb,
+        created_at timestamp NOT NULL DEFAULT now(),
+        updated_at timestamp NOT NULL DEFAULT now()
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS cohort_workout_draft_player_week_uidx
+        ON cohort_workout_build_drafts (player_id, cohort_week);
       ALTER TABLE drills ADD COLUMN IF NOT EXISTS tag_review_stage varchar NOT NULL DEFAULT 'complete';
       ALTER TABLE drills ADD COLUMN IF NOT EXISTS variation_of_drill_id varchar;
       ALTER TABLE drills ADD COLUMN IF NOT EXISTS drill_variations jsonb NOT NULL DEFAULT '[]'::jsonb;

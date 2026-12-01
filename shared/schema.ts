@@ -690,6 +690,36 @@ export const customWorkoutAssignments = pgTable("custom_workout_assignments", {
   byWorkout: index("custom_workout_assignments_workout_idx").on(table.workoutId),
 }));
 
+export type CohortWorkoutBuildDrillDraft = {
+  drillId: string;
+  variationId: string;
+  defaultDuration: string;
+  defaultReps: string;
+};
+
+export type CohortWorkoutBuildDayDraft = {
+  name: string;
+  duration: string;
+  notes: string;
+  drills: CohortWorkoutBuildDrillDraft[];
+  saved: boolean;
+};
+
+export type CohortWorkoutBuildDrafts = Record<string, CohortWorkoutBuildDayDraft>;
+
+export const cohortWorkoutBuildDrafts = pgTable("cohort_workout_build_drafts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  playerId: varchar("player_id").notNull(),
+  cohortWeek: integer("cohort_week").notNull(),
+  savedBy: varchar("saved_by").notNull(),
+  currentDayIndex: integer("current_day_index").notNull().default(0),
+  drafts: jsonb("drafts").$type<CohortWorkoutBuildDrafts>().notNull().default(sql`'{}'::jsonb`),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (table) => ({
+  playerWeek: uniqueIndex("cohort_workout_draft_player_week_uidx").on(table.playerId, table.cohortWeek),
+}));
+
 export const shootingCohortSettings = pgTable("shooting_cohort_settings", {
   id: integer("id").primaryKey().default(1),
   capacity: integer("capacity").notNull().default(10),
@@ -1279,6 +1309,7 @@ export type InsertCustomWorkoutRequest = z.infer<typeof insertCustomWorkoutReque
 export type CustomWorkoutRequest = typeof customWorkoutRequests.$inferSelect;
 export type InsertCustomWorkoutAssignment = z.infer<typeof insertCustomWorkoutAssignmentSchema>;
 export type CustomWorkoutAssignment = typeof customWorkoutAssignments.$inferSelect;
+export type CohortWorkoutBuildDraft = typeof cohortWorkoutBuildDrafts.$inferSelect;
 export type ShootingCohortSettings = typeof shootingCohortSettings.$inferSelect;
 export type ShootingCohortApplication = typeof shootingCohortApplications.$inferSelect;
 export type ShootingCohortAssessment = typeof shootingCohortAssessments.$inferSelect;

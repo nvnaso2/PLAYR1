@@ -15,6 +15,7 @@ import {
   workoutDrills, type WorkoutDrill, type InsertWorkoutDrill,
   customWorkoutRequests, type CustomWorkoutRequest, type InsertCustomWorkoutRequest,
   customWorkoutAssignments, type CustomWorkoutAssignment, type InsertCustomWorkoutAssignment,
+  cohortWorkoutBuildDrafts, type CohortWorkoutBuildDraft, type CohortWorkoutBuildDrafts,
   careerProfiles, type CareerProfile, type InsertCareerProfile,
   careerAchievements, type CareerAchievement, type InsertCareerAchievement,
   userAchievements, type UserAchievement, type InsertUserAchievement,
@@ -163,6 +164,15 @@ export interface IStorage {
   getCustomWorkoutRequestById(id: string): Promise<any | undefined>;
   getCustomWorkoutRequestQueue(): Promise<any[]>;
   getActiveCustomWorkoutRequest(userId: string): Promise<CustomWorkoutRequest | undefined>;
+  getCohortWorkoutBuildDraft(playerId: string, cohortWeek: number): Promise<CohortWorkoutBuildDraft | undefined>;
+  getLatestCohortWorkoutBuildDraft(playerId: string): Promise<CohortWorkoutBuildDraft | undefined>;
+  saveCohortWorkoutBuildDraft(input: {
+    playerId: string;
+    cohortWeek: number;
+    savedBy: string;
+    currentDayIndex: number;
+    drafts: CohortWorkoutBuildDrafts;
+  }): Promise<CohortWorkoutBuildDraft>;
   createCustomWorkoutRequest(request: InsertCustomWorkoutRequest): Promise<CustomWorkoutRequest>;
   updateCustomWorkoutRequestStatus(id: string, status: string, updates?: { adminNotes?: string | null; declineReason?: string | null }): Promise<CustomWorkoutRequest | undefined>;
   createCustomWorkoutAssignment(input: {
@@ -1212,6 +1222,44 @@ export class DatabaseStorage {
     }));
   }
 
+  async getCohortWorkoutBuildDraft(playerId: string, cohortWeek: number): Promise<CohortWorkoutBuildDraft | undefined> {
+    const [draft] = await db.select().from(cohortWorkoutBuildDrafts).where(and(
+      eq(cohortWorkoutBuildDrafts.playerId, playerId),
+      eq(cohortWorkoutBuildDrafts.cohortWeek, cohortWeek),
+    ));
+    return draft;
+  }
+
+  async getLatestCohortWorkoutBuildDraft(playerId: string): Promise<CohortWorkoutBuildDraft | undefined> {
+    const [draft] = await db.select().from(cohortWorkoutBuildDrafts)
+      .where(eq(cohortWorkoutBuildDrafts.playerId, playerId))
+      .orderBy(desc(cohortWorkoutBuildDrafts.updatedAt))
+      .limit(1);
+    return draft;
+  }
+
+  async saveCohortWorkoutBuildDraft(input: {
+    playerId: string;
+    cohortWeek: number;
+    savedBy: string;
+    currentDayIndex: number;
+    drafts: CohortWorkoutBuildDrafts;
+  }): Promise<CohortWorkoutBuildDraft> {
+    const [draft] = await db.insert(cohortWorkoutBuildDrafts).values({
+      ...input,
+      updatedAt: new Date(),
+    }).onConflictDoUpdate({
+      target: [cohortWorkoutBuildDrafts.playerId, cohortWorkoutBuildDrafts.cohortWeek],
+      set: {
+        savedBy: input.savedBy,
+        currentDayIndex: input.currentDayIndex,
+        drafts: input.drafts,
+        updatedAt: new Date(),
+      },
+    }).returning();
+    return draft;
+  }
+
   async getCustomWorkoutRequestById(id: string): Promise<any | undefined> {
     const [request] = await db.select().from(customWorkoutRequests)
       .where(eq(customWorkoutRequests.id, id));
@@ -1389,6 +1437,10 @@ export class DatabaseStorage {
         }).returning();
         created.push({ assignment, workout });
       }
+      await tx.delete(cohortWorkoutBuildDrafts).where(and(
+        eq(cohortWorkoutBuildDrafts.playerId, input.playerId),
+        eq(cohortWorkoutBuildDrafts.cohortWeek, input.cohortWeek),
+      ));
       return created;
     });
   }
