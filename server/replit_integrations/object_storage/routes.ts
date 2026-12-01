@@ -352,32 +352,6 @@ export function registerObjectStorageRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/admin/shooting-cohort/messages/upload-url", isAuthenticated, isAdmin, async (req, res) => {
-    try {
-      const playerId = typeof req.query.playerId === "string" ? req.query.playerId : "";
-      if (!playerId || !(await hasActiveShootingCohortMembership(playerId))) {
-        return res.status(404).json({ error: "Active cohort player not found." });
-      }
-      const { name, size, contentType } = req.body;
-      if (!name || typeof size !== "number" || !contentType) {
-        return res.status(400).json({ error: "Missing required video upload details." });
-      }
-      if (!ALLOWED_VIDEO_TYPES.includes(contentType)) {
-        return res.status(400).json({ error: `Invalid content type. Allowed types: ${ALLOWED_VIDEO_TYPES.join(", ")}` });
-      }
-      if (!Number.isFinite(size) || size <= 0 || size > MAX_COHORT_VIDEO_SIZE) {
-        return res.status(400).json({ error: "Cohort videos must be larger than 0 bytes and 500 MB or smaller." });
-      }
-
-      const uploadURL = await objectStorageService.getObjectEntityUploadURL(`cohort-private/${randomUUID()}`);
-      const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
-      res.json({ uploadURL, objectPath, metadata: { name, size, contentType } });
-    } catch (error) {
-      console.error("Error generating founder cohort message video upload URL:", error);
-      res.status(500).json({ error: "Failed to generate private message video upload URL" });
-    }
-  });
-
   app.post("/api/user/uploads/photo-url", isAuthenticated, async (req, res) => {
     try {
       const { name, size, contentType } = req.body;

@@ -61,8 +61,6 @@ function FounderMessage({
     return (
       <div className="group flex justify-end py-1" data-testid={`cohort-founder-message-${message.id}`} title={formatTime(message.createdAt)} tabIndex={0}>
         <div className="max-w-[88%] rounded-2xl rounded-tr-md bg-gradient-to-br from-orange-400 to-orange-600 px-3.5 py-2.5 text-sm font-medium leading-[1.55] text-zinc-950 shadow-[0_8px_28px_rgba(249,115,22,0.18)]">
-        {message.attachmentTitle && <p className="mb-1 text-xs font-bold">{message.attachmentTitle}</p>}
-        {message.attachmentUrl && <video controls playsInline preload="metadata" src={message.attachmentUrl} className="mb-2 aspect-video max-h-64 w-full rounded-xl bg-black" aria-label={message.attachmentTitle || "Video attachment"} />}
           <p className="whitespace-pre-wrap break-words">{message.content}</p>
           <p className="mt-0.5 max-h-0 overflow-hidden text-[9px] font-normal leading-normal text-orange-950/60 opacity-0 transition-all group-hover:max-h-4 group-hover:opacity-100 group-focus-within:max-h-4 group-focus-within:opacity-100">
             {formatTime(message.createdAt)}
@@ -80,9 +78,7 @@ function FounderMessage({
           <span>{senderName}</span>
           <span className="h-px w-8 bg-orange-400/30" />
         </div>
-        <div className="text-sm leading-[1.55] text-zinc-200">
-          {message.attachmentTitle && <p className="mb-1 text-xs font-semibold text-zinc-300">{message.attachmentTitle}</p>}
-          {message.attachmentUrl && <video controls playsInline preload="metadata" src={message.attachmentUrl} className="mb-2 aspect-video max-h-64 w-full rounded-xl bg-black" aria-label={message.attachmentTitle || "Video from the Founder"} />}
+        <div className="w-fit max-w-full rounded-2xl rounded-tl-md border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm leading-[1.55] text-zinc-900 shadow-[0_8px_22px_rgba(0,0,0,0.18)]">
           <p className="whitespace-pre-wrap break-words">{message.content}</p>
           <p className="mt-1 max-h-0 overflow-hidden text-[9px] text-zinc-600 opacity-0 transition-all group-hover:max-h-4 group-hover:opacity-100 group-focus-within:max-h-4 group-focus-within:opacity-100">
             {formatTime(message.createdAt)}
@@ -98,27 +94,37 @@ export function ShootingCohortPrivateChat() {
   const { toast } = useToast();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState("");
+  const [optimisticMessages, setOptimisticMessages] = useState<SupportMessage[]>([]);
 
   const supportQuery = useQuery<PlayerSupportResponse>({
     queryKey: ["/api/support/messages"],
-    refetchInterval: 5000,
+    refetchInterval: 2500,
   });
 
   const sendMutation = useMutation({
-    mutationFn: async (content: string) => {
-      await apiRequest("POST", "/api/support/messages", { content });
+    mutationFn: async ({ content }: { content: string; originalDraft: string; optimisticId: string }) => {
+      const response = await apiRequest("POST", "/api/support/messages", { content });
+      return response.json() as Promise<SupportMessage>;
     },
-    onSuccess: () => {
-      setDraft("");
+    onSuccess: (message, variables) => {
+      queryClient.setQueryData<PlayerSupportResponse>(["/api/support/messages"], (current) => current
+        ? { ...current, messages: [...current.messages.filter((item) => item.id !== variables.optimisticId && item.id !== message.id), message] }
+        : current);
+      setOptimisticMessages((current) => current.filter((item) => item.id !== variables.optimisticId));
       queryClient.invalidateQueries({ queryKey: ["/api/support/messages"] });
       queryClient.invalidateQueries({ queryKey: ["/api/support/unread"] });
     },
-    onError: (error: Error) => {
+    onError: (error: Error, variables) => {
+      setOptimisticMessages((current) => current.filter((item) => item.id !== variables.optimisticId));
+      setDraft(variables.originalDraft);
       toast({ title: "Message not sent", description: error.message, variant: "destructive" });
     },
   });
 
-  const messages = supportQuery.data?.messages ?? [];
+  const serverMessages = supportQuery.data?.messages ?? [];
+  const messages = [...serverMessages, ...optimisticMessages.filter((pending) => !serverMessages.some((message) => message.id === pending.id))].sort(
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+  );
   const recipient = supportQuery.data?.recipient;
   const isUnavailable = supportQuery.data?.available === false;
 
@@ -127,8 +133,21 @@ export function ShootingCohortPrivateChat() {
   }, [messages.length]);
 
   const send = () => {
-    const content = draft.trim();
-    if (content && !sendMutation.isPending) sendMutation.mutate(content);
+    const originalDraft = draft;
+    const content = originalDraft.trim();
+    if (!content || sendMutation.isPending) return;
+    const optimisticId = `pending-${crypto.randomUUID()}`;
+    const optimisticMessage: SupportMessage = {
+      id: optimisticId,
+      senderId: String(user?.id ?? ""),
+      receiverId: "",
+      content,
+      createdAt: new Date().toISOString(),
+      isRead: false,
+    };
+    setOptimisticMessages((current) => [...current, optimisticMessage]);
+    setDraft("");
+    sendMutation.mutate({ content, originalDraft, optimisticId });
   };
 
   return (
