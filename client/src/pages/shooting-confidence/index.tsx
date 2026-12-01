@@ -230,7 +230,6 @@ function ProfileContent({
   onShowTypes,
   onRetake,
   onTakeTest,
-  testAvailabilityMessage,
 }: {
   code: string;
   record?: ShootingConfidenceRecord;
@@ -239,7 +238,6 @@ function ProfileContent({
   onShowTypes?: () => void;
   onRetake?: () => void;
   onTakeTest?: () => void;
-  testAvailabilityMessage: string;
 }) {
   const [copyMessage, setCopyMessage] = useState("");
   const validCode = (SHOOTER_TYPE_CODES.includes(cleanTypeCode(code) as ShooterTypeCode)
@@ -496,7 +494,6 @@ function ProfileContent({
               <Button type="button" variant="outline" onClick={onShowTypes} className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10">All types</Button>
             </>}
           </div>
-          {!onRetake && <p className="mt-3 text-xs text-zinc-500">{testAvailabilityMessage}</p>}
           {copyMessage && <p aria-live="polite" className="mt-3 text-xs text-zinc-400">{copyMessage}</p>}
         </section>
       </div>
@@ -611,22 +608,6 @@ export default function ShootingConfidencePage() {
     ? null
     : SHOOTING_CONFIDENCE_CHECKPOINT_DAYS.find((day) =>
       day > Math.floor(currentDayNumber) && !completedCheckpointDays.includes(day));
-  const testAvailabilityMessage = application?.status !== "active"
-    ? cohort.isLoading
-      ? "Checking cohort access..."
-      : "The confidence test is available to active cohort members."
-    : currentCheckpointDay !== null
-      ? `The Day ${currentCheckpointDay} test is open. Take it any time; its score will be saved on Day ${currentCheckpointDay}.`
-      : nextCheckpointDay
-        ? `Your Day ${nextCheckpointDay} test opens at that milestone and stays available until completed.`
-        : allCheckpointsCompleted
-          ? "All three confidence checkpoints are complete."
-          : currentDayNumber === null
-            ? "Your cohort start date is not available."
-            : "The next confidence checkpoint is not available yet.";
-  const showUpcomingCheckpointMessage = application?.status !== "active"
-    || currentCheckpointDay !== null
-    || nextCheckpointDay === null;
   const latestFull = useMemo(() => records.filter((record) => record.kind === "full_test")
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0], [records]);
   const latestDimensionScores = useMemo(() => {
@@ -698,7 +679,6 @@ export default function ShootingConfidencePage() {
       onShowTypes={openTypes}
       onRetake={canTakeTest ? startTest : undefined}
       onTakeTest={canTakeTest ? startTest : undefined}
-      testAvailabilityMessage={testAvailabilityMessage}
     />;
   }
 
@@ -726,7 +706,7 @@ export default function ShootingConfidencePage() {
       : dimensionBarColors[selectedDimensionIndex];
     return (
       <div className="min-h-full bg-[#0b0b0a] text-[#f4f1eb]">
-        <main className="mx-auto flex w-full max-w-xl flex-col px-4 pb-6 pt-3 sm:px-6">
+        <main className="mx-auto flex w-full max-w-xl flex-col px-4 pb-2 pt-2 sm:px-6 sm:pb-4 sm:pt-3">
           <header className="flex items-center justify-between gap-3 border-b border-white/[.11] pb-2.5">
             <h1 className="font-heading text-[29px] uppercase leading-none tracking-[.045em] text-white">Confidence Test</h1>
             <span className="shrink-0 rounded-full border border-white/[.16] px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[.12em] text-zinc-300">5 minutes</span>
@@ -756,7 +736,7 @@ export default function ShootingConfidencePage() {
             </p>
           </section>
 
-          <section className="mt-2.5 space-y-1.5" aria-label="Five shooter traits">
+          <section className="mt-2 space-y-1.5" aria-label="Five shooter traits">
             {SHOOTER_DIMENSIONS.map((dimension, index) => {
               const firstShare = dimensionShares[index] ?? 50;
               const secondShare = 100 - firstShare;
@@ -805,7 +785,7 @@ export default function ShootingConfidencePage() {
           <button
             type="button"
             onClick={openTypes}
-            className="mt-2.5 flex min-h-[62px] w-full items-center gap-3 rounded-xl border border-white/15 bg-[#10100f] px-3 text-left transition hover:border-orange-500/60 hover:bg-[#14110f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+            className="mt-2 flex min-h-[60px] w-full items-center gap-3 rounded-xl border border-white/15 bg-[#10100f] px-3 text-left transition hover:border-orange-500/60 hover:bg-[#14110f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
             aria-label={latestFull ? `View archetype ${currentProfile?.name ?? "profile"} and all 16 types` : "Explore all 16 shooter archetypes"}
           >
             <span aria-hidden="true" className="h-10 w-1 shrink-0 rounded-full bg-[#f26a1b]" />
@@ -823,16 +803,15 @@ export default function ShootingConfidencePage() {
             <button
               type="button"
               onClick={() => openProfile(latestFull.typeCode)}
-              className="mx-auto mt-1.5 block min-h-5 px-3 font-mono text-[8px] uppercase tracking-[.12em] text-zinc-400 underline decoration-white/20 underline-offset-2 hover:text-zinc-200"
+              className="mx-auto mt-1 block min-h-4 px-3 font-mono text-[8px] uppercase tracking-[.12em] text-zinc-400 underline decoration-white/20 underline-offset-2 hover:text-zinc-200"
             >
               View full result · {latestFull.overallScore}/100
             </button>
           )}
 
-          <Button disabled={!canTakeTest} onClick={startTest} className="group mt-3 h-[54px] w-full rounded-full bg-[#f26a1b] px-6 font-heading text-[21px] uppercase tracking-[.08em] text-black transition-colors hover:bg-[#ff7a2f] focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none">
+          <Button disabled={!canTakeTest} onClick={startTest} className="group mt-2 h-[50px] w-full rounded-full bg-[#f26a1b] px-6 font-heading text-[21px] uppercase tracking-[.08em] text-black transition-colors hover:bg-[#ff7a2f] focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none">
             {canTakeTest ? `Take Day ${currentCheckpointDay} test` : allCheckpointsCompleted ? "All checkpoints complete" : nextCheckpointDay ? `Opens Day ${nextCheckpointDay}` : "Test unavailable"} {canTakeTest && <ArrowRight className="ml-2 h-4 w-4 transition group-hover:translate-x-1 motion-reduce:transition-none" />}
           </Button>
-          {showUpcomingCheckpointMessage && <p className="mt-2 text-center text-[10px] leading-4 text-zinc-500">{testAvailabilityMessage}</p>}
         </main>
         <Dialog open={selectedDimension !== null} onOpenChange={(open) => { if (!open) setSelectedDimensionIndex(null); }}>
           <DialogContent className="max-h-[88dvh] max-w-md overflow-y-auto border-white/10 bg-[#141311] text-[#f4f1eb]">
@@ -1020,7 +999,6 @@ export default function ShootingConfidencePage() {
               <Button disabled={!canTakeTest} onClick={startTest} className="h-12 rounded-full bg-orange-500 px-6 font-bold text-black hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-45">{canTakeTest ? "Take the test" : "Test unavailable"} {canTakeTest && <ArrowRight className="ml-2 h-4 w-4" />}</Button>
               <Button variant="outline" onClick={openTypes} className="h-12 rounded-full border-white/20 bg-transparent px-5 font-bold text-white hover:bg-white/10">All types</Button>
             </div>
-            {!canTakeTest && <p className="mt-3 text-xs text-zinc-500">{testAvailabilityMessage}</p>}
           </div>
           <div className="relative rounded-[26px] border border-orange-400/25 bg-[#141311] p-3 shadow-2xl">
             <div className="relative overflow-hidden rounded-[19px] bg-[#f4f1eb]">
@@ -1090,7 +1068,6 @@ export default function ShootingConfidencePage() {
           <div className="rounded-[22px] border border-white/10 bg-[#121110] p-6">
             <p className="font-mono text-[9px] font-bold uppercase tracking-[.2em] text-zinc-500">Three steps, one clear read</p>
             <p className="mt-3 text-sm leading-6 text-zinc-300">Answer honestly. Meet your type. Track what changes.</p>
-            <p className="mt-4 text-xs leading-5 text-zinc-500">{testAvailabilityMessage}</p>
           </div>
         </section>}
 
