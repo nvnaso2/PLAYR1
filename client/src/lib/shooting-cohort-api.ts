@@ -133,9 +133,10 @@ export function useShootingCohortQuery() {
   });
 }
 
-export function useShootingCohortAdminQuery() {
+export function useShootingCohortAdminQuery(enabled = true) {
   return useQuery<ShootingCohortAdminData>({
     queryKey: ["/api/admin/shooting-cohort"],
+    enabled,
     refetchInterval: 15000,
   });
 }

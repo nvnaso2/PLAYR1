@@ -73,7 +73,7 @@ import {
   type CoachPContextMode,
 } from "./coach-p-flows";
 import type { WorkoutDrillInput } from "./storage";
-import { canTransitionCustomWorkoutRequest, hasUniqueDrillIds, isPlayr1CatalogDrill } from "./custom-workout";
+import { canTransitionCustomWorkoutRequest, hasUniqueDrillIds, isAssignableCohortDrill, isPlayr1CatalogDrill } from "./custom-workout";
 import { NOTIFICATION_CATALOG } from "@shared/notification-catalog";
 import { selectHubRecommendation, type HubRecommendationCandidate } from "./hub-recommendations";
 import type { HubRecommendationResponse } from "@shared/hub-recommendations";
@@ -4609,8 +4609,8 @@ ${JSON.stringify(catalogForPrompt)}
       }
       const drillIds = [...new Set(parsed.data.assignments.flatMap((assignment) => assignment.drills.map((drill) => drill.drillId)))];
       const catalogDrills = await Promise.all(drillIds.map((id) => storage.getDrillById(id)));
-      if (catalogDrills.some((drill) => !isPlayr1CatalogDrill(drill))) {
-        return res.status(400).json({ message: "Assignments may only use existing PLAYR1 drills." });
+      if (catalogDrills.some((drill) => !isAssignableCohortDrill(drill, req.user.claims.sub))) {
+        return res.status(400).json({ message: "Choose PLAYR1 drills, community-shared drills, or drills from your own library." });
       }
 
       const result = await storage.createDirectCustomWorkoutAssignments({

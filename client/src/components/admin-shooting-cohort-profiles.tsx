@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import {
   CalendarDays,
   ChevronRight,
@@ -18,7 +19,6 @@ import {
   AdminShootingCohortProgressDialog,
   AdminShootingCohortSendClipDialog,
 } from "@/components/admin-shooting-cohort-player-actions";
-import { AdminCustomWorkoutRequests } from "@/components/admin-custom-workout-requests";
 import { SHOOTING_COHORT_FOCUS_LABELS, type ShootingCohortProgressMetrics } from "@shared/shooting-cohort";
 import {
   useShootingCohortAdminQuery,
@@ -209,10 +209,10 @@ function MemberWorkouts({
 
 export default function AdminShootingCohortProfiles() {
   const adminQuery = useShootingCohortAdminQuery();
+  const [, setLocation] = useLocation();
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
-  const [builderPlayerId, setBuilderPlayerId] = useState<string | null>(null);
   const [progressOpen, setProgressOpen] = useState(false);
   const [sendClipOpen, setSendClipOpen] = useState(false);
   const { data: assignments = [] } = useQuery<AdminWorkoutAssignment[]>({ queryKey: ["/api/admin/custom-workout-assignments"] });
@@ -250,7 +250,6 @@ export default function AdminShootingCohortProfiles() {
   const selected = activeMembers.find((member) => member.userId === selectedUserId) ?? null;
   const selectedWeek = selected ? getCohortWeek(selected) : 1;
   const selectedName = selected ? displayName(selected) : "";
-  const builderMember = activeMembers.find((member) => member.userId === builderPlayerId) ?? null;
   const practiceDays = selected?.answers.practiceDays ?? [];
 
   if (adminQuery.isLoading) {
@@ -358,7 +357,13 @@ export default function AdminShootingCohortProfiles() {
                     <span>Player progress chart</span>
                     <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-600" />
                   </Button>
-                  <Button type="button" variant="outline" onClick={() => { setBuilderPlayerId(selected.userId); setSelectedUserId(null); }} className="h-11 justify-start border-white/10 bg-white/[0.025] px-3 text-left text-[10px] font-semibold text-zinc-100 hover:border-orange-300/40 hover:bg-orange-300/[0.06]" data-testid="button-cohort-build-workout">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setLocation(`/drills?build=1&cohortAssign=1&cohortPlayerId=${encodeURIComponent(selected.userId)}&cohortWeek=${selectedWeek}`)}
+                    className="h-11 justify-start border-white/10 bg-white/[0.025] px-3 text-left text-[10px] font-semibold text-zinc-100 hover:border-orange-300/40 hover:bg-orange-300/[0.06]"
+                    data-testid="button-cohort-build-workout"
+                  >
                     <Dumbbell className="mr-2 h-4 w-4 shrink-0 text-orange-300" />
                     <span>Assign workout</span>
                     <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-600" />
@@ -403,18 +408,6 @@ export default function AdminShootingCohortProfiles() {
 
       <AdminShootingCohortProgressDialog open={progressOpen} onOpenChange={setProgressOpen} player={selected} />
       <AdminShootingCohortSendClipDialog open={sendClipOpen} onOpenChange={setSendClipOpen} player={selected} playerName={selectedName} />
-
-      {builderMember && (
-        <AdminCustomWorkoutRequests
-          key={builderMember.userId}
-          profilePlayerId={builderMember.userId}
-          profilePlayerName={displayName(builderMember)}
-          initialCohortWeek={getCohortWeek(builderMember)}
-          profilePracticeDays={builderMember.answers.practiceDays}
-          profileSessionMinutes={builderMember.answers.sessionMinutes}
-          onExitProfileBuilder={() => setBuilderPlayerId(null)}
-        />
-      )}
     </div>
   );
 }
