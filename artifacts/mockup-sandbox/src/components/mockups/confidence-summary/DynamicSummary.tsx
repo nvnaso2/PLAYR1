@@ -12,8 +12,8 @@ type PreviewRecord = {
 };
 
 const completedPreview: PreviewRecord = {
-  overallScore: 78,
-  pillarScores: [70, 84, 68, 78, 90],
+  overallScore: 62,
+  pillarScores: [61, 64, 58, 65, 62],
   dimensionScores: [68, 54, 84, 42, 68],
   typeCode: "IFGP-C",
 };
@@ -87,7 +87,7 @@ function Sheet({ title, eyebrow, onClose, children }: { title: string; eyebrow: 
 
 export function DynamicSummary() {
   const previewParams = new URLSearchParams(window.location.search);
-  const [hasRecord, setHasRecord] = useState(() => previewParams.get("state") !== "empty");
+  const [hasRecord] = useState(() => previewParams.get("state") !== "empty");
   const [activeDimension, setActiveDimension] = useState<number | null>(() => {
     const traitParam = previewParams.get("trait");
     if (traitParam === null) return null;
@@ -133,9 +133,26 @@ export function DynamicSummary() {
               </div>
             </div>
           </div>
-          <p className="mt-1 text-center font-mono text-[8px] uppercase tracking-[.12em] text-[#746c64]">
-            {record ? "Your latest full-test read" : "A read on how ready you feel"}
-          </p>
+          <div className="mt-2 rounded-lg border border-sky-300/10 bg-sky-300/[.025] px-2 py-1.5" role="img" aria-label={record ? "Preview only: Day 1 confidence score 62, Day 28 projected score 77, and the Day 28 test is open." : "Preview only: Day 1 test is open."}>
+            <div className="grid grid-cols-[1fr_58px_1fr] items-center gap-2">
+              <div>
+                <p className="font-mono text-[7px] font-bold uppercase tracking-[.13em] text-[#9ba6aa]">Day 1 · saved</p>
+                <p className="font-heading text-[17px] leading-none text-white">{record ? "62" : "—"}</p>
+              </div>
+              <svg viewBox="0 0 58 22" className="h-6 w-full overflow-visible" aria-hidden="true">
+                <path d="M3 18 C20 18 35 7 55 4" fill="none" stroke="#63c9f2" strokeWidth="2" strokeDasharray="3 3" />
+                <circle cx="4" cy="18" r="3.5" fill="#63c9f2" />
+                <circle cx="54" cy="4" r="4" fill="#11100f" stroke="#63c9f2" strokeWidth="2" />
+              </svg>
+              <div className="text-right">
+                <p className="font-mono text-[7px] font-bold uppercase tracking-[.13em] text-[#9ba6aa]">Day 28 · projected</p>
+                <p className="font-heading text-[17px] leading-none text-[#63c9f2]">{record ? "77" : "—"}</p>
+              </div>
+            </div>
+            <p className="mt-1 text-center font-mono text-[7px] font-bold uppercase tracking-[.12em] text-[#63c9f2]">
+              Preview only · {record ? "Day 28 test open" : "Day 1 test open"}
+            </p>
+          </div>
         </section>
 
         <section className="mt-2.5 space-y-1.5" aria-label="Shooter dimensions">
@@ -202,13 +219,11 @@ export function DynamicSummary() {
 
         <div className="mt-auto pt-2.5">
           <button type="button" onClick={() => setShowStart(true)} className="group flex h-[54px] w-full items-center justify-center rounded-full bg-[#f26a1b] px-6 font-heading text-[21px] uppercase tracking-[.08em] text-black transition-colors hover:bg-[#ff7a2f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
-            Take the test <ArrowRight className="ml-2 h-4 w-4 transition group-hover:translate-x-1" />
+            Take Day {record ? "28" : "1"} test <ArrowRight className="ml-2 h-4 w-4 transition group-hover:translate-x-1" />
           </button>
           <div className="mt-2 flex items-center justify-center gap-2">
             <span className="h-px w-5 bg-white/10" />
-            <button type="button" onClick={() => setHasRecord((value) => !value)} className="font-mono text-[8px] uppercase tracking-[.14em] text-[#77716b] underline decoration-white/20 underline-offset-2 transition hover:text-[#d8b39d]">
-              Mockup preview · {hasRecord ? "completed" : "no test yet"}
-            </button>
+            <p className="font-mono text-[8px] uppercase tracking-[.14em] text-[#77716b]">Demo only · no results are saved</p>
             <span className="h-px w-5 bg-white/10" />
           </div>
         </div>

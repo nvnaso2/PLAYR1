@@ -623,6 +623,9 @@ export default function ShootingConfidencePage() {
           : currentDayNumber === null
             ? "Your cohort start date is not available."
             : "The next confidence checkpoint is not available yet.";
+  const showUpcomingCheckpointMessage = application?.status !== "active"
+    || currentCheckpointDay !== null
+    || nextCheckpointDay === null;
   const latestFull = useMemo(() => records.filter((record) => record.kind === "full_test")
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0], [records]);
   const latestDimensionScores = useMemo(() => {
@@ -825,10 +828,10 @@ export default function ShootingConfidencePage() {
             </button>
           )}
 
-          <Button disabled={!canTakeTest} onClick={startTest} aria-describedby="confidence-test-availability" className="group mt-3 h-[54px] w-full rounded-full bg-[#f26a1b] px-6 font-heading text-[21px] uppercase tracking-[.08em] text-black transition-colors hover:bg-[#ff7a2f] focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none">
+          <Button disabled={!canTakeTest} onClick={startTest} className="group mt-3 h-[54px] w-full rounded-full bg-[#f26a1b] px-6 font-heading text-[21px] uppercase tracking-[.08em] text-black transition-colors hover:bg-[#ff7a2f] focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none">
             {canTakeTest ? `Take Day ${currentCheckpointDay} test` : allCheckpointsCompleted ? "All checkpoints complete" : nextCheckpointDay ? `Opens Day ${nextCheckpointDay}` : "Test unavailable"} {canTakeTest && <ArrowRight className="ml-2 h-4 w-4 transition group-hover:translate-x-1 motion-reduce:transition-none" />}
           </Button>
-          <p id="confidence-test-availability" className="mt-2 text-center text-[10px] leading-4 text-zinc-500">{testAvailabilityMessage}</p>
+          {showUpcomingCheckpointMessage && <p className="mt-2 text-center text-[10px] leading-4 text-zinc-500">{testAvailabilityMessage}</p>}
         </main>
         <Dialog open={selectedDimension !== null} onOpenChange={(open) => { if (!open) setSelectedDimensionIndex(null); }}>
           <DialogContent className="max-h-[88dvh] max-w-md overflow-y-auto border-white/10 bg-[#141311] text-[#f4f1eb]">
