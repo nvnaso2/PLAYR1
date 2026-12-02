@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { ShootingCohortVideos } from "@/components/shooting-cohort-videos";
+import { buildCohortWeeklyProgressChartData } from "@/lib/cohort-weekly-progress-chart";
 import {
   useShootingCohortProgressQuery,
   useSubmitShootingCohortProgressCheckIn,
@@ -58,22 +59,7 @@ function metricValue(record: ShootingCohortAssessmentRecord, key: "catchAndShoot
 }
 
 function CohortMetricChart({ records }: { records: ShootingCohortAssessmentRecord[] }) {
-  const chartData = useMemo(() => {
-    const latestByWeek = new Map<number, ShootingCohortAssessmentRecord>();
-    for (const record of [...records].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())) {
-      if (record.weekNumber !== null && record.weekNumber !== undefined) latestByWeek.set(record.weekNumber, record);
-    }
-    return [...latestByWeek.entries()]
-      .sort(([a], [b]) => a - b)
-      .map(([week, record]) => ({
-        weekLabel: week === 0 ? "Baseline" : `Week ${week}`,
-        catchAndShoot: metricValue(record, "catchAndShoot"),
-        onTheMove: metricValue(record, "onTheMove"),
-        freeThrows: metricValue(record, "freeThrows"),
-        confidence: record.cohortMetrics?.confidence == null ? null : record.cohortMetrics.confidence * 10,
-        confidenceScore: record.cohortMetrics?.confidence ?? null,
-      }));
-  }, [records]);
+  const chartData = useMemo(() => buildCohortWeeklyProgressChartData(records), [records]);
 
   if (!chartData.length) {
     return (

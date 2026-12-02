@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { ArrowUpRight, Film, LockKeyhole, RefreshCw } from "lucide-react";
 import {
   CartesianGrid,
@@ -20,8 +20,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { ShootingCohortAdminApplication } from "@/lib/shooting-cohort-api";
 import {
   buildAdminPlayerProgressRows,
-  getLatestPlayerProgress,
-  type AdminConfidenceHistoryRecord,
+  type AdminPlayerProgressRow,
 } from "@/lib/admin-cohort-progress-chart";
 import { getShootingCohortYouTubeVideoId } from "@shared/shooting-cohort";
 
@@ -34,39 +33,21 @@ export function AdminShootingCohortProgressDialog({
   onOpenChange: (open: boolean) => void;
   player: ShootingCohortAdminApplication | null;
 }) {
-  const confidenceQuery = useQuery<AdminConfidenceHistoryRecord[]>({
-    queryKey: ["/api/admin/shooting-confidence/history", player?.userId],
-    queryFn: async () => {
-      if (!player) return [];
-      const response = await apiRequest("GET", `/api/admin/shooting-confidence/history/${encodeURIComponent(player.userId)}`);
-      return response.json() as Promise<AdminConfidenceHistoryRecord[]>;
-    },
-    enabled: open && Boolean(player),
-    staleTime: 0,
-    refetchInterval: open ? 15000 : false,
-    refetchOnWindowFocus: true,
-    refetchOnMount: "always",
-  });
-  const confidenceRecords = confidenceQuery.data ?? [];
   const rows = useMemo(
-    () => buildAdminPlayerProgressRows(player?.assessments ?? [], confidenceRecords),
-    [player?.assessments, confidenceRecords],
+    () => buildAdminPlayerProgressRows(player?.assessments ?? [], player?.userId ?? ""),
+    [player?.assessments, player?.userId],
   );
-  const latest = useMemo(
-    () => getLatestPlayerProgress(player?.assessments ?? [], confidenceRecords),
-    [player?.assessments, confidenceRecords],
-  );
-  const refreshPlayerProgress = () => {
-    void Promise.all([
-      confidenceQuery.refetch(),
-      queryClient.invalidateQueries({ queryKey: ["/api/admin/shooting-cohort"] }),
-    ]);
-  };
+  const latest = rows.at(-1) ?? null;
+  const refreshPlayerProgress = () =>
+    void queryClient.invalidateQueries({ queryKey: ["/api/admin/shooting-cohort"] });
+  const latestDate = latest
+    ? new Date(latest.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+    : "Not recorded";
   const summaryMetrics = [
-    { key: "catchAndShoot", label: "Catch & shoot", metric: latest.catchAndShoot, unit: "%" },
-    { key: "onTheMove", label: "On the move", metric: latest.onTheMove, unit: "%" },
-    { key: "freeThrows", label: "Free throws", metric: latest.freeThrows, unit: "%" },
-    { key: "confidence", label: "Confidence test", metric: latest.confidence, unit: "/100" },
+    { key: "catchAndShoot", label: "Catch & shoot", value: latest?.catchAndShoot ?? null, unit: "%", color: "#ffd84d" },
+    { key: "onTheMove", label: "On the move", value: latest?.onTheMove ?? null, unit: "%", color: "#ff5364" },
+    { key: "freeThrows", label: "Free throws", value: latest?.freeThrows ?? null, unit: "%", color: "#70f06a" },
+    { key: "confidence", label: "Confidence", value: latest?.confidenceScore ?? null, unit: "/10", color: "#63c9f2" },
   ] as const;
 
   return (
@@ -77,7 +58,7 @@ export function AdminShootingCohortProgressDialog({
             <div className="min-w-0">
               <DialogTitle className="font-heading text-2xl uppercase tracking-wide">Player progress chart</DialogTitle>
               <DialogDescription className="mt-1 text-xs text-zinc-400">
-                {player ? `Saved results for ${player.displayName || player.email || "this player"}.` : "Player progress history."}
+                {player ? `Saved cohort results for ${player.displayName || player.email || "this player"}, by week.` : "Player progress history."}
               </DialogDescription>
             </div>
             <Button
@@ -85,13 +66,12 @@ export function AdminShootingCohortProgressDialog({
               variant="outline"
               size="icon"
               onClick={refreshPlayerProgress}
-              disabled={confidenceQuery.isFetching}
               aria-label="Refresh player progress"
               title="Refresh player progress"
               className="h-9 w-9 shrink-0 border-[#303030] bg-black text-zinc-300 hover:bg-[#151515] hover:text-white"
               data-testid="button-refresh-cohort-player-progress"
             >
-              <RefreshCw className={`h-4 w-4 ${confidenceQuery.isFetching ? "animate-spin" : ""}`} />
+              <RefreshCw className="h-4 w-4" />
             </Button>
           </div>
         </DialogHeader>
@@ -99,44 +79,27 @@ export function AdminShootingCohortProgressDialog({
         <section className="border border-[#252525] bg-black p-3 sm:p-4" aria-label="Latest saved progress">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-mono text-[9px] font-bold uppercase tracking-[.16em] text-zinc-300">Latest saved results</h3>
-            {!latest.shootingAssessment && <span className="text-[10px] text-zinc-500">No shooting check-ins</span>}
+            {latest
+              ? <span className="text-[10px] text-zinc-400">{latest.weekLabel} · {latestDate}</span>
+              : <span className="text-[10px] text-zinc-500">No check-ins</span>}
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {summaryMetrics.map(({ key, label, metric, unit }) => {
-              const confidenceUnavailable = key === "confidence" && confidenceQuery.isError;
-              const confidenceLoading = key === "confidence" && confidenceQuery.isLoading;
-              const value = metric.value == null
-                ? confidenceUnavailable ? "Unavailable" : confidenceLoading ? "Loading…" : "—"
-                : `${metric.value}${unit}`;
-              const date = metric.createdAt
-                ? new Date(metric.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
-                : key === "confidence"
-                  ? confidenceUnavailable ? "History unavailable" : confidenceLoading ? "Loading history" : "Not taken"
-                  : "Not recorded";
+            {summaryMetrics.map(({ key, label, value, unit, color }) => {
               return (
                 <div key={key} className="min-w-0 border border-[#252525] bg-[#080808] px-2.5 py-2">
                   <p className="truncate text-[8px] font-bold uppercase tracking-wide text-zinc-500">{label}</p>
-                  <p className={`mt-1 truncate font-heading text-xl leading-none ${metric.value == null ? "text-zinc-500" : "text-white"}`}>{value}</p>
-                  <p className="mt-1 truncate text-[8px] text-zinc-500">{date}</p>
+                  <p className="mt-1 truncate font-heading text-xl leading-none" style={{ color: value == null ? "#71717a" : color }}>
+                    {value == null ? "—" : `${value}${unit}`}
+                  </p>
                 </div>
               );
             })}
           </div>
         </section>
 
-        {confidenceQuery.isError && (
-          <div className="border border-[#303030] bg-[#0b0b0b] px-3 py-2 text-[10px] text-zinc-400" role="status">
-            Confidence history is unavailable. Saved shooting results are still shown.
-          </div>
-        )}
-
         {rows.length === 0 ? (
           <div className="flex min-h-56 items-center justify-center border border-[#252525] bg-black px-5 text-center text-sm text-zinc-500">
-            {confidenceQuery.isLoading
-              ? "Loading this player’s confidence history…"
-              : confidenceQuery.isError
-                ? "No shooting check-ins are saved, and confidence history could not be loaded."
-                : "No shooting or confidence progress has been recorded yet."}
+            No cohort progress check-ins have been recorded yet.
           </div>
         ) : (
           <>
@@ -144,32 +107,35 @@ export function AdminShootingCohortProgressDialog({
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={rows} margin={{ top: 10, right: 10, bottom: 4, left: -12 }}>
                   <CartesianGrid stroke="rgba(255,255,255,0.08)" strokeDasharray="3 6" vertical={false} />
-                  <XAxis
-                    dataKey="fullDateLabel"
-                    tickFormatter={(value) => String(value).split(",")[0]}
-                    tick={{ fill: "#a1a1aa", fontSize: 10 }}
-                    tickLine={false}
-                    axisLine={{ stroke: "rgba(255,255,255,.18)" }}
-                  />
-                  <YAxis domain={[0, 100]} tickFormatter={(value) => String(value)} tick={{ fill: "#a1a1aa", fontSize: 9 }} tickLine={false} axisLine={false} width={30} />
+                  <XAxis dataKey="weekLabel" tick={{ fill: "#a1a1aa", fontSize: 10 }} tickLine={false} axisLine={{ stroke: "rgba(255,255,255,.18)" }} />
+                  <YAxis domain={[0, 100]} tickFormatter={(value) => `${value}%`} tick={{ fill: "#a1a1aa", fontSize: 9 }} tickLine={false} axisLine={false} width={36} />
                   <Tooltip
-                    formatter={(value, name) => [
-                      value == null ? "—" : `${value}${String(name).toLowerCase().includes("confidence") ? "/100" : "%"}`,
-                      name,
-                    ]}
-                    labelFormatter={(label) => `Recorded ${label}`}
-                    contentStyle={{ backgroundColor: "#080808", borderColor: "#303030", borderRadius: 4, fontSize: 11 }}
-                    labelStyle={{ color: "#f4f4f5" }}
+                    content={({ active, payload, label }) => {
+                      if (!active || !payload?.length) return null;
+                      const row = payload[0].payload as AdminPlayerProgressRow;
+                      return (
+                        <div className="rounded-xl border border-white/10 bg-[#11100e] px-3 py-2.5 shadow-xl">
+                          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-stone-300">{label}</p>
+                          {payload.map((entry) => (
+                            <p key={String(entry.dataKey)} className="text-[11px]" style={{ color: entry.color }}>
+                              {entry.name}: {entry.dataKey === "confidence"
+                                ? `${row.confidenceScore ?? "—"}/10`
+                                : `${entry.value ?? "—"}%`}
+                            </p>
+                          ))}
+                        </div>
+                      );
+                    }}
                   />
                   <Legend wrapperStyle={{ fontSize: 9, color: "#d4d4d8" }} />
-                  <Line dataKey="catchAndShoot" name="Catch & shoot" type="monotone" stroke="#ffd84d" strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false} />
-                  <Line dataKey="onTheMove" name="On the move" type="monotone" stroke="#ff5364" strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false} />
-                  <Line dataKey="freeThrows" name="Free throws" type="monotone" stroke="#70f06a" strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false} />
-                  <Line dataKey="confidence" name="Confidence test" type="monotone" stroke="#63c9f2" strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false} />
+                  <Line dataKey="catchAndShoot" name="Catch & Shoot" type="monotone" stroke="#ffd84d" strokeWidth={3} dot={{ r: 3, fill: "#ffd84d" }} activeDot={{ r: 6, fill: "#ffd84d", stroke: "#fff", strokeWidth: 1.5 }} connectNulls />
+                  <Line dataKey="onTheMove" name="On the Move" type="monotone" stroke="#ff5364" strokeWidth={3} dot={{ r: 3, fill: "#ff5364" }} activeDot={{ r: 6, fill: "#ff5364", stroke: "#fff", strokeWidth: 1.5 }} connectNulls />
+                  <Line dataKey="freeThrows" name="Free Throws" type="monotone" stroke="#70f06a" strokeWidth={3} dot={{ r: 3, fill: "#70f06a" }} activeDot={{ r: 6, fill: "#70f06a", stroke: "#fff", strokeWidth: 1.5 }} connectNulls />
+                  <Line dataKey="confidence" name="Confidence" type="monotone" stroke="#63c9f2" strokeWidth={3} dot={{ r: 3, fill: "#63c9f2" }} activeDot={{ r: 6, fill: "#63c9f2", stroke: "#fff", strokeWidth: 1.5 }} connectNulls />
                 </LineChart>
               </ResponsiveContainer>
             </div>
-            <p className="text-[10px] text-zinc-500">Shooting lines are percentages; confidence is scored out of 100.</p>
+            <p className="text-[10px] text-zinc-500">Weekly shooting results match the player’s chart. Confidence is plotted on the 0–100 scale and shown as /10.</p>
           </>
         )}
       </DialogContent>
