@@ -13,6 +13,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { CohortProgressChart } from "@/components/cohort/cohort-progress-chart";
+import { WorkoutCover } from "@/components/workout-cover";
+import { sortCohortWorkoutsByDay, sortPracticeDays } from "@/lib/cohort-workout-order";
 import workoutOneCover from "@/assets/onboarding-workout-covers/workout-1-cover-cropped.png";
 import workoutTwoCover from "@/assets/onboarding-workout-covers/workout-2-cover-cropped.png";
 import workoutThreeCover from "@/assets/onboarding-workout-covers/workout-3-cover-cropped.png";
@@ -20,6 +22,7 @@ import { DAY_TWO_RANGE_WORKOUT_ID } from "@/lib/day-two-workout-art";
 import { DAY_THREE_VOLUME_WORKOUT_ID } from "@/lib/day-three-workout-art";
 import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
 import type { ShootingCohortApplicationAnswers } from "@shared/shooting-cohort";
+import type { Drill, WorkoutDrill } from "@shared/schema";
 
 type CohortAssignment = {
   id: string;
@@ -37,7 +40,7 @@ type CohortAssignment = {
       description?: string | null;
       estimatedDuration?: number | null;
     };
-    drills?: Array<{ drill?: { name?: string; thumbnailUrl?: string | null } }>;
+    drills?: Array<WorkoutDrill & { drill: Drill }>;
   } | null;
 };
 
@@ -72,8 +75,9 @@ function WorkoutCard({
 }) {
   const workout = assignment.workout?.workout;
   const drillCount = assignment.workout?.drills?.length ?? 0;
+  const drills = assignment.workout?.drills ?? [];
   const isCompleted = assignment.status === "completed";
-  const image = assignment.coverUrl || assignment.workout?.drills?.find((item) => item.drill?.thumbnailUrl)?.drill?.thumbnailUrl;
+  const image = assignment.coverUrl;
   return (
     <button
       type="button"
@@ -81,8 +85,18 @@ function WorkoutCard({
       aria-label={`${isCompleted ? "Repeat" : "Start"} ${workout?.name || "shooting workout"}, scheduled ${scheduledDay}`}
       className="group flex w-[130px] shrink-0 snap-start flex-col overflow-hidden rounded-lg border border-white/20 border-b-2 border-b-orange-500/70 bg-black text-left text-white shadow-[0_8px_24px_rgba(0,0,0,.25)] transition-colors motion-reduce:transition-none hover:border-white/50 hover:border-b-orange-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
     >
-      <div className="relative aspect-[4/5] w-full shrink-0 overflow-hidden bg-zinc-950">
+      <div className="relative aspect-[3/4] w-full shrink-0 overflow-hidden bg-zinc-950">
         {image ? <img src={image} alt="" className="h-full w-full object-cover" /> : (
+          drills.length ? (
+            <WorkoutCover
+              name={workout?.name || "Shooting workout"}
+              description={workout?.description}
+              number={assignment.number || "1"}
+              status={scheduledDay}
+              estimatedDuration={workout?.estimatedDuration}
+              drills={drills}
+            />
+          ) : (
           <div className="relative flex h-full flex-col items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_50%_35%,rgba(249,115,22,0.28),transparent_42%),linear-gradient(145deg,#272019,#090909_68%)] px-2 text-center">
             <div aria-hidden="true" className="absolute inset-x-[18%] top-[14%] bottom-[14%] rounded-[45%] border border-white/20">
               <span className="absolute left-1/2 top-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full border border-orange-200/60" />
@@ -92,8 +106,9 @@ function WorkoutCard({
             <Dumbbell className="relative h-8 w-8 text-orange-200 drop-shadow-[0_0_12px_rgba(249,115,22,.5)]" />
             <span className="relative mt-3 font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-orange-100/80">Shooting lab</span>
           </div>
+          )
         )}
-        <span className="absolute left-2 top-2 rounded-full border border-white/20 bg-black/85 px-2 py-1 font-mono text-[9px] font-bold uppercase tracking-wide text-white">{scheduledDay.slice(0, 3)}</span>
+        {(image || !drills.length) && <span className="absolute left-2 top-2 rounded-full border border-white/20 bg-black/85 px-2 py-1 font-mono text-[9px] font-bold uppercase tracking-wide text-white">{scheduledDay.slice(0, 3)}</span>}
         {isCompleted && <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-black"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /></span>}
         <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/20">
           <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-black/75 text-orange-300 opacity-0 transition-opacity group-hover:opacity-100"><Play className="ml-0.5 h-3.5 w-3.5 fill-current" /></span>
@@ -130,6 +145,7 @@ function ThisWeekWorkouts({
     refetchInterval: 30000,
     refetchOnWindowFocus: true,
   });
+  const orderedPracticeDays = useMemo(() => sortPracticeDays(practiceDays), [practiceDays]);
   const assignments = useMemo(() => {
     const all = [...(workoutsQuery.data?.assignments ?? [])]
       .filter((assignment) => assignment.status !== "cancelled")
@@ -137,17 +153,18 @@ function ThisWeekWorkouts({
     const thisWeek = all.filter((assignment) => assignment.cohortWeek === week);
     const displayed = thisWeek.length ? thisWeek : all.filter((assignment) => assignment.cohortWeek == null);
     const seen = new Set<string>();
-    return displayed.filter((assignment) => {
+    const unique = displayed.filter((assignment) => {
       if (seen.has(assignment.workoutId)) return false;
       seen.add(assignment.workoutId);
       return true;
     });
-  }, [workoutsQuery.data?.assignments, week]);
+    return sortCohortWorkoutsByDay(unique, orderedPracticeDays);
+  }, [workoutsQuery.data?.assignments, week, orderedPracticeDays]);
   const showSampleData = import.meta.env.DEV;
   const featuredWorkouts: CohortAssignment[] = [
-    { id: "sample-library-workout-1", workoutId: DAY_THREE_VOLUME_WORKOUT_ID, cohortWeek: week, status: "assigned", createdAt: "", coverUrl: workoutOneCover, summary: "200 shots", number: "1", workout: { workout: { name: "Volume Workout", estimatedDuration: 45 }, drills: [] } },
-    { id: "sample-library-workout-2", workoutId: DAY_TWO_RANGE_WORKOUT_ID, cohortWeek: week, status: "assigned", createdAt: "", coverUrl: workoutTwoCover, summary: "125 shots", number: "2", workout: { workout: { name: "Find Your Shooting Range", estimatedDuration: 35 }, drills: [] } },
-    { id: "sample-library-workout-3", workoutId: DAY_FIVE_GAME_LIKE_WORKOUT_ID, cohortWeek: week, status: "assigned", createdAt: "", coverUrl: workoutThreeCover, summary: "140 shots", number: "3", workout: { workout: { name: "Game-Like Reps", estimatedDuration: 40 }, drills: [] } },
+    { id: "sample-library-workout-1", workoutId: DAY_THREE_VOLUME_WORKOUT_ID, cohortWeek: week, cohortDay: orderedPracticeDays[0] ?? "Monday", status: "assigned", createdAt: "", coverUrl: workoutOneCover, summary: "200 shots", number: "1", workout: { workout: { name: "Volume Workout", estimatedDuration: 45 }, drills: [] } },
+    { id: "sample-library-workout-2", workoutId: DAY_TWO_RANGE_WORKOUT_ID, cohortWeek: week, cohortDay: orderedPracticeDays[1] ?? "Tuesday", status: "assigned", createdAt: "", coverUrl: workoutTwoCover, summary: "125 shots", number: "2", workout: { workout: { name: "Find Your Shooting Range", estimatedDuration: 35 }, drills: [] } },
+    { id: "sample-library-workout-3", workoutId: DAY_FIVE_GAME_LIKE_WORKOUT_ID, cohortWeek: week, cohortDay: orderedPracticeDays[2] ?? "Wednesday", status: "assigned", createdAt: "", coverUrl: workoutThreeCover, summary: "140 shots", number: "3", workout: { workout: { name: "Game-Like Reps", estimatedDuration: 40 }, drills: [] } },
   ];
   const displayedAssignments = showSampleData && assignments.length === 0 ? featuredWorkouts : assignments;
   const showingUnscheduled = displayedAssignments.length > 0 && displayedAssignments.every((assignment) => assignment.cohortWeek == null);
@@ -182,7 +199,7 @@ function ThisWeekWorkouts({
             <WorkoutCard
               key={assignment.id}
               assignment={assignment}
-              scheduledDay={assignment.cohortDay || (practiceDays.length ? practiceDays[displayedAssignments.indexOf(assignment) % practiceDays.length] : "Practice")}
+              scheduledDay={assignment.cohortDay || (orderedPracticeDays.length ? orderedPracticeDays[displayedAssignments.indexOf(assignment) % orderedPracticeDays.length] : "Practice")}
               onStart={onStart}
             />
           ))

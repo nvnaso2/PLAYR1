@@ -1,5 +1,6 @@
 import type { Drill, WorkoutDrill } from "@shared/schema";
 import { DrillDiagramPreview } from "@/components/drill-diagram-preview";
+import { getWorkoutCoverDrills } from "@/lib/workout-cover-content";
 
 export type WorkoutCoverDrill = Pick<
   WorkoutDrill,
@@ -41,7 +42,7 @@ export function WorkoutCover({
   estimatedDuration,
   drills,
 }: WorkoutCoverProps) {
-  const compact = drills.length > 3;
+  const coverDrills = getWorkoutCoverDrills(drills);
   const coverDescription = description?.trim()
     || [
       `${drills.length} drill${drills.length === 1 ? "" : "s"}`,
@@ -52,7 +53,7 @@ export function WorkoutCover({
     <div
       className="relative flex aspect-[3/4] w-full flex-col overflow-hidden bg-[#f5f4ef] p-2 text-zinc-950"
       data-testid="workout-generated-cover"
-      aria-label={`Workout ${number}: ${name}, ${drills.length} drills`}
+      aria-label={`Workout ${number}: ${name}, showing ${coverDrills.length} of ${drills.length} drills`}
       style={{
         backgroundImage: "radial-gradient(ellipse at 95% 5%, rgba(0,0,0,.08), transparent 28%), linear-gradient(135deg, transparent 0 73%, rgba(0,0,0,.025) 73% 74%, transparent 74%)",
       }}
@@ -64,8 +65,8 @@ export function WorkoutCover({
       )}
 
       <header className={`shrink-0 border-b-2 border-black px-1 pb-1 ${status ? "pt-5" : "pt-1"}`}>
-        <h4 className="font-heading text-[17px] font-black uppercase leading-none tracking-tight">
-          Workout <span className="text-orange-600">#{number}</span>
+        <h4 className="line-clamp-2 font-heading text-[15px] font-black uppercase leading-[0.95] tracking-tight">
+          {name}
         </h4>
         <p className="mt-1 line-clamp-2 text-[6px] font-semibold leading-[1.15]">
           {coverDescription || name}
@@ -74,9 +75,9 @@ export function WorkoutCover({
 
       <div
         className="mt-1 grid min-h-0 flex-1 gap-1"
-        style={{ gridTemplateRows: `repeat(${drills.length}, minmax(0, 1fr))` }}
+        style={{ gridTemplateRows: `repeat(${coverDrills.length}, minmax(0, 1fr))` }}
       >
-        {drills.map((entry, index) => {
+        {coverDrills.map((entry, index) => {
           const target = drillTargetLabel(entry);
           return (
             <article
@@ -100,7 +101,7 @@ export function WorkoutCover({
                 <h5 className="mt-0.5 line-clamp-1 font-heading text-[8px] font-black uppercase leading-[1.05]">
                   {entry.drill.title}
                 </h5>
-                {!compact && entry.drill.description && (
+                {entry.drill.description && (
                   <p className="mt-0.5 line-clamp-2 text-[5px] leading-[1.1] text-zinc-600">
                     {entry.drill.description}
                   </p>

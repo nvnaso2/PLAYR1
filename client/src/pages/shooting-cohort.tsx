@@ -29,6 +29,7 @@ import { EmojiPicker } from "@/components/emoji-picker";
 import { ShootingCohortVideos } from "@/components/shooting-cohort-videos";
 import { ShootingCohortPrivateChat } from "@/components/shooting-cohort-private-chat";
 import { WorkoutLibraryBrowser, type WorkoutLibraryItem } from "@/components/workout-library-browser";
+import { sortCohortWorkoutsByDay, sortPracticeDays } from "@/lib/cohort-workout-order";
 import { CohortDashboard, type CohortDashboardSection } from "@/components/cohort/cohort-dashboard";
 import workoutOneCover from "@/assets/onboarding-workout-covers/workout-1-cover-cropped.png";
 import workoutTwoCover from "@/assets/onboarding-workout-covers/workout-2-cover-cropped.png";
@@ -1127,24 +1128,29 @@ function CohortWorkoutsSection({
     () => getCohortAssignmentsForWeek(assigned, week),
     [assigned, week],
   );
-  const orderedDays = [...scheduledPracticeDays].sort((a, b) => practiceDays.indexOf(a) - practiceDays.indexOf(b));
+  const orderedDays = sortPracticeDays(scheduledPracticeDays);
 
   const items = useMemo(() => {
     const seen = new Set<string>();
-    const unique = [...displayedAssignments]
+    const chronologicalUnique = [...displayedAssignments]
       .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
       .filter((assignment) => {
         if (seen.has(assignment.workoutId)) return false;
         seen.add(assignment.workoutId);
         return true;
       });
+    const withScheduledDays = chronologicalUnique.map((assignment, index) => ({
+      ...assignment,
+      cohortDay: assignment.cohortDay || orderedDays[index % orderedDays.length] || null,
+    }));
+    const unique = sortCohortWorkoutsByDay(withScheduledDays, orderedDays);
     return unique.map((assignment, index): WorkoutLibraryItem => ({
       id: assignment.workoutId,
       name: assignment.workout?.workout?.name || "Assigned workout",
       description: assignment.workout?.workout?.description,
       estimatedDuration: assignment.workout?.workout?.estimatedDuration,
       number: String(index + 1),
-      status: assignment.cohortDay || (orderedDays.length ? orderedDays[index % orderedDays.length] : "Unscheduled"),
+      status: assignment.cohortDay || "Unscheduled",
       drills: assignment.workout?.drills ?? [],
     }));
   }, [displayedAssignments, orderedDays]);
@@ -1214,6 +1220,7 @@ function CohortWorkoutsSection({
           showTitle={false}
           hideSearchAndFilters
           isLoading={workoutsQuery.isLoading}
+          preserveItemOrder
         />
       )}
     </section>

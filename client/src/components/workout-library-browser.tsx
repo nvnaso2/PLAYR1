@@ -216,6 +216,7 @@ export function WorkoutLibraryBrowser({
   showTitle = true,
   hideSearchAndFilters = false,
   isLoading = false,
+  preserveItemOrder = false,
 }: {
   items: WorkoutLibraryItem[];
   onStartWorkout: (workoutId: string) => void;
@@ -224,6 +225,7 @@ export function WorkoutLibraryBrowser({
   showTitle?: boolean;
   hideSearchAndFilters?: boolean;
   isLoading?: boolean;
+  preserveItemOrder?: boolean;
 }) {
   const [search, setSearch] = useState("");
   const [sortOrder, setSortOrder] = useState<SortOrder>("name-asc");
@@ -233,13 +235,18 @@ export function WorkoutLibraryBrowser({
   const [openGroup, setOpenGroup] = useState<string | null>(groups?.find((group) => group.items.length > 0)?.label ?? groups?.[0]?.label ?? null);
   const activeFilterCount = selectedSkills.length + selectedFormats.length;
   const filtered = useMemo(
-    () => sortWorkouts(items.filter((item) => matchesFilters(item, search, selectedSkills, selectedFormats)), sortOrder),
-    [items, search, selectedSkills, selectedFormats, sortOrder],
+    () => {
+      const matches = items.filter((item) => matchesFilters(item, search, selectedSkills, selectedFormats));
+      return preserveItemOrder ? matches : sortWorkouts(matches, sortOrder);
+    },
+    [items, search, selectedSkills, selectedFormats, sortOrder, preserveItemOrder],
   );
   const filteredIds = useMemo(() => new Set(filtered.map((item) => item.id)), [filtered]);
   const groupsWithFilteredItems = groups?.map((group) => ({
     ...group,
-    items: sortWorkouts(group.items.filter((item) => filteredIds.has(item.id)), sortOrder),
+    items: preserveItemOrder
+      ? group.items.filter((item) => filteredIds.has(item.id))
+      : sortWorkouts(group.items.filter((item) => filteredIds.has(item.id)), sortOrder),
   }));
 
   return (
