@@ -84,3 +84,9 @@ Keep the active member’s admin profile high-contrast black with white type and
 **Why:** The user wants cohort administration to match PLAYR1’s dark, high-contrast look and keep progress history and player details in focused views.
 
 **How to apply:** Keep check-in metrics off the profile summary and inside the progress chart; open workouts and goals/routines from their own profile buttons.
+
+For the admin progress chart, show each metric’s latest saved record independently, even when confidence was updated after shooting. Label shooting results as percentages and full-test confidence as a score out of 100; keep the latest-results summary in one place.
+
+**Why:** The user needs current values to remain visible across records saved on different dates and does not want duplicate summaries or mismatched units.
+
+**How to apply:** Build latest shooting values from the newest shooting check-in and confidence from the newest full test, not from one shared latest-event row.
