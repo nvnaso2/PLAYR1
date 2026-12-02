@@ -277,226 +277,242 @@ function ProfileContent({
   };
 
   return (
-    <div className="min-h-full bg-[#0b0b0a] text-[#f4f1eb]">
-      <section className="relative overflow-hidden border-b border-white/10 bg-[#10100f]">
-        <div className="mx-auto grid max-w-6xl gap-8 px-5 py-10 sm:px-8 md:grid-cols-[1.1fr_.8fr] md:items-center md:py-16">
-          <div>
-            {onBack && <button type="button" onClick={onBack} className="mb-7 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-400 hover:text-white"><ArrowLeft className="h-4 w-4" /> {record ? "Back to results" : "Back to confidence"}</button>}
-            <p className="font-mono text-[10px] font-bold uppercase tracking-[.24em] text-[#f26a1b]">{record ? "Your shooter type is" : profile.role}</p>
-            <h1 className="mt-3 font-heading text-5xl uppercase leading-[.92] text-white sm:text-7xl">{profile.name}</h1>
-            <p className="mt-4 font-mono text-lg font-bold tracking-[.16em] text-zinc-300">{fullCode}</p>
-            <p className="mt-3 max-w-xl text-lg leading-7 text-zinc-200">{profile.tagline}</p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              {[profile.role, ...(record ? [strategy.name] : [])].map((chip) => <span key={chip} className="rounded-full border border-white/20 bg-black/20 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-white">{chip}</span>)}
+    <div className="min-h-full bg-[#080808] text-[#f4f1eb]">
+      <main className="mx-auto max-w-4xl px-4 pb-10 pt-4 sm:px-7 sm:pt-6">
+        <header className="border-b border-white/10 pb-5">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="mb-5 inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 bg-[#111] px-2.5 text-[10px] font-bold uppercase tracking-wide text-zinc-300 transition hover:border-white/30 hover:bg-[#191919] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back
+            </button>
+          )}
+          <div className="grid grid-cols-[minmax(0,1fr)_104px] items-center gap-4 sm:grid-cols-[minmax(0,1fr)_164px] sm:gap-7">
+            <div className="min-w-0">
+              <p className="font-mono text-[9px] font-bold uppercase tracking-[.2em] text-zinc-500">
+                {record ? "Your shooter archetype" : "Shooter archetype"}
+              </p>
+              <h1 className="mt-1 font-heading text-4xl uppercase leading-[.92] text-white sm:text-6xl">{profile.name}</h1>
+              <p className="mt-2 font-mono text-[11px] font-bold tracking-[.16em] text-zinc-400">{fullCode}</p>
+            </div>
+            <div className="overflow-hidden rounded-lg border border-white/10 bg-[#111]">
+              <img src={archetypeArt} alt={`${profile.name} archetype artwork`} className="aspect-[4/5] w-full object-cover object-top" />
             </div>
           </div>
-          <div
-            className="rounded-[26px] border bg-[#141311] p-3 shadow-2xl"
-            style={{ borderColor: `${color}70`, boxShadow: `0 24px 60px ${color}1c` }}
-          >
-            <div className="relative overflow-hidden rounded-[19px] bg-[#f4f1eb]">
-              <img src={archetypeArt} alt={`${profile.name} character artwork`} className="aspect-[6/5] w-full object-cover object-top" />
-              <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
-              <div className="absolute bottom-3 left-3">
-                <span className="inline-flex rounded-sm bg-[#f26a1b] px-2 py-1 font-mono text-[9px] font-black tracking-[.15em] text-black">{fullCode}</span>
-                <p className="mt-1 font-heading text-xl uppercase leading-none text-white">{profile.name}</p>
-              </div>
-            </div>
-            <div className="flex justify-between px-2 pt-2 font-mono text-[9px] uppercase tracking-widest text-zinc-500"><span>{profile.role}</span><span>PLAYR1 archetype</span></div>
-          </div>
-        </div>
-      </section>
-      <nav className="sticky top-0 z-10 border-b border-white/10 bg-[#0b0b0a]/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-zinc-400">
-          {[
-            ["profile-read", record ? "Introduction" : "Introduction"],
-            ...(record ? [["profile-confidence", "Confidence score"]] : []),
-            ["profile-traits", "Traits"],
-            ["profile-strengths", "Strengths & weaknesses"],
-            ["profile-pressure", "Under pressure"],
-            ["profile-cold", "When you’re cold"],
-            ["profile-training", "Practice"],
-            ["profile-coaching", "For coaches"],
-            ["profile-next", "Next level"],
-          ].map(([id, label]) => <a key={id} href={`#${id}`} className="shrink-0 rounded-lg px-3 py-2 hover:bg-white/5 hover:text-white">{label}</a>)}
-        </div>
-      </nav>
-      {record && <section className="border-b border-white/10 bg-[#11100f]">
-        <div className="mx-auto grid max-w-6xl gap-5 px-5 py-5 sm:px-8 md:grid-cols-[auto_1fr] md:items-center">
-          <div className="flex items-center gap-4">
-            <ScoreRing score={record.overallScore} color={color} />
-            <div><p className="font-mono text-[9px] font-bold uppercase tracking-[.18em] text-orange-300">Your saved result · {dateLabel(record.createdAt)}</p><p className="mt-1 font-heading text-2xl uppercase text-white">{getConfidenceBand(record.overallScore).name} confidence</p><p className="max-w-md text-xs leading-5 text-zinc-500">{getConfidenceBand(record.overallScore).description}</p></div>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-5">
-            {CONFIDENCE_PILLARS.map((pillar, index) => <div key={pillar.name} className="rounded-xl border border-white/[.08] bg-black/20 px-3 py-2">
-              <div className="flex justify-between gap-2 text-[9px]"><span className="truncate font-bold text-zinc-400">{pillar.name}</span><span className="font-mono text-white">{record.pillarScores[index]}</span></div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full" style={{ width: `${record.pillarScores[index]}%`, backgroundColor: color }} /></div>
-            </div>)}
-          </div>
-        </div>
-      </section>}
-      {record && <>
-        <section id="profile-confidence" className="scroll-mt-12 border-b border-white/10 bg-[#0e0d0c]">
-          <div className="mx-auto max-w-4xl px-5 py-8 sm:px-8">
-            <h2 className="font-heading text-3xl uppercase text-white">Your shooting confidence score</h2>
-            <p className="mt-2 text-sm leading-6 text-zinc-400">
-              Your type is <i>how</i> your confidence works. This score is <i>how strong</i> it is right now. It comes from 20 separate statements, so no type scores higher just because of its type.
-            </p>
-            <div className="mt-6 grid gap-5 rounded-2xl border border-white/10 bg-[#141311] p-5 md:grid-cols-[auto_1fr] md:items-center">
+        </header>
+
+        {record && (
+          <section aria-label="Saved confidence result" className="mt-4 rounded-xl border border-white/10 bg-[#101010] p-3.5 sm:p-5">
+            <div className="flex items-center gap-3.5 sm:gap-5">
               <ScoreRing score={record.overallScore} color={color} />
-              <div>
-                <p className="font-heading text-2xl uppercase" style={{ color }}>
-                  {getConfidenceBand(record.overallScore).name}
-                  {scoreDelta !== null && <span className={`ml-3 font-mono text-xs ${scoreDelta >= 0 ? "text-[#f26a1b]" : "text-white"}`}>{scoreDelta >= 0 ? "▲" : "▼"} {Math.abs(scoreDelta)} since last check</span>}
-                </p>
-                <p className="mt-1 text-sm leading-6 text-zinc-400">{getConfidenceBand(record.overallScore).description}</p>
-                <div className="mt-4 grid gap-2 sm:grid-cols-5">
-                  {CONFIDENCE_PILLARS.map((pillar, index) => <div key={pillar.name} className="rounded-xl border border-white/[.08] bg-black/30 p-3">
-                    <p className="text-[10px] font-bold text-white">{pillar.name}</p>
-                    <p className="mt-0.5 text-[9px] leading-4 text-zinc-500">{pillar.question}</p>
-                    <p className="mt-2 font-mono text-lg font-bold text-orange-200">{record.pillarScores[index]}</p>
-                  </div>)}
+              <div className="min-w-0 flex-1">
+                <p className="font-mono text-[8px] font-bold uppercase tracking-[.16em] text-zinc-500">Saved result · {dateLabel(record.createdAt)}</p>
+                <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <h2 className="font-heading text-xl uppercase leading-none text-white">{getConfidenceBand(record.overallScore).name} confidence</h2>
+                  {scoreDelta !== null && (
+                    <span className={`font-mono text-[9px] font-bold ${scoreDelta >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
+                      {scoreDelta >= 0 ? "▲" : "▼"} {Math.abs(scoreDelta)} since last check
+                    </span>
+                  )}
                 </div>
+                <p className="mt-1 text-[10px] leading-4 text-zinc-400">{getConfidenceBand(record.overallScore).description}</p>
               </div>
             </div>
-            {lowestPillar !== undefined && highestPillar !== undefined && secondLowestPillar && <div className="mt-4 grid gap-3 md:grid-cols-2">
-              <article className="rounded-xl border border-white/15 bg-black/30 p-4">
-                <p className="font-mono text-[9px] font-bold uppercase tracking-[.18em] text-white">Your bottleneck: {CONFIDENCE_PILLARS[lowestPillar].name}</p>
-                <p className="mt-2 text-xs leading-5 text-zinc-300">{PILLAR_FIXES[lowestPillar].why}</p>
-                <p className="mt-2 text-xs leading-5 text-zinc-300"><b>How {profile.name.replace("The ", "a ").replace(/^a ([AEIOU])/, "an $1")} builds it:</b> {getPillarFixText(lowestPillar, validCode)}</p>
-                <p className="mt-2 text-xs leading-5 text-zinc-300"><b>Drill:</b> {PILLAR_FIXES[lowestPillar].drill}</p>
-                <p className="mt-1 text-[10px] text-zinc-500">Track alongside it: {PILLAR_FIXES[lowestPillar].watch}</p>
-              </article>
-              <article className="rounded-xl border border-orange-300/20 bg-orange-300/[.04] p-4">
-                <p className="font-mono text-[9px] font-bold uppercase tracking-[.18em] text-orange-200">Your anchor: {CONFIDENCE_PILLARS[highestPillar].name}</p>
-                <p className="mt-2 text-xs leading-5 text-zinc-300">This is your most reliable source of confidence. When things go sideways, lean on it first.</p>
-                <p className="mt-2 text-xs leading-5 text-zinc-400"><b>Second-lowest:</b> {CONFIDENCE_PILLARS[secondLowestPillar.index].name} ({secondLowestPillar.score}). Work on it once your bottleneck moves.</p>
-              </article>
-            </div>}
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-              <h3 className="font-heading text-xl uppercase text-white">Your confidence over time</h3>
+            <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-5">
+              {CONFIDENCE_PILLARS.map((pillar, index) => (
+                <div key={pillar.name} className="min-w-0">
+                  <div className="flex items-baseline justify-between gap-1 text-[8px]">
+                    <span className="truncate font-bold text-zinc-400">{pillar.name}</span>
+                    <span className="font-mono text-zinc-200">{record.pillarScores[index]}</span>
+                  </div>
+                  <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/10">
+                    <div className="h-full rounded-full" style={{ width: `${record.pillarScores[index]}%`, backgroundColor: confidencePillarColors[index] }} />
+                  </div>
+                </div>
+              ))}
             </div>
-            <div className="mt-2 rounded-xl border border-white/10 bg-black/30 p-3"><ConfidenceHistoryChart records={historyRecords} /></div>
-            <details className="mt-4 rounded-xl bg-white/[.03] p-4">
-              <summary className="cursor-pointer text-sm font-bold text-zinc-200">How the score works</summary>
-              <p className="mt-3 text-xs leading-6 text-zinc-500">{SHOOTER_TYPE_COPY.scoreMethod}</p>
+          </section>
+        )}
+
+        <div className="mt-4 space-y-2">
+          <details id="profile-read" className="group overflow-hidden rounded-xl border border-white/10 bg-[#101010]">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 [&::-webkit-details-marker]:hidden">
+              <span className="font-heading text-lg uppercase tracking-wide text-white">Archetype overview</span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500 transition-transform group-open:rotate-90 group-open:text-white" />
+            </summary>
+            <div className="border-t border-white/[.08] px-4 pb-4 pt-3">
+              <p className="text-xs font-semibold leading-5 text-zinc-300">{profile.tagline}</p>
+              {profile.introduction.map((paragraph) => <p key={paragraph} className="mt-2 text-sm leading-6 text-zinc-300 first:mt-0">{paragraph}</p>)}
+              <blockquote className="mt-4 border-l-2 pl-3 font-heading text-xl uppercase leading-tight text-white" style={{ borderColor: color }}>“{profile.motto}”</blockquote>
+              <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                <article className="rounded-lg bg-[#171717] p-3">
+                  <p className="font-mono text-[8px] font-bold uppercase tracking-[.15em] text-zinc-500">Role · {profile.role}</p>
+                  <p className="mt-1 text-xs leading-5 text-zinc-300">{SHOOTER_ROLES[profile.role].description}</p>
+                </article>
+                <article className="rounded-lg bg-[#171717] p-3">
+                  <p className="font-mono text-[8px] font-bold uppercase tracking-[.15em] text-zinc-500">{record ? `Strategy · ${strategy.name}` : "-C vs -H"}</p>
+                  <p className="mt-1 text-xs leading-5 text-zinc-300">{record ? strategy.description : identityCopy}</p>
+                </article>
+              </div>
+            </div>
+          </details>
+
+          {record && (
+            <details id="profile-confidence" className="group overflow-hidden rounded-xl border border-white/10 bg-[#101010]">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 [&::-webkit-details-marker]:hidden">
+                <span className="font-heading text-lg uppercase tracking-wide text-white">Confidence history</span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500 transition-transform group-open:rotate-90 group-open:text-white" />
+              </summary>
+              <div className="border-t border-white/[.08] px-4 pb-4 pt-3">
+                <p className="text-xs leading-5 text-zinc-400">
+                  Your type is <i>how</i> your confidence works. This score is <i>how strong</i> it is right now. It comes from 20 separate statements, so no type scores higher just because of its type.
+                </p>
+                {lowestPillar !== undefined && highestPillar !== undefined && secondLowestPillar && (
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    <article className="rounded-lg bg-[#171717] p-3">
+                      <p className="font-mono text-[8px] font-bold uppercase tracking-[.15em] text-white">Your bottleneck · {CONFIDENCE_PILLARS[lowestPillar].name}</p>
+                      <p className="mt-2 text-[11px] leading-5 text-zinc-300">{PILLAR_FIXES[lowestPillar].why}</p>
+                      <p className="mt-2 text-[11px] leading-5 text-zinc-300"><b>How {profile.name.replace("The ", "a ").replace(/^a ([AEIOU])/, "an $1")} builds it:</b> {getPillarFixText(lowestPillar, validCode)}</p>
+                      <p className="mt-2 text-[11px] leading-5 text-zinc-300"><b>Drill:</b> {PILLAR_FIXES[lowestPillar].drill}</p>
+                      <p className="mt-1 text-[9px] text-zinc-500">Track alongside it: {PILLAR_FIXES[lowestPillar].watch}</p>
+                    </article>
+                    <article className="rounded-lg bg-[#171717] p-3">
+                      <p className="font-mono text-[8px] font-bold uppercase tracking-[.15em] text-zinc-200">Your anchor · {CONFIDENCE_PILLARS[highestPillar].name}</p>
+                      <p className="mt-2 text-[11px] leading-5 text-zinc-300">This is your most reliable source of confidence. When things go sideways, lean on it first.</p>
+                      <p className="mt-2 text-[11px] leading-5 text-zinc-400"><b>Second-lowest:</b> {CONFIDENCE_PILLARS[secondLowestPillar.index].name} ({secondLowestPillar.score}). Work on it once your bottleneck moves.</p>
+                    </article>
+                  </div>
+                )}
+                <h3 className="mt-4 font-heading text-base uppercase text-white">Your confidence over time</h3>
+                <div className="mt-2 rounded-lg bg-[#080808] p-2"><ConfidenceHistoryChart records={historyRecords} /></div>
+                <details className="mt-3 rounded-lg bg-[#171717] p-3">
+                  <summary className="cursor-pointer text-xs font-bold text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">How the score works</summary>
+                  <p className="mt-2 text-[11px] leading-5 text-zinc-400">{SHOOTER_TYPE_COPY.scoreMethod}</p>
+                </details>
+              </div>
             </details>
-          </div>
-        </section>
-        {record.dimensionScores && <section id="profile-traits" className="scroll-mt-12 border-b border-white/10 bg-[#0b0b0a]">
-          <div className="mx-auto max-w-4xl px-5 py-9 sm:px-8">
-            <h2 className="font-heading text-3xl uppercase text-white">Your five scales</h2>
-            <p className="mt-2 text-sm leading-6 text-zinc-400">This is where you sit on each spectrum. The further from the middle, the more strongly the trait shapes your shooting.</p>
-            <div className="mt-6 space-y-6">
-              {SHOOTER_DIMENSIONS.map((dimension, index) => {
-                const percentage = record.dimensionScores![index];
-                const firstSide = percentage > 50;
-                const side = firstSide ? dimension.first : dimension.second;
-                const sideValue = firstSide ? percentage : 100 - percentage;
-                return <article key={dimension.key} className="border-b border-white/10 pb-5 last:border-0">
-                  <p className="text-xs font-bold text-zinc-300">{dimension.name}: {dimension.question.toLowerCase()}</p>
-                  <div className="relative mt-3 h-2 rounded-full" style={{ background: `linear-gradient(90deg, ${dimensionBarColors[index]} 0%, #3b3b3b 50%, #ffffff 100%)` }}>
-                    <span className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 bg-[#0b0b0a]" style={{ left: `${100 - percentage}%`, borderColor: firstSide ? dimensionBarColors[index] : "#ffffff" }} />
+          )}
+
+          <details id="profile-traits" className="group overflow-hidden rounded-xl border border-white/10 bg-[#101010]">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 [&::-webkit-details-marker]:hidden">
+              <span className="font-heading text-lg uppercase tracking-wide text-white">{record?.dimensionScores ? "Your five traits" : "What the letters mean"}</span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500 transition-transform group-open:rotate-90 group-open:text-white" />
+            </summary>
+            <div className="border-t border-white/[.08] px-4 pb-4 pt-3">
+              {record?.dimensionScores ? (
+                <>
+                  <p className="text-xs leading-5 text-zinc-400">This is where you sit on each spectrum. The further from the middle, the more strongly the trait shapes your shooting.</p>
+                  <div className="mt-4 space-y-4">
+                    {SHOOTER_DIMENSIONS.map((dimension, index) => {
+                      const percentage = record.dimensionScores![index];
+                      const firstSide = percentage > 50;
+                      const side = firstSide ? dimension.first : dimension.second;
+                      const sideValue = firstSide ? percentage : 100 - percentage;
+                      return (
+                        <article key={dimension.key} className="border-b border-white/[.08] pb-3 last:border-0">
+                          <p className="text-[10px] font-bold text-zinc-300">{dimension.name}: {dimension.question.toLowerCase()}</p>
+                          <div className="relative mt-2 h-1.5 rounded-full" style={{ background: `linear-gradient(90deg, ${dimensionBarColors[index]} 0%, #333333 50%, #ffffff 100%)` }}>
+                            <span className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] bg-[#101010]" style={{ left: `${100 - percentage}%`, borderColor: firstSide ? dimensionBarColors[index] : "#ffffff" }} />
+                          </div>
+                          <div className="mt-1.5 flex justify-between gap-3 text-[9px] font-bold">
+                            <span style={{ color: dimensionBarColors[index] }}>{dimension.first[1]}</span><span className="text-white">{dimension.second[1]}</span>
+                          </div>
+                          <p className="mt-1 text-[11px] font-bold text-white">{sideValue}% {side[1]} <span className="font-mono text-[9px] text-zinc-500">({side[0]})</span></p>
+                          <p className="mt-1 text-[10px] leading-4 text-zinc-500">{side[2]}</p>
+                        </article>
+                      );
+                    })}
                   </div>
-                  <div className="mt-2 flex justify-between gap-3 text-[10px] font-bold">
-                    <span style={{ color: dimensionBarColors[index] }}>{dimension.first[1]}</span><span className="text-white">{dimension.second[1]}</span>
-                  </div>
-                  <p className="mt-1 text-sm font-bold text-white">{sideValue}% {side[1]} <span className="font-mono text-[10px] text-zinc-500">({side[0]})</span></p>
-                  <p className="mt-1 text-xs leading-5 text-zinc-500">{side[2]}</p>
-                </article>;
-              })}
+                </>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {SHOOTER_DIMENSIONS.slice(0, 4).map((dimension, index) => {
+                    const side = dimensionLetters[index] === dimension.first[0] ? dimension.first : dimension.second;
+                    return (
+                      <article key={dimension.key} className="rounded-lg bg-[#171717] p-3">
+                        <p className="font-heading text-base uppercase text-white">{side[1]} <span className="font-mono text-[9px] text-zinc-500">({side[0]}) · {dimension.name}</span></p>
+                        <p className="mt-1 text-[11px] leading-5 text-zinc-400">{side[2]}</p>
+                      </article>
+                    );
+                  })}
+                  <article className="rounded-lg bg-[#171717] p-3 sm:col-span-2">
+                    <p className="font-heading text-base uppercase text-white">Cold-blooded (-C) or Hungry (-H) <span className="font-mono text-[9px] text-zinc-500">· Identity</span></p>
+                    <p className="mt-1 text-[11px] leading-5 text-zinc-400">Every type comes in both versions. Cold-blooded shooters have short memories. Hungry shooters feel misses and use them as fuel.</p>
+                  </article>
+                </div>
+              )}
             </div>
-          </div>
-        </section>}
-      </>}
-      <div className="mx-auto max-w-4xl px-5 pb-16 sm:px-8">
-        <section id="profile-read" className="scroll-mt-16 border-b border-white/10 py-10">
-          <h2 className="font-heading text-3xl uppercase text-white">{record ? "Who you are as a shooter" : "Introduction"}</h2>
-          {profile.introduction.map((paragraph) => <p key={paragraph} className="mt-5 text-base leading-7 text-zinc-300 sm:text-lg sm:leading-8">{paragraph}</p>)}
-          <blockquote className="mt-7 border-l-2 pl-5 font-heading text-2xl uppercase leading-tight text-white sm:text-3xl" style={{ borderColor: color }}>“{profile.motto}”</blockquote>
-        </section>
-        {!record?.dimensionScores && <section id="profile-traits" className="scroll-mt-16 border-b border-white/10 py-10">
-          <h2 className="font-heading text-3xl uppercase text-white">What the letters mean</h2>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            {SHOOTER_DIMENSIONS.slice(0, 4).map((dimension, index) => {
-              const side = dimensionLetters[index] === dimension.first[0] ? dimension.first : dimension.second;
-              return <article key={dimension.key} className="rounded-xl border border-white/10 bg-[#141311] p-4">
-                <p className="font-heading text-lg uppercase text-white">{side[1]} <span className="font-mono text-xs text-zinc-500">({side[0]}) · {dimension.name}</span></p>
-                <p className="mt-2 text-sm leading-6 text-zinc-400">{side[2]}</p>
-              </article>;
-            })}
-            <article className="rounded-xl border border-white/10 bg-[#141311] p-4 sm:col-span-2">
-              <p className="font-heading text-lg uppercase text-white">Cold-blooded (-C) or Hungry (-H) <span className="font-mono text-xs text-zinc-500">· Identity</span></p>
-              <p className="mt-2 text-sm leading-6 text-zinc-400">Every type comes in both versions. Cold-blooded shooters have short memories. Hungry shooters feel misses and use them as fuel.</p>
-            </article>
-          </div>
-        </section>}
-        <section id="profile-strengths" className="scroll-mt-16 border-b border-white/10 py-10">
-          <h2 className="font-heading text-3xl uppercase text-white">Strengths &amp; weaknesses</h2>
-          <div className="mt-6 grid gap-5 sm:grid-cols-2">
-            <div className="rounded-2xl border border-white/10 bg-[#141311] p-5">
-              <p className="mb-4 font-mono text-[10px] font-bold uppercase tracking-[.2em] text-orange-300">Strengths</p>
-              <ul className="space-y-4">{profile.strengths.map(([title, detail]) => <li key={title}><b className="text-sm text-white">{title}</b><p className="mt-1 text-sm leading-6 text-zinc-400">{detail}</p></li>)}</ul>
+          </details>
+
+          <details id="profile-strengths" className="group overflow-hidden rounded-xl border border-white/10 bg-[#101010]">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 [&::-webkit-details-marker]:hidden">
+              <span className="font-heading text-lg uppercase tracking-wide text-white">Strengths &amp; game response</span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500 transition-transform group-open:rotate-90 group-open:text-white" />
+            </summary>
+            <div className="border-t border-white/[.08] px-4 pb-4 pt-3">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <article className="rounded-lg bg-[#171717] p-3">
+                  <p className="mb-3 font-mono text-[8px] font-bold uppercase tracking-[.15em] text-zinc-300">Strengths</p>
+                  <ul className="space-y-3">{profile.strengths.map(([title, detail]) => <li key={title}><b className="text-xs text-white">{title}</b><p className="mt-1 text-[11px] leading-5 text-zinc-400">{detail}</p></li>)}</ul>
+                </article>
+                <article className="rounded-lg bg-[#171717] p-3">
+                  <p className="mb-3 font-mono text-[8px] font-bold uppercase tracking-[.15em] text-zinc-300">Weaknesses</p>
+                  <ul className="space-y-3">{profile.weaknesses.map(([title, detail]) => <li key={title}><b className="text-xs text-white">{title}</b><p className="mt-1 text-[11px] leading-5 text-zinc-400">{detail}</p></li>)}</ul>
+                </article>
+              </div>
+              <article id="profile-pressure" className="mt-2 rounded-lg bg-[#171717] p-3">
+                <h3 className="font-mono text-[8px] font-bold uppercase tracking-[.15em] text-zinc-300">Under pressure</h3>
+                <p className="mt-1 text-xs leading-5 text-zinc-300">{profile.pressure}</p>
+              </article>
+              <article id="profile-cold" className="mt-2 rounded-lg bg-[#171717] p-3">
+                <h3 className="font-mono text-[8px] font-bold uppercase tracking-[.15em] text-zinc-300">When the shots stop falling</h3>
+                <p className="mt-1 text-xs leading-5 text-zinc-300">{profile.cold}</p>
+              </article>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-[#141311] p-5">
-              <p className="mb-4 font-mono text-[10px] font-bold uppercase tracking-[.2em] text-white">Weaknesses</p>
-              <ul className="space-y-4">{profile.weaknesses.map(([title, detail]) => <li key={title}><b className="text-sm text-white">{title}</b><p className="mt-1 text-sm leading-6 text-zinc-400">{detail}</p></li>)}</ul>
+          </details>
+
+          <details id="profile-training" className="group overflow-hidden rounded-xl border border-white/10 bg-[#101010]">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 [&::-webkit-details-marker]:hidden">
+              <span className="font-heading text-lg uppercase tracking-wide text-white">Training &amp; next level</span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500 transition-transform group-open:rotate-90 group-open:text-white" />
+            </summary>
+            <div className="border-t border-white/[.08] px-4 pb-4 pt-3">
+              <h3 className="font-mono text-[8px] font-bold uppercase tracking-[.15em] text-zinc-300">How you should practice</h3>
+              <ol className="mt-2 space-y-2">{profile.practice.map((item, index) => (
+                <li key={item} className="flex gap-3 rounded-lg bg-[#171717] p-3 text-[11px] leading-5 text-zinc-300">
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full font-mono text-[10px] font-bold text-black" style={{ background: color }}>{index + 1}</span>
+                  {item}
+                </li>
+              ))}</ol>
+              <h3 id="profile-coaching" className="mt-4 font-mono text-[8px] font-bold uppercase tracking-[.15em] text-zinc-300">What your coach should know</h3>
+              <p className="mt-2 rounded-lg bg-[#171717] p-3 text-xs leading-5 text-zinc-300">{profile.coach}</p>
+              <h3 id="profile-next" className="mt-4 font-mono text-[8px] font-bold uppercase tracking-[.15em] text-zinc-300">Your next level</h3>
+              <p className="mt-2 text-sm leading-6 text-white">{profile.nextLevel}</p>
             </div>
+          </details>
+        </div>
+
+        <footer className="mt-5 border-t border-white/10 pt-4">
+          <div className="flex flex-wrap gap-2">
+            {record ? (
+              <>
+                <Button type="button" onClick={() => void copyResult()} className="h-9 rounded-md bg-[#f26a1b] px-4 text-xs font-bold text-black hover:bg-[#ff7a2f]">Copy my result</Button>
+                <Button type="button" variant="outline" onClick={onShowTypes} className="h-9 rounded-md border-white/15 bg-transparent px-4 text-xs font-bold text-white hover:bg-white/10">Compare all 16 types</Button>
+                {onRetake && <Button type="button" variant="outline" onClick={onRetake} className="h-9 rounded-md border-white/15 bg-transparent px-4 text-xs font-bold text-white hover:bg-white/10">Retake the test</Button>}
+              </>
+            ) : (
+              <>
+                {onTakeTest && <Button type="button" onClick={onTakeTest} className="h-9 rounded-md bg-[#f26a1b] px-4 text-xs font-bold text-black hover:bg-[#ff7a2f]">Take the test</Button>}
+                <Button type="button" variant="outline" onClick={onShowTypes} className="h-9 rounded-md border-white/15 bg-transparent px-4 text-xs font-bold text-white hover:bg-white/10">All types</Button>
+              </>
+            )}
           </div>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            {SHOOTER_DIMENSIONS.map((dimension, index) => {
-              const left = dimensionLetters[index] === dimension.first[0];
-              return <div key={dimension.key} className="rounded-xl border border-white/10 px-4 py-3">
-                <p className="font-mono text-[9px] uppercase tracking-widest text-zinc-500">{dimension.name} · {dimension.question}</p>
-                <p className="mt-1 text-sm font-bold text-white">{left ? dimension.first[1] : dimension.second[1]}</p>
-              </div>;
-            })}
-          </div>
-        </section>
-        <section id="profile-pressure" className="scroll-mt-16 border-b border-white/10 py-10">
-          <h2 className="font-heading text-3xl uppercase text-white">Under pressure</h2>
-          <p className="mt-4 text-base leading-7 text-zinc-300">{profile.pressure}</p>
-        </section>
-        <section id="profile-cold" className="scroll-mt-16 border-b border-white/10 py-10">
-          <h2 className="font-heading text-3xl uppercase text-white">When the shots stop falling</h2>
-          <div className="mt-6 rounded-2xl border border-orange-400/20 bg-orange-400/[.07] p-5">
-            <p className="mt-3 text-sm leading-7 text-zinc-300">{profile.cold}</p>
-          </div>
-        </section>
-        <section id="profile-training" className="scroll-mt-16 border-b border-white/10 py-10">
-          <h2 className="font-heading text-3xl uppercase text-white">How you should practice</h2>
-          <ol className="mt-5 space-y-3">{profile.practice.map((item, index) => <li key={item} className="flex gap-4 rounded-xl bg-[#141311] p-4 text-sm leading-6 text-zinc-300"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full font-mono text-xs font-bold text-black" style={{ background: color }}>{index + 1}</span>{item}</li>)}</ol>
-        </section>
-        <section id="profile-coaching" className="scroll-mt-16 py-10">
-          <h2 className="font-heading text-3xl uppercase text-white">What your coach should know</h2>
-          <p className="mt-4 rounded-2xl border border-white/10 bg-[#141311] p-5 text-base leading-7 text-zinc-300">{profile.coach}</p>
-        </section>
-        <section id="profile-next" className="scroll-mt-16 border-t border-white/10 py-10">
-          <h2 className="font-heading text-3xl uppercase text-white">Your next level</h2>
-          <p className="mt-4 text-lg leading-7 text-white">{profile.nextLevel}</p>
-          <div className="mt-6 grid gap-3 md:grid-cols-2">
-            <article className="rounded-xl border border-white/10 bg-[#141311] p-4">
-              <p className="mb-2 inline-flex rounded-full bg-orange-500 px-3 py-1 text-[10px] font-bold uppercase text-white">Role: {profile.role}</p>
-              <p className="text-sm leading-6 text-zinc-300">{SHOOTER_ROLES[profile.role].description}</p>
-            </article>
-            <article className="rounded-xl border border-white/10 bg-[#141311] p-4">
-              <p className="mb-2 inline-flex rounded-full bg-white/10 px-3 py-1 text-[10px] font-bold uppercase text-white">{record ? `Strategy: ${strategy.name}` : "-C vs -H"}</p>
-              <p className="text-sm leading-6 text-zinc-300">{record ? strategy.description : identityCopy}</p>
-            </article>
-          </div>
-          <div className="mt-6 flex flex-wrap gap-2">
-            {record ? <>
-              <Button type="button" onClick={() => void copyResult()} className="rounded-full bg-orange-500 px-5 font-bold text-black hover:bg-orange-400">Copy my result</Button>
-              <Button type="button" variant="outline" onClick={onShowTypes} className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10">Compare all 16 types</Button>
-              {onRetake && <Button type="button" variant="outline" onClick={onRetake} className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10">Retake the test</Button>}
-            </> : <>
-              {onTakeTest && <Button type="button" onClick={onTakeTest} className="rounded-full bg-orange-500 px-5 font-bold text-black hover:bg-orange-400">Take the test</Button>}
-              <Button type="button" variant="outline" onClick={onShowTypes} className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10">All types</Button>
-            </>}
-          </div>
-          {copyMessage && <p aria-live="polite" className="mt-3 text-xs text-zinc-400">{copyMessage}</p>}
-        </section>
-      </div>
+          {copyMessage && <p aria-live="polite" className="mt-2 text-[10px] text-zinc-400">{copyMessage}</p>}
+        </footer>
+      </main>
     </div>
   );
 }
