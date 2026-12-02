@@ -83,10 +83,10 @@ export function WorkoutCover({
           return (
             <article
               key={`${entry.drill.id}-${index}`}
-              className="flex min-h-0 items-stretch gap-1 overflow-hidden border border-zinc-300 border-l-[3px] border-l-orange-500 bg-white p-1 shadow-[0_2px_6px_rgba(0,0,0,.16)]"
+              className="flex min-h-0 items-stretch gap-1 overflow-hidden border border-zinc-300 bg-white p-1 shadow-[0_2px_6px_rgba(0,0,0,.16)]"
               aria-label={`${entry.drill.title}${target ? `, ${target}` : ""}${duration ? `, ${duration}` : ""}`}
             >
-              <div className="flex h-full w-[34%] shrink-0 items-center justify-center overflow-hidden border-2 border-black bg-white p-0.5" aria-hidden="true">
+              <div className="flex h-full w-[38%] shrink-0 items-center justify-center overflow-hidden bg-white" aria-hidden="true">
                 {entry.drill.diagramData ? (
                   <DrillDiagramPreview diagramData={entry.drill.diagramData} className="h-full w-full object-contain" />
                 ) : entry.drill.thumbnailUrl ? (
