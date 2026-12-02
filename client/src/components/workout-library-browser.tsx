@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { Dumbbell, ListFilter, Play, Search } from "lucide-react";
-import type { Drill } from "@shared/schema";
 import {
   getWorkoutFormatTags,
   getWorkoutSkillTags,
@@ -20,7 +19,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { DrillDiagramPreview } from "@/components/drill-diagram-preview";
+import { WorkoutCover, type WorkoutCoverDrill } from "@/components/workout-cover";
+import { getWorkoutCoverSummary } from "@/lib/workout-cover-summary";
 
 export type WorkoutLibraryItem = {
   id: string;
@@ -32,7 +32,7 @@ export type WorkoutLibraryItem = {
   coverUrl?: string | null;
   summary?: string | null;
   status?: string | null;
-  drills: Array<{ drill: Drill }>;
+  drills: WorkoutCoverDrill[];
 };
 
 export type WorkoutWeekGroup = {
@@ -153,10 +153,9 @@ function WorkoutCard({
   onStart: (id: string) => void;
 }) {
   const summary = workout.summary
-    || [workout.estimatedDuration ? `${workout.estimatedDuration} min` : null, `${workout.drills.length} drills`].filter(Boolean).join(" · ");
-  const number = workout.number ?? String(position).padStart(2, "0");
-  const image = workout.coverUrl || workout.drills.find(({ drill }) => drill.thumbnailUrl)?.drill.thumbnailUrl;
-  const diagram = workout.drills.find(({ drill }) => drill.diagramData)?.drill.diagramData;
+    || getWorkoutCoverSummary(workout.drills, workout.estimatedDuration);
+  const number = workout.number ?? String(position);
+  const image = workout.coverUrl;
   const skillLabel = workoutTypeLabel(workout);
 
   return (
@@ -170,10 +169,15 @@ function WorkoutCard({
       <div className="relative aspect-[3/4] w-full shrink-0 overflow-hidden bg-zinc-950">
         {image ? (
           <img src={image} alt="" className="h-full w-full object-cover" />
-        ) : diagram ? (
-          <div className="h-full w-full bg-white">
-            <DrillDiagramPreview diagramData={diagram} className="h-full w-full object-contain" />
-          </div>
+        ) : workout.drills.length > 0 ? (
+          <WorkoutCover
+            name={workout.name}
+            description={workout.description}
+            number={number}
+            status={workout.status}
+            estimatedDuration={workout.estimatedDuration}
+            drills={workout.drills}
+          />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_35%,rgba(249,115,22,0.2),transparent_42%),linear-gradient(145deg,#272019,#090909_68%)] px-4 text-center">
             <Dumbbell className="h-8 w-8 text-orange-300/90" />
@@ -187,15 +191,15 @@ function WorkoutCard({
             <Play className="ml-0.5 h-4 w-4 fill-current" />
           </span>
         </span>
-        {workout.status && (
+        {workout.status && (image || workout.drills.length === 0) && (
           <span className="absolute left-2 top-2 rounded-full border border-white/20 bg-black px-2 py-1 text-[8px] font-bold uppercase tracking-wide text-white">
             {workout.status}
           </span>
         )}
       </div>
-      <div className="flex min-h-[54px] flex-1 flex-col gap-1 bg-black p-2">
-        <h3 className="line-clamp-2 text-[11px] font-semibold leading-snug text-white">{workout.name}</h3>
-        <div className="flex items-center justify-between gap-1 text-[9px] text-zinc-400">
+      <div className="flex min-h-[56px] flex-1 flex-col justify-center gap-1 bg-black px-2 py-2">
+        <h3 className="line-clamp-1 font-heading text-[11px] font-black uppercase leading-tight text-white">{workout.name}</h3>
+        <div className="flex items-center justify-between gap-1 font-mono text-[9px] text-zinc-400">
           <span className="truncate">{summary}</span>
           <span className="shrink-0 text-orange-400">#{number}</span>
         </div>

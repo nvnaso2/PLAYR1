@@ -40,7 +40,7 @@ import { getObjectUrl } from "@/lib/queryClient";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { DAY_TWO_RANGE_WORKOUT_ID } from "@/lib/day-two-workout-art";
 import { DAY_THREE_VOLUME_WORKOUT_ID } from "@/lib/day-three-workout-art";
-import type { Drill } from "@shared/schema";
+import type { Drill, WorkoutDrill } from "@shared/schema";
 import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
 import {
   getAssessmentTotals,
@@ -921,7 +921,7 @@ type CohortDirectWorkoutAssignment = {
   createdAt: string;
   workout?: {
     workout?: { id: string; name: string; description?: string | null; estimatedDuration?: number | null };
-    drills?: Array<{ drill: Drill }>;
+    drills?: Array<WorkoutDrill & { drill: Drill }>;
   } | null;
 };
 
@@ -1143,6 +1143,7 @@ function CohortWorkoutsSection({
       name: assignment.workout?.workout?.name || "Assigned workout",
       description: assignment.workout?.workout?.description,
       estimatedDuration: assignment.workout?.workout?.estimatedDuration,
+      number: String(index + 1),
       status: assignment.cohortDay || (orderedDays.length ? orderedDays[index % orderedDays.length] : "Unscheduled"),
       drills: assignment.workout?.drills ?? [],
     }));
