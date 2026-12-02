@@ -509,10 +509,10 @@ export default function AdminShootingCohortProfiles() {
       </Dialog>
 
       <Dialog open={playerClipsOpen && Boolean(selected)} onOpenChange={setPlayerClipsOpen}>
-        <DialogContent className="max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-4xl overflow-y-auto border border-white/10 bg-[#10100f] p-4 text-stone-100 sm:p-6">
+        <DialogContent className="max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-4xl overflow-y-auto border border-[#303030] bg-[#080808] p-4 text-white sm:p-6">
           <DialogHeader>
             <DialogTitle className="font-heading text-2xl uppercase tracking-wide">Player clips</DialogTitle>
-            <DialogDescription className="text-xs text-zinc-500">
+            <DialogDescription className="text-xs text-zinc-400">
               {selected ? `Private clips submitted by ${selectedName}.` : "Private clips submitted by this player."}
             </DialogDescription>
           </DialogHeader>

@@ -224,13 +224,13 @@ export function AdminShootingCohortSendClipDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-lg overflow-y-auto border-white/10 bg-[#10100f] text-white">
+      <DialogContent className="max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-lg overflow-y-auto border border-[#303030] bg-[#080808] text-white">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 font-heading text-2xl uppercase tracking-wide"><Film className="h-5 w-5 text-orange-300" />Send film review clip</DialogTitle>
-          <DialogDescription className="text-xs text-zinc-500">Send a private YouTube link directly to {playerName}.</DialogDescription>
+          <DialogTitle className="flex items-center gap-2 font-heading text-2xl uppercase tracking-wide"><Film className="h-5 w-5 text-zinc-300" />Send film review clip</DialogTitle>
+          <DialogDescription className="text-xs text-zinc-400">Send a private YouTube link directly to {playerName}.</DialogDescription>
         </DialogHeader>
-        <div className="flex items-start gap-2.5 border-l-2 border-orange-400 bg-orange-400/[0.05] px-3 py-3">
-          <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-orange-300" />
+        <div className="flex items-start gap-2.5 border border-[#303030] bg-black px-3 py-3">
+          <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" />
           <p className="text-[11px] leading-5 text-zinc-300">
             This clip is sent only to <strong className="text-white">{playerName}</strong>. YouTube still controls access to the video; keep its private or unlisted permissions set as intended.
           </p>
@@ -238,19 +238,19 @@ export function AdminShootingCohortSendClipDialog({
         <div className="space-y-4">
           <label className="block space-y-1.5">
             <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">YouTube private or unlisted link</span>
-            <Input value={videoUrl} onChange={(event) => setVideoUrl(event.target.value)} type="url" maxLength={2048} placeholder="https://youtu.be/..." className="border-white/10 bg-black/40 text-sm text-white" />
+            <Input value={videoUrl} onChange={(event) => setVideoUrl(event.target.value)} type="url" maxLength={2048} placeholder="https://youtu.be/..." className="border-[#303030] bg-black text-sm text-white" />
             {videoUrl.trim() && !youtubeId && <span className="block text-[10px] text-rose-300">Paste a valid YouTube video link.</span>}
           </label>
           <label className="block space-y-1.5">
             <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">Clip title <span className="font-normal normal-case text-zinc-600">optional</span></span>
-            <Input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={100} placeholder="Film review clip" className="border-white/10 bg-black/40 text-sm text-white" />
+            <Input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={100} placeholder="Film review clip" className="border-[#303030] bg-black text-sm text-white" />
           </label>
           <label className="block space-y-1.5">
             <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">Coach note <span className="font-normal normal-case text-zinc-600">optional</span></span>
-            <Textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={4000} rows={3} placeholder="What should the player focus on?" className="resize-y border-white/10 bg-black/40 text-sm text-white" />
+            <Textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={4000} rows={3} placeholder="What should the player focus on?" className="resize-y border-[#303030] bg-black text-sm text-white" />
           </label>
         </div>
-        <Button type="button" onClick={() => sendClip.mutate()} disabled={!youtubeId || sendClip.isPending} className="h-11 bg-orange-500 font-bold text-black hover:bg-orange-400">
+        <Button type="button" onClick={() => sendClip.mutate()} disabled={!youtubeId || sendClip.isPending} className="h-11 bg-white font-bold text-black hover:bg-zinc-200">
           {sendClip.isPending ? "Sending…" : `Send to ${playerName}`} <ArrowUpRight className="ml-2 h-4 w-4" />
         </Button>
       </DialogContent>

@@ -69,6 +69,12 @@ For the player Progress section, match the Day 1 Hub chart style with percentage
 
 The player’s last-used Shooting Cohort section persists across visits. Keep Film simple: Upload opens a compact black modal requiring a YouTube video link, title, optional notes, and a separate optional social-content permission. Below it, show Founder-sent clips from the current cohort week as vertical previews; tapping one opens playback with the Founder’s notes. Keep the player’s submission history available with per-video permission revocation.
 
+Show player-submitted clips as the same horizontal row of portrait preview cards used for Coach Reviews, with one card per clip in the selected week. Keep playback, submission notes, Founder feedback, and each clip’s permission control available from its card.
+
+**Why:** The user wants player submissions to be as easy to browse as coach reviews, including when a week has multiple videos.
+
+**How to apply:** Reuse the Coach Reviews preview treatment for player submissions and preserve the week filter and per-video controls.
+
 Keep cohort application dates as application history. When an individual’s cohort timeline needs adjustment, use a separate cohort start date for its day/week calculations rather than rewriting the submitted or accepted dates.
 
 **Why:** The user chose a separate cohort start date to preserve their actual application and acceptance history while moving the cohort timeline.

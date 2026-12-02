@@ -72,6 +72,12 @@ function submissionClip(video: ShootingCohortVideoSubmission): FilmClip {
   };
 }
 
+function submissionThumbnail(video: ShootingCohortVideoSubmission) {
+  if (video.thumbnailUrl) return video.thumbnailUrl;
+  const youtubeId = getShootingCohortYouTubeVideoId(video.mediaUrl);
+  return youtubeId ? `https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg` : null;
+}
+
 export function ShootingCohortVideos({
   cohortStartDate = new Date().toISOString(),
   selectedWeek,
@@ -197,23 +203,28 @@ export function ShootingCohortVideos({
             <button type="button" className="ml-2 underline" onClick={() => void submissionsQuery.refetch()}>Try again</button>
           </div>
         ) : weeklySubmissions.length ? (
-          <div className="divide-y divide-white/[0.08]">
+          <div className="flex snap-x gap-4 overflow-x-auto pb-2 [scrollbar-width:thin]" data-testid="cohort-player-submission-previews">
             {weeklySubmissions.map((video) => (
-              <div key={video.id} className="flex items-center justify-between gap-3 py-3">
-                <button type="button" onClick={() => setActiveClip(submissionClip(video))} className="min-w-0 text-left">
-                  <span className="block truncate text-xs font-medium text-zinc-200">{video.title}</span>
-                  <span className="mt-1 block text-[10px] text-zinc-500">{video.founderFeedback ? "Founder feedback available" : "Private coaching submission"}</span>
-                </button>
+              <article key={video.id} className="w-[142px] shrink-0 snap-start" data-testid={`cohort-player-submission-${video.id}`}>
+                <ClipCard
+                  title={video.title}
+                  mediaUrl={video.mediaUrl}
+                  thumbnailUrl={submissionThumbnail(video)}
+                  onClick={() => setActiveClip(submissionClip(video))}
+                />
+                <p className="mt-1 line-clamp-2 min-h-7 text-[9px] leading-3 text-zinc-500">
+                  {video.founderFeedback ? "Founder feedback available" : "Private coaching submission"}
+                </p>
                 <button
                   type="button"
                   disabled={updateVideoConsent.isPending && updateVideoConsent.variables?.videoId === video.id}
                   onClick={() => void changeConsent(video)}
-                  className={`shrink-0 text-[10px] underline underline-offset-2 ${video.publicUseConsent ? "text-emerald-300" : "text-zinc-500 hover:text-zinc-200"}`}
+                  className={`mt-2 w-full border border-[#303030] bg-black px-2 py-1.5 text-left text-[9px] font-semibold transition hover:border-zinc-500 disabled:opacity-50 ${video.publicUseConsent ? "text-emerald-300" : "text-zinc-400 hover:text-white"}`}
                   aria-label={video.publicUseConsent ? `Remove social media permission for ${video.title}` : `Allow social media use for ${video.title}`}
                 >
-                  {video.publicUseConsent ? "Permission on" : "Permission off"}
+                  {video.publicUseConsent ? "Social permission on" : "Coaching only"}
                 </button>
-              </div>
+              </article>
             ))}
           </div>
         ) : (
