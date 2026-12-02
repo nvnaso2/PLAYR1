@@ -53,7 +53,7 @@ Active applicants and members may edit their interest-survey answers without cha
 
 Remove the active-status “You’re In” card and place “Edit Interest Survey” in the profile/preferences area. Keep member tools behind the active-membership check.
 
-Keep the shared PLAYR1 header visible above the member portal, with a direct route back to the main app. Keep the cohort shell within the app viewport and let the selected section scroll internally. Development-only sample data may be used to preview a week-three player, but never show fake cohort data in production.
+Keep the shared PLAYR1 header visible above the member portal, but do not add a sidebar shortcut back to the main app while in Shooting Cohort. Keep the cohort shell within the app viewport and let the selected section scroll internally. Development-only sample data may be used to preview a week-three player, but never show fake cohort data in production.
 
 Keep the private Founder messaging view on its original left-aligned Founder icon/name header with the “Private 1:1 · Founder” label and privacy badge; do not use the centered Apple Messages-style header or an in-chat back control.
 
