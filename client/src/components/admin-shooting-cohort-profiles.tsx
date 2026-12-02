@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { apiRequest } from "@/lib/queryClient";
+import { sortCohortWorkoutsByWeekAndDay } from "@/lib/cohort-workout-order";
 import { useToast } from "@/hooks/use-toast";
 import AdminShootingCohortFilmReview from "@/components/admin-shooting-cohort-film-review";
 import {
@@ -27,29 +28,22 @@ import {
   useShootingCohortAdminQuery,
   type ShootingCohortAdminApplication,
 } from "@/lib/shooting-cohort-api";
+import type { CohortWorkoutAssignmentDetails, CohortWorkoutBundle } from "@/lib/cohort-workout-types";
 
-type AdminWorkoutAssignment = {
-  id: string;
-  playerId: string;
-  workoutId: string;
-  cohortWeek?: number | null;
-  cohortDay?: string | null;
-  status: string;
-  createdAt: string;
-  workout?: {
-    workout?: { name?: string | null; estimatedDuration?: number | null };
-    drills?: Array<{ drillId: string }>;
-  } | null;
-};
+type AdminWorkoutAssignment = CohortWorkoutAssignmentDetails;
 
 type AdminWorkoutRequest = {
   id: string;
   player?: { id?: string } | null;
-  assignment?: { cohortWeek?: number | null; cohortDay?: string | null; status?: string } | null;
-  workout?: {
-    workout?: { name?: string | null; estimatedDuration?: number | null };
-    drills?: Array<{ drillId: string }>;
+  assignment?: {
+    id: string;
+    cohortWeek?: number | null;
+    cohortDay?: string | null;
+    status?: string;
+    notes?: string | null;
+    createdAt?: string;
   } | null;
+  workout?: CohortWorkoutBundle | null;
   createdAt: string;
 };
 
@@ -84,16 +78,32 @@ function MemberWorkouts({
   application,
   assignments,
   requests,
+  onEdit,
 }: {
   application: ShootingCohortAdminApplication;
   assignments: AdminWorkoutAssignment[];
   requests: AdminWorkoutRequest[];
+  onEdit: (assignmentId: string, week: number | null) => void;
 }) {
-  const items = [
+  const [selectedWorkout, setSelectedWorkout] = useState<{
+    id: string;
+    assignmentId: string;
+    week: number | null | undefined;
+    status: string;
+    createdAt: string;
+    day: string | null | undefined;
+    name: string;
+    duration: number | null | undefined;
+    drillCount: number;
+    workout: CohortWorkoutBundle | null;
+    notes: string | null;
+  } | null>(null);
+  const items = sortCohortWorkoutsByWeekAndDay([
     ...assignments
       .filter((item) => item.playerId === application.userId)
       .map((item) => ({
         id: item.id,
+        assignmentId: item.id,
         week: item.cohortWeek,
         status: item.status,
         createdAt: item.createdAt,
@@ -101,49 +111,135 @@ function MemberWorkouts({
         name: item.workout?.workout?.name || "Custom workout",
         duration: item.workout?.workout?.estimatedDuration,
         drillCount: item.workout?.drills?.length ?? 0,
+        workout: item.workout ?? null,
+        notes: item.notes ?? null,
       })),
     ...requests
-      .filter((item) => item.player?.id === application.userId && item.assignment)
+      .filter((item) => item.player?.id === application.userId && item.assignment?.id)
       .map((item) => ({
-        id: item.id,
+        id: item.assignment!.id,
+        assignmentId: item.assignment!.id,
         week: item.assignment?.cohortWeek,
         status: item.assignment?.status || "assigned",
-        createdAt: item.createdAt,
+        createdAt: item.assignment?.createdAt || item.createdAt,
         day: item.assignment?.cohortDay,
         name: item.workout?.workout?.name || "Requested workout",
         duration: item.workout?.workout?.estimatedDuration,
         drillCount: item.workout?.drills?.length ?? 0,
+        workout: item.workout ?? null,
+        notes: item.assignment?.notes ?? null,
       })),
-  ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  ], application.answers.practiceDays ?? []);
 
   return (
-    <section className="space-y-3" aria-label="Sent and assigned workouts">
-      <div className="flex items-center justify-between gap-3 border-b border-[#292929] pb-2">
-        <div className="flex items-center gap-2">
-          <Dumbbell className="h-4 w-4 text-orange-400" />
-          <h3 className="font-heading text-lg uppercase text-white">Sent & assigned workouts</h3>
+    <>
+      <section className="space-y-3" aria-label="Sent and assigned workouts">
+        <div className="flex items-center justify-between gap-3 border-b border-[#292929] pb-2">
+          <div className="flex items-center gap-2">
+            <Dumbbell className="h-4 w-4 text-orange-400" />
+            <h3 className="font-heading text-lg uppercase text-white">Sent & assigned workouts</h3>
+          </div>
+          <span className="font-mono text-[10px] font-bold text-orange-400">{items.length}</span>
         </div>
-        <span className="font-mono text-[10px] font-bold text-orange-400">{items.length}</span>
-      </div>
-      {items.length ? (
-        <div className="max-h-[55dvh] space-y-1 overflow-y-auto pr-1">
-          {items.map((item, index) => (
-            <div key={item.id} className="flex min-w-0 items-center gap-3 border-l-2 border-orange-500/70 bg-[#111] px-3 py-2.5">
-              <span className="font-mono text-[9px] font-bold text-orange-400">{String(index + 1).padStart(2, "0")}</span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[11px] font-semibold text-white">{item.name}</p>
-                <p className="mt-0.5 text-[9px] text-zinc-400">
-                  {[item.day, item.week ? `Week ${item.week}` : null].filter(Boolean).join(" · ") || "Unscheduled"} · {item.drillCount} drills{item.duration ? ` · ${item.duration} min` : ""}
-                </p>
+        {items.length ? (
+          <div className="max-h-[55dvh] space-y-1 overflow-y-auto pr-1">
+            {items.map((item, index) => (
+              <button
+                key={item.assignmentId}
+                type="button"
+                onClick={() => setSelectedWorkout(item)}
+                aria-haspopup="dialog"
+                aria-label={`View ${item.name}, ${item.day || "unscheduled"}, ${item.week ? `week ${item.week}` : "no cohort week"}`}
+                className="flex w-full min-w-0 items-center gap-3 border-l-2 border-orange-500/70 bg-[#111] px-3 py-2.5 text-left transition hover:bg-[#191919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+                data-testid={`button-cohort-workout-item-${item.assignmentId}`}
+              >
+                <span className="font-mono text-[9px] font-bold text-orange-400">{String(index + 1).padStart(2, "0")}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[11px] font-semibold text-white">{item.name}</span>
+                  <span className="mt-0.5 block text-[9px] text-zinc-400">
+                    {[item.day, item.week ? `Week ${item.week}` : null].filter(Boolean).join(" · ") || "Unscheduled"} · {item.drillCount} drills{item.duration ? ` · ${item.duration} min` : ""}
+                  </span>
+                </span>
+                <span className="shrink-0 text-[8px] font-semibold uppercase tracking-wide text-zinc-500">{item.status.replace(/_/g, " ")}</span>
+                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-600" />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="border border-[#292929] bg-[#101010] px-3 py-4 text-[11px] text-zinc-500">No workouts assigned yet.</p>
+        )}
+      </section>
+
+      <Dialog open={Boolean(selectedWorkout)} onOpenChange={(open) => { if (!open) setSelectedWorkout(null); }}>
+        <DialogContent className="max-h-[85dvh] w-[calc(100vw-1.5rem)] max-w-xl overflow-y-auto border border-[#303030] bg-[#080808] p-4 text-white shadow-[0_24px_80px_rgba(0,0,0,.7)] sm:p-6" data-testid="dialog-cohort-assigned-workout">
+          {selectedWorkout && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="font-heading text-2xl uppercase tracking-wide">{selectedWorkout.name}</DialogTitle>
+                <DialogDescription className="text-xs text-zinc-400">
+                  {[selectedWorkout.day || "Unscheduled", selectedWorkout.week ? `Week ${selectedWorkout.week}` : null, selectedWorkout.status.replace(/_/g, " ")].filter(Boolean).join(" · ")}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid grid-cols-3 gap-2 border-y border-white/10 py-3">
+                <div><p className="font-mono text-[8px] uppercase tracking-wide text-zinc-500">Drills</p><p className="mt-1 text-sm font-semibold text-white">{selectedWorkout.drillCount}</p></div>
+                <div><p className="font-mono text-[8px] uppercase tracking-wide text-zinc-500">Duration</p><p className="mt-1 text-sm font-semibold text-white">{selectedWorkout.duration ? `${selectedWorkout.duration} min` : "—"}</p></div>
+                <div><p className="font-mono text-[8px] uppercase tracking-wide text-zinc-500">Assigned</p><p className="mt-1 text-sm font-semibold text-white">{formatDate(selectedWorkout.createdAt)}</p></div>
               </div>
-              <span className="shrink-0 text-[8px] font-semibold uppercase tracking-wide text-zinc-500">{item.status.replace(/_/g, " ")}</span>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="border border-[#292929] bg-[#101010] px-3 py-4 text-[11px] text-zinc-500">No workouts assigned yet.</p>
-      )}
-    </section>
+              {selectedWorkout.workout?.workout.description && (
+                <section className="space-y-1">
+                  <h4 className="font-mono text-[9px] font-bold uppercase tracking-wide text-zinc-500">Workout description</h4>
+                  <p className="whitespace-pre-wrap text-xs leading-relaxed text-zinc-200">{selectedWorkout.workout.workout.description}</p>
+                </section>
+              )}
+              {selectedWorkout.notes && (
+                <section className="space-y-1">
+                  <h4 className="font-mono text-[9px] font-bold uppercase tracking-wide text-zinc-500">Player notes</h4>
+                  <p className="whitespace-pre-wrap text-xs leading-relaxed text-zinc-200">{selectedWorkout.notes}</p>
+                </section>
+              )}
+              <section className="space-y-2">
+                <h4 className="font-mono text-[9px] font-bold uppercase tracking-wide text-zinc-500">Workout drills</h4>
+                {selectedWorkout.workout?.drills.length ? selectedWorkout.workout.drills.map((entry, index) => {
+                  const variation = entry.drill?.drillVariations?.find((item) => item.id === entry.variationId);
+                  const targets = [
+                    entry.defaultSets ? `${entry.defaultSets} sets` : null,
+                    entry.defaultReps ? `${entry.defaultReps} reps` : null,
+                    entry.defaultDuration ? `${entry.defaultDuration} min` : null,
+                  ].filter(Boolean);
+                  return (
+                    <article key={entry.id} className="border-l-2 border-orange-500 bg-[#111] px-3 py-2.5">
+                      <div className="flex items-start gap-2">
+                        <span className="font-mono text-[9px] font-bold text-orange-400">{String(index + 1).padStart(2, "0")}</span>
+                        <div className="min-w-0 flex-1">
+                          <h5 className="text-xs font-semibold text-white">{entry.drill?.title || entry.drillId}</h5>
+                          {variation && <p className="mt-0.5 text-[10px] text-orange-200">{variation.title}</p>}
+                          {(targets.length > 0 || entry.coachingNotes) && (
+                            <p className="mt-1 text-[10px] text-zinc-400">
+                              {[targets.join(" · "), entry.coachingNotes].filter(Boolean).join(" — ")}
+                            </p>
+                          )}
+                          {entry.drill?.description && <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">{entry.drill.description}</p>}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                }) : <p className="text-xs text-zinc-500">Drill details are unavailable.</p>}
+              </section>
+              <div className="flex justify-end border-t border-white/10 pt-3">
+                <Button
+                  type="button"
+                  onClick={() => onEdit(selectedWorkout.assignmentId, selectedWorkout.week ?? null)}
+                  className="bg-orange-500 font-bold text-black hover:bg-orange-400"
+                  data-testid="button-edit-cohort-assigned-workout"
+                >
+                  Edit workout
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -370,7 +466,22 @@ export default function AdminShootingCohortProfiles() {
             <DialogTitle className="font-heading text-2xl uppercase tracking-wide">Sent & assigned workouts</DialogTitle>
             <DialogDescription className="text-xs text-zinc-400">{selected ? `Workout schedule for ${selectedName}.` : "Player workout schedule."}</DialogDescription>
           </DialogHeader>
-          {selected && <MemberWorkouts application={selected} assignments={assignments} requests={requests} />}
+          {selected && (
+            <MemberWorkouts
+              application={selected}
+              assignments={assignments}
+              requests={requests}
+              onEdit={(assignmentId, week) => {
+                const params = new URLSearchParams({
+                  build: "1",
+                  cohortEditAssignmentId: assignmentId,
+                  cohortPlayerId: selected.userId,
+                });
+                if (week != null) params.set("cohortWeek", String(week));
+                setLocation(`/drills?${params.toString()}`);
+              }}
+            />
+          )}
         </DialogContent>
       </Dialog>
 

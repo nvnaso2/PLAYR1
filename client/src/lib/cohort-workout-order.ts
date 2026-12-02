@@ -1,6 +1,7 @@
 const WEEKDAY_ORDER = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
 type CohortWorkoutDay = {
+  cohortWeek?: number | null;
   cohortDay?: string | null;
   createdAt: string;
   workoutId?: string;
@@ -38,4 +39,21 @@ export function sortCohortWorkoutsByDay<T extends CohortWorkoutDay>(
     || a.createdAt.localeCompare(b.createdAt)
     || (a.workoutId ?? "").localeCompare(b.workoutId ?? ""),
   );
+}
+
+export function sortCohortWorkoutsByWeekAndDay<T extends CohortWorkoutDay>(
+  assignments: T[],
+  scheduledDays: string[],
+): T[] {
+  const weeks = [...new Set(assignments.map((item) => item.cohortWeek ?? null))]
+    .sort((a, b) => {
+      if (a == null) return 1;
+      if (b == null) return -1;
+      return a - b;
+    });
+
+  return weeks.flatMap((week) => sortCohortWorkoutsByDay(
+    assignments.filter((item) => (item.cohortWeek ?? null) === week),
+    scheduledDays,
+  ));
 }

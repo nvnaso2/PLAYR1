@@ -695,6 +695,8 @@ export type CohortWorkoutBuildDrillDraft = {
   variationId: string;
   defaultDuration: string;
   defaultReps: string;
+  defaultSets?: string;
+  coachingNotes?: string;
 };
 
 export type CohortWorkoutBuildDayDraft = {

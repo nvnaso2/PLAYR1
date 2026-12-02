@@ -73,7 +73,7 @@ import {
   type CoachPContextMode,
 } from "./coach-p-flows";
 import type { WorkoutDrillInput } from "./storage";
-import { canTransitionCustomWorkoutRequest, hasUniqueDrillIds, isAssignableCohortDrill, isPlayr1CatalogDrill, isValidDrillVariation } from "./custom-workout";
+import { canTransitionCustomWorkoutRequest, getCohortWorkoutEditDisposition, hasUniqueDrillIds, isAssignableCohortDrill, isPlayr1CatalogDrill, isValidDrillVariation } from "./custom-workout";
 import { NOTIFICATION_CATALOG } from "@shared/notification-catalog";
 import { selectHubRecommendation, type HubRecommendationCandidate } from "./hub-recommendations";
 import type { HubRecommendationResponse } from "@shared/hub-recommendations";
@@ -4629,6 +4629,90 @@ ${JSON.stringify(catalogForPrompt)}
     }
   });
 
+  app.get("/api/admin/custom-workout-assignments/:id", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const assignment = await storage.getCustomWorkoutAssignmentById(req.params.id);
+      if (!assignment) return res.status(404).json({ message: "Workout assignment not found." });
+      if (!(await hasActiveShootingCohortMembership(assignment.playerId))) {
+        return res.status(403).json({ message: "Active cohort assignments only." });
+      }
+      if (!assignment.workout) return res.status(404).json({ message: "Assigned workout not found." });
+      res.setHeader("Cache-Control", "no-store");
+      res.json(assignment);
+    } catch (error) {
+      console.error("Error fetching cohort workout assignment:", error);
+      res.status(500).json({ message: "Failed to fetch the assigned workout." });
+    }
+  });
+
+  app.put("/api/admin/custom-workout-assignments/:id", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const current = await storage.getCustomWorkoutAssignmentById(req.params.id);
+      if (!current) return res.status(404).json({ message: "Workout assignment not found." });
+      if (!(await hasActiveShootingCohortMembership(current.playerId))) {
+        return res.status(403).json({ message: "Active cohort assignments only." });
+      }
+      if (!current.workout) return res.status(404).json({ message: "Assigned workout not found." });
+      if (getCohortWorkoutEditDisposition(current.status) === "not-editable") {
+        return res.status(409).json({ message: "Only assigned or completed cohort workouts can be edited." });
+      }
+
+      const parsed = z.object({
+        name: z.string().trim().min(1).max(120),
+        description: z.string().trim().max(2000).nullable(),
+        estimatedDuration: z.number().int().min(1).max(240).nullable(),
+        notes: z.string().trim().max(2000).nullable(),
+        drills: z.array(z.object({
+          drillId: z.string().trim().min(1).max(200),
+          variationId: z.string().trim().max(200).nullable().optional(),
+          sortOrder: z.number().int().min(0).optional(),
+          defaultDuration: z.number().int().min(1).max(240).nullable().optional(),
+          defaultSets: z.number().int().min(1).max(20).nullable().optional(),
+          defaultReps: z.number().int().min(1).max(500).nullable().optional(),
+          coachingNotes: z.string().trim().max(500).nullable().optional(),
+        })).min(1).max(50),
+      }).safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Check the workout details and try again.", errors: parsed.error.flatten() });
+      }
+
+      const drillIds = parsed.data.drills.map((drill) => drill.drillId);
+      if (!hasUniqueDrillIds(drillIds)) {
+        return res.status(400).json({ message: "A workout cannot contain the same drill twice." });
+      }
+      const catalogDrills = await Promise.all(drillIds.map((id) => storage.getDrillById(id)));
+      const existingDrillIds = new Set(current.workout.drills.map((entry: { drillId: string }) => entry.drillId));
+      if (catalogDrills.some((drill) =>
+        !drill || (!isAssignableCohortDrill(drill, req.user.claims.sub) && !existingDrillIds.has(drill.id)),
+      )) {
+        return res.status(400).json({ message: "Choose drills available to this coach or keep drills already assigned to this player." });
+      }
+      const drillsById = new Map(catalogDrills.filter(Boolean).map((drill) => [drill!.id, drill!]));
+      if (parsed.data.drills.some((entry) =>
+        !isValidDrillVariation(drillsById.get(entry.drillId), entry.variationId),
+      )) {
+        return res.status(400).json({ message: "Choose a variation that belongs to its selected drill." });
+      }
+
+      const result = await storage.updateCustomWorkoutAssignmentVersion({
+        id: req.params.id,
+        assignedBy: req.user.claims.sub,
+        workout: {
+          name: parsed.data.name,
+          description: parsed.data.description || null,
+          estimatedDuration: parsed.data.estimatedDuration,
+        },
+        notes: parsed.data.notes || null,
+        drills: parsed.data.drills,
+      });
+      if (!result) return res.status(409).json({ message: "This assignment can no longer be edited." });
+      res.json(result);
+    } catch (error) {
+      console.error("Error updating cohort workout assignment:", error);
+      res.status(500).json({ message: "Failed to update the assigned workout." });
+    }
+  });
+
   app.get("/api/admin/shooting-cohort-workout-drafts/:playerId", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
     try {
       const latest = req.query.week === "latest";
@@ -4661,6 +4745,8 @@ ${JSON.stringify(catalogForPrompt)}
         variationId: z.string().max(200),
         defaultDuration: z.string().max(3).regex(/^\d*$/),
         defaultReps: z.string().max(4).regex(/^\d*$/),
+        defaultSets: z.string().max(2).regex(/^\d*$/).optional().default(""),
+        coachingNotes: z.string().max(500).optional().default(""),
       });
       const dayDraftSchema = z.object({
         name: z.string().max(120),
@@ -4696,8 +4782,10 @@ ${JSON.stringify(catalogForPrompt)}
       for (const [day, draft] of Object.entries(parsed.data.drafts)) {
         if (draft.drills.some((drill) => {
           const duration = drill.defaultDuration ? Number(drill.defaultDuration) : null;
+          const sets = drill.defaultSets ? Number(drill.defaultSets) : null;
           const reps = drill.defaultReps ? Number(drill.defaultReps) : null;
           return (duration !== null && (duration < 1 || duration > 240))
+            || (sets !== null && (sets < 1 || sets > 20))
             || (reps !== null && (reps < 1 || reps > 500));
         })) {
           return res.status(400).json({ message: `${day} has an invalid drill target.` });

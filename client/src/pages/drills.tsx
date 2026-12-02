@@ -40,12 +40,15 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { track } from "@/lib/track";
 import { countSavedWorkouts, getSavedWorkoutLimit, isAtSavedWorkoutLimit } from "@shared/workout-limits";
 import { useShootingCohortAdminQuery } from "@/lib/shooting-cohort-api";
+import type { CohortWorkoutAssignmentDetails } from "@/lib/cohort-workout-types";
 import { 
   Search, 
   Play,
   Users,
   User,
   ArrowLeft,
+  ArrowUp,
+  ArrowDown,
   Share2,
   Target,
   Dumbbell,
@@ -97,6 +100,8 @@ const WEEKDAY_ORDER: Record<string, number> = {
 
 function estimateCohortWorkoutMinutes(draft: CohortWorkoutDayDraft, drills: Drill[]): number {
   const totalSeconds = draft.drills.reduce((total, entry) => {
+    const entryMinutes = entry.defaultDuration ? Number(entry.defaultDuration) : null;
+    if (entryMinutes && Number.isFinite(entryMinutes)) return total + entryMinutes * 60;
     const drill = drills.find((item) => item.id === entry.drillId);
     const variation = drill?.drillVariations?.find((item) => item.id === entry.variationId);
     return total + (variation?.durationSeconds ?? drill?.duration ?? 300);
@@ -336,6 +341,9 @@ export default function Drills() {
   const launchedFromTrain = params.get("build") === "1";
   const proBuildRequested = params.get("build") === "pro";
   const cohortAssignmentMode = params.get("cohortAssign") === "1";
+  const cohortEditAssignmentId = params.get("cohortEditAssignmentId") || "";
+  const cohortEditMode = Boolean(cohortEditAssignmentId);
+  const cohortBuilderMode = cohortAssignmentMode || cohortEditMode;
   const cohortPlayerId = params.get("cohortPlayerId") || "";
   const cohortWeek = Number(params.get("cohortWeek"));
   
@@ -348,7 +356,7 @@ export default function Drills() {
   const [selectedSkillTags, setSelectedSkillTags] = useState<WorkoutBuilderSkillTag[]>([]);
   const [selectedFormatTags, setSelectedFormatTags] = useState<WorkoutBuilderFormatTag[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [selectionMode, setSelectionMode] = useState(launchedFromTrain || cohortAssignmentMode);
+  const [selectionMode, setSelectionMode] = useState(launchedFromTrain || cohortBuilderMode);
   const [showProBuilder, setShowProBuilder] = useState(proBuildRequested);
   const [selectedDrillIds, setSelectedDrillIds] = useState<Set<string>>(new Set());
   const [cohortDayIndex, setCohortDayIndex] = useState(0);
@@ -356,6 +364,7 @@ export default function Drills() {
   const [cohortSaveDialogOpen, setCohortSaveDialogOpen] = useState(false);
   const [cohortSaveIntent, setCohortSaveIntent] = useState<"continue" | "exit" | "send">("continue");
   const [cohortSaveName, setCohortSaveName] = useState("");
+  const [cohortSaveDescription, setCohortSaveDescription] = useState("");
   const [cohortSaveNotes, setCohortSaveNotes] = useState("");
   const [variationDialogDrill, setVariationDialogDrill] = useState<Drill | null>(null);
   const [selectedVariationId, setSelectedVariationId] = useState("");
@@ -365,16 +374,24 @@ export default function Drills() {
   const { toast } = useToast();
   const adminCheckQuery = useQuery<{ isAdmin: boolean }>({
     queryKey: ["/api/admin/check"],
-    enabled: cohortAssignmentMode && Boolean(user),
+    enabled: cohortBuilderMode && Boolean(user),
     retry: false,
   });
-  const cohortAdminQuery = useShootingCohortAdminQuery(cohortAssignmentMode && adminCheckQuery.data?.isAdmin === true);
+  const cohortEditAssignmentQuery = useQuery<CohortWorkoutAssignmentDetails>({
+    queryKey: [`/api/admin/custom-workout-assignments/${encodeURIComponent(cohortEditAssignmentId)}`],
+    enabled: cohortEditMode && adminCheckQuery.data?.isAdmin === true,
+    retry: false,
+    refetchOnMount: "always",
+  });
+  const cohortAdminQuery = useShootingCohortAdminQuery(cohortBuilderMode && adminCheckQuery.data?.isAdmin === true);
   const cohortMember = cohortAdminQuery.data?.applications.find(
     (application) => application.userId === cohortPlayerId && application.status === "active",
   ) ?? null;
   const cohortPlayerName = cohortMember?.displayName?.trim() || cohortMember?.email?.trim() || "Player";
-  const cohortPracticeDays = [...(cohortMember?.answers.practiceDays ?? [])]
-    .sort((a, b) => (WEEKDAY_ORDER[a] ?? 7) - (WEEKDAY_ORDER[b] ?? 7));
+  const cohortPracticeDays = cohortEditMode
+    ? [cohortEditAssignmentQuery.data?.cohortDay || "Unscheduled"]
+    : [...(cohortMember?.answers.practiceDays ?? [])]
+      .sort((a, b) => (WEEKDAY_ORDER[a] ?? 7) - (WEEKDAY_ORDER[b] ?? 7));
   const activeCohortDay = cohortPracticeDays[cohortDayIndex] ?? "";
   const cohortDraftQueryUrl = `/api/admin/shooting-cohort-workout-drafts/${encodeURIComponent(cohortPlayerId)}?week=${cohortWeek}`;
   const cohortDraftQueryKey = [cohortDraftQueryUrl];
@@ -404,7 +421,7 @@ export default function Drills() {
   });
   const getCohortDayDraft = (day: string) => cohortDayDrafts[day] ?? createDefaultCohortDayDraft();
   const activeCohortDayDraft = activeCohortDay ? getCohortDayDraft(activeCohortDay) : null;
-  const activeSelectedDrillIds = cohortAssignmentMode
+  const activeSelectedDrillIds = cohortBuilderMode
     ? new Set(activeCohortDayDraft?.drills.map((entry) => entry.drillId) ?? [])
     : selectedDrillIds;
 
@@ -439,7 +456,9 @@ export default function Drills() {
               sortOrder: index,
               variationId: entry.variationId || null,
               defaultDuration: entry.defaultDuration ? Number(entry.defaultDuration) : null,
+              defaultSets: entry.defaultSets ? Number(entry.defaultSets) : null,
               defaultReps: entry.defaultReps ? Number(entry.defaultReps) : null,
+              coachingNotes: entry.coachingNotes?.trim() || null,
             })),
           };
         }),
@@ -461,6 +480,53 @@ export default function Drills() {
     },
     onError: (error: Error) => toast({
       title: "Could not assign practice-day workouts",
+      description: error.message,
+      variant: "destructive",
+    }),
+  });
+
+  const cohortEditMutation = useMutation({
+    mutationFn: async (input: {
+      name: string;
+      description: string;
+      estimatedDuration: number;
+      notes: string;
+      drills: Array<{
+        drillId: string;
+        variationId: string | null;
+        sortOrder: number;
+        defaultDuration: number | null;
+        defaultSets: number | null;
+        defaultReps: number | null;
+        coachingNotes: string | null;
+      }>;
+    }) => {
+      if (!cohortEditAssignmentId) throw new Error("The assigned workout could not be identified.");
+      const response = await apiRequest(
+        "PUT",
+        `/api/admin/custom-workout-assignments/${encodeURIComponent(cohortEditAssignmentId)}`,
+        input,
+      );
+      return response.json() as Promise<{ replacedCompleted: boolean }>;
+    },
+    onSuccess: async (result) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/custom-workout-assignments"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/custom-workout-requests"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/workouts/personal"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/custom-workout-assignments"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/custom-workout-requests"] }),
+      ]);
+      toast({
+        title: result.replacedCompleted ? "Updated workout assigned" : "Workout updated",
+        description: result.replacedCompleted
+          ? "A new version is assigned. The completed workout history is unchanged."
+          : "The revised workout is saved, and completed session history is unchanged.",
+      });
+      setLocation("/admin/shooting-cohort?view=profiles", { replace: true });
+    },
+    onError: (error: Error) => toast({
+      title: "Could not update the workout",
       description: error.message,
       variant: "destructive",
     }),
@@ -541,6 +607,36 @@ export default function Drills() {
     toast,
   ]);
 
+  useEffect(() => {
+    const assignment = cohortEditAssignmentQuery.data;
+    if (!cohortEditMode || !assignment?.workout || assignment.playerId !== cohortPlayerId) return;
+    const key = `edit:${cohortEditAssignmentId}`;
+    if (hydratedCohortDraftRef.current === key) return;
+    hydratedCohortDraftRef.current = key;
+
+    const day = assignment.cohortDay || "Unscheduled";
+    const workout = assignment.workout;
+    const draft: CohortWorkoutDayDraft = {
+      name: workout.workout.name,
+      duration: workout.workout.estimatedDuration == null ? "" : String(workout.workout.estimatedDuration),
+      notes: assignment.notes ?? "",
+      drills: workout.drills.map((entry) => ({
+        drillId: entry.drillId,
+        variationId: entry.variationId ?? "",
+        defaultDuration: entry.defaultDuration == null ? "" : String(entry.defaultDuration),
+        defaultSets: entry.defaultSets == null ? "" : String(entry.defaultSets),
+        defaultReps: entry.defaultReps == null ? "" : String(entry.defaultReps),
+        coachingNotes: entry.coachingNotes ?? "",
+      })),
+      saved: true,
+    };
+    setCohortDayDrafts({ [day]: draft });
+    setCohortDayIndex(0);
+    setCohortSaveName(draft.name);
+    setCohortSaveDescription(workout.workout.description ?? "");
+    setCohortSaveNotes(draft.notes);
+  }, [cohortEditAssignmentId, cohortEditAssignmentQuery.data, cohortEditMode, cohortPlayerId]);
+
   const updateActiveCohortDraft = (updates: Partial<CohortWorkoutDayDraft>) => {
     if (!activeCohortDay) return;
     setCohortDayDrafts((current) => ({
@@ -552,8 +648,31 @@ export default function Drills() {
     }));
   };
 
+  const updateCohortDrillDraft = (
+    drillId: string,
+    updates: Partial<CohortWorkoutDrillDraft>,
+  ) => {
+    if (!activeCohortDayDraft) return;
+    updateActiveCohortDraft({
+      drills: activeCohortDayDraft.drills.map((entry) =>
+        entry.drillId === drillId ? { ...entry, ...updates } : entry,
+      ),
+      saved: false,
+    });
+  };
+
+  const moveCohortDrill = (drillId: string, offset: -1 | 1) => {
+    if (!activeCohortDayDraft) return;
+    const fromIndex = activeCohortDayDraft.drills.findIndex((entry) => entry.drillId === drillId);
+    const toIndex = fromIndex + offset;
+    if (fromIndex < 0 || toIndex < 0 || toIndex >= activeCohortDayDraft.drills.length) return;
+    const drills = [...activeCohortDayDraft.drills];
+    [drills[fromIndex], drills[toIndex]] = [drills[toIndex], drills[fromIndex]];
+    updateActiveCohortDraft({ drills, saved: false });
+  };
+
   const toggleDrillSelection = (drillId: string, variationId = "") => {
-    if (cohortAssignmentMode && activeCohortDayDraft) {
+    if (cohortBuilderMode && activeCohortDayDraft) {
       const existingIndex = activeCohortDayDraft.drills.findIndex((entry) => entry.drillId === drillId);
       const drill = allAvailableDrills.find((item) => item.id === drillId);
       const variation = drill?.drillVariations?.find((item) => item.id === variationId);
@@ -563,7 +682,9 @@ export default function Drills() {
           drillId,
           variationId,
           defaultDuration: variation?.durationSeconds ? String(Math.max(1, Math.ceil(variation.durationSeconds / 60))) : "",
+          defaultSets: "",
           defaultReps: variation?.targetReps ? String(variation.targetReps) : "",
+          coachingNotes: "",
         }];
       updateActiveCohortDraft({ drills, saved: false });
       return;
@@ -579,8 +700,9 @@ export default function Drills() {
   const openCohortSaveDialog = (intent?: "continue" | "exit" | "send") => {
     if (!activeCohortDayDraft || activeCohortDayDraft.drills.length === 0) return;
     setCohortSaveName(activeCohortDayDraft.name || `${activeCohortDay} Workout`);
+    if (!cohortEditMode) setCohortSaveDescription("");
     setCohortSaveNotes(activeCohortDayDraft.notes);
-    setCohortSaveIntent(intent ?? (cohortDayIndex === cohortPracticeDays.length - 1 ? "send" : "continue"));
+    setCohortSaveIntent(intent ?? (cohortEditMode || cohortDayIndex === cohortPracticeDays.length - 1 ? "send" : "continue"));
     setCohortSaveDialogOpen(true);
   };
 
@@ -588,6 +710,23 @@ export default function Drills() {
     if (!activeCohortDay || !activeCohortDayDraft) return;
     if (!cohortSaveName.trim()) {
       toast({ title: "Name this workout", description: "Enter a name before saving.", variant: "destructive" });
+      return;
+    }
+    const invalidDrillTarget = activeCohortDayDraft.drills.some((entry) => {
+      const duration = entry.defaultDuration ? Number(entry.defaultDuration) : null;
+      const sets = entry.defaultSets ? Number(entry.defaultSets) : null;
+      const reps = entry.defaultReps ? Number(entry.defaultReps) : null;
+      return (duration !== null && (!Number.isInteger(duration) || duration < 1 || duration > 240))
+        || (sets !== null && (!Number.isInteger(sets) || sets < 1 || sets > 20))
+        || (reps !== null && (!Number.isInteger(reps) || reps < 1 || reps > 500))
+        || (entry.coachingNotes?.length ?? 0) > 500;
+    });
+    if (invalidDrillTarget) {
+      toast({
+        title: "Check the drill targets",
+        description: "Minutes must be 1–240, sets 1–20, reps 1–500, and coaching notes 500 characters or fewer.",
+        variant: "destructive",
+      });
       return;
     }
     const estimatedMinutes = estimateCohortWorkoutMinutes(activeCohortDayDraft, allAvailableDrills);
@@ -607,6 +746,26 @@ export default function Drills() {
       duration: String(estimatedMinutes),
       saved: true,
     };
+
+    if (cohortEditMode) {
+      cohortEditMutation.mutate({
+        name: savedDraft.name,
+        description: cohortSaveDescription.trim(),
+        estimatedDuration: estimatedMinutes,
+        notes: savedDraft.notes,
+        drills: savedDraft.drills.map((entry, index) => ({
+          drillId: entry.drillId,
+          variationId: entry.variationId || null,
+          sortOrder: index,
+          defaultDuration: entry.defaultDuration ? Number(entry.defaultDuration) : null,
+          defaultSets: entry.defaultSets ? Number(entry.defaultSets) : null,
+          defaultReps: entry.defaultReps ? Number(entry.defaultReps) : null,
+          coachingNotes: entry.coachingNotes?.trim() || null,
+        })),
+      });
+      return;
+    }
+
     const nextDrafts = { ...cohortDayDrafts, [activeCohortDay]: savedDraft };
     const nextIndex = (action === "continue" || action === "exit")
       && cohortDayIndex < cohortPracticeDays.length - 1
@@ -621,7 +780,15 @@ export default function Drills() {
   };
 
   const saveAndExitCohortBuilder = () => {
-    if (cohortDraftSaveMutation.isPending || cohortAssignmentMutation.isPending) return;
+    if (cohortDraftSaveMutation.isPending || cohortAssignmentMutation.isPending || cohortEditMutation.isPending) return;
+    if (cohortEditMode) {
+      if (activeCohortDayDraft?.drills.length && !activeCohortDayDraft.saved) {
+        openCohortSaveDialog("exit");
+      } else {
+        setLocation("/admin/shooting-cohort?view=profiles", { replace: true });
+      }
+      return;
+    }
     if (Object.keys(cohortDayDrafts).length === 0 && !activeCohortDayDraft?.drills.length) {
       setLocation("/admin/shooting-cohort?view=profiles", { replace: true });
       return;
@@ -638,7 +805,7 @@ export default function Drills() {
   };
 
   const closeSelectionMode = () => {
-    if (cohortAssignmentMode) {
+    if (cohortBuilderMode) {
       saveAndExitCohortBuilder();
       return;
     }
@@ -745,7 +912,7 @@ export default function Drills() {
   ).values()), [adminDrills, communityDrills, myDrills]);
 
   const handleDrillSelection = (drillId: string) => {
-    if (!cohortAssignmentMode) {
+    if (!cohortBuilderMode) {
       toggleDrillSelection(drillId);
       return;
     }
@@ -780,10 +947,17 @@ export default function Drills() {
       drillId: variationDialogDrill.id,
       variationId: variation.id,
       defaultDuration: variation.durationSeconds ? String(Math.max(1, Math.ceil(variation.durationSeconds / 60))) : "",
+      defaultSets: "",
       defaultReps: variation.targetReps ? String(variation.targetReps) : "",
+      coachingNotes: "",
     };
     const drills = [...activeCohortDayDraft.drills];
-    if (existingIndex >= 0) drills[existingIndex] = nextEntry;
+    if (existingIndex >= 0) {
+      const existing = drills[existingIndex];
+      drills[existingIndex] = existing.variationId === variation.id
+        ? { ...nextEntry, ...existing }
+        : nextEntry;
+    }
     else drills.push(nextEntry);
 
     updateActiveCohortDraft({ drills, saved: false });
@@ -820,24 +994,26 @@ export default function Drills() {
   const activeFilterCount = selectedSkillTags.length + selectedFormatTags.length + Number(selectedCategory !== "all");
   const hasLibraryFilters = activeFilterCount > 0 || selectedCategory !== "all" || searchQuery.trim().length > 0;
 
-  if (cohortAssignmentMode && adminCheckQuery.isLoading) {
+  if (cohortBuilderMode && adminCheckQuery.isLoading) {
     return <div className="mx-auto max-w-xl p-6 text-center text-sm text-zinc-400">Checking admin access…</div>;
   }
 
-  if (cohortAssignmentMode && adminCheckQuery.data?.isAdmin !== true) {
+  if (cohortBuilderMode && adminCheckQuery.data?.isAdmin !== true) {
     return <div className="mx-auto max-w-xl p-6 text-center text-sm text-zinc-300">Only a cohort administrator can assign these workouts.</div>;
   }
 
-  if (cohortAssignmentMode && cohortAdminQuery.isLoading) {
+  if (cohortBuilderMode && cohortAdminQuery.isLoading) {
     return <div className="mx-auto max-w-xl p-6 text-center text-sm text-zinc-400">Loading the selected player’s schedule…</div>;
   }
 
-  if (cohortAssignmentMode && (
+  if (cohortBuilderMode && (
     cohortAdminQuery.isError
     || !cohortMember
-    || !Number.isInteger(cohortWeek)
-    || cohortWeek < 1
-    || cohortWeek > 8
+    || (cohortAssignmentMode && (
+      !Number.isInteger(cohortWeek)
+      || cohortWeek < 1
+      || cohortWeek > 8
+    ))
   )) {
     return (
       <div className="mx-auto max-w-xl space-y-3 p-6 text-center">
@@ -847,6 +1023,36 @@ export default function Drills() {
         </Button>
       </div>
     );
+  }
+
+  if (cohortEditMode && cohortEditAssignmentQuery.isLoading) {
+    return <div className="mx-auto max-w-xl p-6 text-center text-sm text-zinc-400">Loading the assigned workout…</div>;
+  }
+
+  if (cohortEditMode && (
+    cohortEditAssignmentQuery.isError
+    || !cohortEditAssignmentQuery.data
+    || cohortEditAssignmentQuery.data.playerId !== cohortPlayerId
+    || !cohortEditAssignmentQuery.data.workout
+  )) {
+    return (
+      <div className="mx-auto max-w-xl space-y-3 p-6 text-center">
+        <p className="text-sm font-semibold text-rose-200">The assigned workout could not be loaded.</p>
+        <div className="flex justify-center gap-2">
+          <Button type="button" variant="outline" onClick={() => cohortEditAssignmentQuery.refetch()} className="border-white/15 text-zinc-200">
+            Try again
+          </Button>
+          <Button type="button" variant="outline" onClick={() => setLocation("/admin/shooting-cohort?view=profiles", { replace: true })} className="border-white/15 text-zinc-200">
+            Return to profiles
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const cohortEditHydrationKey = `edit:${cohortEditAssignmentId}`;
+  if (cohortEditMode && hydratedCohortDraftRef.current !== cohortEditHydrationKey) {
+    return <div className="mx-auto max-w-xl p-6 text-center text-sm text-zinc-400">Preparing the assigned workout for editing…</div>;
   }
 
   const cohortDraftHydrationKey = `${cohortPlayerId}:${cohortWeek}`;
@@ -900,12 +1106,14 @@ export default function Drills() {
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="whitespace-nowrap text-xl font-bold sm:text-2xl" data-testid="text-page-title">
-            {selectionMode ? "Build Your Workout" : "Drill Library"}
+            {selectionMode ? cohortEditMode ? "Edit Assigned Workout" : "Build Your Workout" : "Drill Library"}
           </h1>
           {selectionMode && (
             <p className="mt-1 text-sm text-muted-foreground">
-              {cohortAssignmentMode
-                ? `Build separate workouts for ${cohortPlayerName}`
+              {cohortEditMode
+                ? `Edit ${cohortEditAssignmentQuery.data?.workout?.workout.name || "assigned workout"} for ${cohortPlayerName}`
+                : cohortAssignmentMode
+                  ? `Build separate workouts for ${cohortPlayerName}`
                 : "Browse and tap drills to add them"}
             </p>
           )}
@@ -941,11 +1149,11 @@ export default function Drills() {
               onClick={closeSelectionMode}
               variant="outline"
               size="icon"
-              aria-label={cohortAssignmentMode ? "Return to cohort profiles" : launchedFromTrain ? "Back to training" : "Cancel selection"}
-              title={cohortAssignmentMode ? "Return to cohort profiles" : launchedFromTrain ? "Back to training" : "Cancel selection"}
+              aria-label={cohortBuilderMode ? "Return to cohort profiles" : launchedFromTrain ? "Back to training" : "Cancel selection"}
+              title={cohortBuilderMode ? "Return to cohort profiles" : launchedFromTrain ? "Back to training" : "Cancel selection"}
               className="h-10 w-10 shrink-0 rounded-full border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-orange-400/50"
             >
-              {cohortAssignmentMode || launchedFromTrain ? <ArrowLeft className="h-4 w-4" /> : <X className="h-4 w-4" />}
+              {cohortBuilderMode || launchedFromTrain ? <ArrowLeft className="h-4 w-4" /> : <X className="h-4 w-4" />}
             </Button>
           )}
         </div>
@@ -1094,12 +1302,16 @@ export default function Drills() {
           </Dialog>
         </div>
 
-        {cohortAssignmentMode && activeCohortDayDraft && (
+        {cohortBuilderMode && activeCohortDayDraft && (
           <section className="mt-2 space-y-2" data-testid="cohort-assignment-day-panel">
             <div className="flex items-end justify-between gap-3">
               <div>
                 <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-orange-300">
-                  Week {cohortWeek} · Workout {cohortDayIndex + 1} of {cohortPracticeDays.length}
+                  {cohortEditMode
+                    ? cohortEditAssignmentQuery.data?.cohortWeek
+                      ? `Week ${cohortEditAssignmentQuery.data.cohortWeek} · Editing assigned workout`
+                      : "Unscheduled · Editing assigned workout"
+                    : `Week ${cohortWeek} · Workout ${cohortDayIndex + 1} of ${cohortPracticeDays.length}`}
                 </p>
                 <h2 className="font-heading text-lg font-black uppercase text-white">{activeCohortDay}</h2>
               </div>
@@ -1197,7 +1409,7 @@ export default function Drills() {
             </TabsContent>
           )}
         </div>
-        {cohortAssignmentMode && activeCohortDayDraft && (
+        {cohortBuilderMode && activeCohortDayDraft && (
           <section className="mt-3 space-y-2" data-testid="cohort-selected-drills">
             <div className="flex items-center justify-between">
               <h3 className="font-heading text-xs font-black uppercase tracking-wide text-zinc-300">Selected drills</h3>
@@ -1211,20 +1423,99 @@ export default function Drills() {
                   const drill = allAvailableDrills.find((item) => item.id === entry.drillId);
                   const variation = drill?.drillVariations?.find((item) => item.id === entry.variationId);
                   return (
-                    <div key={entry.drillId} className="flex min-w-0 items-center gap-2 py-2">
-                      <span className="w-5 shrink-0 font-mono text-[10px] text-orange-300">{String(index + 1).padStart(2, "0")}</span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-white">{drill?.title || entry.drillId}</p>
-                        {variation && <p className="truncate text-[11px] text-orange-200">{variation.title}</p>}
-                      </div>
-                      {drill?.drillVariations?.length ? (
-                        <Button type="button" variant="ghost" size="sm" onClick={() => openVariationPicker(entry)} className="h-7 px-2 text-[10px] text-zinc-400 hover:text-white">
-                          Change
+                    <div key={entry.drillId} className="space-y-2 py-3">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="w-5 shrink-0 font-mono text-[10px] text-orange-300">{String(index + 1).padStart(2, "0")}</span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-white">{drill?.title || entry.drillId}</p>
+                          {variation && <p className="truncate text-[11px] text-orange-200">{variation.title}</p>}
+                        </div>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => moveCohortDrill(entry.drillId, -1)}
+                          disabled={index === 0}
+                          className="h-7 w-7 shrink-0 text-zinc-500 hover:text-white disabled:opacity-30"
+                          aria-label={`Move ${drill?.title || "drill"} earlier`}
+                          data-testid={`button-move-cohort-drill-up-${entry.drillId}`}
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
                         </Button>
-                      ) : null}
-                      <Button type="button" size="icon" variant="ghost" onClick={() => toggleDrillSelection(entry.drillId)} className="h-7 w-7 shrink-0 text-zinc-500 hover:text-rose-300" aria-label={`Remove ${drill?.title || "drill"}`}>
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => moveCohortDrill(entry.drillId, 1)}
+                          disabled={index === activeCohortDayDraft.drills.length - 1}
+                          className="h-7 w-7 shrink-0 text-zinc-500 hover:text-white disabled:opacity-30"
+                          aria-label={`Move ${drill?.title || "drill"} later`}
+                          data-testid={`button-move-cohort-drill-down-${entry.drillId}`}
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </Button>
+                        {drill?.drillVariations?.length ? (
+                          <Button type="button" variant="ghost" size="sm" onClick={() => openVariationPicker(entry)} className="h-7 px-2 text-[10px] text-zinc-400 hover:text-white">
+                            Change
+                          </Button>
+                        ) : null}
+                        <Button type="button" size="icon" variant="ghost" onClick={() => toggleDrillSelection(entry.drillId)} className="h-7 w-7 shrink-0 text-zinc-500 hover:text-rose-300" aria-label={`Remove ${drill?.title || "drill"}`}>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 pl-7">
+                        <label className="space-y-1">
+                          <span className="block font-mono text-[8px] uppercase tracking-wide text-zinc-500">Minutes</span>
+                          <Input
+                            type="number"
+                            min={1}
+                            max={240}
+                            value={entry.defaultDuration}
+                            onChange={(event) => updateCohortDrillDraft(entry.drillId, { defaultDuration: event.target.value })}
+                            className="h-8 border-white/10 bg-black/40 px-2 text-xs text-white"
+                            aria-label={`${drill?.title || "Drill"} duration in minutes`}
+                            data-testid={`input-cohort-drill-duration-${entry.drillId}`}
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="block font-mono text-[8px] uppercase tracking-wide text-zinc-500">Sets</span>
+                          <Input
+                            type="number"
+                            min={1}
+                            max={20}
+                            value={entry.defaultSets ?? ""}
+                            onChange={(event) => updateCohortDrillDraft(entry.drillId, { defaultSets: event.target.value })}
+                            className="h-8 border-white/10 bg-black/40 px-2 text-xs text-white"
+                            aria-label={`${drill?.title || "Drill"} sets`}
+                            data-testid={`input-cohort-drill-sets-${entry.drillId}`}
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="block font-mono text-[8px] uppercase tracking-wide text-zinc-500">Reps</span>
+                          <Input
+                            type="number"
+                            min={1}
+                            max={500}
+                            value={entry.defaultReps}
+                            onChange={(event) => updateCohortDrillDraft(entry.drillId, { defaultReps: event.target.value })}
+                            className="h-8 border-white/10 bg-black/40 px-2 text-xs text-white"
+                            aria-label={`${drill?.title || "Drill"} reps`}
+                            data-testid={`input-cohort-drill-reps-${entry.drillId}`}
+                          />
+                        </label>
+                      </div>
+                      <label className="block space-y-1 pl-7">
+                        <span className="block font-mono text-[8px] uppercase tracking-wide text-zinc-500">Coaching notes</span>
+                        <Input
+                          value={entry.coachingNotes ?? ""}
+                          maxLength={500}
+                          onChange={(event) => updateCohortDrillDraft(entry.drillId, { coachingNotes: event.target.value })}
+                          placeholder="Optional note for this drill"
+                          className="h-8 border-white/10 bg-black/40 px-2 text-xs text-white placeholder:text-zinc-600"
+                          aria-label={`${drill?.title || "Drill"} coaching notes`}
+                          data-testid={`input-cohort-drill-notes-${entry.drillId}`}
+                        />
+                      </label>
                     </div>
                   );
                 })}
@@ -1234,7 +1525,7 @@ export default function Drills() {
         )}
       </Tabs>
       {selectionMode && (
-        cohortAssignmentMode ? (
+        cohortBuilderMode ? (
           <div className="z-30 shrink-0 border-t border-white/10 bg-zinc-950/95 px-1 py-3 sm:flex sm:items-center sm:justify-between sm:gap-4" data-testid="cohort-assignment-tray">
             <div className="flex min-w-0 items-center gap-2">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-500 text-xs font-bold text-black">
@@ -1242,7 +1533,9 @@ export default function Drills() {
               </span>
               <div className="min-w-0">
                 <p className="font-heading text-xs uppercase tracking-wide text-white sm:text-sm">{activeCohortDay} · {activeCohortDayDraft?.drills.length ?? 0} drills selected</p>
-                <p className="truncate text-[10px] text-zinc-500 sm:text-xs">Save this workout or save your place and exit.</p>
+                <p className="truncate text-[10px] text-zinc-500 sm:text-xs">
+                  {cohortEditMode ? "Only this assigned workout will change." : "Save this workout or save your place and exit."}
+                </p>
               </div>
             </div>
             <div className="mt-2 flex w-full gap-2 sm:mt-0 sm:w-auto">
@@ -1250,7 +1543,7 @@ export default function Drills() {
                 type="button"
                 variant="outline"
                 onClick={saveAndExitCohortBuilder}
-                disabled={cohortDraftSaveMutation.isPending || cohortAssignmentMutation.isPending}
+                disabled={cohortDraftSaveMutation.isPending || cohortAssignmentMutation.isPending || cohortEditMutation.isPending}
                 className="h-10 flex-1 gap-2 border-white/15 text-zinc-200 hover:bg-white/5 sm:flex-none"
                 data-testid="button-save-exit-cohort-workout"
               >
@@ -1260,12 +1553,12 @@ export default function Drills() {
               <Button
                 type="button"
                 onClick={() => openCohortSaveDialog()}
-                disabled={!activeCohortDayDraft?.drills.length || cohortDraftSaveMutation.isPending || cohortAssignmentMutation.isPending}
+                disabled={!activeCohortDayDraft?.drills.length || cohortDraftSaveMutation.isPending || cohortAssignmentMutation.isPending || cohortEditMutation.isPending}
                 className="h-10 flex-1 gap-2 bg-orange-500 font-bold text-black hover:bg-orange-400 disabled:opacity-40 sm:flex-none"
                 data-testid="button-save-cohort-workout"
               >
                 <Check className="h-4 w-4" />
-                Save {activeCohortDay} workout
+                {cohortEditMode ? "Update workout" : `Save ${activeCohortDay} workout`}
               </Button>
             </div>
           </div>
@@ -1382,8 +1675,14 @@ export default function Drills() {
       <Dialog open={cohortSaveDialogOpen} onOpenChange={setCohortSaveDialogOpen}>
         <DialogContent className="max-w-md border-white/10 bg-zinc-950 text-white" data-testid="dialog-save-cohort-workout">
           <DialogHeader>
-            <DialogTitle className="font-heading text-xl font-black uppercase">Save {activeCohortDay} workout</DialogTitle>
-            <DialogDescription className="text-zinc-400">Name the workout and add any notes the player should see.</DialogDescription>
+            <DialogTitle className="font-heading text-xl font-black uppercase">
+              {cohortEditMode ? "Edit assigned workout" : `Save ${activeCohortDay} workout`}
+            </DialogTitle>
+            <DialogDescription className="text-zinc-400">
+              {cohortEditMode
+                ? "Update the workout details for this assignment. Completed sessions stay unchanged."
+                : "Name the workout and add any notes the player should see."}
+            </DialogDescription>
           </DialogHeader>
           {activeCohortDayDraft && (
             <div className="space-y-4">
@@ -1399,17 +1698,39 @@ export default function Drills() {
                   autoFocus
                   value={cohortSaveName}
                   maxLength={120}
-                  onChange={(event) => setCohortSaveName(event.target.value)}
+                  onChange={(event) => {
+                    setCohortSaveName(event.target.value);
+                    updateActiveCohortDraft({ name: event.target.value, saved: false });
+                  }}
                   className="h-11 border-white/10 bg-black/40 text-white"
                   data-testid="input-cohort-workout-name"
                 />
               </label>
+              {cohortEditMode && (
+                <label className="block space-y-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-zinc-400">Workout description</span>
+                  <Textarea
+                    value={cohortSaveDescription}
+                    maxLength={2000}
+                    onChange={(event) => {
+                      setCohortSaveDescription(event.target.value);
+                      updateActiveCohortDraft({ saved: false });
+                    }}
+                    placeholder="Optional"
+                    className="min-h-20 resize-y border-white/10 bg-black/40 text-white placeholder:text-zinc-600"
+                    data-testid="input-cohort-workout-description"
+                  />
+                </label>
+              )}
               <label className="block space-y-1.5">
                 <span className="text-[10px] font-bold uppercase tracking-wide text-zinc-400">Player notes</span>
                 <Textarea
                   value={cohortSaveNotes}
                   maxLength={2000}
-                  onChange={(event) => setCohortSaveNotes(event.target.value)}
+                  onChange={(event) => {
+                    setCohortSaveNotes(event.target.value);
+                    updateActiveCohortDraft({ notes: event.target.value, saved: false });
+                  }}
                   placeholder="Optional"
                   className="min-h-20 resize-y border-white/10 bg-black/40 text-white placeholder:text-zinc-600"
                   data-testid="input-cohort-workout-notes"
@@ -1426,7 +1747,7 @@ export default function Drills() {
                 type="button"
                 variant="outline"
                 onClick={() => saveActiveCohortDay("exit")}
-                disabled={cohortDraftSaveMutation.isPending || cohortAssignmentMutation.isPending}
+                disabled={cohortDraftSaveMutation.isPending || cohortAssignmentMutation.isPending || cohortEditMutation.isPending}
                 className="border-white/15 text-zinc-200"
                 data-testid="button-save-exit-cohort-dialog"
               >
@@ -1436,15 +1757,19 @@ export default function Drills() {
             <Button
               type="button"
               onClick={() => saveActiveCohortDay()}
-              disabled={cohortDraftSaveMutation.isPending || cohortAssignmentMutation.isPending}
+              disabled={cohortDraftSaveMutation.isPending || cohortAssignmentMutation.isPending || cohortEditMutation.isPending}
               className="bg-orange-500 font-bold text-black hover:bg-orange-400"
               data-testid="button-confirm-save-cohort-workout"
             >
-              {cohortDraftSaveMutation.isPending
+              {cohortEditMutation.isPending
+                ? "Saving changes..."
+                : cohortDraftSaveMutation.isPending
                 ? "Saving progress..."
                 : cohortAssignmentMutation.isPending
                   ? "Sending to player..."
-                  : cohortSaveIntent === "exit"
+                  : cohortEditMode
+                    ? "Save changes"
+                    : cohortSaveIntent === "exit"
                     ? "Save & exit"
                     : cohortSaveIntent === "send"
                       ? "Send week to player"

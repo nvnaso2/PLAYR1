@@ -15,6 +15,14 @@ export function canTransitionCustomWorkoutRequest(
   return CUSTOM_WORKOUT_STATUS_TRANSITIONS[from]?.includes(to) ?? false;
 }
 
+export type CohortWorkoutEditDisposition = "replace-assignment" | "create-follow-up" | "not-editable";
+
+export function getCohortWorkoutEditDisposition(status: string): CohortWorkoutEditDisposition {
+  if (status === "assigned") return "replace-assignment";
+  if (status === "completed") return "create-follow-up";
+  return "not-editable";
+}
+
 export function isPlayr1CatalogDrill(drill: Drill | undefined): boolean {
   return Boolean(drill && drill.userId === null && drill.isAiGenerated !== true);
 }

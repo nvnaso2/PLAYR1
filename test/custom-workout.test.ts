@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   canTransitionCustomWorkoutRequest,
+  getCohortWorkoutEditDisposition,
   hasUniqueDrillIds,
   isAssignableCohortDrill,
   isPlayr1CatalogDrill,
@@ -15,6 +16,12 @@ test("custom workout request lifecycle only permits forward transitions", () => 
   assert.equal(canTransitionCustomWorkoutRequest("assigned", "completed"), true);
   assert.equal(canTransitionCustomWorkoutRequest("completed", "submitted"), false);
   assert.equal(canTransitionCustomWorkoutRequest("declined", "assigned"), false);
+});
+
+test("editing a completed cohort workout creates a new assignment version", () => {
+  assert.equal(getCohortWorkoutEditDisposition("assigned"), "replace-assignment");
+  assert.equal(getCohortWorkoutEditDisposition("completed"), "create-follow-up");
+  assert.equal(getCohortWorkoutEditDisposition("declined"), "not-editable");
 });
 
 test("custom workout assignments only accept PLAYR1 catalog drills", () => {

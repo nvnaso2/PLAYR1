@@ -32,7 +32,7 @@
 - [Activation measurement](activation-measurement.md) — first authenticated app open is the download proxy until a native install event exists
 - [Retention measurement](retention-measurement.md) — Day-N retention uses all registered users as denominator and each user's signup date as the clock
 - [Training analytics measurement](training-analytics-measurement.md) — separate event-based discovery from persisted drill, session, and program completion records
-- [Direct custom workout assignments](direct-custom-workout-assignments.md) — admin-built workouts can be assigned without creating a player request
+- [Direct custom workout assignments](direct-custom-workout-assignments.md) — direct assignments avoid fake requests; edits version workout data to preserve completed history
 - [Course content model](course-content-model.md) — preserve locked previews and user-verified course drill names; avoid broad catalog matches
 - [My Season eligibility](my-season-eligibility.md) — ask whether the player competes before introducing season management; fun-only players can skip it
 - [Confidence quiz routing](confidence-reality-check-routing.md) — Q1 No goes to skill development; Yes continues through the confidence diagnostic

@@ -111,6 +111,7 @@ import { eq, desc, asc, and, or, sql, gte, isNotNull, isNull, inArray, notExists
 import { isAtSavedWorkoutLimit } from "@shared/workout-limits";
 import { DRILL_TAG_CATALOG_IDS } from "../shared/drill-tag-catalog";
 import { generateAiDrill } from "./ai-drill-generator";
+import { getCohortWorkoutEditDisposition } from "./custom-workout";
 
 export interface IStorage {
   // Users
@@ -161,6 +162,14 @@ export interface IStorage {
   getCustomWorkoutRequestsForPlayer(userId: string): Promise<any[]>;
   getCustomWorkoutAssignmentsForPlayer(userId: string): Promise<any[]>;
   getDirectCustomWorkoutAssignmentQueue(): Promise<any[]>;
+  getCustomWorkoutAssignmentById(id: string): Promise<any | undefined>;
+  updateCustomWorkoutAssignmentVersion(input: {
+    id: string;
+    assignedBy: string;
+    workout: { name: string; description: string | null; estimatedDuration: number | null };
+    drills: WorkoutDrillInput[];
+    notes: string | null;
+  }): Promise<{ assignment: CustomWorkoutAssignment; workout: Workout; replacedCompleted: boolean } | undefined>;
   getCustomWorkoutRequestById(id: string): Promise<any | undefined>;
   getCustomWorkoutRequestQueue(): Promise<any[]>;
   getActiveCustomWorkoutRequest(userId: string): Promise<CustomWorkoutRequest | undefined>;
@@ -1222,6 +1231,16 @@ export class DatabaseStorage {
     }));
   }
 
+  async getCustomWorkoutAssignmentById(id: string): Promise<any | undefined> {
+    const [assignment] = await db.select().from(customWorkoutAssignments)
+      .where(eq(customWorkoutAssignments.id, id));
+    if (!assignment) return undefined;
+    return {
+      ...assignment,
+      workout: await this.getWorkoutWithDrills(assignment.workoutId) ?? null,
+    };
+  }
+
   async getCohortWorkoutBuildDraft(playerId: string, cohortWeek: number): Promise<CohortWorkoutBuildDraft | undefined> {
     const [draft] = await db.select().from(cohortWorkoutBuildDrafts).where(and(
       eq(cohortWorkoutBuildDrafts.playerId, playerId),
@@ -1442,6 +1461,62 @@ export class DatabaseStorage {
         eq(cohortWorkoutBuildDrafts.cohortWeek, input.cohortWeek),
       ));
       return created;
+    });
+  }
+
+  async updateCustomWorkoutAssignmentVersion(input: {
+    id: string;
+    assignedBy: string;
+    workout: { name: string; description: string | null; estimatedDuration: number | null };
+    drills: WorkoutDrillInput[];
+    notes: string | null;
+  }): Promise<{ assignment: CustomWorkoutAssignment; workout: Workout; replacedCompleted: boolean } | undefined> {
+    return db.transaction(async (tx) => {
+      const [current] = await tx.select().from(customWorkoutAssignments)
+        .where(eq(customWorkoutAssignments.id, input.id))
+        .for("update");
+      if (!current || getCohortWorkoutEditDisposition(current.status) === "not-editable") return undefined;
+
+      const [previousWorkout] = await tx.select().from(workouts)
+        .where(eq(workouts.id, current.workoutId));
+      if (!previousWorkout) return undefined;
+
+      const [workout] = await tx.insert(workouts).values({
+        ...input.workout,
+        category: previousWorkout.category,
+        userId: current.playerId,
+        isFavorite: false,
+      } as any).returning();
+      await tx.insert(workoutDrills).values(input.drills.map((drill, index) => ({
+        workoutId: workout.id,
+        drillId: drill.drillId,
+        variationId: drill.variationId ?? null,
+        sortOrder: drill.sortOrder ?? index,
+        defaultDuration: drill.defaultDuration ?? null,
+        defaultSets: drill.defaultSets ?? null,
+        defaultReps: drill.defaultReps ?? null,
+        coachingNotes: drill.coachingNotes ?? null,
+      })));
+
+      if (getCohortWorkoutEditDisposition(current.status) === "create-follow-up") {
+        const [assignment] = await tx.insert(customWorkoutAssignments).values({
+          requestId: null,
+          playerId: current.playerId,
+          assignedBy: input.assignedBy,
+          workoutId: workout.id,
+          cohortWeek: current.cohortWeek,
+          cohortDay: current.cohortDay,
+          notes: input.notes,
+          status: "assigned",
+        }).returning();
+        return { assignment, workout, replacedCompleted: true };
+      }
+
+      const [assignment] = await tx.update(customWorkoutAssignments)
+        .set({ workoutId: workout.id, notes: input.notes, updatedAt: new Date() })
+        .where(eq(customWorkoutAssignments.id, current.id))
+        .returning();
+      return { assignment, workout, replacedCompleted: false };
     });
   }
 
