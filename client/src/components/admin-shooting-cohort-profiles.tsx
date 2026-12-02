@@ -14,6 +14,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DrillDiagramPreview } from "@/components/drill-diagram-preview";
+import { WorkoutCover } from "@/components/workout-cover";
 import { apiRequest } from "@/lib/queryClient";
 import { sortCohortWorkoutsByWeekAndDay } from "@/lib/cohort-workout-order";
 import { useToast } from "@/hooks/use-toast";
@@ -28,7 +30,7 @@ import {
   useShootingCohortAdminQuery,
   type ShootingCohortAdminApplication,
 } from "@/lib/shooting-cohort-api";
-import type { CohortWorkoutAssignmentDetails, CohortWorkoutBundle } from "@/lib/cohort-workout-types";
+import type { CohortWorkoutAssignmentDetails, CohortWorkoutBundle, CohortWorkoutDrillDetails } from "@/lib/cohort-workout-types";
 
 type AdminWorkoutAssignment = CohortWorkoutAssignmentDetails;
 
@@ -77,6 +79,56 @@ function formatDateTime(date: string) {
 const blueActionHighlight = "group transition-colors hover:border-sky-300 hover:bg-sky-300/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-2 focus-visible:ring-offset-black";
 const whiteActionHighlight = "group transition-colors hover:border-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black";
 
+function AssignedWorkoutDrillCard({ entry, index }: { entry: CohortWorkoutDrillDetails; index: number }) {
+  const variation = entry.drill.drillVariations?.find((item) => item.id === entry.variationId);
+  const targets = [
+    entry.defaultSets != null ? `${entry.defaultSets} sets` : null,
+    entry.defaultReps != null ? `${entry.defaultReps} ${entry.drill.trackShots ? "shots" : "reps"}` : null,
+    entry.defaultDuration != null ? `${entry.defaultDuration} min` : null,
+  ].filter(Boolean);
+
+  return (
+    <article className="grid grid-cols-[34%_minmax(0,1fr)] gap-3 border border-zinc-200 bg-white p-3 text-zinc-950 shadow-[0_3px_12px_rgba(0,0,0,.22)] sm:grid-cols-[36%_minmax(0,1fr)] sm:gap-4 sm:p-4">
+      <div className="flex min-h-[120px] items-center justify-center overflow-hidden bg-zinc-50 sm:min-h-[150px]" aria-hidden="true">
+        {entry.drill.diagramData ? (
+          <DrillDiagramPreview diagramData={entry.drill.diagramData} className="h-full w-full object-contain" />
+        ) : entry.drill.thumbnailUrl ? (
+          <img src={entry.drill.thumbnailUrl} alt="" className="h-full w-full object-contain" />
+        ) : (
+          <span className="font-heading text-3xl font-black text-orange-600">{String(index + 1).padStart(2, "0")}</span>
+        )}
+      </div>
+      <div className="min-w-0 self-center">
+        <p className="font-heading text-[10px] font-black uppercase tracking-[0.18em] text-orange-600 sm:text-xs">
+          Drill #{index + 1}
+        </p>
+        <h5 className="mt-1 font-heading text-base font-black uppercase leading-tight text-black sm:text-lg">
+          {entry.drill.title}
+        </h5>
+        {variation && (
+          <div className="mt-2">
+            <p className="text-xs font-bold text-zinc-900">{variation.title}</p>
+            {variation.description && <p className="mt-0.5 text-xs leading-relaxed text-zinc-600">{variation.description}</p>}
+          </div>
+        )}
+        {targets.length > 0 && (
+          <p className="mt-2 font-mono text-[10px] font-bold uppercase leading-relaxed text-orange-700 sm:text-xs">
+            {targets.join(" · ")}
+          </p>
+        )}
+        {entry.drill.description && (
+          <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-zinc-700">{entry.drill.description}</p>
+        )}
+        {entry.coachingNotes && (
+          <p className="mt-2 whitespace-pre-wrap border-t border-zinc-200 pt-2 text-xs leading-relaxed text-zinc-700">
+            <span className="font-bold text-zinc-950">Coach note: </span>{entry.coachingNotes}
+          </p>
+        )}
+      </div>
+    </article>
+  );
+}
+
 function MemberWorkouts({
   application,
   assignments,
@@ -91,6 +143,7 @@ function MemberWorkouts({
   const [selectedWorkout, setSelectedWorkout] = useState<{
     id: string;
     assignmentId: string;
+    number: string;
     week: number | null | undefined;
     status: string;
     createdAt: string;
@@ -150,7 +203,7 @@ function MemberWorkouts({
               <button
                 key={item.assignmentId}
                 type="button"
-                onClick={() => setSelectedWorkout(item)}
+                onClick={() => setSelectedWorkout({ ...item, number: String(index + 1) })}
                 aria-haspopup="dialog"
                 aria-label={`View ${item.name}, ${item.day || "unscheduled"}, ${item.week ? `week ${item.week}` : "no cohort week"}`}
                 className="flex w-full min-w-0 items-center gap-3 border-l-2 border-orange-500/70 bg-[#111] px-3 py-2.5 text-left transition hover:bg-[#191919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
@@ -174,61 +227,72 @@ function MemberWorkouts({
       </section>
 
       <Dialog open={Boolean(selectedWorkout)} onOpenChange={(open) => { if (!open) setSelectedWorkout(null); }}>
-        <DialogContent className="max-h-[85dvh] w-[calc(100vw-1.5rem)] max-w-xl overflow-y-auto border border-[#303030] bg-[#080808] p-4 text-white shadow-[0_24px_80px_rgba(0,0,0,.7)] sm:p-6" data-testid="dialog-cohort-assigned-workout">
+        <DialogContent className="max-h-[90dvh] w-[calc(100vw-1rem)] max-w-5xl overflow-y-auto border border-[#303030] bg-[#080808] p-3 text-white shadow-[0_24px_80px_rgba(0,0,0,.7)] sm:p-5" data-testid="dialog-cohort-assigned-workout">
           {selectedWorkout && (
             <>
-              <DialogHeader>
-                <DialogTitle className="font-heading text-2xl uppercase tracking-wide">{selectedWorkout.name}</DialogTitle>
-                <DialogDescription className="text-xs text-zinc-400">
+              <DialogHeader className="sr-only">
+                <DialogTitle>{selectedWorkout.name}</DialogTitle>
+                <DialogDescription>
                   {[selectedWorkout.day || "Unscheduled", selectedWorkout.week ? `Week ${selectedWorkout.week}` : null, selectedWorkout.status.replace(/_/g, " ")].filter(Boolean).join(" · ")}
                 </DialogDescription>
               </DialogHeader>
-              <div className="grid grid-cols-3 gap-2 border-y border-white/10 py-3">
-                <div><p className="font-mono text-[8px] uppercase tracking-wide text-zinc-500">Drills</p><p className="mt-1 text-sm font-semibold text-white">{selectedWorkout.drillCount}</p></div>
-                <div><p className="font-mono text-[8px] uppercase tracking-wide text-zinc-500">Duration</p><p className="mt-1 text-sm font-semibold text-white">{selectedWorkout.duration ? `${selectedWorkout.duration} min` : "—"}</p></div>
-                <div><p className="font-mono text-[8px] uppercase tracking-wide text-zinc-500">Assigned</p><p className="mt-1 text-sm font-semibold text-white">{formatDate(selectedWorkout.createdAt)}</p></div>
+              <div className="grid gap-4 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-6">
+                <section className="min-w-0 space-y-3">
+                  {selectedWorkout.workout ? (
+                    <WorkoutCover
+                      name={selectedWorkout.name}
+                      description={selectedWorkout.workout.workout.description}
+                      number={selectedWorkout.number}
+                      status={[
+                        selectedWorkout.day || "Unscheduled",
+                        selectedWorkout.week ? `Week ${selectedWorkout.week}` : null,
+                        selectedWorkout.status.replace(/_/g, " "),
+                      ].filter(Boolean).join(" · ")}
+                      estimatedDuration={selectedWorkout.duration}
+                      drills={selectedWorkout.workout.drills}
+                      presentation="detail"
+                    />
+                  ) : (
+                    <div className="border border-[#292929] bg-[#111] p-6 text-sm text-zinc-400">
+                      Workout details are unavailable.
+                    </div>
+                  )}
+                  <div className="grid grid-cols-3 gap-2 border-y border-white/10 py-3">
+                    <div><p className="font-mono text-[8px] uppercase tracking-wide text-zinc-500">Drills</p><p className="mt-1 text-sm font-semibold text-white">{selectedWorkout.drillCount}</p></div>
+                    <div><p className="font-mono text-[8px] uppercase tracking-wide text-zinc-500">Duration</p><p className="mt-1 text-sm font-semibold text-white">{selectedWorkout.duration ? `${selectedWorkout.duration} min` : "—"}</p></div>
+                    <div><p className="font-mono text-[8px] uppercase tracking-wide text-zinc-500">Assigned</p><p className="mt-1 text-sm font-semibold text-white">{formatDate(selectedWorkout.createdAt)}</p></div>
+                  </div>
+                  {selectedWorkout.notes && (
+                    <section className="border border-[#292929] bg-[#111] p-3">
+                      <h4 className="font-mono text-[9px] font-bold uppercase tracking-wide text-zinc-500">Player notes</h4>
+                      <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-zinc-200">{selectedWorkout.notes}</p>
+                    </section>
+                  )}
+                </section>
+
+                <section className="min-w-0 space-y-3">
+                  {selectedWorkout.workout?.workout.description && (
+                    <section className="border border-[#292929] bg-[#111] p-3">
+                      <h4 className="font-mono text-[9px] font-bold uppercase tracking-wide text-zinc-500">Workout description</h4>
+                      <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-zinc-200">{selectedWorkout.workout.workout.description}</p>
+                    </section>
+                  )}
+                  <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-2">
+                    <h4 className="font-heading text-lg font-bold uppercase text-white">Full workout details</h4>
+                    <span className="font-mono text-[10px] text-zinc-500">{selectedWorkout.drillCount} drills</span>
+                  </div>
+                  {selectedWorkout.workout?.drills.length ? (
+                    <div className="space-y-3">
+                      {selectedWorkout.workout.drills.map((entry, index) => (
+                        <AssignedWorkoutDrillCard key={entry.id} entry={entry} index={index} />
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="border border-[#292929] bg-[#111] p-4 text-xs text-zinc-500">Drill details are unavailable.</p>
+                  )}
+                </section>
               </div>
-              {selectedWorkout.workout?.workout.description && (
-                <section className="space-y-1">
-                  <h4 className="font-mono text-[9px] font-bold uppercase tracking-wide text-zinc-500">Workout description</h4>
-                  <p className="whitespace-pre-wrap text-xs leading-relaxed text-zinc-200">{selectedWorkout.workout.workout.description}</p>
-                </section>
-              )}
-              {selectedWorkout.notes && (
-                <section className="space-y-1">
-                  <h4 className="font-mono text-[9px] font-bold uppercase tracking-wide text-zinc-500">Player notes</h4>
-                  <p className="whitespace-pre-wrap text-xs leading-relaxed text-zinc-200">{selectedWorkout.notes}</p>
-                </section>
-              )}
-              <section className="space-y-2">
-                <h4 className="font-mono text-[9px] font-bold uppercase tracking-wide text-zinc-500">Workout drills</h4>
-                {selectedWorkout.workout?.drills.length ? selectedWorkout.workout.drills.map((entry, index) => {
-                  const variation = entry.drill?.drillVariations?.find((item) => item.id === entry.variationId);
-                  const targets = [
-                    entry.defaultSets ? `${entry.defaultSets} sets` : null,
-                    entry.defaultReps ? `${entry.defaultReps} reps` : null,
-                    entry.defaultDuration ? `${entry.defaultDuration} min` : null,
-                  ].filter(Boolean);
-                  return (
-                    <article key={entry.id} className="border-l-2 border-orange-500 bg-[#111] px-3 py-2.5">
-                      <div className="flex items-start gap-2">
-                        <span className="font-mono text-[9px] font-bold text-orange-400">{String(index + 1).padStart(2, "0")}</span>
-                        <div className="min-w-0 flex-1">
-                          <h5 className="text-xs font-semibold text-white">{entry.drill?.title || entry.drillId}</h5>
-                          {variation && <p className="mt-0.5 text-[10px] text-orange-200">{variation.title}</p>}
-                          {(targets.length > 0 || entry.coachingNotes) && (
-                            <p className="mt-1 text-[10px] text-zinc-400">
-                              {[targets.join(" · "), entry.coachingNotes].filter(Boolean).join(" — ")}
-                            </p>
-                          )}
-                          {entry.drill?.description && <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">{entry.drill.description}</p>}
-                        </div>
-                      </div>
-                    </article>
-                  );
-                }) : <p className="text-xs text-zinc-500">Drill details are unavailable.</p>}
-              </section>
-              <div className="flex justify-end border-t border-white/10 pt-3">
+              <div className="sticky bottom-0 -mx-3 -mb-3 flex justify-end border-t border-white/10 bg-[#080808]/95 px-3 py-3 backdrop-blur sm:-mx-5 sm:-mb-5 sm:px-5">
                 <Button
                   type="button"
                   onClick={() => onEdit(selectedWorkout.assignmentId, selectedWorkout.week ?? null)}

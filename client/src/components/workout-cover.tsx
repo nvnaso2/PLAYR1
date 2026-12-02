@@ -16,6 +16,7 @@ type WorkoutCoverProps = {
   status?: string | null;
   estimatedDuration?: number | null;
   drills: WorkoutCoverDrill[];
+  presentation?: "preview" | "detail";
 };
 
 function drillTargetLabel(entry: WorkoutCoverDrill) {
@@ -37,7 +38,9 @@ export function WorkoutCover({
   status,
   estimatedDuration,
   drills,
+  presentation = "preview",
 }: WorkoutCoverProps) {
+  const isDetailPresentation = presentation === "detail";
   const coverDrills = getWorkoutCoverDrills(drills);
   const coverDescription = description?.trim()
     || [
@@ -47,7 +50,9 @@ export function WorkoutCover({
 
   return (
     <div
-      className="relative flex aspect-[3/4] w-full flex-col overflow-hidden bg-white p-2 text-zinc-950"
+      className={`relative flex w-full flex-col overflow-hidden bg-white text-zinc-950 ${
+        isDetailPresentation ? "p-4 sm:p-5" : "aspect-[3/4] p-2"
+      }`}
       data-testid="workout-generated-cover"
       aria-label={`Workout ${number}: ${name}, showing ${coverDrills.length} of ${drills.length} drills`}
       style={{
@@ -55,65 +60,95 @@ export function WorkoutCover({
       }}
     >
       {status && (
-        <span className="absolute left-2 top-2 z-10 max-w-[45%] truncate rounded-full border border-orange-400/60 bg-black px-2 py-1 font-mono text-[7px] font-bold uppercase leading-none tracking-wide text-white shadow-sm">
+        <span className={`absolute z-10 max-w-[55%] truncate rounded-full border border-orange-400/60 bg-black font-mono font-bold uppercase leading-none tracking-wide text-white shadow-sm ${
+          isDetailPresentation ? "left-4 top-4 px-2.5 py-1.5 text-[9px] sm:left-5 sm:top-5" : "left-2 top-2 px-2 py-1 text-[7px]"
+        }`}>
           {status}
         </span>
       )}
 
-      <header className={`shrink-0 border-b-[3px] border-black px-1 pb-1 ${status ? "pt-5" : "pt-1"}`}>
+      <header className={`shrink-0 border-black ${
+        isDetailPresentation
+          ? `border-b-[5px] px-1 pb-3 ${status ? "pt-7" : "pt-1"}`
+          : `border-b-[3px] px-1 pb-1 ${status ? "pt-5" : "pt-1"}`
+      }`}>
         <div className="flex items-start gap-1.5">
-          <h4 className="min-w-0 flex-1 line-clamp-2 font-heading text-[15px] font-black uppercase leading-[0.95] tracking-tight">
+          <h4 className={`min-w-0 flex-1 line-clamp-2 font-heading font-black uppercase leading-[0.95] tracking-tight ${
+            isDetailPresentation ? "text-3xl sm:text-4xl" : "text-[15px]"
+          }`}>
             {name}
           </h4>
-          <span className="shrink-0 font-heading text-[15px] font-black leading-none tracking-tight text-orange-600">
+          <span className={`shrink-0 font-heading font-black leading-none tracking-tight text-orange-600 ${
+            isDetailPresentation ? "text-3xl sm:text-4xl" : "text-[15px]"
+          }`}>
             #{number}
           </span>
         </div>
-        <p className="mt-1 line-clamp-2 border-l-2 border-orange-500 pl-1.5 text-[6px] font-bold leading-[1.2] text-zinc-800">
+        <p className={`border-orange-500 font-bold leading-[1.25] text-zinc-800 ${
+          isDetailPresentation
+            ? "mt-3 line-clamp-4 border-l-4 pl-3 text-xs sm:text-sm"
+            : "mt-1 line-clamp-2 border-l-2 pl-1.5 text-[6px]"
+        }`}>
           {coverDescription || name}
         </p>
       </header>
 
       <div
-        className="mt-1 grid min-h-0 flex-1 gap-1"
-        style={{ gridTemplateRows: `repeat(${coverDrills.length}, minmax(0, 1fr))` }}
+        className={isDetailPresentation ? "mt-3 grid gap-3" : "mt-1 grid min-h-0 flex-1 gap-1"}
+        style={isDetailPresentation ? undefined : { gridTemplateRows: `repeat(${coverDrills.length}, minmax(0, 1fr))` }}
       >
         {coverDrills.map((entry, index) => {
           const { target, duration } = drillTargetLabel(entry);
           return (
             <article
               key={`${entry.drill.id}-${index}`}
-              className="flex min-h-0 items-stretch gap-1 overflow-hidden border border-zinc-300 bg-white p-1 shadow-[0_2px_6px_rgba(0,0,0,.16)]"
+              className={`flex items-stretch overflow-hidden border border-zinc-300 bg-white shadow-[0_2px_6px_rgba(0,0,0,.16)] ${
+                isDetailPresentation
+                  ? "min-h-[145px] gap-3 p-3 sm:min-h-[165px] sm:gap-4 sm:p-4"
+                  : "min-h-0 gap-1 p-1"
+              }`}
               aria-label={`${entry.drill.title}${target ? `, ${target}` : ""}${duration ? `, ${duration}` : ""}`}
             >
-              <div className="flex h-full w-[38%] shrink-0 items-center justify-center overflow-hidden bg-white" aria-hidden="true">
+              <div className={`flex shrink-0 items-center justify-center overflow-hidden bg-white ${
+                isDetailPresentation ? "w-[38%]" : "h-full w-[38%]"
+              }`} aria-hidden="true">
                 {entry.drill.diagramData ? (
-                  <DrillDiagramPreview diagramData={entry.drill.diagramData} className="h-full w-full object-contain" />
+                  <DrillDiagramPreview diagramData={entry.drill.diagramData} className={isDetailPresentation ? "aspect-[1.15/1] w-full object-contain" : "h-full w-full object-contain"} />
                 ) : entry.drill.thumbnailUrl ? (
-                  <img src={entry.drill.thumbnailUrl} alt="" className="h-full w-full object-contain" />
+                  <img src={entry.drill.thumbnailUrl} alt="" className={isDetailPresentation ? "aspect-[1.15/1] w-full object-contain" : "h-full w-full object-contain"} />
                 ) : (
-                  <span className="font-heading text-lg font-black text-orange-600">{String(index + 1).padStart(2, "0")}</span>
+                  <span className={`font-heading font-black text-orange-600 ${isDetailPresentation ? "text-3xl" : "text-lg"}`}>{String(index + 1).padStart(2, "0")}</span>
                 )}
               </div>
-              <div className="flex min-w-0 flex-1 flex-col justify-center overflow-hidden">
-                <span className="font-heading text-[7px] font-black uppercase leading-none text-orange-600">
+              <div className={`flex min-w-0 flex-1 flex-col justify-center overflow-hidden ${isDetailPresentation ? "py-1" : ""}`}>
+                <span className={`font-heading font-black uppercase leading-none text-orange-600 ${
+                  isDetailPresentation ? "text-[10px] tracking-[0.2em] sm:text-xs" : "text-[7px]"
+                }`}>
                   Drill #{index + 1}
                 </span>
-                <h5 className="mt-0.5 line-clamp-1 font-heading text-[9px] font-black uppercase leading-[1.05] text-black">
+                <h5 className={`mt-1 line-clamp-2 font-heading font-black uppercase leading-[1.05] text-black ${
+                  isDetailPresentation ? "text-sm sm:text-base" : "text-[9px] line-clamp-1"
+                }`}>
                   {entry.drill.title}
                 </h5>
                 {entry.drill.description && (
-                  <p className="mt-0.5 line-clamp-2 text-[6px] font-medium leading-[1.15] text-zinc-700">
+                  <p className={`mt-1 font-medium leading-[1.3] text-zinc-700 ${
+                    isDetailPresentation ? "line-clamp-4 text-[11px] sm:text-xs" : "line-clamp-2 text-[6px] leading-[1.15]"
+                  }`}>
                     {entry.drill.description}
                   </p>
                 )}
                 {target && (
-                  <p className="mt-0.5 line-clamp-1 font-mono text-[6px] font-black uppercase leading-none text-orange-700">
+                  <p className={`mt-1 line-clamp-1 font-mono font-black uppercase leading-tight text-orange-700 ${
+                    isDetailPresentation ? "text-[10px] sm:text-xs" : "text-[6px] leading-none"
+                  }`}>
                     {entry.defaultSets && entry.defaultSets > 1 ? "Target" : "Total"} · {target}
                   </p>
                 )}
                 {!target && duration && (
-                  <p className="mt-0.5 line-clamp-1 font-mono text-[6px] font-black uppercase leading-none text-orange-700">
+                  <p className={`mt-1 line-clamp-1 font-mono font-black uppercase leading-tight text-orange-700 ${
+                    isDetailPresentation ? "text-[10px] sm:text-xs" : "text-[6px] leading-none"
+                  }`}>
                     Time · {duration}
                   </p>
                 )}

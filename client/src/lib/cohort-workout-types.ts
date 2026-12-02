@@ -1,33 +1,9 @@
-export type CohortWorkoutDrillDetails = {
-  id: string;
-  drillId: string;
-  variationId?: string | null;
-  sortOrder?: number | null;
-  defaultDuration?: number | null;
-  defaultSets?: number | null;
-  defaultReps?: number | null;
-  coachingNotes?: string | null;
-  drill?: {
-    id: string;
-    title: string;
-    description?: string | null;
-    drillVariations?: Array<{
-      id: string;
-      title: string;
-      description?: string | null;
-      targetReps?: number | null;
-      durationSeconds?: number | null;
-    }>;
-  } | null;
-};
+import type { Drill, Workout, WorkoutDrill } from "@shared/schema";
+
+export type CohortWorkoutDrillDetails = WorkoutDrill & { drill: Drill };
 
 export type CohortWorkoutBundle = {
-  workout: {
-    id: string;
-    name: string;
-    description?: string | null;
-    estimatedDuration?: number | null;
-  };
+  workout: Pick<Workout, "id" | "name" | "description" | "estimatedDuration">;
   drills: CohortWorkoutDrillDetails[];
 };
 
