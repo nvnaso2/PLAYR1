@@ -21,12 +21,11 @@ import {
   AdminShootingCohortProgressDialog,
   AdminShootingCohortSendClipDialog,
 } from "@/components/admin-shooting-cohort-player-actions";
-import { SHOOTING_COHORT_FOCUS_LABELS, type ShootingCohortProgressMetrics } from "@shared/shooting-cohort";
+import { SHOOTING_COHORT_FOCUS_LABELS } from "@shared/shooting-cohort";
 import {
   useAcknowledgeShootingCohortPlayerClips,
   useShootingCohortAdminQuery,
   type ShootingCohortAdminApplication,
-  type ShootingCohortAssessmentRecord,
 } from "@/lib/shooting-cohort-api";
 
 type AdminWorkoutAssignment = {
@@ -54,12 +53,6 @@ type AdminWorkoutRequest = {
   createdAt: string;
 };
 
-const metricRows: Array<{ key: keyof ShootingCohortProgressMetrics; label: string; suffix: string; color: string }> = [
-  { key: "catchAndShoot", label: "Catch & Shoot 3s", suffix: "%", color: "#ffd84d" },
-  { key: "onTheMove", label: "On-the-Move 3s", suffix: "%", color: "#ff5364" },
-  { key: "freeThrows", label: "Free Throws", suffix: "%", color: "#70f06a" },
-];
-
 function displayName(application: ShootingCohortAdminApplication) {
   return application.answers.fullName?.trim() || application.displayName?.trim() || application.email || "PLAYR1 player";
 }
@@ -79,68 +72,12 @@ function getCohortWeek(application: ShootingCohortAdminApplication) {
   return Math.min(8, Math.floor(Math.max(0, Date.now() - start.getTime()) / (7 * 86_400_000)) + 1);
 }
 
-function percent(metric: { made: number; attempts: number } | undefined) {
-  return metric && metric.attempts > 0 ? Math.round((metric.made / metric.attempts) * 100) : null;
-}
-
-function metricValue(metrics: ShootingCohortProgressMetrics | null | undefined, key: keyof ShootingCohortProgressMetrics) {
-  if (!metrics) return null;
-  return key === "confidence" ? metrics.confidence ?? null : percent(metrics[key]);
-}
-
-function orderedAssessments(records: ShootingCohortAssessmentRecord[]) {
-  return records
-    .filter((record) => record.cohortMetrics)
-    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-}
-
 function formatDate(date: string) {
   return new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 
 function formatDateTime(date: string) {
   return new Date(date).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
-}
-
-function PlayerProgressSnapshot({
-  application,
-  confidenceScore,
-  confidenceDate,
-  confidenceLoading,
-  confidenceError,
-}: {
-  application: ShootingCohortAdminApplication;
-  confidenceScore?: number;
-  confidenceDate?: string;
-  confidenceLoading: boolean;
-  confidenceError: boolean;
-}) {
-  const assessments = orderedAssessments(application.assessments);
-  const current = assessments[assessments.length - 1];
-  return (
-    <section className="rounded-xl border border-white/[0.08] bg-black/20 px-3 py-3" aria-label="Latest shooting progress">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="font-mono text-[8px] font-semibold uppercase tracking-[0.15em] text-zinc-500">Latest shooting check-in</p>
-        <span className="text-[9px] text-zinc-600">{current ? formatDate(current.createdAt) : "No check-ins"}</span>
-      </div>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
-        {metricRows.map(({ key, label, suffix, color }) => {
-          const value = metricValue(current?.cohortMetrics, key);
-          return (
-            <div key={key} className="min-w-0 border-l-2 pl-2" style={{ borderColor: color }}>
-              <p className="truncate text-[8px] font-semibold uppercase tracking-wide text-zinc-500">{label}</p>
-              <p className="mt-0.5 font-heading text-xl leading-none text-white">{value === null ? "—" : `${value}${suffix}`}</p>
-            </div>
-          );
-        })}
-        <div className="min-w-0 border-l-2 pl-2" style={{ borderColor: "#63c9f2" }}>
-          <p className="truncate text-[8px] font-semibold uppercase tracking-wide text-zinc-500">Confidence test</p>
-          <p className="mt-0.5 font-heading text-xl leading-none text-white">{confidenceScore == null ? "—" : `${confidenceScore}/100`}</p>
-          <p className="mt-1 text-[8px] text-zinc-600">{confidenceDate ? formatDate(confidenceDate) : confidenceLoading ? "Loading" : confidenceError ? "History unavailable" : "Not taken"}</p>
-        </div>
-      </div>
-    </section>
-  );
 }
 
 function MemberWorkouts({
@@ -180,31 +117,31 @@ function MemberWorkouts({
   ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
   return (
-    <section className="border-t border-white/[0.08] pt-3" aria-label="Assigned workouts">
-      <div className="mb-2 flex items-center justify-between gap-3">
+    <section className="space-y-3" aria-label="Sent and assigned workouts">
+      <div className="flex items-center justify-between gap-3 border-b border-[#292929] pb-2">
         <div className="flex items-center gap-2">
-          <Dumbbell className="h-3.5 w-3.5 text-orange-300" />
-          <h3 className="text-xs font-semibold text-white">Assigned workouts</h3>
+          <Dumbbell className="h-4 w-4 text-orange-400" />
+          <h3 className="font-heading text-lg uppercase text-white">Sent & assigned workouts</h3>
         </div>
-        <span className="font-mono text-[9px] text-zinc-500">{items.length}</span>
+        <span className="font-mono text-[10px] font-bold text-orange-400">{items.length}</span>
       </div>
       {items.length ? (
-        <div className="grid gap-x-5 gap-y-2 sm:grid-cols-2">
-          {items.slice(0, 7).map((item) => (
-            <div key={item.id} className="flex min-w-0 items-start gap-2">
-              <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-orange-400" />
+        <div className="max-h-[55dvh] space-y-1 overflow-y-auto pr-1">
+          {items.map((item, index) => (
+            <div key={item.id} className="flex min-w-0 items-center gap-3 border-l-2 border-orange-500/70 bg-[#111] px-3 py-2.5">
+              <span className="font-mono text-[9px] font-bold text-orange-400">{String(index + 1).padStart(2, "0")}</span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[10px] font-semibold text-zinc-200">{item.name}</p>
-                <p className="mt-0.5 text-[9px] text-zinc-500">
+                <p className="truncate text-[11px] font-semibold text-white">{item.name}</p>
+                <p className="mt-0.5 text-[9px] text-zinc-400">
                   {[item.day, item.week ? `Week ${item.week}` : null].filter(Boolean).join(" · ") || "Unscheduled"} · {item.drillCount} drills{item.duration ? ` · ${item.duration} min` : ""}
                 </p>
               </div>
-              <span className="shrink-0 text-[8px] capitalize text-zinc-600">{item.status.replace(/_/g, " ")}</span>
+              <span className="shrink-0 text-[8px] font-semibold uppercase tracking-wide text-zinc-500">{item.status.replace(/_/g, " ")}</span>
             </div>
           ))}
         </div>
       ) : (
-        <p className="text-[10px] text-zinc-500">No workouts assigned yet.</p>
+        <p className="border border-[#292929] bg-[#101010] px-3 py-4 text-[11px] text-zinc-500">No workouts assigned yet.</p>
       )}
     </section>
   );
@@ -219,21 +156,12 @@ export default function AdminShootingCohortProfiles() {
   const [progressOpen, setProgressOpen] = useState(false);
   const [sendClipOpen, setSendClipOpen] = useState(false);
   const [playerClipsOpen, setPlayerClipsOpen] = useState(false);
+  const [assignmentsOpen, setAssignmentsOpen] = useState(false);
+  const [goalsOpen, setGoalsOpen] = useState(false);
   const { toast } = useToast();
   const acknowledgeClips = useAcknowledgeShootingCohortPlayerClips();
   const { data: assignments = [] } = useQuery<AdminWorkoutAssignment[]>({ queryKey: ["/api/admin/custom-workout-assignments"] });
   const { data: requests = [] } = useQuery<AdminWorkoutRequest[]>({ queryKey: ["/api/admin/custom-workout-requests"] });
-  const confidenceQuery = useQuery<Array<{ overallScore: number; createdAt: string }>>({
-    queryKey: ["/api/admin/shooting-confidence/history", selectedUserId],
-    queryFn: async () => {
-      if (!selectedUserId) return [];
-      const response = await apiRequest("GET", `/api/admin/shooting-confidence/history/${encodeURIComponent(selectedUserId)}`);
-      return response.json() as Promise<Array<{ overallScore: number; createdAt: string }>>;
-    },
-    enabled: Boolean(selectedUserId),
-    staleTime: 0,
-  });
-
   const activeMembers = useMemo(
     () => (adminQuery.data?.applications ?? [])
       .filter((application) => application.status === "active")
@@ -315,8 +243,8 @@ export default function AdminShootingCohortProfiles() {
         ))}
       </div>
 
-      <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open) { setSelectedUserId(null); setProgressOpen(false); setSendClipOpen(false); setPlayerClipsOpen(false); } }}>
-        <DialogContent className="max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-3xl overflow-y-auto border border-white/10 bg-[#10100f] p-4 text-stone-100 sm:p-6">
+      <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open) { setSelectedUserId(null); setProgressOpen(false); setSendClipOpen(false); setPlayerClipsOpen(false); setAssignmentsOpen(false); setGoalsOpen(false); } }}>
+        <DialogContent className="max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-3xl overflow-y-auto border border-[#303030] bg-[#080808] p-4 text-white shadow-[0_24px_80px_rgba(0,0,0,.7)] sm:p-6">
           {selected && (
             <>
               <DialogHeader className="sr-only">
@@ -324,32 +252,32 @@ export default function AdminShootingCohortProfiles() {
                 <DialogDescription>Player summary and three coaching actions.</DialogDescription>
               </DialogHeader>
               <div className="min-w-0 space-y-4">
-                <section className="border-b border-white/[0.09] pb-4">
+                <section className="border-b-2 border-[#292929] pb-4">
                   <div className="flex min-w-0 items-center gap-3">
                     {selected.profilePhotoUrl
-                      ? <img src={selected.profilePhotoUrl} alt="" className="h-12 w-12 shrink-0 rounded-full border border-orange-300/25 object-cover" />
-                      : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-orange-300/25 bg-orange-300/[0.08] text-orange-100"><UserRound className="h-5 w-5" /></span>}
+                      ? <img src={selected.profilePhotoUrl} alt="" className="h-12 w-12 shrink-0 rounded-full border border-[#353535] object-cover" />
+                      : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#171717] text-zinc-300"><UserRound className="h-5 w-5" /></span>}
                     <div className="min-w-0 flex-1">
-                      <p className="font-mono text-[8px] font-bold uppercase tracking-[0.16em] text-orange-200">Week {selectedWeek} of 8 <span className="mx-1 text-zinc-700">·</span> Active member</p>
+                      <p className="font-mono text-[8px] font-bold uppercase tracking-[0.16em] text-orange-400">Week {selectedWeek} of 8 <span className="mx-1 text-zinc-700">·</span> Active member</p>
                       <h3 className="mt-0.5 truncate font-heading text-3xl leading-none text-white">{selectedName}</h3>
-                      <p className="mt-1 truncate text-[10px] text-zinc-500">{selected.email || "No email on file"} <span className="mx-1 text-zinc-700">·</span> Joined {formatDate(selected.acceptedAt || selected.appliedAt)}</p>
+                      <p className="mt-1 truncate text-[10px] text-zinc-400">{selected.email || "No email on file"} <span className="mx-1 text-zinc-700">·</span> Joined {formatDate(selected.acceptedAt || selected.appliedAt)}</p>
                     </div>
                   </div>
 
-                  <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-white/[0.07] pt-3 sm:grid-cols-4">
-                    <div className="min-w-0"><p className="font-mono text-[8px] uppercase tracking-wide text-zinc-500">Player</p><p className="mt-1 truncate text-[11px] text-zinc-200">{selected.answers.age ?? "—"}{selected.answers.gradeLevel ? ` · ${selected.answers.gradeLevel}` : ""}</p></div>
-                    <div className="min-w-0"><p className="font-mono text-[8px] uppercase tracking-wide text-zinc-500">Position</p><p className="mt-1 truncate text-[11px] text-zinc-200">{selected.answers.positions?.join(", ") || "—"}</p></div>
-                    <div className="min-w-0"><p className="font-mono text-[8px] uppercase tracking-wide text-zinc-500">Team / role</p><p className="mt-1 truncate text-[11px] text-zinc-200">{selected.answers.teams?.map((team) => `${team.name} · ${team.role}`).join(", ") || "—"}</p></div>
-                    <div className="min-w-0"><p className="font-mono text-[8px] uppercase tracking-wide text-zinc-500">Next session</p><p className="mt-1 truncate text-[11px] text-zinc-200">{selected.answers.nextTrainingAt ? formatDateTime(selected.answers.nextTrainingAt) : "Not set"}</p></div>
+                  <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[#252525] pt-3 sm:grid-cols-4">
+                    <div className="min-w-0"><p className="font-mono text-[8px] font-bold uppercase tracking-wide text-zinc-500">Player</p><p className="mt-1 truncate text-[11px] text-white">{selected.answers.age ?? "—"}{selected.answers.gradeLevel ? ` · ${selected.answers.gradeLevel}` : ""}</p></div>
+                    <div className="min-w-0"><p className="font-mono text-[8px] font-bold uppercase tracking-wide text-zinc-500">Position</p><p className="mt-1 truncate text-[11px] text-white">{selected.answers.positions?.join(", ") || "—"}</p></div>
+                    <div className="min-w-0"><p className="font-mono text-[8px] font-bold uppercase tracking-wide text-zinc-500">Team / role</p><p className="mt-1 truncate text-[11px] text-white">{selected.answers.teams?.map((team) => `${team.name} · ${team.role}`).join(", ") || "—"}</p></div>
+                    <div className="min-w-0"><p className="font-mono text-[8px] font-bold uppercase tracking-wide text-zinc-500">Next session</p><p className="mt-1 truncate text-[11px] text-white">{selected.answers.nextTrainingAt ? formatDateTime(selected.answers.nextTrainingAt) : "Not set"}</p></div>
                   </div>
 
-                  <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 border-t border-white/[0.07] pt-3">
-                    <CalendarDays className="h-3.5 w-3.5 shrink-0 text-orange-300" />
-                    <span className="font-mono text-[8px] font-semibold uppercase tracking-wide text-zinc-500">Practice days</span>
+                  <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 border-t border-[#252525] pt-3">
+                    <CalendarDays className="h-3.5 w-3.5 shrink-0 text-orange-400" />
+                    <span className="font-mono text-[8px] font-bold uppercase tracking-wide text-zinc-500">Practice days</span>
                     {practiceDays.length ? practiceDays.map((day) => (
-                      <span key={day} className="rounded-sm bg-white/[0.06] px-1.5 py-0.5 text-[9px] text-zinc-300">{day.slice(0, 3)}</span>
+                      <span key={day} className="bg-[#191919] px-1.5 py-0.5 text-[9px] font-semibold text-zinc-200">{day.slice(0, 3)}</span>
                     )) : <span className="text-[10px] text-zinc-500">No saved days</span>}
-                    <span className="ml-auto text-[9px] text-zinc-500">
+                    <span className="ml-auto text-[9px] text-zinc-400">
                       {selected.answers.sessionMinutes ? `${selected.answers.sessionMinutes} min / session` : ""}
                       {selected.answers.trainingFrequency ? ` · ${selected.answers.trainingFrequency}× / ${selected.answers.trainingFrequencyUnit}` : ""}
                       {selected.answers.weeklyShots != null ? ` · ${selected.answers.weeklyShots.toLocaleString()} shots / week` : ""}
@@ -358,22 +286,13 @@ export default function AdminShootingCohortProfiles() {
                   </div>
                 </section>
 
-                <PlayerProgressSnapshot
-                  application={selected}
-                  confidenceScore={confidenceQuery.data?.[0]?.overallScore}
-                  confidenceDate={confidenceQuery.data?.[0]?.createdAt}
-                  confidenceLoading={confidenceQuery.isLoading}
-                  confidenceError={confidenceQuery.isError}
-                />
-
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4" role="group" aria-label="Player coaching actions">
-                  <Button type="button" variant="outline" onClick={() => setProgressOpen(true)} className="h-11 justify-start border-white/10 bg-white/[0.025] px-3 text-left text-[10px] font-semibold text-zinc-100 hover:border-sky-300/40 hover:bg-sky-300/[0.06]" data-testid="button-cohort-player-progress">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="group" aria-label="Player coaching actions">
+                  <Button type="button" variant="outline" onClick={() => setProgressOpen(true)} className="h-[58px] justify-start border-[#303030] bg-[#111] px-3 text-left text-[10px] font-semibold text-white hover:border-orange-500/70 hover:bg-[#17120f]" data-testid="button-cohort-player-progress">
                     <LineChart className="mr-2 h-4 w-4 shrink-0 text-sky-300" />
-                    <span>Player progress chart</span>
-                    <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-600" />
+                    <span className="min-w-0 flex-1 text-left">Player progress chart</span>
+                    <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-500" />
                   </Button>
-                  <div className="space-y-1">
-                    <Button
+                  <Button
                       type="button"
                       variant="outline"
                       disabled={latestWorkoutDraftQuery.isLoading}
@@ -381,29 +300,28 @@ export default function AdminShootingCohortProfiles() {
                         const week = latestWorkoutDraftWeek ?? selectedWeek;
                         setLocation(`/drills?build=1&cohortAssign=1&cohortPlayerId=${encodeURIComponent(selected.userId)}&cohortWeek=${week}`);
                       }}
-                      className="h-11 w-full justify-start border-white/10 bg-white/[0.025] px-3 text-left text-[10px] font-semibold text-zinc-100 hover:border-orange-300/40 hover:bg-orange-300/[0.06]"
+                      className="h-[58px] w-full justify-start border-[#303030] bg-[#111] px-3 text-left text-[10px] font-semibold text-white hover:border-orange-500/70 hover:bg-[#17120f]"
                       data-testid={latestWorkoutDraftWeek ? "button-cohort-resume-workout" : "button-cohort-build-workout"}
                     >
-                      <Dumbbell className="mr-2 h-4 w-4 shrink-0 text-orange-300" />
-                      <span>{latestWorkoutDraftWeek ? `Resume Week ${latestWorkoutDraftWeek}` : "Assign workout"}</span>
-                      <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-600" />
+                      <Dumbbell className="mr-2 h-4 w-4 shrink-0 text-orange-400" />
+                      <span className="min-w-0 flex-1 text-left">{latestWorkoutDraftWeek ? `Resume Week ${latestWorkoutDraftWeek}` : "Assign workout"}</span>
+                      <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                  </Button>
+                  {latestWorkoutDraftWeek !== null && latestWorkoutDraftWeek !== selectedWeek && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => setLocation(`/drills?build=1&cohortAssign=1&cohortPlayerId=${encodeURIComponent(selected.userId)}&cohortWeek=${selectedWeek}`)}
+                      className="h-8 text-[9px] text-zinc-400 hover:text-white sm:col-span-2"
+                      data-testid="button-cohort-build-current-week"
+                    >
+                      Build Week {selectedWeek} instead
                     </Button>
-                    {latestWorkoutDraftWeek !== null && latestWorkoutDraftWeek !== selectedWeek && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => setLocation(`/drills?build=1&cohortAssign=1&cohortPlayerId=${encodeURIComponent(selected.userId)}&cohortWeek=${selectedWeek}`)}
-                        className="h-7 w-full text-[9px] text-zinc-500 hover:text-zinc-200"
-                        data-testid="button-cohort-build-current-week"
-                      >
-                        Build Week {selectedWeek} instead
-                      </Button>
-                    )}
-                  </div>
-                  <Button type="button" variant="outline" onClick={() => setSendClipOpen(true)} className="h-11 justify-start border-white/10 bg-white/[0.025] px-3 text-left text-[10px] font-semibold text-zinc-100 hover:border-orange-300/40 hover:bg-orange-300/[0.06]" data-testid="button-cohort-send-film-review">
-                    <Film className="mr-2 h-4 w-4 shrink-0 text-orange-300" />
-                    <span>Send film review clip</span>
-                    <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-600" />
+                  )}
+                  <Button type="button" variant="outline" onClick={() => setSendClipOpen(true)} className="h-[58px] justify-start border-[#303030] bg-[#111] px-3 text-left text-[10px] font-semibold text-white hover:border-orange-500/70 hover:bg-[#17120f]" data-testid="button-cohort-send-film-review">
+                    <Film className="mr-2 h-4 w-4 shrink-0 text-orange-400" />
+                    <span className="min-w-0 flex-1 text-left">Send film review clip</span>
+                    <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-500" />
                   </Button>
                   <Button
                     type="button"
@@ -419,39 +337,62 @@ export default function AdminShootingCohortProfiles() {
                       });
                     }}
                     disabled={acknowledgeClips.isPending}
-                    className="h-11 justify-start border-white/10 bg-white/[0.025] px-3 text-left text-[10px] font-semibold text-zinc-100 hover:border-sky-300/40 hover:bg-sky-300/[0.06]"
+                    className="h-[58px] justify-start border-[#303030] bg-[#111] px-3 text-left text-[10px] font-semibold text-white hover:border-orange-500/70 hover:bg-[#17120f]"
                     data-testid="button-cohort-player-clips"
                   >
                     <Video className="mr-2 h-4 w-4 shrink-0 text-sky-300" />
-                    <span>Player clips</span>
-                    <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-600" />
+                    <span className="min-w-0 flex-1 text-left">Player clips</span>
+                    <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-500" />
                   </Button>
                 </div>
 
-                <MemberWorkouts application={selected} assignments={assignments} requests={requests} />
-
-                <details className="group border-t border-white/[0.08] pt-3">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[10px] font-semibold text-zinc-400 hover:text-white">
-                    Player goals and routines
-                    <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />
-                  </summary>
-                  <div className="mt-3 space-y-3">
-                    <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
-                      <p className="text-[10px] text-zinc-400"><span className="text-zinc-600">Goals:</span> {(selected.answers.basketballGoals ?? []).map((goal) => goal === "other" ? selected.answers.otherBasketballGoal || basketballGoalLabels.other : basketballGoalLabels[goal] ?? goal).join(", ") || "Not provided"}</p>
-                      <p className="text-[10px] text-zinc-400"><span className="text-zinc-600">Location / coaching:</span> {selected.answers.livesInGeorgia == null ? "Not provided" : selected.answers.livesInGeorgia ? `${selected.answers.georgiaCity || "Georgia"}${selected.answers.wantsInPersonTraining == null ? "" : selected.answers.wantsInPersonTraining ? " · in-person interest" : " · no in-person training"}` : `Outside Georgia${selected.answers.wantsVideoOrPhoneCall == null ? "" : selected.answers.wantsVideoOrPhoneCall ? " · open to a call" : " · no call requested"}`}</p>
-                      <p className="text-[10px] text-zinc-400"><span className="text-zinc-600">Current 3-point:</span> {selected.answers.currentThreePointPercent == null ? "Not provided" : `${selected.answers.currentThreePointPercent}%${selected.answers.currentThreePointContext ? ` · ${selected.answers.currentThreePointContext}` : ""}`}</p>
-                      <p className="text-[10px] text-zinc-400"><span className="text-zinc-600">3-point goal:</span> {selected.answers.goalThreePointPercent == null ? "Not set" : `${selected.answers.goalThreePointPercent}%${selected.answers.goalThreePointContext ? ` · ${selected.answers.goalThreePointContext}` : ""}`}</p>
-                      <p className="text-[10px] text-zinc-400"><span className="text-zinc-600">Current free throw:</span> {selected.answers.currentFreeThrowPercent == null ? "Not provided" : `${selected.answers.currentFreeThrowPercent}%${selected.answers.currentFreeThrowContext ? ` · ${selected.answers.currentFreeThrowContext}` : ""}`}</p>
-                      <p className="text-[10px] text-zinc-400"><span className="text-zinc-600">Free-throw goal:</span> {selected.answers.goalFreeThrowPercent == null ? "Not set" : `${selected.answers.goalFreeThrowPercent}%${selected.answers.goalFreeThrowContext ? ` · ${selected.answers.goalFreeThrowContext}` : ""}`}</p>
-                      <p className="text-[10px] text-zinc-400"><span className="text-zinc-600">Previous confidence:</span> {selected.answers.confidence == null ? "Not provided" : `${selected.answers.confidence}/5`}</p>
-                      {selected.answers.focusAreas?.length ? <p className="text-[10px] text-zinc-400 sm:col-span-2"><span className="text-zinc-600">Previous focus areas:</span> {selected.answers.focusAreas.map((focus) => SHOOTING_COHORT_FOCUS_LABELS[focus]).join(", ")}</p> : null}
-                      {(selected.answers.shootingFocus || selected.answers.goal) && <p className="whitespace-pre-wrap text-[10px] leading-5 text-zinc-300 sm:col-span-2"><span className="text-zinc-600">Shooting focus:</span> {selected.answers.shootingFocus || selected.answers.goal}</p>}
-                      {selected.answers.currentRoutine && <p className="whitespace-pre-wrap text-[10px] leading-5 text-zinc-300 sm:col-span-2"><span className="text-zinc-600">Current routine:</span> {selected.answers.currentRoutine}</p>}
-                    </div>
-                  </div>
-                </details>
+                <section className="grid grid-cols-1 gap-2 border-t border-[#292929] pt-4 sm:grid-cols-2" aria-label="Player workspace">
+                  <Button type="button" variant="outline" onClick={() => setAssignmentsOpen(true)} className="h-[58px] justify-start border-[#303030] bg-[#0d0d0d] px-3 text-left text-[10px] font-semibold text-white hover:border-orange-500/70 hover:bg-[#17120f]" data-testid="button-cohort-assigned-workouts">
+                    <Dumbbell className="mr-2 h-4 w-4 shrink-0 text-orange-400" />
+                    <span className="min-w-0 flex-1 text-left">Sent & assigned workouts</span>
+                    <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => setGoalsOpen(true)} className="h-[58px] justify-start border-[#303030] bg-[#0d0d0d] px-3 text-left text-[10px] font-semibold text-white hover:border-orange-500/70 hover:bg-[#17120f]" data-testid="button-cohort-player-goals">
+                    <UserRound className="mr-2 h-4 w-4 shrink-0 text-sky-300" />
+                    <span className="min-w-0 flex-1 text-left">Player goals & routines</span>
+                    <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                  </Button>
+                </section>
               </div>
             </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={assignmentsOpen && Boolean(selected)} onOpenChange={setAssignmentsOpen}>
+        <DialogContent className="max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-xl overflow-y-auto border border-[#303030] bg-[#080808] p-4 text-white shadow-[0_24px_80px_rgba(0,0,0,.7)] sm:p-6">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-2xl uppercase tracking-wide">Sent & assigned workouts</DialogTitle>
+            <DialogDescription className="text-xs text-zinc-400">{selected ? `Workout schedule for ${selectedName}.` : "Player workout schedule."}</DialogDescription>
+          </DialogHeader>
+          {selected && <MemberWorkouts application={selected} assignments={assignments} requests={requests} />}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={goalsOpen && Boolean(selected)} onOpenChange={setGoalsOpen}>
+        <DialogContent className="max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-xl overflow-y-auto border border-[#303030] bg-[#080808] p-4 text-white shadow-[0_24px_80px_rgba(0,0,0,.7)] sm:p-6">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-2xl uppercase tracking-wide">Player goals & routines</DialogTitle>
+            <DialogDescription className="text-xs text-zinc-400">{selected ? `Training profile for ${selectedName}.` : "Player training profile."}</DialogDescription>
+          </DialogHeader>
+          {selected && (
+            <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
+              <div className="sm:col-span-2"><p className="font-mono text-[8px] font-bold uppercase tracking-[.14em] text-zinc-500">Goals</p><p className="mt-1 text-[11px] text-white">{(selected.answers.basketballGoals ?? []).map((goal) => goal === "other" ? selected.answers.otherBasketballGoal || basketballGoalLabels.other : basketballGoalLabels[goal] ?? goal).join(", ") || "Not provided"}</p></div>
+              <div className="sm:col-span-2"><p className="font-mono text-[8px] font-bold uppercase tracking-[.14em] text-zinc-500">Location / coaching</p><p className="mt-1 text-[11px] text-white">{selected.answers.livesInGeorgia == null ? "Not provided" : selected.answers.livesInGeorgia ? `${selected.answers.georgiaCity || "Georgia"}${selected.answers.wantsInPersonTraining == null ? "" : selected.answers.wantsInPersonTraining ? " · in-person interest" : " · no in-person training"}` : `Outside Georgia${selected.answers.wantsVideoOrPhoneCall == null ? "" : selected.answers.wantsVideoOrPhoneCall ? " · open to a call" : " · no call requested"}`}</p></div>
+              <div><p className="font-mono text-[8px] font-bold uppercase tracking-[.14em] text-zinc-500">Current 3-point</p><p className="mt-1 text-[11px] text-white">{selected.answers.currentThreePointPercent == null ? "Not provided" : `${selected.answers.currentThreePointPercent}%${selected.answers.currentThreePointContext ? ` · ${selected.answers.currentThreePointContext}` : ""}`}</p></div>
+              <div><p className="font-mono text-[8px] font-bold uppercase tracking-[.14em] text-zinc-500">3-point goal</p><p className="mt-1 text-[11px] text-white">{selected.answers.goalThreePointPercent == null ? "Not set" : `${selected.answers.goalThreePointPercent}%${selected.answers.goalThreePointContext ? ` · ${selected.answers.goalThreePointContext}` : ""}`}</p></div>
+              <div><p className="font-mono text-[8px] font-bold uppercase tracking-[.14em] text-zinc-500">Current free throw</p><p className="mt-1 text-[11px] text-white">{selected.answers.currentFreeThrowPercent == null ? "Not provided" : `${selected.answers.currentFreeThrowPercent}%${selected.answers.currentFreeThrowContext ? ` · ${selected.answers.currentFreeThrowContext}` : ""}`}</p></div>
+              <div><p className="font-mono text-[8px] font-bold uppercase tracking-[.14em] text-zinc-500">Free-throw goal</p><p className="mt-1 text-[11px] text-white">{selected.answers.goalFreeThrowPercent == null ? "Not set" : `${selected.answers.goalFreeThrowPercent}%${selected.answers.goalFreeThrowContext ? ` · ${selected.answers.goalFreeThrowContext}` : ""}`}</p></div>
+              <div><p className="font-mono text-[8px] font-bold uppercase tracking-[.14em] text-zinc-500">Previous confidence</p><p className="mt-1 text-[11px] text-white">{selected.answers.confidence == null ? "Not provided" : `${selected.answers.confidence}/5`}</p></div>
+              {selected.answers.focusAreas?.length ? <div className="sm:col-span-2"><p className="font-mono text-[8px] font-bold uppercase tracking-[.14em] text-zinc-500">Previous focus areas</p><p className="mt-1 text-[11px] text-white">{selected.answers.focusAreas.map((focus) => SHOOTING_COHORT_FOCUS_LABELS[focus]).join(", ")}</p></div> : null}
+              {(selected.answers.shootingFocus || selected.answers.goal) && <div className="sm:col-span-2"><p className="font-mono text-[8px] font-bold uppercase tracking-[.14em] text-zinc-500">Shooting focus</p><p className="mt-1 whitespace-pre-wrap text-[11px] leading-5 text-zinc-200">{selected.answers.shootingFocus || selected.answers.goal}</p></div>}
+              {selected.answers.currentRoutine && <div className="sm:col-span-2"><p className="font-mono text-[8px] font-bold uppercase tracking-[.14em] text-zinc-500">Current routine</p><p className="mt-1 whitespace-pre-wrap text-[11px] leading-5 text-zinc-200">{selected.answers.currentRoutine}</p></div>}
+            </div>
           )}
         </DialogContent>
       </Dialog>

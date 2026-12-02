@@ -42,6 +42,61 @@ function metricPercent(metric?: { made: number; attempts: number } | null) {
   return metric && metric.attempts > 0 ? Math.round((metric.made / metric.attempts) * 100) : null;
 }
 
+function LatestShootingCheckIn({
+  player,
+  confidenceRecords,
+  confidenceLoading,
+  confidenceError,
+}: {
+  player: ShootingCohortAdminApplication;
+  confidenceRecords: ConfidenceHistoryRecord[];
+  confidenceLoading: boolean;
+  confidenceError: boolean;
+}) {
+  const current = player.assessments
+    .filter((assessment) => assessment.cohortMetrics)
+    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+    .at(-1);
+  const latestConfidence = [...confidenceRecords]
+    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+    .at(-1);
+  const entries = [
+    { label: "Catch & shoot 3s", value: metricPercent(current?.cohortMetrics?.catchAndShoot), suffix: "%" },
+    { label: "On-the-move 3s", value: metricPercent(current?.cohortMetrics?.onTheMove), suffix: "%" },
+    { label: "Free throws", value: metricPercent(current?.cohortMetrics?.freeThrows), suffix: "%" },
+  ];
+
+  return (
+    <section className="border border-[#303030] bg-[#0d0d0d] px-3 py-3" aria-label="Latest shooting check-in">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h3 className="font-mono text-[8px] font-bold uppercase tracking-[.15em] text-zinc-400">Latest shooting check-in</h3>
+        <span className="text-[9px] text-zinc-500">
+          {current ? new Date(current.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "No check-ins"}
+        </span>
+      </div>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+        {entries.map((entry, index) => (
+          <div key={entry.label} className="min-w-0 border-l-2 border-[#444] pl-2" style={{ borderLeftColor: ["#ffd84d", "#ff5364", "#70f06a"][index] }}>
+            <p className="truncate text-[8px] font-bold uppercase tracking-wide text-zinc-500">{entry.label}</p>
+            <p className="mt-1 font-heading text-xl leading-none text-white">{entry.value == null ? "—" : `${entry.value}${entry.suffix}`}</p>
+          </div>
+        ))}
+        <div className="min-w-0 border-l-2 border-sky-400 pl-2">
+          <p className="truncate text-[8px] font-bold uppercase tracking-wide text-zinc-500">Confidence test</p>
+          <p className="mt-1 font-heading text-xl leading-none text-white">
+            {latestConfidence ? `${latestConfidence.overallScore}/100` : confidenceLoading ? "…" : "—"}
+          </p>
+          <p className="mt-1 text-[8px] text-zinc-500">
+            {latestConfidence
+              ? new Date(latestConfidence.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+              : confidenceLoading ? "Loading" : confidenceError ? "History unavailable" : "Not taken"}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function buildPlayerProgressRows(
   assessments: ShootingCohortAdminApplication["assessments"],
   confidenceRecords: ConfidenceHistoryRecord[],
@@ -112,6 +167,14 @@ export function AdminShootingCohortProgressDialog({
             {player ? `Shooting and confidence history for ${player.displayName || player.email || "this player"}.` : "Player progress history."}
           </DialogDescription>
         </DialogHeader>
+        {player && (
+          <LatestShootingCheckIn
+            player={player}
+            confidenceRecords={confidenceQuery.data ?? []}
+            confidenceLoading={confidenceQuery.isLoading}
+            confidenceError={confidenceQuery.isError}
+          />
+        )}
         {confidenceQuery.isLoading ? (
           <div className="flex h-64 items-center justify-center text-xs text-zinc-500">Loading this player’s progress…</div>
         ) : confidenceQuery.isError ? (

@@ -78,3 +78,9 @@ Keep cohort application dates as application history. When an individual’s coh
 **Why:** The player wants separate space for the four cohort sections, a clean video-review workflow, and to return to the section they last used.
 
 **How to apply:** Save only the active section choice between visits; do not change global app navigation or expose private cohort links outside the member/admin routes.
+
+Keep the active member’s admin profile high-contrast black with white type and restrained orange accents; avoid pale orange/gray panels, thin separators, and bubble-like borders. Show the latest shooting check-in inside the progress chart, with separate buttons for sent/assigned workouts and player goals/routines.
+
+**Why:** The user wants cohort administration to match PLAYR1’s dark, high-contrast look and keep progress history and player details in focused views.
+
+**How to apply:** Keep check-in metrics off the profile summary and inside the progress chart; open workouts and goals/routines from their own profile buttons.
