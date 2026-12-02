@@ -920,6 +920,7 @@ type CohortDirectWorkoutAssignment = {
   cohortDay?: string | null;
   status: string;
   createdAt: string;
+  notes?: string | null;
   workout?: {
     workout?: { id: string; name: string; description?: string | null; estimatedDuration?: number | null };
     drills?: Array<WorkoutDrill & { drill: Drill }>;
@@ -1147,7 +1148,7 @@ function CohortWorkoutsSection({
     return unique.map((assignment, index): WorkoutLibraryItem => ({
       id: assignment.workoutId,
       name: assignment.workout?.workout?.name || "Assigned workout",
-      description: assignment.workout?.workout?.description,
+      description: assignment.workout?.workout?.description || assignment.notes,
       estimatedDuration: assignment.workout?.workout?.estimatedDuration,
       number: String(index + 1),
       status: assignment.cohortDay || "Unscheduled",

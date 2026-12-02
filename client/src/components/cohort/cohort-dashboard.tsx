@@ -31,6 +31,7 @@ type CohortAssignment = {
   cohortDay?: string | null;
   status: string;
   createdAt: string;
+  notes?: string | null;
   coverUrl?: string;
   summary?: string;
   number?: string;
@@ -90,7 +91,7 @@ function WorkoutCard({
           drills.length ? (
             <WorkoutCover
               name={workout?.name || "Shooting workout"}
-              description={workout?.description}
+              description={workout?.description || assignment.notes}
               number={assignment.number || "1"}
               status={scheduledDay}
               estimatedDuration={workout?.estimatedDuration}
