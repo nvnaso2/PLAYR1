@@ -74,6 +74,9 @@ function formatDateTime(date: string) {
   return new Date(date).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
+const blueActionHighlight = "group transition-colors hover:border-sky-300 hover:bg-sky-300/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-2 focus-visible:ring-offset-black";
+const whiteActionHighlight = "group transition-colors hover:border-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black";
+
 function MemberWorkouts({
   application,
   assignments,
@@ -383,10 +386,10 @@ export default function AdminShootingCohortProfiles() {
                 </section>
 
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="group" aria-label="Player coaching actions">
-                  <Button type="button" variant="outline" onClick={() => setProgressOpen(true)} className="h-[58px] justify-start border-[#303030] bg-[#111] px-3 text-left text-[10px] font-semibold text-white hover:border-orange-500/70 hover:bg-[#17120f]" data-testid="button-cohort-player-progress">
+                  <Button type="button" variant="outline" onClick={() => setProgressOpen(true)} className={`h-[58px] justify-start border-[#303030] bg-[#111] px-3 text-left text-[10px] font-semibold text-white ${blueActionHighlight}`} data-testid="button-cohort-player-progress">
                     <LineChart className="mr-2 h-4 w-4 shrink-0 text-sky-300" />
                     <span className="min-w-0 flex-1 text-left">Player progress chart</span>
-                    <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                    <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-500 transition-colors group-hover:text-sky-300" />
                   </Button>
                   <Button
                       type="button"
@@ -396,12 +399,12 @@ export default function AdminShootingCohortProfiles() {
                         const week = latestWorkoutDraftWeek ?? selectedWeek;
                         setLocation(`/drills?build=1&cohortAssign=1&cohortPlayerId=${encodeURIComponent(selected.userId)}&cohortWeek=${week}`);
                       }}
-                      className="h-[58px] w-full justify-start border-[#303030] bg-[#111] px-3 text-left text-[10px] font-semibold text-white hover:border-orange-500/70 hover:bg-[#17120f]"
+                      className={`h-[58px] w-full justify-start border-[#303030] bg-[#111] px-3 text-left text-[10px] font-semibold text-white ${whiteActionHighlight}`}
                       data-testid={latestWorkoutDraftWeek ? "button-cohort-resume-workout" : "button-cohort-build-workout"}
                     >
-                      <Dumbbell className="mr-2 h-4 w-4 shrink-0 text-orange-400" />
+                      <Dumbbell className="mr-2 h-4 w-4 shrink-0 text-white" />
                       <span className="min-w-0 flex-1 text-left">{latestWorkoutDraftWeek ? `Resume Week ${latestWorkoutDraftWeek}` : "Assign workout"}</span>
-                      <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                      <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-500 transition-colors group-hover:text-white" />
                   </Button>
                   {latestWorkoutDraftWeek !== null && latestWorkoutDraftWeek !== selectedWeek && (
                     <Button
@@ -414,10 +417,10 @@ export default function AdminShootingCohortProfiles() {
                       Build Week {selectedWeek} instead
                     </Button>
                   )}
-                  <Button type="button" variant="outline" onClick={() => setSendClipOpen(true)} className="h-[58px] justify-start border-[#303030] bg-[#111] px-3 text-left text-[10px] font-semibold text-white hover:border-orange-500/70 hover:bg-[#17120f]" data-testid="button-cohort-send-film-review">
-                    <Film className="mr-2 h-4 w-4 shrink-0 text-orange-400" />
+                  <Button type="button" variant="outline" onClick={() => setSendClipOpen(true)} className={`h-[58px] justify-start border-[#303030] bg-[#111] px-3 text-left text-[10px] font-semibold text-white ${whiteActionHighlight}`} data-testid="button-cohort-send-film-review">
+                    <Film className="mr-2 h-4 w-4 shrink-0 text-white" />
                     <span className="min-w-0 flex-1 text-left">Send film review clip</span>
-                    <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                    <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-500 transition-colors group-hover:text-white" />
                   </Button>
                   <Button
                     type="button"
@@ -433,25 +436,25 @@ export default function AdminShootingCohortProfiles() {
                       });
                     }}
                     disabled={acknowledgeClips.isPending}
-                    className="h-[58px] justify-start border-[#303030] bg-[#111] px-3 text-left text-[10px] font-semibold text-white hover:border-orange-500/70 hover:bg-[#17120f]"
+                    className={`h-[58px] justify-start border-[#303030] bg-[#111] px-3 text-left text-[10px] font-semibold text-white ${blueActionHighlight}`}
                     data-testid="button-cohort-player-clips"
                   >
                     <Video className="mr-2 h-4 w-4 shrink-0 text-sky-300" />
                     <span className="min-w-0 flex-1 text-left">Player clips</span>
-                    <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                    <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-500 transition-colors group-hover:text-sky-300" />
                   </Button>
                 </div>
 
                 <section className="grid grid-cols-1 gap-2 border-t border-[#292929] pt-4 sm:grid-cols-2" aria-label="Player workspace">
-                  <Button type="button" variant="outline" onClick={() => setAssignmentsOpen(true)} className="h-[58px] justify-start border-[#303030] bg-[#0d0d0d] px-3 text-left text-[10px] font-semibold text-white hover:border-orange-500/70 hover:bg-[#17120f]" data-testid="button-cohort-assigned-workouts">
-                    <Dumbbell className="mr-2 h-4 w-4 shrink-0 text-orange-400" />
+                  <Button type="button" variant="outline" onClick={() => setAssignmentsOpen(true)} className={`h-[58px] justify-start border-[#303030] bg-[#0d0d0d] px-3 text-left text-[10px] font-semibold text-white ${whiteActionHighlight}`} data-testid="button-cohort-assigned-workouts">
+                    <Dumbbell className="mr-2 h-4 w-4 shrink-0 text-white" />
                     <span className="min-w-0 flex-1 text-left">Sent & assigned workouts</span>
-                    <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                    <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-500 transition-colors group-hover:text-white" />
                   </Button>
-                  <Button type="button" variant="outline" onClick={() => setGoalsOpen(true)} className="h-[58px] justify-start border-[#303030] bg-[#0d0d0d] px-3 text-left text-[10px] font-semibold text-white hover:border-orange-500/70 hover:bg-[#17120f]" data-testid="button-cohort-player-goals">
+                  <Button type="button" variant="outline" onClick={() => setGoalsOpen(true)} className={`h-[58px] justify-start border-[#303030] bg-[#0d0d0d] px-3 text-left text-[10px] font-semibold text-white ${blueActionHighlight}`} data-testid="button-cohort-player-goals">
                     <UserRound className="mr-2 h-4 w-4 shrink-0 text-sky-300" />
                     <span className="min-w-0 flex-1 text-left">Player goals & routines</span>
-                    <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                    <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-zinc-500 transition-colors group-hover:text-sky-300" />
                   </Button>
                 </section>
               </div>
