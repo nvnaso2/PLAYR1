@@ -324,11 +324,7 @@ export function CohortDashboard({
                     aria-current={week.active ? "step" : undefined}
                     aria-label={`Show Week ${week.number}, starting ${week.date}${week.active ? ", current week" : ""}${week.complete ? ", complete" : ""}`}
                     onClick={() => setSelectedWeek(week.number)}
-                    className={`min-w-0 rounded-lg px-0.5 py-1 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 sm:px-1 ${
-                      selectedWeek === week.number
-                        ? "bg-white/[0.08] ring-1 ring-white/30"
-                        : "hover:bg-white/[0.04]"
-                    }`}
+                    className="min-w-0 rounded-lg px-0.5 py-1 text-center transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 sm:px-1"
                     data-testid={`button-cohort-week-${week.number}`}
                   >
                     <span className={`block truncate font-mono text-[8px] tabular-nums sm:text-[9px] ${week.active ? "text-orange-200" : "text-zinc-500"}`}>{week.date}</span>
@@ -336,10 +332,6 @@ export function CohortDashboard({
                     <span className={`mt-1.5 block font-mono text-[9px] ${selectedWeek === week.number ? "font-bold text-white" : week.active ? "font-bold text-orange-300" : "text-zinc-600"}`}>W{week.number}</span>
                   </button>
                 ))}
-              </div>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[9px] font-mono uppercase tracking-[0.1em] text-zinc-500 sm:text-[10px]">
-                <span>Week {selectedWeek} selected · Week {program.week} current</span>
-                <span>{program.nextCheckInDay ? `Next check-in · day ${program.nextCheckInDay}` : "Eight-week block complete"}</span>
               </div>
             </>
           )}

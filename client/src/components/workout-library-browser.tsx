@@ -20,6 +20,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { DrillDiagramPreview } from "@/components/drill-diagram-preview";
 
 export type WorkoutLibraryItem = {
   id: string;
@@ -155,6 +156,7 @@ function WorkoutCard({
     || [workout.estimatedDuration ? `${workout.estimatedDuration} min` : null, `${workout.drills.length} drills`].filter(Boolean).join(" · ");
   const number = workout.number ?? String(position).padStart(2, "0");
   const image = workout.coverUrl || workout.drills.find(({ drill }) => drill.thumbnailUrl)?.drill.thumbnailUrl;
+  const diagram = workout.drills.find(({ drill }) => drill.diagramData)?.drill.diagramData;
   const skillLabel = workoutTypeLabel(workout);
 
   return (
@@ -168,6 +170,10 @@ function WorkoutCard({
       <div className="relative aspect-[3/4] w-full shrink-0 overflow-hidden bg-zinc-950">
         {image ? (
           <img src={image} alt="" className="h-full w-full object-cover" />
+        ) : diagram ? (
+          <div className="h-full w-full bg-white">
+            <DrillDiagramPreview diagramData={diagram} className="h-full w-full object-contain" />
+          </div>
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_35%,rgba(249,115,22,0.2),transparent_42%),linear-gradient(145deg,#272019,#090909_68%)] px-4 text-center">
             <Dumbbell className="h-8 w-8 text-orange-300/90" />

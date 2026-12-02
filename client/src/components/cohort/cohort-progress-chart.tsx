@@ -116,13 +116,6 @@ export function CohortProgressChart({
     () => (progressQuery.data ?? []).filter((record) => record.cohortMetrics),
     [progressQuery.data],
   );
-  const selectedWeekCheckIn = useMemo(
-    () => records
-      .filter((record) => record.type === "retest" && record.weekNumber === selectedWeek)
-      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
-      .at(-1),
-    [records, selectedWeek],
-  );
   const nextCheckpoint = getNextShootingCohortProgressCheckpoint(records);
   const isDevelopmentPreview = import.meta.env.DEV && records.length === 0;
   const confidenceChartRecords = useMemo(
@@ -347,32 +340,6 @@ export function CohortProgressChart({
         {!progressQuery.isLoading && chartData.every((point) => chartMetrics.every(({ key }) => point[key] === null)) && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center pb-4 text-center text-[10px] text-zinc-500">
             Log your Day 1 baseline to start your projection
-          </div>
-        )}
-      </div>
-      <div
-        className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-white/10 bg-black/50 px-2.5 py-2"
-        aria-live="polite"
-        data-testid="cohort-selected-week-progress"
-      >
-        <div className="min-w-0">
-          <p className="font-mono text-[8px] font-bold uppercase tracking-[0.14em] text-zinc-400">Week {selectedWeek} check-in</p>
-          <p className="mt-0.5 text-[9px] text-zinc-500">
-            {progressQuery.isLoading
-              ? "Loading weekly progress…"
-              : progressQuery.isError
-                ? "Weekly progress is unavailable."
-                : selectedWeekCheckIn
-                  ? `Logged ${new Date(selectedWeekCheckIn.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
-                  : `No shooting check-in logged for Week ${selectedWeek}.`}
-          </p>
-        </div>
-        {selectedWeekCheckIn?.cohortMetrics && (
-          <div className="flex flex-wrap gap-x-2.5 gap-y-1 font-mono text-[8px] text-zinc-300">
-            <span>C&amp;S {Math.round((selectedWeekCheckIn.cohortMetrics.catchAndShoot.made / selectedWeekCheckIn.cohortMetrics.catchAndShoot.attempts) * 100)}%</span>
-            <span>Move {Math.round((selectedWeekCheckIn.cohortMetrics.onTheMove.made / selectedWeekCheckIn.cohortMetrics.onTheMove.attempts) * 100)}%</span>
-            <span>FT {Math.round((selectedWeekCheckIn.cohortMetrics.freeThrows.made / selectedWeekCheckIn.cohortMetrics.freeThrows.attempts) * 100)}%</span>
-            {selectedWeekCheckIn.cohortMetrics.confidence != null && <span>Confidence {selectedWeekCheckIn.cohortMetrics.confidence}/10</span>}
           </div>
         )}
       </div>
