@@ -94,6 +94,7 @@ import {
   Timer,
   Check,
   Trophy,
+  Crosshair,
   Medal,
   Trash2,
   Globe,
@@ -216,7 +217,9 @@ export default function TrainingLogPage() {
   const [drillVideoFile, setDrillVideoFile] = useState<File | null>(null);
   const [drillVideoUploading, setDrillVideoUploading] = useState(false);
   const [drillVideoProgress, setDrillVideoProgress] = useState(0);
-  const [activeView, setActiveView] = useState<"library" | "workout" | "history">("library");
+  const [activeView, setActiveView] = useState<"library" | "workout">("library");
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isMyChallengesOpen, setIsMyChallengesOpen] = useState(false);
   const [isStartingTemplate, setIsStartingTemplate] = useState(() => new URLSearchParams(window.location.search).has("workoutId"));
   const [showFavoriteDialog, setShowFavoriteDialog] = useState(false);
   const [showLoggingPreferencePrompt, setShowLoggingPreferencePrompt] = useState(false);
@@ -240,7 +243,6 @@ export default function TrainingLogPage() {
     timeLimit: undefined as number | undefined
   });
   
-  const [challengesSectionOpen, setChallengesSectionOpen] = useState(false);
   const [isSavingWorkout, setIsSavingWorkout] = useState(false);
   
   // Single workout-level timer state
@@ -378,6 +380,16 @@ export default function TrainingLogPage() {
     }
   }, [isAdmin, isAdminLoading, searchParams, setLocation]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(searchParams);
+    if (params.get("myChallenges") !== "1" || isAdminLoading) return;
+    if (isAdmin) {
+      setIsMyChallengesOpen(true);
+    } else {
+      setLocation("/log", { replace: true });
+    }
+  }, [isAdmin, isAdminLoading, searchParams, setLocation]);
+
   // View/Edit log state
   const [viewEditLogId, setViewEditLogId] = useState<string | null>(null);
   const [isEditMode, setIsEditMode] = useState(false);
@@ -430,8 +442,10 @@ export default function TrainingLogPage() {
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
     const tabParam = urlParams.get('tab');
-    if (tabParam === 'workout' || tabParam === 'history' || tabParam === 'library') {
+    if (tabParam === 'workout' || tabParam === 'library') {
       setActiveView(tabParam);
+    } else if (tabParam === "history") {
+      setIsHistoryOpen(true);
     }
   }, []);
 
@@ -2006,33 +2020,6 @@ export default function TrainingLogPage() {
     return cat.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
   };
 
-  const historySummary = useMemo(() => {
-    if (!logs || logs.length === 0) {
-      return { sessions: 0, minutes: 0, makes: 0, attempts: 0 };
-    }
-
-    const sessionIds = new Set<string>();
-    let standaloneSessions = 0;
-    let minutes = 0;
-    let makes = 0;
-    let attempts = 0;
-
-    logs.forEach((log) => {
-      if (log.workoutSessionId) sessionIds.add(log.workoutSessionId);
-      else standaloneSessions += 1;
-      minutes += log.duration || 0;
-      makes += log.shotsMade || 0;
-      attempts += log.shotsAttempted || 0;
-    });
-
-    return {
-      sessions: sessionIds.size + standaloneSessions,
-      minutes,
-      makes,
-      attempts,
-    };
-  }, [logs]);
-
   const sessionDrillCount = new Set(workoutEntries.map(getWorkoutEntryKey)).size;
   const completedDrillCount = quickCompletedDrillIds.size;
   const isDayThreeWorkout = activeWorkoutTemplateId === DAY_THREE_VOLUME_WORKOUT_ID;
@@ -2269,21 +2256,25 @@ export default function TrainingLogPage() {
                 type="button"
                 variant="outline"
                 size="icon"
-                className="h-9 w-9 rounded-full border-[#464741] bg-transparent p-0 text-[#c0bfb6] transition hover:border-[#e18153] hover:bg-transparent hover:text-[#e18153] data-[state=open]:rotate-45 data-[state=open]:border-[#e18153] data-[state=open]:bg-[#282925] data-[state=open]:text-[#e18153]"
+                className="group h-9 w-9 rounded-full border-zinc-700 bg-transparent p-0 text-zinc-300 transition hover:border-white hover:bg-white hover:text-black data-[state=open]:border-white data-[state=open]:bg-white data-[state=open]:text-black"
                 aria-label="Create a drill or workout"
                 title="Create"
                 data-testid="button-create-menu"
               >
-                <Plus className="h-5 w-5" />
+                <Plus className="h-5 w-5 transition-transform group-data-[state=open]:rotate-45" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52 rounded-xl border-[#42433d] bg-[#20211e] p-1.5 text-[#e8e6dd] shadow-xl">
-              <DropdownMenuItem onSelect={() => setIsCreateDrillOpen(true)} className="cursor-pointer rounded-lg px-2.5 py-2.5 text-[#e8e6dd] focus:bg-[#30312c] focus:text-[#e8e6dd]" data-testid="menu-create-drill">
-                <Target className="mr-2 h-4 w-4 text-[#e18153]" />
+            <DropdownMenuContent align="end" className="w-56 rounded-xl border-zinc-800 bg-[#080808] p-1.5 text-zinc-100 shadow-[0_16px_48px_rgba(0,0,0,.7)]">
+              <DropdownMenuItem onSelect={() => setIsCreateDrillOpen(true)} className="h-12 cursor-pointer gap-2.5 rounded-lg px-2.5 text-sm text-zinc-100 focus:bg-zinc-900 focus:text-white" data-testid="menu-create-drill">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-[#e18153]">
+                  <Crosshair className="h-[18px] w-[18px]" />
+                </span>
                 Create a Drill
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setLocation("/drills?build=1")} className="cursor-pointer rounded-lg px-2.5 py-2.5 text-[#e8e6dd] focus:bg-[#30312c] focus:text-[#e8e6dd]" data-testid="menu-create-workout">
-                <Layers className="mr-2 h-4 w-4 text-[#e18153]" />
+              <DropdownMenuItem onSelect={() => setLocation("/drills?build=1")} className="h-12 cursor-pointer gap-2.5 rounded-lg px-2.5 text-sm text-zinc-100 focus:bg-zinc-900 focus:text-white" data-testid="menu-create-workout">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-[#e18153]">
+                  <Dumbbell className="h-[18px] w-[18px]" />
+                </span>
                 Create a Workout
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -2291,18 +2282,18 @@ export default function TrainingLogPage() {
           <Button
             type="button"
             variant="outline"
-            onClick={() => setActiveView(activeView === "history" ? "library" : "history")}
-            aria-pressed={activeView === "history"}
-            aria-label={activeView === "history" ? "Return to workouts" : "Open training history"}
+              onClick={() => setIsHistoryOpen(true)}
+              aria-pressed={isHistoryOpen}
+              aria-label="Open workout history"
             className={`h-9 gap-2 rounded-full border px-3 text-xs font-semibold transition ${
-              activeView === "history"
-                ? "border-[#e18153] bg-[#e18153] text-[#1c1b18] hover:bg-[#eb8b5b]"
-                : "border-[#464741] bg-transparent text-[#d2d0c7] hover:border-[#8d8d83] hover:bg-transparent"
+              isHistoryOpen
+                ? "border-white bg-white text-black hover:bg-white"
+                : "border-zinc-700 bg-transparent text-zinc-300 hover:border-white hover:bg-white hover:text-black"
             }`}
             data-testid="button-view-history"
           >
             <Calendar className="h-4 w-4" />
-            {activeView === "history" ? "Workouts" : "History"}
+            History
           </Button>
           <Dialog open={isCreateDrillOpen} onOpenChange={(open) => {
             setIsCreateDrillOpen(open);
@@ -2907,108 +2898,6 @@ export default function TrainingLogPage() {
                       ))}
                     </div>
                   </section>
-                );
-              })()}
-
-              {/* My Challenges Section */}
-              {(() => {
-                const inProgressChallenges = activeChallenges?.filter(uc => !uc.isCompleted) || [];
-                const hasChallenges = inProgressChallenges.length > 0;
-
-                if (!hasChallenges) return null;
-
-                return (
-                   <Collapsible open={challengesSectionOpen} onOpenChange={setChallengesSectionOpen}>
-                    <CollapsibleTrigger asChild>
-                      <div className="flex items-center gap-2 cursor-pointer select-none" data-testid="section-challenges">
-                        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-                          <Trophy className="w-4 h-4 text-primary" />
-                          My Challenges
-                          {inProgressChallenges.length > 0 && (
-                            <Badge className="text-xs bg-orange-500/20 text-orange-400 border-orange-500/30">{inProgressChallenges.length} Active</Badge>
-                          )}
-                        </h3>
-                        <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform ${challengesSectionOpen ? 'rotate-90' : ''}`} />
-                      </div>
-                    </CollapsibleTrigger>
-                     <CollapsibleContent className="max-h-[30vh] space-y-2 overflow-y-auto overscroll-contain pt-3 sm:max-h-none sm:overflow-visible">
-                      {inProgressChallenges.map(uc => {
-                        const progressPercent = Math.min(100, Math.round(((uc.currentValue || 0) / (uc.challenge.targetValue || 1)) * 100));
-                        return (
-                            <Card key={uc.id} className="overflow-hidden border-orange-500/15 bg-zinc-950 shadow-none" data-testid={`challenge-item-${uc.id}`}>
-                              <CardContent className="space-y-2 p-2.5">
-                              <div className="flex items-center justify-between gap-2 flex-wrap">
-                                <div>
-                                  <div className="flex items-center gap-2">
-                                     <p className="line-clamp-1 font-semibold text-sm text-zinc-100">{uc.challenge.name}</p>
-                                    <Badge className="text-xs bg-orange-500/20 text-orange-400 border-orange-500/30">Active</Badge>
-                                  </div>
-                                  {uc.challenge.description && (
-                                     <p className="mt-0.5 line-clamp-1 text-[11px] text-zinc-500">{uc.challenge.description}</p>
-                                  )}
-                                </div>
-                                <div className="flex items-center gap-2">
-                                   <Badge variant="outline" className="border-zinc-700/80 text-[10px] text-zinc-400">{uc.challenge.category}</Badge>
-                                   <Button size="icon" variant="ghost" aria-label={`Remove ${uc.challenge.name}`} className="h-8 w-8" onClick={() => deleteChallengeMutation.mutate(uc.challengeId)}>
-                                    <Trash2 className="w-4 h-4 text-muted-foreground" />
-                                  </Button>
-                                </div>
-                              </div>
-                              <div className="space-y-1">
-                                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                                  <span>{uc.currentValue || 0} / {uc.challenge.targetValue} {uc.challenge.metric}</span>
-                                  <span>{progressPercent}%</span>
-                                </div>
-                                <Progress value={progressPercent} />
-                              </div>
-                               <div className="flex items-center gap-2 pt-0.5">
-                                <Input
-                                  type="number"
-                                  min={0}
-                                  placeholder="Update progress"
-                                   className="h-8 w-28 border-zinc-700/70 bg-zinc-950/60 text-xs"
-                                  data-testid={`input-challenge-progress-${uc.id}`}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') {
-                                      const val = parseInt((e.target as HTMLInputElement).value);
-                                      if (!isNaN(val) && val >= 0) {
-                                        apiRequest("PUT", `/api/challenges/${uc.id}/progress`, { currentValue: val })
-                                          .then(() => {
-                                            queryClient.invalidateQueries({ queryKey: ['/api/challenges/my-challenges'] });
-                                            (e.target as HTMLInputElement).value = '';
-                                            toast({ title: "Progress updated" });
-                                          });
-                                      }
-                                    }
-                                  }}
-                                />
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-8 text-xs"
-                                  data-testid={`button-update-challenge-${uc.id}`}
-                                  onClick={(e) => {
-                                    const input = (e.currentTarget.previousElementSibling as HTMLInputElement);
-                                    const val = parseInt(input.value);
-                                    if (!isNaN(val) && val >= 0) {
-                                      apiRequest("PUT", `/api/challenges/${uc.id}/progress`, { currentValue: val })
-                                        .then(() => {
-                                          queryClient.invalidateQueries({ queryKey: ['/api/challenges/my-challenges'] });
-                                          input.value = '';
-                                          toast({ title: "Progress updated" });
-                                        });
-                                    }
-                                  }}
-                                >
-                                  Set
-                                </Button>
-                              </div>
-                            </CardContent>
-                          </Card>
-                        );
-                      })}
-                    </CollapsibleContent>
-                  </Collapsible>
                 );
               })()}
 
@@ -4143,44 +4032,123 @@ export default function TrainingLogPage() {
         <DrillDetailScreen drill={drillInfoOpen} onClose={() => setDrillInfoOpen(null)} />
       )}
 
-      {/* History View */}
-      {activeView === "history" && !workoutInProgress && (
-        <div className="space-y-5 sm:space-y-6" data-testid="training-history">
-          <div className="flex flex-col gap-4 border-b border-zinc-800/80 pb-5 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="font-heading text-[10px] font-bold uppercase tracking-[0.24em] text-orange-400">The work adds up</p>
-              <h2 className="mt-1 flex items-center gap-2 text-2xl font-black uppercase tracking-wide text-white">
-                <Calendar className="h-5 w-5 text-orange-400" />
-                Training History
-              </h2>
-              <p className="mt-1 text-sm text-zinc-500">Review every rep, session, and shot from your training floor.</p>
-            </div>
-            <Button variant="outline" onClick={() => setActiveView("library")} className="h-10 w-full gap-2 border-zinc-700 bg-zinc-950/70 text-white hover:border-orange-500/50 hover:bg-orange-500/10 hover:text-orange-300 sm:w-auto" data-testid="button-back-to-library">
-              <Plus className="w-4 h-4" />
-              New Workout
-            </Button>
+      <Dialog
+        open={isMyChallengesOpen}
+        onOpenChange={(open) => {
+          setIsMyChallengesOpen(open);
+          if (!open && new URLSearchParams(searchParams).get("myChallenges") === "1") {
+            setLocation("/log", { replace: true });
+          }
+        }}
+      >
+        <DialogContent className="max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-2xl overflow-y-auto border-zinc-800 bg-[#080808] p-4 text-zinc-100 sm:p-6">
+          <DialogHeader>
+            <DialogTitle className="font-heading uppercase tracking-wide">My Challenges</DialogTitle>
+            <DialogDescription>Track progress on your active challenges.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3" data-testid="my-challenges-dialog">
+            {(activeChallenges ?? []).filter((challenge) => !challenge.isCompleted).length > 0 ? (
+              (activeChallenges ?? []).filter((challenge) => !challenge.isCompleted).map((challenge) => {
+                const progressPercent = Math.min(
+                  100,
+                  Math.round(((challenge.currentValue || 0) / (challenge.challenge.targetValue || 1)) * 100),
+                );
+                const updateChallengeProgress = (input: HTMLInputElement) => {
+                  const currentValue = Number.parseInt(input.value, 10);
+                  if (!Number.isFinite(currentValue) || currentValue < 0) return;
+                  apiRequest("PUT", `/api/challenges/${challenge.id}/progress`, { currentValue })
+                    .then(() => {
+                      queryClient.invalidateQueries({ queryKey: ["/api/challenges/my-challenges"] });
+                      input.value = "";
+                      toast({ title: "Progress updated" });
+                    });
+                };
+
+                return (
+                  <Card key={challenge.id} className="overflow-hidden border-zinc-800 bg-zinc-950 shadow-none" data-testid={`challenge-item-${challenge.id}`}>
+                    <CardContent className="space-y-3 p-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-semibold text-sm text-zinc-100">{challenge.challenge.name}</p>
+                            <Badge className="border-orange-500/30 bg-orange-500/20 text-xs text-orange-400">Active</Badge>
+                          </div>
+                          {challenge.challenge.description && (
+                            <p className="mt-1 text-xs text-zinc-500">{challenge.challenge.description}</p>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <Badge variant="outline" className="border-zinc-700/80 text-[10px] text-zinc-400">{challenge.challenge.category}</Badge>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            aria-label={`Remove ${challenge.challenge.name}`}
+                            className="h-8 w-8"
+                            onClick={() => deleteChallengeMutation.mutate(challenge.challengeId)}
+                          >
+                            <Trash2 className="h-4 w-4 text-muted-foreground" />
+                          </Button>
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs text-muted-foreground">
+                          <span>{challenge.currentValue || 0} / {challenge.challenge.targetValue} {challenge.challenge.metric}</span>
+                          <span>{progressPercent}%</span>
+                        </div>
+                        <Progress value={progressPercent} />
+                      </div>
+                      <form
+                        className="flex items-center gap-2"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          const input = event.currentTarget.elements.namedItem("progress") as HTMLInputElement | null;
+                          if (input) updateChallengeProgress(input);
+                        }}
+                      >
+                        <Input
+                          name="progress"
+                          type="number"
+                          min={0}
+                          placeholder="Update progress"
+                          className="h-9 max-w-40 border-zinc-700/70 bg-zinc-950/60 text-xs"
+                          data-testid={`input-challenge-progress-${challenge.id}`}
+                        />
+                        <Button type="submit" size="sm" variant="outline" className="h-9 text-xs" data-testid={`button-update-challenge-${challenge.id}`}>
+                          Set
+                        </Button>
+                      </form>
+                    </CardContent>
+                  </Card>
+                );
+              })
+            ) : (
+              <p className="rounded-xl border border-zinc-800 bg-zinc-950 p-5 text-center text-sm text-zinc-500">
+                No active challenges.
+              </p>
+            )}
           </div>
+        </DialogContent>
+      </Dialog>
 
-          {!logsLoading && logs && logs.length > 0 && (
-            <section className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3" aria-label="Training history summary">
-              <div className="rounded-lg border border-zinc-800 bg-zinc-950/80 p-3 sm:p-3.5">
-                <p className="font-heading text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-500">Sessions</p>
-                <p className="mt-1 text-xl font-black tabular-nums text-white">{historySummary.sessions}</p>
-                <p className="mt-0.5 text-[11px] text-zinc-600">{Object.keys(groupedLogs).length} training day{Object.keys(groupedLogs).length === 1 ? "" : "s"}</p>
-              </div>
-              <div className="rounded-lg border border-zinc-800 bg-zinc-950/80 p-3 sm:p-3.5">
-                <p className="font-heading text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-500">Time trained</p>
-                <p className="mt-1 text-xl font-black tabular-nums text-white">{formatDuration(historySummary.minutes)}</p>
-                <p className="mt-0.5 text-[11px] text-zinc-600">{logs.length} drill logs</p>
-              </div>
-              <div className="rounded-lg border border-zinc-800 bg-zinc-950/80 p-3 sm:p-3.5">
-                <p className="font-heading text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-500">Shooting</p>
-                <p className="mt-1 text-xl font-black tabular-nums text-orange-400">{historySummary.attempts ? `${Math.round((historySummary.makes / historySummary.attempts) * 100)}%` : "—"}</p>
-                <p className="mt-0.5 text-[11px] text-zinc-600">{historySummary.attempts ? `${historySummary.makes}/${historySummary.attempts} makes` : "No shot data yet"}</p>
-              </div>
-            </section>
-          )}
-
+      {/* History View */}
+      <Dialog
+        open={isHistoryOpen}
+        onOpenChange={(open) => {
+          setIsHistoryOpen(open);
+          if (!open && new URLSearchParams(searchParams).get("tab") === "history") {
+            setLocation("/log", { replace: true });
+          }
+        }}
+      >
+        <DialogContent
+          className="fixed inset-0 z-[100] flex h-[100dvh] max-h-[100dvh] w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-black p-0 text-zinc-100 shadow-none sm:inset-4 sm:h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-4xl sm:rounded-2xl sm:border sm:border-zinc-800"
+          data-testid="training-history"
+        >
+          <DialogHeader className="sr-only">
+            <DialogTitle>Workout history</DialogTitle>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-14 sm:px-6 sm:pb-6">
           {logsLoading ? (
             <div className="space-y-5" data-testid="training-history-loading">
               {[...Array(5)].map((_, i) => (
@@ -4545,24 +4513,13 @@ export default function TrainingLogPage() {
                 })}
             </div>
           ) : (
-            <Card className="border-zinc-800 bg-zinc-950/70 shadow-none">
-              <CardContent className="p-8 text-center sm:p-12">
-                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-orange-500/20 bg-orange-500/10">
-                  <ClipboardList className="h-7 w-7 text-orange-400" />
-                </div>
-                <h3 className="mb-2 text-lg font-black uppercase tracking-wide text-white">No Training Sessions Yet</h3>
-                <p className="mx-auto mb-4 max-w-md text-sm text-zinc-500">
-                  Start a workout to track your practice sessions and progress.
-                </p>
-                <Button onClick={() => setActiveView("library")} className="gap-2" data-testid="button-first-log">
-                  <Play className="w-4 h-4" />
-                  Start Your First Workout
-                </Button>
-              </CardContent>
-            </Card>
+            <p className="rounded-xl border border-zinc-800 bg-zinc-950 p-5 text-center text-sm text-zinc-500">
+              No workout history yet.
+            </p>
           )}
-        </div>
-      )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* View/Edit Log Dialog */}
       <Dialog open={!!viewEditLogId} onOpenChange={(open) => { if (!open) closeViewEdit(); }}>

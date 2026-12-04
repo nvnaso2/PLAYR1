@@ -299,6 +299,21 @@ export function AppSidebar() {
                       <SidebarMenuItem>
                         <SidebarMenuButton
                           asChild
+                          isActive={location.startsWith("/log?myChallenges=1")}
+                          data-testid="link-nav-admin-my-challenges"
+                          onMouseEnter={() => preloadRoute("/log")}
+                          onTouchStart={() => preloadRoute("/log")}
+                          onFocus={() => preloadRoute("/log")}
+                        >
+                          <Link href="/log?myChallenges=1" onClick={closeSidebar}>
+                            <ClipboardList className="w-4 h-4" />
+                            <span>My Challenges</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                      <SidebarMenuItem>
+                        <SidebarMenuButton
+                          asChild
                           isActive={location.startsWith("/log?createChallenge=1")}
                           data-testid="link-nav-admin-create-challenge"
                           onMouseEnter={() => preloadRoute("/log")}
