@@ -400,10 +400,12 @@ export function ShotChartButton({
   shotData,
   title = "Shot Chart",
   testId,
+  tone = "default",
 }: {
   shotData: ShotData[];
   title?: string;
   testId?: string;
+  tone?: "default" | "light";
 }) {
   const [open, setOpen] = useState(false);
   const hasShots = shotData.some((s) => s.attempted > 0);
@@ -421,18 +423,24 @@ export function ShotChartButton({
         <Button
           variant="outline"
           size="sm"
-          className="gap-1.5"
+          className={`gap-1.5 ${tone === "light" ? "border-[#dedbd4] bg-white text-[#25231f] hover:bg-[#f5f3ee]" : ""}`}
           data-testid={testId || "button-view-shot-chart"}
         >
           <ChartArea className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Shot Chart</span>
           <span
             className={`text-xs ${
-              totals.percentage >= 50
-                ? "text-green-500"
-                : totals.percentage >= 40
-                ? "text-amber-500"
-                : "text-red-500"
+              tone === "light"
+                ? totals.percentage >= 50
+                  ? "text-emerald-800"
+                  : totals.percentage >= 40
+                    ? "text-orange-800"
+                    : "text-red-800"
+                : totals.percentage >= 50
+                  ? "text-green-500"
+                  : totals.percentage >= 40
+                    ? "text-amber-500"
+                    : "text-red-500"
             }`}
           >
             {totals.percentage}%

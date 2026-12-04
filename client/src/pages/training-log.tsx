@@ -2200,6 +2200,12 @@ export default function TrainingLogPage() {
     return cat.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
   };
 
+  const historyPercentageBadgeClass = (percentage: number) => {
+    if (percentage >= 70) return "bg-emerald-100 text-emerald-800";
+    if (percentage >= 50) return "bg-orange-100 text-orange-800";
+    return "bg-red-100 text-red-800";
+  };
+
   const sessionDrillCount = new Set(workoutEntries.map(getWorkoutEntryKey)).size;
   const completedDrillCount = quickCompletedDrillIds.size;
   const isDayThreeWorkout = activeWorkoutTemplateId === DAY_THREE_VOLUME_WORKOUT_ID;
@@ -4325,13 +4331,13 @@ export default function TrainingLogPage() {
           {logsLoading ? (
             <div className="space-y-5" data-testid="training-history-loading">
               {[...Array(5)].map((_, i) => (
-                <Card key={i} className="border-zinc-800 bg-zinc-950/70 shadow-none">
+                <Card key={i} className="border-[#dedbd4] bg-[#fbfaf7] shadow-none">
                   <CardContent className="p-4">
                     <div className="flex items-center gap-4">
-                      <Skeleton className="h-11 w-11 rounded-lg bg-zinc-800" />
+                      <Skeleton className="h-11 w-11 rounded-lg bg-[#e8e4dc]" />
                       <div className="flex-1 space-y-2">
-                        <Skeleton className="h-3 w-1/3 bg-zinc-800" />
-                        <Skeleton className="h-3 w-1/2 bg-zinc-800" />
+                        <Skeleton className="h-3 w-1/3 bg-[#e8e4dc]" />
+                        <Skeleton className="h-3 w-1/2 bg-[#e8e4dc]" />
                       </div>
                     </div>
                   </CardContent>
@@ -4347,15 +4353,15 @@ export default function TrainingLogPage() {
                   return (
                     <div key={date} className="relative">
                       <div className="mb-3 flex items-center gap-3">
-                        <div className="h-px flex-1 bg-zinc-800" />
-                        <Calendar className="h-3.5 w-3.5 text-orange-400" />
-                        <h3 className="font-heading text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-400">
+                        <div className="h-px flex-1 bg-white/20" />
+                        <Calendar className="h-3.5 w-3.5 text-[#ff7a1a]" />
+                        <h3 className="font-heading text-[10px] font-bold uppercase tracking-[0.18em] text-white">
                           {format(new Date(date), 'EEEE, MMMM d, yyyy')}
                         </h3>
-                        <Badge variant="secondary" className="border border-orange-500/20 bg-orange-500/10 text-[10px] font-bold uppercase tracking-wide text-orange-300">
+                        <Badge variant="outline" className="border-[#dedbd4] bg-[#fbfaf7] text-[10px] font-bold uppercase tracking-wide text-[#25231f]">
                           {totalLogs} drill{totalLogs > 1 ? 's' : ''}
                         </Badge>
-                        <div className="h-px flex-1 bg-zinc-800" />
+                        <div className="h-px flex-1 bg-white/20" />
                       </div>
                       <div className="space-y-3">
                         {logGroups.map((group, groupIndex) => (
@@ -4391,28 +4397,26 @@ export default function TrainingLogPage() {
                             
                             return (
                             <Collapsible key={group.sessionId} defaultOpen={false}>
-                              <Card className="border-orange-500/25 bg-zinc-950/85 shadow-none" data-testid={`card-session-${group.sessionId}`}>
+                              <Card className="border-[#dedbd4] bg-[#fbfaf7] text-[#25231f] shadow-[0_3px_12px_rgba(0,0,0,.16)]" data-testid={`card-session-${group.sessionId}`}>
                                 <CardHeader className="pb-2 p-3 sm:p-4">
                                   <div className="flex items-start gap-2">
                                     <CollapsibleTrigger asChild>
                                       <div className="flex-1 cursor-pointer space-y-1 min-w-0" data-testid={`trigger-session-${group.sessionId}`}>
                                         <div className="flex items-center gap-2 flex-wrap">
-                                          <ChevronRight className="w-4 h-4 shrink-0 text-zinc-500 transition-transform [[data-state=open]_&]:rotate-90" />
-                                          <Layers className="w-4 h-4 shrink-0 text-orange-400" />
-                                          <span className="font-heading text-xs font-bold uppercase tracking-[0.12em] text-white">Workout Session</span>
-                                          <Badge variant="secondary" className="border border-orange-500/20 bg-orange-500/10 text-[10px] text-orange-300">
+                                          <ChevronRight className="w-4 h-4 shrink-0 text-[#716c63] transition-transform [[data-state=open]_&]:rotate-90" />
+                                          <Layers className="w-4 h-4 shrink-0 text-[#c2410c]" />
+                                          <span className="font-heading text-xs font-bold uppercase tracking-[0.12em] text-[#25231f]">Workout Session</span>
+                                          <Badge variant="secondary" className="border border-[#ead0bc] bg-[#f5e8dc] text-[10px] text-[#8a3a16]">
                                             {uniqueDrillCount} drill{uniqueDrillCount > 1 ? 's' : ''}, {totalRounds} round{totalRounds > 1 ? 's' : ''}
                                           </Badge>
                                         </div>
-                                        <div className="flex flex-wrap items-center gap-1.5 pl-6 text-xs text-zinc-500">
+                                        <div className="flex flex-wrap items-center gap-1.5 pl-6 text-xs text-[#716c63]">
                                           {sessionPercentage !== null && (
                                             <>
-                                              <span className="text-sm font-bold tabular-nums text-white">{sessionTotalMade}/{sessionTotalAttempts} shots</span>
-                                              <Badge 
+                                              <span className="text-sm font-bold tabular-nums text-[#25231f]">{sessionTotalMade}/{sessionTotalAttempts} shots</span>
+                                              <Badge
                                                 variant="secondary"
-                                                className={`text-xs ${sessionPercentage >= 70 ? "bg-green-500/20 text-green-400" : 
-                                                          sessionPercentage >= 50 ? "bg-orange-500/20 text-orange-400" : 
-                                                          "bg-red-500/20 text-red-400"}`}
+                                                className={`text-xs ${historyPercentageBadgeClass(sessionPercentage)}`}
                                               >
                                                 {sessionPercentage}%
                                               </Badge>
@@ -4424,7 +4428,7 @@ export default function TrainingLogPage() {
                                           </span>
                                           {sessionShotData.length > 0 && (
                                             <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
-                                              <ShotChartButton shotData={sessionShotData} title="Workout Shot Chart" testId={`button-shot-chart-workout-${group.sessionId}`} />
+                                              <ShotChartButton shotData={sessionShotData} title="Workout Shot Chart" testId={`button-shot-chart-workout-${group.sessionId}`} tone="light" />
                                             </span>
                                           )}
                                         </div>
@@ -4434,7 +4438,7 @@ export default function TrainingLogPage() {
                                       <Button
                                         variant="ghost"
                                         size="icon"
-                                         className="h-8 w-8 shrink-0 text-zinc-500 hover:bg-orange-500/10 hover:text-orange-300"
+                                        className="h-8 w-8 shrink-0 text-[#716c63] hover:bg-[#f5e8dc] hover:text-[#8a3a16]"
                                         onClick={(e) => {
                                           e.stopPropagation();
                                           setShareSessionId(group.sessionId);
@@ -4449,7 +4453,7 @@ export default function TrainingLogPage() {
                                     <Button
                                       variant="ghost"
                                       size="icon"
-                                       className="h-8 w-8 shrink-0 text-zinc-500 hover:bg-red-500/10 hover:text-red-300"
+                                      className="h-8 w-8 shrink-0 text-[#716c63] hover:bg-red-50 hover:text-red-700"
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         if (confirm('Delete this entire workout session and all its rounds?')) {
@@ -4483,19 +4487,19 @@ export default function TrainingLogPage() {
                                       
                                       return (
                                         <Collapsible key={drillId} defaultOpen={drillLogs.length === 1}>
-                                          <div className="overflow-hidden rounded-md border border-zinc-800/80 bg-zinc-900/70">
+                                          <div className="overflow-hidden rounded-lg border border-[#dedbd4] bg-white">
                                             <CollapsibleTrigger asChild>
                                               <div 
-                                                  className="cursor-pointer p-2.5 hover:bg-orange-500/5 sm:p-3"
+                                                className="cursor-pointer p-2.5 transition-colors hover:bg-[#f5e8dc]/45 sm:p-3"
                                                 data-testid={`trigger-drill-${drillId}`}
                                               >
                                                 <div className="flex items-start gap-2">
-                                                  <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500 transition-transform [[data-state=open]_&]:rotate-90" />
-                                                  <Target className="mt-0.5 h-4 w-4 shrink-0 text-orange-400" />
+                                                  <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-[#716c63] transition-transform [[data-state=open]_&]:rotate-90" />
+                                                  <Target className="mt-0.5 h-4 w-4 shrink-0 text-[#c2410c]" />
                                                   <div className="min-w-0 flex-1">
-                                                    <span className="block truncate text-sm font-semibold text-white">{getDrillTitle(drillId)}</span>
-                                                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
-                                                      <Badge variant="outline" className="border-zinc-700 px-1.5 py-0 text-[9px] uppercase tracking-wide text-zinc-400">{formatCategory(getDrillCategory(drillId))}</Badge>
+                                                    <span className="block truncate text-sm font-semibold text-[#25231f]">{getDrillTitle(drillId)}</span>
+                                                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-[#716c63]">
+                                                      <Badge variant="outline" className="border-[#dedbd4] px-1.5 py-0 text-[9px] uppercase tracking-wide text-[#716c63]">{formatCategory(getDrillCategory(drillId))}</Badge>
                                                       <span>·</span>
                                                       <span>{drillLogs.length} round{drillLogs.length > 1 ? 's' : ''}</span>
                                                       <span>·</span>
@@ -4503,12 +4507,10 @@ export default function TrainingLogPage() {
                                                       {drillPercentage !== null && (
                                                         <>
                                                           <span>·</span>
-                                                          <span className="font-medium tabular-nums text-white">{drillTotalMade}/{drillTotalAttempts}</span>
-                                                          <Badge 
+                                                          <span className="font-medium tabular-nums text-[#25231f]">{drillTotalMade}/{drillTotalAttempts}</span>
+                                                          <Badge
                                                             variant="secondary"
-                                                            className={`text-xs ${drillPercentage >= 70 ? "bg-green-500/20 text-green-400" : 
-                                                                      drillPercentage >= 50 ? "bg-orange-500/20 text-orange-400" : 
-                                                                      "bg-red-500/20 text-red-400"}`}
+                                                            className={`text-xs ${historyPercentageBadgeClass(drillPercentage)}`}
                                                           >
                                                             {drillPercentage}%
                                                           </Badge>
@@ -4516,7 +4518,7 @@ export default function TrainingLogPage() {
                                                       )}
                                                       {drillShotData.length > 0 && (
                                                         <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
-                                                          <ShotChartButton shotData={drillShotData} title={`${getDrillTitle(drillId)} Shot Chart`} testId={`button-shot-chart-drill-${drillId}`} />
+                                                          <ShotChartButton shotData={drillShotData} title={`${getDrillTitle(drillId)} Shot Chart`} testId={`button-shot-chart-drill-${drillId}`} tone="light" />
                                                         </span>
                                                       )}
                                                     </div>
@@ -4525,22 +4527,22 @@ export default function TrainingLogPage() {
                                               </div>
                                             </CollapsibleTrigger>
                                             <CollapsibleContent>
-                                              <div className="border-t border-zinc-800/80 px-3 pb-3 sm:px-4">
-                                                <div className="py-2 font-heading text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-600">Rounds</div>
+                                              <div className="border-t border-[#dedbd4] px-3 pb-3 sm:px-4">
+                                                <div className="py-2 font-heading text-[9px] font-bold uppercase tracking-[0.16em] text-[#716c63]">Rounds</div>
                                                 <div className="space-y-2">
                                                   {drillLogs.map((log, roundIndex) => {
                                                     const roundStats = getMetricStats(log, log.drillId ?? "");
                                                     return (
                                                       <div 
                                                         key={log.id}
-                                                        className="flex cursor-pointer items-center gap-1.5 rounded bg-black/20 p-1.5 hover:bg-orange-500/5 sm:p-2"
+                                                        className="flex cursor-pointer items-center gap-1.5 rounded-md bg-[#f5f3ee] p-1.5 transition-colors hover:bg-[#f5e8dc]/60 sm:p-2"
                                                         data-testid={`round-item-${log.id}`}
                                                         onClick={() => openViewLog(log.id)}
                                                       >
-                                                        <Badge variant="outline" className="shrink-0 border-zinc-700 px-1.5 text-[10px] text-zinc-400">
+                                                        <Badge variant="outline" className="shrink-0 border-[#dedbd4] bg-white px-1.5 text-[10px] text-[#716c63]">
                                                           R{roundIndex + 1}
                                                         </Badge>
-                                                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-xs text-zinc-500">
+                                                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-xs text-[#716c63]">
                                                           {roundStats?.location && (
                                                             <span className="truncate max-w-[80px] sm:max-w-[100px]">
                                                               {getLocationLabel(roundStats.location)}
@@ -4548,12 +4550,10 @@ export default function TrainingLogPage() {
                                                           )}
                                                           {roundStats && (
                                                             <>
-                                                              <span className="font-medium tabular-nums text-white">{roundStats.made}/{roundStats.attempts}</span>
-                                                              <Badge 
+                                                              <span className="font-medium tabular-nums text-[#25231f]">{roundStats.made}/{roundStats.attempts}</span>
+                                                              <Badge
                                                                 variant="secondary"
-                                                                className={`text-xs ${roundStats.percentage >= 70 ? "bg-green-500/20 text-green-400" : 
-                                                                          roundStats.percentage >= 50 ? "bg-orange-500/20 text-orange-400" : 
-                                                                          "bg-red-500/20 text-red-400"}`}
+                                                                className={`text-xs ${historyPercentageBadgeClass(roundStats.percentage)}`}
                                                               >
                                                                 {roundStats.percentage}%
                                                               </Badge>
@@ -4564,7 +4564,7 @@ export default function TrainingLogPage() {
                                                         <Button 
                                                           variant="ghost" 
                                                           size="icon"
-                                                          className="h-6 w-6 shrink-0 text-zinc-500 hover:bg-orange-500/10 hover:text-orange-300"
+                                                          className="h-6 w-6 shrink-0 text-[#716c63] hover:bg-[#f5e8dc] hover:text-[#8a3a16]"
                                                           onClick={(e) => { e.stopPropagation(); openEditLog(log); }}
                                                           data-testid={`button-edit-round-${log.id}`}
                                                         >
@@ -4573,11 +4573,11 @@ export default function TrainingLogPage() {
                                                         <Button 
                                                           variant="ghost" 
                                                           size="icon"
-                                                          className="h-6 w-6 shrink-0 text-zinc-500 hover:bg-red-500/10 hover:text-red-300"
+                                                          className="h-6 w-6 shrink-0 text-[#716c63] hover:bg-red-50 hover:text-red-700"
                                                           onClick={(e) => { e.stopPropagation(); if (confirm('Delete this round?')) deleteLogMutation.mutate(log.id); }}
                                                           data-testid={`button-delete-round-${log.id}`}
                                                         >
-                                                          <Trash2 className="w-3 h-3 text-zinc-500" />
+                                                          <Trash2 className="w-3 h-3" />
                                                         </Button>
                                                       </div>
                                                     );
@@ -4600,36 +4600,34 @@ export default function TrainingLogPage() {
                               return (
                               <Card 
                                 key={log.id} 
-                                className="cursor-pointer border-zinc-800 bg-zinc-950/80 shadow-none hover:border-orange-500/35"
+                                className="cursor-pointer border-[#dedbd4] bg-[#fbfaf7] text-[#25231f] shadow-[0_3px_12px_rgba(0,0,0,.16)] transition-colors hover:border-[#c2410c]/50"
                                 data-testid={`card-log-${log.id}`}
                                 onClick={() => openViewLog(log.id)}
                               >
                                 <CardContent className="p-3 sm:p-4">
                                   <div className="flex items-center gap-2 sm:gap-3">
-                                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-orange-500/20 bg-orange-500/10 sm:h-10 sm:w-10">
-                                      <Target className="h-4 w-4 text-orange-400 sm:h-5 sm:w-5" />
+                                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#111111] text-white sm:h-10 sm:w-10">
+                                      <Target className="h-4 w-4 sm:h-5 sm:w-5" />
                                     </div>
                                     <div className="min-w-0 flex-1">
                                       <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                                        <Badge variant="outline" className="border-zinc-700 px-1.5 py-0 text-[9px] uppercase tracking-wide text-zinc-400">{formatCategory(getDrillCategory(log.drillId ?? ""))}</Badge>
-                                        {typeof log.score === "number" && <span className="text-[10px] font-bold uppercase tracking-wide text-orange-300">Score {log.score}/10</span>}
+                                        <Badge variant="outline" className="border-[#dedbd4] px-1.5 py-0 text-[9px] uppercase tracking-wide text-[#716c63]">{formatCategory(getDrillCategory(log.drillId ?? ""))}</Badge>
+                                        {typeof log.score === "number" && <span className="text-[10px] font-bold uppercase tracking-wide text-[#c2410c]">Score {log.score}/10</span>}
                                       </div>
-                                      <h4 className="truncate text-sm font-semibold text-white" data-testid={`text-log-drill-${log.id}`}>
+                                      <h4 className="truncate text-sm font-semibold text-[#25231f]" data-testid={`text-log-drill-${log.id}`}>
                                         {getDrillTitle(log.drillId ?? "")}
                                       </h4>
-                                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500 sm:gap-2">
+                                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#716c63] sm:gap-2">
                                         <span className="flex items-center gap-1">
                                           <Clock className="w-3 h-3" />
                                           {formatDuration(log.duration)}
                                         </span>
                                         {stats && (
                                           <>
-                                            <span className="font-medium tabular-nums text-white">{stats.made}/{stats.attempts} shots</span>
-                                            <Badge 
+                                            <span className="font-medium tabular-nums text-[#25231f]">{stats.made}/{stats.attempts} shots</span>
+                                            <Badge
                                               variant="secondary"
-                                              className={`text-xs ${stats.percentage >= 70 ? "bg-green-500/20 text-green-400" : 
-                                                        stats.percentage >= 50 ? "bg-orange-500/20 text-orange-400" : 
-                                                        "bg-red-500/20 text-red-400"}`}
+                                              className={`text-xs ${historyPercentageBadgeClass(stats.percentage)}`}
                                               data-testid={`badge-percentage-${log.id}`}
                                             >
                                               {stats.percentage}%
@@ -4642,6 +4640,7 @@ export default function TrainingLogPage() {
                                       <Button
                                         variant="ghost"
                                         size="icon"
+                                        className="text-[#716c63] hover:bg-[#f5e8dc] hover:text-[#8a3a16]"
                                         onClick={(e) => {
                                           e.stopPropagation();
                                           setShareSessionId(group.sessionId || log.id);
@@ -4650,28 +4649,30 @@ export default function TrainingLogPage() {
                                         title="Share workout story"
                                         data-testid={`button-share-log-${log.id}`}
                                       >
-                                        <Share2 className="h-4 w-4 text-zinc-500 hover:text-orange-300" />
+                                        <Share2 className="h-4 w-4" />
                                       </Button>
-                                      <Button 
-                                        variant="ghost" 
+                                      <Button
+                                        variant="ghost"
                                         size="icon"
+                                        className="text-[#716c63] hover:bg-[#f5e8dc] hover:text-[#8a3a16]"
                                         onClick={(e) => { e.stopPropagation(); openEditLog(log); }}
                                         data-testid={`button-edit-log-${log.id}`}
                                       >
-                                        <Pencil className="h-4 w-4 text-zinc-500" />
+                                        <Pencil className="h-4 w-4" />
                                       </Button>
-                                      <Button 
-                                        variant="ghost" 
+                                      <Button
+                                        variant="ghost"
                                         size="icon"
+                                        className="text-[#716c63] hover:bg-red-50 hover:text-red-700"
                                         onClick={(e) => { e.stopPropagation(); if (confirm('Delete this training log?')) deleteLogMutation.mutate(log.id); }}
                                         data-testid={`button-delete-log-${log.id}`}
                                       >
-                                        <Trash2 className="h-4 w-4 text-zinc-500" />
+                                        <Trash2 className="h-4 w-4" />
                                       </Button>
                                     </div>
                                   </div>
                                   {log.notes && (
-                                    <p className="mt-3 line-clamp-2 border-t border-zinc-800 pt-3 text-sm text-zinc-500">
+                                    <p className="mt-3 line-clamp-2 border-t border-[#dedbd4] pt-3 text-sm text-[#716c63]">
                                       {log.notes}
                                     </p>
                                   )}
@@ -4686,7 +4687,7 @@ export default function TrainingLogPage() {
                 })}
             </div>
           ) : (
-            <p className="rounded-xl border border-zinc-800 bg-zinc-950 p-5 text-center text-sm text-zinc-500">
+            <p className="rounded-xl border border-[#dedbd4] bg-[#fbfaf7] p-5 text-center text-sm text-[#716c63]">
               No workout history yet.
             </p>
           )}
