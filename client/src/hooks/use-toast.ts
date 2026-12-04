@@ -6,7 +6,8 @@ import type {
 } from "@/components/ui/toast"
 
 const TOAST_LIMIT = 1
-const TOAST_REMOVE_DELAY = 1000000
+export const DEFAULT_TOAST_DURATION = 3000
+const TOAST_REMOVE_DELAY = 1000
 
 type ToasterToast = ToastProps & {
   id: string
@@ -139,8 +140,13 @@ function dispatch(action: Action) {
 
 type Toast = Omit<ToasterToast, "id">
 
+export function resolveToastDuration(duration: number | undefined): number {
+  return duration ?? DEFAULT_TOAST_DURATION
+}
+
 function toast({ ...props }: Toast) {
   const id = genId()
+  const duration = resolveToastDuration(props.duration)
 
   const update = (props: ToasterToast) =>
     dispatch({
@@ -153,6 +159,7 @@ function toast({ ...props }: Toast) {
     type: "ADD_TOAST",
     toast: {
       ...props,
+      duration,
       id,
       open: true,
       onOpenChange: (open) => {

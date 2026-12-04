@@ -1,4 +1,4 @@
-import { useToast } from "@/hooks/use-toast"
+import { DEFAULT_TOAST_DURATION, useToast } from "@/hooks/use-toast"
 import {
   Toast,
   ToastClose,
@@ -12,7 +12,7 @@ export function Toaster() {
   const { toasts } = useToast()
 
   return (
-    <ToastProvider>
+    <ToastProvider duration={DEFAULT_TOAST_DURATION}>
       {toasts.map(function ({ id, title, description, action, ...props }) {
         return (
           <Toast key={id} {...props}>
