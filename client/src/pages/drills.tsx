@@ -16,6 +16,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -56,6 +57,7 @@ import {
   Plus,
   Trash2,
   Check,
+  Save,
   X,
   ListFilter,
 } from "lucide-react";
@@ -340,6 +342,7 @@ export default function Drills() {
   const urlCategory = params.get("category") || "all";
   const urlTab = params.get("tab") || "handlz";
   const launchedFromTrain = params.get("build") === "1";
+  const saveTemplateMode = launchedFromTrain && params.get("intent") === "save";
   const proBuildRequested = params.get("build") === "pro";
   const cohortAssignmentMode = params.get("cohortAssign") === "1";
   const cohortEditAssignmentId = params.get("cohortEditAssignmentId") || "";
@@ -361,6 +364,9 @@ export default function Drills() {
   const [showProBuilder, setShowProBuilder] = useState(proBuildRequested);
   const [selectedDrillIds, setSelectedDrillIds] = useState<Set<string>>(new Set());
   const [selectedWorkoutMode, setSelectedWorkoutMode] = useState<"complete" | "track">("track");
+  const [isSaveTemplateDialogOpen, setIsSaveTemplateDialogOpen] = useState(false);
+  const [saveTemplateName, setSaveTemplateName] = useState("");
+  const [saveTemplateDescription, setSaveTemplateDescription] = useState("");
   const [cohortDayIndex, setCohortDayIndex] = useState(0);
   const [cohortDayDrafts, setCohortDayDrafts] = useState<CohortWorkoutBuildDrafts>({});
   const [cohortSaveDialogOpen, setCohortSaveDialogOpen] = useState(false);
@@ -437,6 +443,40 @@ export default function Drills() {
   const savedWorkoutLimitReached = !savedWorkoutsLoading
     && !subscriptionLoading
     && isAtSavedWorkoutLimit(countSavedWorkouts(savedWorkouts ?? []), savedWorkoutLimit);
+  const saveTemplateMutation = useMutation({
+    mutationFn: async (payload: {
+      name: string;
+      description: string;
+      drillIds: string[];
+      estimatedDuration?: number;
+    }) => apiRequest("POST", "/api/workouts", {
+      ...payload,
+      isFavorite: false,
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/workouts/personal"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/workouts/library"] });
+      track("drill_library_workout_saved", { drillCount: selectedDrillIds.size });
+      toast({ title: "Workout saved" });
+      setIsSaveTemplateDialogOpen(false);
+      setSaveTemplateName("");
+      setSaveTemplateDescription("");
+      setSelectedDrillIds(new Set());
+      setLocation("/log", { replace: true });
+    },
+    onError: (error: Error) => {
+      if (error.message.includes("WORKOUT_LIMIT_REACHED")) {
+        queryClient.invalidateQueries({ queryKey: ["/api/workouts/personal"] });
+        toast({
+          title: "Free workout limit reached",
+          description: "Remove a saved workout or upgrade to Pro for unlimited saves.",
+          variant: "destructive",
+        });
+        return;
+      }
+      toast({ title: "Failed to save workout", description: error.message, variant: "destructive" });
+    },
+  });
 
   const cohortAssignmentMutation = useMutation({
     mutationFn: (drafts: CohortWorkoutBuildDrafts) => {
@@ -905,6 +945,20 @@ export default function Drills() {
   const allAvailableDrills = useMemo(() => Array.from(new Map(
     [...adminDrills, ...(communityDrills ?? []), ...myDrills].map((drill) => [drill.id, drill]),
   ).values()), [adminDrills, communityDrills, myDrills]);
+  const submitSavedWorkout = () => {
+    const drillIds = Array.from(selectedDrillIds);
+    if (!drillIds.length || !saveTemplateName.trim() || savedWorkoutLimitReached) return;
+    const durationSeconds = allAvailableDrills
+      .filter((drill) => selectedDrillIds.has(drill.id))
+      .reduce((total, drill) => total + (drill.duration ?? 0), 0);
+    const estimatedDuration = durationSeconds > 0 ? Math.ceil(durationSeconds / 60) : undefined;
+    saveTemplateMutation.mutate({
+      name: saveTemplateName.trim(),
+      description: saveTemplateDescription.trim(),
+      drillIds,
+      ...(estimatedDuration ? { estimatedDuration } : {}),
+    });
+  };
 
   const handleDrillSelection = (drillId: string) => {
     if (!cohortBuilderMode) {
@@ -1568,52 +1622,129 @@ export default function Drills() {
                 </p>
               </div>
               <div className="flex w-full items-center gap-2 sm:w-auto">
-                <ToggleGroup
-                  type="single"
-                  value={selectedWorkoutMode}
-                  onValueChange={(value) => {
-                    if (value === "complete" || value === "track") setSelectedWorkoutMode(value);
-                  }}
-                  aria-label="Choose workout tracking mode"
-                  className="grid h-10 min-w-0 flex-1 grid-cols-2 rounded-full border border-white/10 bg-black p-1 sm:flex-none"
-                  data-testid="toggle-workout-mode"
-                >
-                  <ToggleGroupItem
+                {saveTemplateMode ? (
+                  <Button
                     type="button"
-                    value="complete"
-                    aria-label="Quick Complete"
-                    className="h-8 min-w-0 gap-1 rounded-full px-2 text-[11px] text-zinc-400 hover:text-white data-[state=on]:bg-[#f26a1b] data-[state=on]:text-black data-[state=on]:shadow-sm sm:px-3 sm:text-xs"
-                    data-testid="toggle-workout-mode-complete"
+                    size="sm"
+                    disabled={activeSelectedDrillIds.size === 0}
+                    onClick={() => setIsSaveTemplateDialogOpen(true)}
+                    className="h-10 flex-1 gap-1.5 rounded-full bg-[#e18153] px-4 text-xs font-bold text-[#1c1b18] hover:bg-[#eb8b5b] sm:flex-none sm:text-sm"
+                    data-testid="button-save-selected-workout"
                   >
-                    <Check className="h-3.5 w-3.5 shrink-0" />
-                    Quick
-                  </ToggleGroupItem>
-                  <ToggleGroupItem
-                    type="button"
-                    value="track"
-                    aria-label="Track Stats"
-                    className="h-8 min-w-0 gap-1 rounded-full px-2 text-[11px] text-zinc-400 hover:text-white data-[state=on]:bg-[#f26a1b] data-[state=on]:text-black data-[state=on]:shadow-sm sm:px-3 sm:text-xs"
-                    data-testid="toggle-workout-mode-track"
-                  >
-                    <Target className="h-3.5 w-3.5 shrink-0" />
-                    Track
-                  </ToggleGroupItem>
-                </ToggleGroup>
-                <Button
-                  size="sm"
-                  disabled={activeSelectedDrillIds.size === 0}
-                  onClick={() => startSelectedWorkout(selectedWorkoutMode)}
-                  className="h-10 shrink-0 gap-1.5 rounded-full bg-[#f26a1b] px-4 text-xs font-bold text-black hover:bg-[#ff7a2f] sm:text-sm"
-                  data-testid="button-start-selected-workout"
-                >
-                  <Play className="h-3.5 w-3.5 fill-current" />
-                  Start Workout
-                </Button>
+                    <Save className="h-3.5 w-3.5" />
+                    Save Workout
+                  </Button>
+                ) : (
+                  <>
+                    <ToggleGroup
+                      type="single"
+                      value={selectedWorkoutMode}
+                      onValueChange={(value) => {
+                        if (value === "complete" || value === "track") setSelectedWorkoutMode(value);
+                      }}
+                      aria-label="Choose workout tracking mode"
+                      className="grid h-10 min-w-0 flex-1 grid-cols-2 rounded-full border border-white/10 bg-black p-1 sm:flex-none"
+                      data-testid="toggle-workout-mode"
+                    >
+                      <ToggleGroupItem
+                        type="button"
+                        value="complete"
+                        aria-label="Quick Complete"
+                        className="h-8 min-w-0 gap-1 rounded-full px-2 text-[11px] text-zinc-400 hover:text-white data-[state=on]:bg-[#f26a1b] data-[state=on]:text-black data-[state=on]:shadow-sm sm:px-3 sm:text-xs"
+                        data-testid="toggle-workout-mode-complete"
+                      >
+                        <Check className="h-3.5 w-3.5 shrink-0" />
+                        Quick
+                      </ToggleGroupItem>
+                      <ToggleGroupItem
+                        type="button"
+                        value="track"
+                        aria-label="Track Stats"
+                        className="h-8 min-w-0 gap-1 rounded-full px-2 text-[11px] text-zinc-400 hover:text-white data-[state=on]:bg-[#f26a1b] data-[state=on]:text-black data-[state=on]:shadow-sm sm:px-3 sm:text-xs"
+                        data-testid="toggle-workout-mode-track"
+                      >
+                        <Target className="h-3.5 w-3.5 shrink-0" />
+                        Track
+                      </ToggleGroupItem>
+                    </ToggleGroup>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={activeSelectedDrillIds.size === 0}
+                      onClick={() => startSelectedWorkout(selectedWorkoutMode)}
+                      className="h-10 shrink-0 gap-1.5 rounded-full bg-[#f26a1b] px-4 text-xs font-bold text-black hover:bg-[#ff7a2f] sm:text-sm"
+                      data-testid="button-start-selected-workout"
+                    >
+                      <Play className="h-3.5 w-3.5 fill-current" />
+                      Start Workout
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
           </div>
         )
       )}
+      <Dialog open={isSaveTemplateDialogOpen} onOpenChange={setIsSaveTemplateDialogOpen}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto border-white/10 bg-[#090909] text-zinc-100" data-testid="dialog-save-selected-workout">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-xl font-black uppercase">Save Workout</DialogTitle>
+            <DialogDescription>Give this workout a name so you can start it later.</DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              submitSavedWorkout();
+            }}
+            className="space-y-4"
+          >
+            <label className="block space-y-2 text-sm font-medium" htmlFor="input-saved-template-name">
+              Workout Name
+              <Input
+                id="input-saved-template-name"
+                value={saveTemplateName}
+                onChange={(event) => setSaveTemplateName(event.target.value)}
+                placeholder="e.g., Midrange Workout"
+                maxLength={100}
+                autoFocus
+                data-testid="input-saved-template-name"
+              />
+            </label>
+            <label className="block space-y-2 text-sm font-medium" htmlFor="input-saved-template-description">
+              Description <span className="font-normal text-zinc-500">(optional)</span>
+              <Textarea
+                id="input-saved-template-description"
+                value={saveTemplateDescription}
+                onChange={(event) => setSaveTemplateDescription(event.target.value)}
+                placeholder="Add a short note about this workout"
+                maxLength={1000}
+                data-testid="input-saved-template-description"
+              />
+            </label>
+            {savedWorkoutLimitReached && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e18153]/25 bg-[#e18153]/[0.06] p-3">
+                <p className="text-xs text-zinc-300">Free accounts can save up to 3 workouts.</p>
+                <Button type="button" size="sm" variant="outline" onClick={() => openProOffer("unlimited saved workouts")}>
+                  Upgrade to Pro
+                </Button>
+              </div>
+            )}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsSaveTemplateDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={!saveTemplateName.trim() || saveTemplateMutation.isPending || savedWorkoutLimitReached || selectedDrillIds.size === 0}
+                className="bg-[#e18153] font-bold text-[#1c1b18] hover:bg-[#eb8b5b]"
+                data-testid="button-confirm-save-selected-workout"
+              >
+                {saveTemplateMutation.isPending ? "Saving..." : "Save Workout"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
       <Dialog
         open={Boolean(variationDialogDrill)}
         onOpenChange={(open) => {

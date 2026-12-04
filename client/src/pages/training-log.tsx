@@ -75,7 +75,6 @@ import {
   Target, 
   BarChart3,
   Calendar,
-  ClipboardList,
   Play,
   Save,
   X,
@@ -86,6 +85,9 @@ import {
   ChevronRight,
   ChevronDown,
   Layers,
+  LibraryBig,
+  GraduationCap,
+  Goal,
   Sparkles,
   Copy,
   Eye,
@@ -155,6 +157,10 @@ type WorkoutDrillEntry = {
   trackToChallengeIds?: string[]; // IDs of challenges to update progress for
 };
 
+const CUSTOM_DRILL_CATEGORIES = DRILL_CATEGORIES.filter(
+  (category) => category !== "film-session" && category !== "workouts",
+);
+
 type WorkoutMode = "complete" | "track";
 const isTrackingWorkoutMode = (mode: WorkoutMode): boolean => mode === "track";
 const getWorkoutEntryKey = (entry: WorkoutDrillEntry) => entry.courseEntryKey ?? entry.drillId;
@@ -206,6 +212,7 @@ export default function TrainingLogPage() {
     return new URLSearchParams(searchParams).get('create') === '1';
   });
   const [isDrillDiagramOpen, setIsDrillDiagramOpen] = useState(false);
+  const [isMoreOptionsOpen, setIsMoreOptionsOpen] = useState(false);
   const [isSaveWorkoutOpen, setIsSaveWorkoutOpen] = useState(false);
   const [isAddDrillToWorkoutOpen, setIsAddDrillToWorkoutOpen] = useState(false);
   const [isStartWorkoutDialogOpen, setIsStartWorkoutDialogOpen] = useState(false);
@@ -504,7 +511,6 @@ export default function TrainingLogPage() {
     queryKey: ['/api/workouts/personal'],
   });
   const savedWorkoutCount = countSavedWorkouts(personalWorkouts ?? []);
-  const assignedWorkoutCount = personalWorkouts?.filter((workout) => workout.isAssigned).length ?? 0;
   const { data: workoutSubscription, isLoading: workoutSubscriptionLoading } = useQuery<{ plan?: string }>({
     queryKey: ['/api/billing/subscription'],
   });
@@ -2271,7 +2277,7 @@ export default function TrainingLogPage() {
                 </span>
                 Create a Drill
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setLocation("/drills?build=1")} className="h-12 cursor-pointer gap-2.5 rounded-lg px-2.5 text-sm text-zinc-100 focus:bg-zinc-900 focus:text-white" data-testid="menu-create-workout">
+              <DropdownMenuItem onSelect={() => setLocation("/drills?build=1&intent=save")} className="h-12 cursor-pointer gap-2.5 rounded-lg px-2.5 text-sm text-zinc-100 focus:bg-zinc-900 focus:text-white" data-testid="menu-create-workout">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-[#e18153]">
                   <Dumbbell className="h-[18px] w-[18px]" />
                 </span>
@@ -2299,6 +2305,7 @@ export default function TrainingLogPage() {
             setIsCreateDrillOpen(open);
             if (!open) {
               setIsDrillDiagramOpen(false);
+              setIsMoreOptionsOpen(false);
               createDrillForm.reset();
               setSelectedMetricTemplateIds([]);
               setPresetRounds([]);
@@ -2326,13 +2333,14 @@ export default function TrainingLogPage() {
                     )}
                   </div>
                     <DialogFooter className="shrink-0 border-t border-zinc-800 px-4 py-3 sm:px-6">
-                     <Button type="button" onClick={() => setIsDrillDiagramOpen(false)} className="w-full rounded-full bg-[#f26a1b] font-bold text-zinc-950 hover:bg-[#ff7a2f] sm:w-auto" data-testid="button-done-drill-diagram">Done</Button>
+                      <Button type="button" onClick={() => setIsDrillDiagramOpen(false)} className="w-full rounded-full bg-[#e18153] font-bold text-[#1c1b18] hover:bg-[#eb8b5b] sm:w-auto" data-testid="button-done-drill-diagram">Done</Button>
                   </DialogFooter>
                 </>
               ) : (
                 <>
               <DialogHeader className="mx-auto w-full max-w-xl min-w-0 text-center">
                 <DialogTitle className="font-heading text-2xl font-black uppercase tracking-wide text-zinc-50 sm:text-3xl">Create Your Own Drill</DialogTitle>
+                <DialogDescription className="sr-only">Create a custom drill and choose its tracking settings.</DialogDescription>
               </DialogHeader>
               <Form {...createDrillForm}>
                 <form onSubmit={createDrillForm.handleSubmit(d => createDrillMutation.mutate(d))} className="mx-auto flex min-h-0 w-full min-w-0 max-w-xl flex-1 flex-col">
@@ -2347,7 +2355,7 @@ export default function TrainingLogPage() {
                         <label className="min-w-0 space-y-1">
                           <span className="block text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-400">Category</span>
                           <select aria-label="Category" value={createDrillForm.watch("category")} onChange={(event) => createDrillForm.setValue("category", event.currentTarget.value, { shouldDirty: true, shouldValidate: true })} className="h-9 w-full min-w-0 appearance-none rounded-lg border border-white/10 bg-[#0d0d0d] px-3 text-xs text-zinc-100 outline-none focus:border-white/40 focus:ring-2 focus:ring-white/10" data-testid="select-drill-category">
-                            {DRILL_CATEGORIES.map((category) => <option key={category} value={category} className="bg-zinc-950">{formatCategory(category)}</option>)}
+                            {CUSTOM_DRILL_CATEGORIES.map((category) => <option key={category} value={category} className="bg-zinc-950">{formatCategory(category)}</option>)}
                           </select>
                         </label>
                         <label className="min-w-0 space-y-1">
@@ -2423,159 +2431,177 @@ export default function TrainingLogPage() {
                         )}
                       </div>
 
-                      <details className="group overflow-hidden rounded-xl border border-white/10 bg-[#0d0d0d]">
-                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 marker:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25">
-                          <span className="text-xs font-bold uppercase tracking-[.16em] text-zinc-100">More options</span>
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/10 bg-black text-zinc-300">
-                            <Plus className="h-4 w-4 transition-transform group-open:rotate-45" aria-hidden="true" />
-                          </span>
-                        </summary>
-                        <div className="space-y-4 border-t border-white/10 p-4">
-                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                            <FormField
-                              control={createDrillForm.control}
-                              name="trackShots"
-                              render={({ field }) => (
-                                <FormItem className="flex items-center gap-2.5 rounded-lg border border-white/10 bg-black/30 px-3 py-2.5">
-                                  <FormControl>
-                                    <Checkbox
-                                      checked={field.value}
-                                      onCheckedChange={(checked) => {
-                                        field.onChange(checked);
-                                        if (!checked) setPresetRounds((rounds) => rounds.map((round) => ({ ...round, shotLocation: undefined })));
-                                      }}
-                                      data-testid="checkbox-track-shots"
-                                    />
-                                  </FormControl>
-                                  <FormLabel className="!mt-0 text-sm">Track Shot Locations</FormLabel>
-                                </FormItem>
-                              )}
-                            />
-                            <FormField
-                              control={createDrillForm.control}
-                              name="isShared"
-                              render={({ field }) => (
-                                <FormItem className="flex items-center justify-between gap-2.5 rounded-lg border border-white/10 bg-black/30 px-3 py-2.5">
-                                  <FormLabel className="!mt-0 text-sm">Share with Community</FormLabel>
-                                  <FormControl>
-                                    <Switch checked={field.value} onCheckedChange={field.onChange} data-testid="switch-share-community" />
-                                  </FormControl>
-                                </FormItem>
-                              )}
-                            />
-                          </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setIsMoreOptionsOpen(true)}
+                        className="h-11 w-full justify-between rounded-xl border-white/10 bg-[#0d0d0d] px-4 text-sm font-semibold text-zinc-100 hover:border-white/30 hover:bg-white/[0.03] hover:text-white"
+                        data-testid="button-open-more-options"
+                      >
+                        <span>More options</span>
+                        <ChevronRight className="h-4 w-4 text-zinc-400" />
+                      </Button>
 
-                      {/* Metrics Multi-Select */}
-                      <div className="space-y-2">
-                        <FormLabel className="text-sm">Tracking Metrics</FormLabel>
-                        <div className="flex flex-wrap gap-2">
-                          {metricTemplates && metricTemplates.length > 0 ? (
-                            metricTemplates.map(template => (
-                              <Badge
-                                key={template.id}
-                                variant={selectedMetricTemplateIds.includes(template.id) ? "default" : "outline"}
-                                className="cursor-pointer"
-                                onClick={() => {
-                                  setSelectedMetricTemplateIds(prev => {
-                                    const isSelected = prev.includes(template.id);
-                                    if (isSelected) {
-                                      setPresetRounds(rounds => rounds.map(r => {
-                                        const next = { ...r.metricValues };
-                                        delete next[template.id];
-                                        return { ...r, metricValues: next };
-                                      }));
-                                    }
-                                    return isSelected
-                                      ? prev.filter(id => id !== template.id)
-                                      : [...prev, template.id];
-                                  });
-                                }}
-                                data-testid={`metric-badge-${template.name.toLowerCase().replace(/\s+/g, '-')}`}
-                              >
-                                {selectedMetricTemplateIds.includes(template.id) && (
-                                  <Check className="w-3 h-3 mr-1" />
+                      <Dialog open={isMoreOptionsOpen} onOpenChange={setIsMoreOptionsOpen}>
+                        <DialogContent
+                          overlayClassName="z-[130] bg-black/75"
+                          className="z-[140] max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-xl overflow-y-auto border border-white/10 bg-[#090909] p-4 text-zinc-100 shadow-[0_24px_90px_rgba(0,0,0,.72)] sm:p-6"
+                          data-testid="dialog-more-drill-options"
+                        >
+                          <DialogHeader className="pr-8 text-left">
+                            <DialogTitle className="font-heading text-xl font-black uppercase tracking-wide">More Options</DialogTitle>
+                            <DialogDescription className="sr-only">Choose tracking, sharing, and preset round options for this drill.</DialogDescription>
+                          </DialogHeader>
+                          <div className="space-y-5">
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                              <FormField
+                                control={createDrillForm.control}
+                                name="trackShots"
+                                render={({ field }) => (
+                                  <FormItem className="flex items-center gap-2.5 rounded-lg border border-white/10 bg-black/30 px-3 py-2.5">
+                                    <FormControl>
+                                      <Checkbox
+                                        checked={field.value}
+                                        onCheckedChange={(checked) => {
+                                          field.onChange(checked);
+                                          if (!checked) setPresetRounds((rounds) => rounds.map((round) => ({ ...round, shotLocation: undefined })));
+                                        }}
+                                        data-testid="checkbox-track-shots"
+                                      />
+                                    </FormControl>
+                                    <FormLabel className="!mt-0 text-sm">Track Shot Locations</FormLabel>
+                                  </FormItem>
                                 )}
-                                {template.label || template.name}
-                              </Badge>
-                            ))
-                          ) : (
-                            <p className="text-xs text-muted-foreground">No metric templates available</p>
-                          )}
-                        </div>
-                      </div>
+                              />
+                              <FormField
+                                control={createDrillForm.control}
+                                name="isShared"
+                                render={({ field }) => (
+                                  <FormItem className="flex items-center justify-between gap-2.5 rounded-lg border border-white/10 bg-black/30 px-3 py-2.5">
+                                    <FormLabel className="!mt-0 text-sm">Share with Community</FormLabel>
+                                    <FormControl>
+                                      <Switch checked={field.value} onCheckedChange={field.onChange} data-testid="switch-share-community" />
+                                    </FormControl>
+                                  </FormItem>
+                                )}
+                              />
+                            </div>
 
-                      {/* Preset Rounds Builder */}
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                          <FormLabel>Preset Rounds <span className="font-normal text-muted-foreground text-xs">(optional)</span></FormLabel>
-                          <Button type="button" size="sm" variant="outline" onClick={addPresetRound} data-testid="button-add-preset-round">
-                            <Plus className="w-3.5 h-3.5 mr-1" /> Add Round
-                          </Button>
-                        </div>
+                            <div className="space-y-2">
+                              <FormLabel className="text-sm">Tracking Metrics</FormLabel>
+                              <div className="flex flex-wrap gap-2">
+                                {metricTemplates && metricTemplates.length > 0 ? (
+                                  metricTemplates.map((template) => {
+                                    const isSelected = selectedMetricTemplateIds.includes(template.id);
+                                    return (
+                                      <Badge
+                                        key={template.id}
+                                        variant="outline"
+                                        className={`cursor-pointer select-none transition-colors ${
+                                          isSelected
+                                            ? "border-[#e18153] bg-[#e18153] text-[#1c1b18] hover:bg-[#eb8b5b]"
+                                            : "border-zinc-700 bg-transparent text-zinc-300 hover:border-[#e18153]/60 hover:bg-[#e18153]/10"
+                                        }`}
+                                        onClick={() => {
+                                          setSelectedMetricTemplateIds((previous) => {
+                                            if (isSelected) {
+                                              setPresetRounds((rounds) => rounds.map((round) => {
+                                                const next = { ...round.metricValues };
+                                                delete next[template.id];
+                                                return { ...round, metricValues: next };
+                                              }));
+                                              return previous.filter((id) => id !== template.id);
+                                            }
+                                            return [...previous, template.id];
+                                          });
+                                        }}
+                                        data-testid={`metric-badge-${template.name.toLowerCase().replace(/\s+/g, '-')}`}
+                                      >
+                                        {isSelected && <Check className="mr-1 h-3 w-3" />}
+                                        {template.label || template.name}
+                                      </Badge>
+                                    );
+                                  })
+                                ) : (
+                                  <p className="text-xs text-muted-foreground">No metric templates available</p>
+                                )}
+                              </div>
+                            </div>
 
-                        {presetRounds.length > 0 && (
-                          <div className="overflow-x-auto border rounded-md">
-                            <table className="w-full text-sm">
-                              <thead>
-                                <tr className="border-b bg-muted/30">
-                                  <th className="p-2 text-left text-xs font-medium text-muted-foreground">#</th>
-                                  {createDrillTrackShots && <th className="p-2 text-left text-xs font-medium text-muted-foreground">Location</th>}
-                                  {selectedMetricTemplateIds.map(id => {
-                                    const t = metricTemplates?.find(t => t.id === id);
-                                    return t ? <th key={id} className="p-2 text-center text-xs font-medium text-muted-foreground">{t.label || t.name}</th> : null;
-                                  })}
-                                  <th></th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {presetRounds.map((round, roundIdx) => (
-                                  <tr key={roundIdx} className="border-b last:border-0 hover:bg-muted/20">
-                                    <td className="p-2">
-                                      <Badge variant="secondary" className="text-xs">{roundIdx + 1}</Badge>
-                                    </td>
-                                    {createDrillTrackShots && (
-                                      <td className="p-1">
-                                        <Select value={round.shotLocation || '__any__'} onValueChange={v => updatePresetRoundLocation(roundIdx, v)}>
-                                          <SelectTrigger className="w-32 h-8 text-xs" data-testid={`select-preset-round-loc-${roundIdx}`}>
-                                            <SelectValue placeholder="Location" />
-                                          </SelectTrigger>
-                                          <SelectContent>
-                                            <SelectItem value="__any__">Any</SelectItem>
-                                            {(shotLocationOptions ?? []).map(loc => (
-                                              <SelectItem key={loc.slug} value={loc.slug}>{loc.label}</SelectItem>
-                                            ))}
-                                          </SelectContent>
-                                        </Select>
-                                      </td>
-                                    )}
-                                    {selectedMetricTemplateIds.map(templateId => (
-                                      <td key={templateId} className="p-1">
-                                        <Input
-                                          type="number"
-                                          min={0}
-                                          placeholder="0"
-                                          value={round.metricValues[templateId] ?? ''}
-                                          onChange={e => updatePresetRoundMetric(roundIdx, templateId, e.target.value === '' ? 0 : Number(e.target.value))}
-                                          className="w-16 h-8 text-sm text-center"
-                                          data-testid={`input-preset-round-${roundIdx}-metric-${templateId}`}
-                                        />
-                                      </td>
-                                    ))}
-                                    <td className="p-1">
-                                      <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => removePresetRound(roundIdx)} data-testid={`button-remove-preset-round-${roundIdx}`}>
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                      </Button>
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
+                            <div className="space-y-3">
+                              <div className="flex items-center justify-between">
+                                <FormLabel>Preset Rounds <span className="text-xs font-normal text-muted-foreground">(optional)</span></FormLabel>
+                                <Button type="button" size="sm" variant="outline" onClick={addPresetRound} data-testid="button-add-preset-round">
+                                  <Plus className="mr-1 h-3.5 w-3.5" /> Add Round
+                                </Button>
+                              </div>
+
+                              {presetRounds.length > 0 && (
+                                <div className="overflow-x-auto rounded-md border border-white/10">
+                                  <table className="w-full text-sm">
+                                    <thead>
+                                      <tr className="border-b border-white/10 bg-white/[0.03]">
+                                        <th className="p-2 text-left text-xs font-medium text-muted-foreground">#</th>
+                                        {createDrillTrackShots && <th className="p-2 text-left text-xs font-medium text-muted-foreground">Location</th>}
+                                        {selectedMetricTemplateIds.map((id) => {
+                                          const metricTemplate = metricTemplates?.find((item) => item.id === id);
+                                          return metricTemplate ? <th key={id} className="p-2 text-center text-xs font-medium text-muted-foreground">{metricTemplate.label || metricTemplate.name}</th> : null;
+                                        })}
+                                        <th />
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {presetRounds.map((round, roundIndex) => (
+                                        <tr key={roundIndex} className="border-b border-white/10 last:border-0 hover:bg-white/[0.03]">
+                                          <td className="p-2"><Badge variant="secondary" className="text-xs">{roundIndex + 1}</Badge></td>
+                                          {createDrillTrackShots && (
+                                            <td className="p-1">
+                                              <Select value={round.shotLocation || "__any__"} onValueChange={(value) => updatePresetRoundLocation(roundIndex, value)}>
+                                                <SelectTrigger className="h-8 w-32 text-xs" data-testid={`select-preset-round-loc-${roundIndex}`}>
+                                                  <SelectValue placeholder="Location" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                  <SelectItem value="__any__">Any</SelectItem>
+                                                  {(shotLocationOptions ?? []).map((location) => (
+                                                    <SelectItem key={location.slug} value={location.slug}>{location.label}</SelectItem>
+                                                  ))}
+                                                </SelectContent>
+                                              </Select>
+                                            </td>
+                                          )}
+                                          {selectedMetricTemplateIds.map((templateId) => (
+                                            <td key={templateId} className="p-1">
+                                              <Input
+                                                type="number"
+                                                min={0}
+                                                placeholder="0"
+                                                value={round.metricValues[templateId] ?? ""}
+                                                onChange={(event) => updatePresetRoundMetric(roundIndex, templateId, event.target.value === "" ? 0 : Number(event.target.value))}
+                                                className="h-8 w-16 text-center text-sm"
+                                                data-testid={`input-preset-round-${roundIndex}-metric-${templateId}`}
+                                              />
+                                            </td>
+                                          ))}
+                                          <td className="p-1">
+                                            <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => removePresetRound(roundIndex)} data-testid={`button-remove-preset-round-${roundIndex}`}>
+                                              <Trash2 className="h-3.5 w-3.5" />
+                                            </Button>
+                                          </td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              )}
+                            </div>
                           </div>
-                        )}
-                      </div>
-
-                        </div>
-                      </details>
+                          <DialogFooter>
+                            <Button type="button" onClick={() => setIsMoreOptionsOpen(false)} className="rounded-full bg-[#e18153] font-bold text-[#1c1b18] hover:bg-[#eb8b5b]">
+                              Done
+                            </Button>
+                          </DialogFooter>
+                        </DialogContent>
+                      </Dialog>
                     </div>
                   </div>
 
@@ -2590,7 +2616,7 @@ export default function TrainingLogPage() {
                     }}>
                       Cancel
                     </Button>
-                    <Button className="w-full rounded-full bg-[#f26a1b] font-bold text-zinc-950 hover:bg-[#ff7a2f] sm:w-auto" type="submit" disabled={createDrillMutation.isPending || drillVideoUploading || !hasCompatibleDrillDiagram} data-testid="button-save-drill">
+                    <Button className="w-full rounded-full bg-[#e18153] font-bold text-[#1c1b18] hover:bg-[#eb8b5b] sm:w-auto" type="submit" disabled={createDrillMutation.isPending || drillVideoUploading || !hasCompatibleDrillDiagram} data-testid="button-save-drill">
                       {drillVideoUploading ? "Uploading..." : createDrillMutation.isPending ? "Creating..." : "Create Drill"}
                     </Button>
                   </DialogFooter>
@@ -2633,8 +2659,8 @@ export default function TrainingLogPage() {
                   data-testid="action-drill-library"
                   aria-label="Open Drill Library"
                 >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-700/60 bg-zinc-950 text-orange-400 sm:h-10 sm:w-10">
-                    <ClipboardList className="h-4 w-4" />
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#e18153]/25 bg-gradient-to-br from-[#e18153]/15 via-zinc-900 to-black text-[#e18153] shadow-[0_4px_14px_rgba(225,129,83,.12)] transition duration-300 group-hover:scale-105 group-hover:border-[#e18153]/50 sm:h-12 sm:w-12">
+                    <LibraryBig className="h-5 w-5 transition-transform duration-300 group-hover:-rotate-3 sm:h-6 sm:w-6" strokeWidth={1.8} />
                   </span>
                   <span>
                     <span className="block font-heading text-[11px] uppercase leading-tight tracking-wide sm:text-sm">Drill Library</span>
@@ -2648,8 +2674,8 @@ export default function TrainingLogPage() {
                   data-testid="action-courses"
                   aria-label="Open Courses"
                 >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-700/60 bg-zinc-950 text-orange-400 sm:h-10 sm:w-10">
-                    <Layers className="h-4 w-4" />
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#e18153]/25 bg-gradient-to-br from-[#e18153]/15 via-zinc-900 to-black text-[#e18153] shadow-[0_4px_14px_rgba(225,129,83,.12)] transition duration-300 group-hover:scale-105 group-hover:border-[#e18153]/50 sm:h-12 sm:w-12">
+                    <GraduationCap className="h-5 w-5 transition-transform duration-300 group-hover:-rotate-3 sm:h-6 sm:w-6" strokeWidth={1.8} />
                   </span>
                   <span>
                     <span className="block font-heading text-[11px] uppercase leading-tight tracking-wide sm:text-sm">Courses</span>
@@ -2664,8 +2690,8 @@ export default function TrainingLogPage() {
                   data-testid="action-free-shoot"
                   aria-label="Start free shoot"
                 >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-700/60 bg-zinc-950 text-orange-400 sm:h-10 sm:w-10">
-                    <Target className="h-4 w-4" />
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#e18153]/25 bg-gradient-to-br from-[#e18153]/15 via-zinc-900 to-black text-[#e18153] shadow-[0_4px_14px_rgba(225,129,83,.12)] transition duration-300 group-hover:scale-105 group-hover:border-[#e18153]/50 sm:h-12 sm:w-12">
+                    <Goal className="h-5 w-5 transition-transform duration-300 group-hover:-rotate-3 sm:h-6 sm:w-6" strokeWidth={1.8} />
                   </span>
                   <span>
                     <span className="block font-heading text-[11px] uppercase leading-tight tracking-wide sm:text-sm">Free Shoot</span>
@@ -2679,15 +2705,21 @@ export default function TrainingLogPage() {
                   <h3 className="flex min-h-9 items-center gap-2 text-sm font-semibold uppercase tracking-wider text-foreground">
                     <Bookmark className="h-4 w-4 text-primary" />
                     <span>Saved Workouts</span>
-                    <Badge variant="secondary" className="normal-case tracking-normal">
-                      {savedWorkoutCount}
+                    <Badge variant="secondary" className="normal-case tracking-normal" data-testid="badge-saved-workout-count">
+                      {savedWorkoutLimit === null ? savedWorkoutCount : `${savedWorkoutCount}/${savedWorkoutLimit}`}
                     </Badge>
                   </h3>
-                    <span className="text-xs text-muted-foreground" data-testid="text-saved-workout-limit">
-                      {savedWorkoutLimit === null
-                        ? `Unlimited saves${assignedWorkoutCount ? ` · ${assignedWorkoutCount} assigned` : ""}`
-                        : `${savedWorkoutCount}/${savedWorkoutLimit} saved${assignedWorkoutCount ? ` · ${assignedWorkoutCount} assigned` : ""}`}
-                    </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setLocation("/workout-library")}
+                    className="h-8 gap-1.5 rounded-full border-zinc-700 bg-transparent px-3 text-xs text-zinc-200 hover:border-[#e18153]/60 hover:bg-[#e18153]/10 hover:text-white"
+                    data-testid="button-open-workout-library"
+                  >
+                    <LibraryBig className="h-3.5 w-3.5 text-[#e18153]" />
+                    Workout Library
+                  </Button>
                 </div>
 
                 {savedWorkoutLimitReached && (
@@ -2823,7 +2855,7 @@ export default function TrainingLogPage() {
                         Workouts you save with Coach P or build from drills will appear here.
                       </p>
                     </div>
-                    <Button type="button" size="sm" variant="outline" onClick={() => setLocation("/drills?build=1")}>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setLocation("/drills?build=1&intent=save")}>
                       Build a workout
                     </Button>
                   </div>

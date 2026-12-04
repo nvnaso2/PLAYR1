@@ -3,11 +3,11 @@ name: Workout builder flow
 description: Captures the confirmed low-friction entry pattern for selecting drills and deciding what to do with them.
 ---
 
-Start Workout and Create Workout should both enter the same Drill Library card-selection experience. At the selection tray, show the selected count, a mutually exclusive Quick Complete / Track Stats toggle, and one Start Workout action. Do not offer Save before starting; saving can happen after completing the workout. Use the PLAYR1 logo orange for these primary controls.
+Start Workout and Create Workout use the same Drill Library cards but have distinct outcomes. Start Workout shows the selected count, a mutually exclusive Quick Complete / Track Stats toggle, and one Start Workout action. Create Workout from the plus menu hides the logging toggle, saves a named workout template, and returns to Training Log. Saving after completing an active workout remains a separate flow.
 
-**Why:** The user confirmed that visual drill cards and multi-select provide the right context, then requested one selected logging mode and moving Save after workout completion.
+**Why:** The user clarified that players use the main Start Workout action to train now, while Create Workout from the plus menu is for saving a reusable workout without starting it.
 
-**How to apply:** Keep workout entry points converged on the shared library selector rather than creating new name-only drill pickers or divergent selection dialogs. Keep Quick Complete and Track Stats visible together, require one mode to be selected, and only offer the start action at the selection tray.
+**How to apply:** Keep both entry points on the shared drill-card selector, but expose only the action that matches the entry intent: Quick/Track plus Start for immediate training, or Save Workout for creating a reusable template.
 
 All of a player's saved workout templates, including Coach P-generated workouts, should be visible in Training Log whether or not they are favorites, with a direct way to start each one. Keep favorite drills in their own section.
 
