@@ -16,6 +16,7 @@ interface DrillCardProps {
   onSelect?: (drillId: string) => void;
   viewMode?: "grid" | "list";
   hubFeatured?: boolean;
+  fitContent?: boolean;
   link?: boolean;
   href?: string;
 }
@@ -39,6 +40,7 @@ export function DrillCard({
   onSelect,
   viewMode = "grid",
   hubFeatured = false,
+  fitContent = false,
   link = true,
   href,
 }: DrillCardProps) {
@@ -53,8 +55,9 @@ export function DrillCard({
       <Card
         className={cn(
           "group cursor-pointer overflow-hidden border-white/10 bg-black text-white shadow-[0_8px_24px_rgba(0,0,0,0.25)] transition-all duration-200",
-          viewMode === "grid" && !hubFeatured && "flex h-[220px] flex-col",
-          hubFeatured && "flex h-full min-h-[128px] flex-col",
+          viewMode === "grid" && !hubFeatured && !fitContent && "flex h-[220px] flex-col",
+          (hubFeatured || fitContent) && "flex flex-col",
+          hubFeatured && !fitContent && "h-full min-h-[128px]",
           viewMode === "list" && "flex min-h-[88px] flex-row",
           selectable
             ? "relative hover:border-white/70"
@@ -76,7 +79,7 @@ export function DrillCard({
       >
         <div className={cn(
           "relative shrink-0 overflow-hidden bg-white",
-          viewMode === "list" ? "h-[88px] w-28 sm:h-24 sm:w-36" : hubFeatured ? "aspect-[1.35/1] w-full" : "aspect-[11/5] w-full"
+          viewMode === "list" ? "h-[88px] w-28 sm:h-24 sm:w-36" : hubFeatured || fitContent ? "aspect-[1.35/1] w-full" : "aspect-[11/5] w-full"
         )}>
           {drill.diagramData ? (
             <DrillDiagramPreview diagramData={drill.diagramData} className="h-full w-full object-cover" />
@@ -125,13 +128,25 @@ export function DrillCard({
           )}
         </div>
         <CardContent className={cn(
-          "min-w-0 flex-1 bg-black",
-          viewMode === "list" ? "flex items-center gap-3 p-2.5 sm:p-3" : hubFeatured ? "flex min-h-0 flex-1 flex-col justify-between gap-1 p-2" : "flex min-h-0 flex-1 flex-col justify-between gap-2 p-3"
+          "min-w-0 bg-black",
+          viewMode === "list"
+            ? "flex flex-1 items-center gap-3 p-2.5 sm:p-3"
+            : fitContent
+              ? "flex flex-col gap-2 p-3"
+              : hubFeatured
+                ? "flex min-h-0 flex-1 flex-col justify-between gap-1 p-2"
+                : "flex min-h-0 flex-1 flex-col justify-between gap-2 p-3"
         )}>
           <div className={cn("min-w-0 flex-1", viewMode === "list" && "flex flex-col items-start")}>
             <h3 className={cn(
               "font-semibold leading-snug transition-colors group-hover:text-primary",
-              viewMode === "list" ? "line-clamp-2 text-sm" : hubFeatured ? "line-clamp-2 text-[10px] leading-tight sm:text-[11px]" : "line-clamp-2 min-h-[2.5em] text-[13px]"
+              viewMode === "list"
+                ? "line-clamp-2 text-sm"
+                : fitContent
+                  ? "line-clamp-2 text-sm leading-tight"
+                  : hubFeatured
+                    ? "line-clamp-2 text-[10px] leading-tight sm:text-[11px]"
+                    : "line-clamp-2 min-h-[2.5em] text-[13px]"
             )} data-testid={`text-drill-title-${drill.id}`}>
               {drill.title}
             </h3>
@@ -142,7 +157,8 @@ export function DrillCard({
             )}
             <div className={cn(
               "flex min-w-0 items-center gap-3 text-[10px] text-zinc-400",
-              hubFeatured && "gap-1.5 text-[8px]"
+              hubFeatured && !fitContent && "gap-1.5 text-[8px]",
+              fitContent && "gap-2 text-[11px]"
             )}>
               <span className="flex shrink-0 items-center gap-1">
                 <Clock className={cn("h-3 w-3 text-orange-400", hubFeatured && "h-2.5 w-2.5")} />
@@ -162,5 +178,5 @@ export function DrillCard({
 
   if (selectable) return card;
   if (!link) return card;
-  return <Link href={href ?? `/drill/${drill.id}`} className={hubFeatured ? "block h-full" : undefined}>{card}</Link>;
+  return <Link href={href ?? `/drill/${drill.id}`} className={hubFeatured && !fitContent ? "block h-full" : undefined}>{card}</Link>;
 }

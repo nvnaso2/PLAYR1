@@ -266,19 +266,25 @@ function DrillGrid({ drills, viewMode, searchQuery, isLoading, showShareToggle, 
               drill={drill}
               viewMode={viewMode}
               hubFeatured
+              fitContent={Boolean(showShareToggle || onDelete)}
               selectable={selectionMode}
               selected={selectedDrillIds?.has(drill.id)}
               onSelect={onSelect}
             />
             {(showShareToggle || onDelete) && (
-              <div 
-                className="mt-2 flex items-center justify-between gap-2 px-2 py-1.5 rounded-md bg-muted/50"
+              <div
+                className="mt-2 flex min-h-12 items-center justify-between gap-2 rounded-lg border border-white/10 bg-zinc-950/90 px-2.5 py-2"
                 onClick={(e) => e.stopPropagation()}
               >
                 {showShareToggle && onToggleShare ? (
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Share2 className="w-3.5 h-3.5" />
-                    <span>Share</span>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Share2 className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <p className="truncate text-[11px] font-semibold leading-tight text-white">Community sharing</p>
+                      <p id={`drill-share-state-${drill.id}`} className="mt-0.5 truncate text-[10px] leading-tight text-zinc-400">
+                        {drill.isShared ? "Visible to other players" : "Private"}
+                      </p>
+                    </div>
                   </div>
                 ) : <div />}
                 <div className="flex items-center gap-2">
@@ -286,6 +292,8 @@ function DrillGrid({ drills, viewMode, searchQuery, isLoading, showShareToggle, 
                     <Switch
                       checked={drill.isShared || false}
                       onCheckedChange={(checked) => onToggleShare(drill.id, checked)}
+                      aria-label={`Share ${drill.title} with the Community`}
+                      aria-describedby={`drill-share-state-${drill.id}`}
                       data-testid={`switch-share-drill-${drill.id}`}
                     />
                   )}
@@ -296,6 +304,8 @@ function DrillGrid({ drills, viewMode, searchQuery, isLoading, showShareToggle, 
                           variant="ghost"
                           size="icon"
                           className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                          aria-label={`Delete ${drill.title}`}
+                          title="Delete drill"
                           data-testid={`button-delete-drill-${drill.id}`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
