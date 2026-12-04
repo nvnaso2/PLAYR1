@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
-import { Clock3, Play, Trash2 } from "lucide-react";
+import { Dumbbell, Play, Trash2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -59,13 +59,13 @@ export function PausedWorkoutDock() {
       aria-label="Paused workout"
       className="relative z-10 mx-auto mb-10 flex w-[calc(100%-1.5rem)] max-w-3xl shrink-0 items-center gap-3 rounded-2xl border border-[#dedbd4] bg-[#fbfaf7] px-3 py-2.5 text-[#25231f] shadow-[0_8px_24px_rgba(0,0,0,.16)] sm:px-4"
     >
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f5e8dc] text-[#b84f24]" aria-hidden="true">
-        <Clock3 className="h-5 w-5" />
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#111111] text-white" aria-hidden="true">
+        <Dumbbell className="h-5 w-5" />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#b84f24]">Workout paused</p>
+        <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#c2410c]">Workout paused</p>
         <p className="truncate text-sm font-semibold" title={summary.workoutName}>{summary.workoutName}</p>
-        <p className="text-xs text-[#716c63]">
+        <p className="text-xs text-[#25231f]">
           {summary.completedCount}/{summary.totalCount} drills {progressLabel}
           <span aria-hidden="true"> · </span>
           <span>{formatElapsed(summary.elapsedMs)}</span>
