@@ -2256,7 +2256,7 @@ export default function TrainingLogPage() {
                 type="button"
                 variant="outline"
                 size="icon"
-                className="group h-9 w-9 rounded-full border-zinc-700 bg-transparent p-0 text-zinc-300 transition hover:border-white hover:bg-white hover:text-black data-[state=open]:border-white data-[state=open]:bg-white data-[state=open]:text-black"
+                className="group h-9 w-9 rounded-full border-[#464741] bg-transparent p-0 text-[#c0bfb6] transition hover:border-white/40 hover:bg-transparent hover:text-white hover:shadow-[0_0_10px_rgba(255,255,255,0.10)] data-[state=open]:border-white/40 data-[state=open]:bg-[#090909] data-[state=open]:text-white data-[state=open]:shadow-[0_0_12px_rgba(255,255,255,0.12)]"
                 aria-label="Create a drill or workout"
                 title="Create"
                 data-testid="button-create-menu"
@@ -2287,8 +2287,8 @@ export default function TrainingLogPage() {
               aria-label="Open workout history"
             className={`h-9 gap-2 rounded-full border px-3 text-xs font-semibold transition ${
               isHistoryOpen
-                ? "border-white bg-white text-black hover:bg-white"
-                : "border-zinc-700 bg-transparent text-zinc-300 hover:border-white hover:bg-white hover:text-black"
+                ? "border-[#e18153] bg-[#e18153] text-[#1c1b18] hover:bg-[#eb8b5b]"
+                : "border-[#464741] bg-transparent text-[#d2d0c7] hover:border-[#8d8d83] hover:bg-transparent"
             }`}
             data-testid="button-view-history"
           >
