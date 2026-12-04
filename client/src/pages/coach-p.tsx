@@ -1284,24 +1284,23 @@ export default function CoachPPage() {
           </form>
         </DialogContent>
       </Dialog>
-      <header className="relative z-40 h-14 shrink-0 border-b border-white/[0.06] bg-[#080808] px-3 flex items-center justify-between sm:px-6">
-        <div className="flex items-center gap-2">
-          <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-            <SheetTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="text-zinc-400 hover:text-white hover:bg-zinc-900"
-                aria-label="Open Coach P conversations"
-                data-testid="button-coach-p-history"
-              >
-                <Menu className="w-5 h-5" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent
-              side="left"
-              className="w-[320px] max-w-[85vw] border-zinc-800 bg-zinc-950 p-0 text-white"
+      <header className="relative z-40 h-14 shrink-0 border-b border-white/[0.06] bg-[#080808] px-3 flex items-center justify-start sm:px-6">
+        <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
+          <SheetTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-10 w-10 rounded-full border border-zinc-700/60 bg-transparent text-zinc-400 transition-colors hover:border-zinc-600 hover:bg-white/[0.04] hover:text-white"
+              aria-label="Open Coach P conversations"
+              data-testid="button-coach-p-history"
             >
+              <Menu className="w-5 h-5" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent
+            side="left"
+            className="w-[320px] max-w-[85vw] border-zinc-800 bg-zinc-950 p-0 text-white"
+          >
               <SheetHeader className="border-b border-zinc-800 px-5 py-5 text-left">
                 <SheetTitle className="text-white">Coach P</SheetTitle>
                 <SheetDescription className="text-zinc-500">
@@ -1385,25 +1384,8 @@ export default function CoachPPage() {
                   </div>
                 )}
               </div>
-            </SheetContent>
-          </Sheet>
-          <div className="flex items-center gap-2">
-            <CoachPIcon />
-            <span className="font-semibold tracking-tight">Coach P</span>
-          </div>
-        </div>
-        {(isUnlimited || currentUsage) && (
-          <div className="relative overflow-hidden rounded-full border border-orange-400/20 bg-zinc-950 px-3.5 py-2 shadow-[0_0_28px_rgba(249,115,22,0.12)]">
-            <span className="absolute -right-3 -top-4 h-10 w-10 rounded-full bg-orange-500/25 blur-xl" />
-            <span className="relative flex items-center gap-2 text-xs font-semibold tracking-wide text-orange-100">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-400 opacity-40" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-orange-400 shadow-[0_0_10px_rgba(251,146,60,0.85)]" />
-              </span>
-              {isUnlimited ? "Unlimited" : `${currentUsage?.remaining ?? 0} / ${currentUsage?.limit ?? 3} left`}
-            </span>
-          </div>
-        )}
+          </SheetContent>
+        </Sheet>
       </header>
 
       <main className="mx-auto flex min-h-0 min-w-0 flex-1 w-full max-w-3xl flex-col px-3 sm:px-6">
@@ -1545,7 +1527,7 @@ export default function CoachPPage() {
           </div>
         )}
 
-        <div className="z-30 shrink-0 bg-[#080808] pb-2 pt-2">
+        <div className="z-30 shrink-0 bg-[#080808] pb-9 pt-2">
           <div className="relative flex min-h-[48px] items-center gap-2 rounded-[24px] border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 shadow-[0_8px_28px_rgba(0,0,0,0.32)] transition-colors focus-within:border-orange-400/45">
             <div className="flex min-w-0 flex-1 items-center">
               <Textarea

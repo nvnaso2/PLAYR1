@@ -13,4 +13,10 @@ Animate the empty-chat greeting's size/alignment and the starter-prompt collapse
 
 **Why:** The user wants typing to feel embedded like a native chat composer rather than moving the page, and abrupt prompt changes make the focus transition feel broken.
 
+Keep Coach P visual changes narrowly scoped: preserve the current page styling, and only change the local header and composer position when asked. The local header should contain only a transparent circular conversation-menu button; keep the composer clear of the raised Hub control.
+
+**Why:** The user rejected broader restyling and asked to keep only these two adjustments.
+
+**How to apply:** Start from the existing Coach P page styles; do not restyle the greeting, prompts, colors, or navigation unless requested.
+
 **How to apply:** Keep the Coach P page, Hub entry, and bottom tab pointing to the same experience. Preserve shared app chrome while hiding page-level exit navigation. Do not add Coach P back to the sidebar menu unless the user changes this decision. Keep saved-chat controls inside Coach P. Use Capacitor's iOS Keyboard plugin for accessory-bar visibility; avoid keeping the WebView scroll lock active during message history.
