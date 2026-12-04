@@ -312,7 +312,7 @@ export function AdminStatChallengesSection() {
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                           <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => deleteMut.mutate(c.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                          <AlertDialogAction destructive onClick={() => deleteMut.mutate(c.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
                             Delete
                           </AlertDialogAction>
                         </AlertDialogFooter>

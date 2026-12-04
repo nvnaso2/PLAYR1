@@ -287,6 +287,7 @@ export default function SettingsPage() {
                     Cancel
                   </AlertDialogCancel>
                   <AlertDialogAction
+                    destructive
                     onClick={() => deleteAccountMutation.mutate()}
                     disabled={deleteConfirmText !== "DELETE" || deleteAccountMutation.isPending}
                     className="bg-red-600 text-white hover:bg-red-500"

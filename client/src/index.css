@@ -525,3 +525,7 @@ html.plt-capacitor textarea {
   color: hsl(var(--primary)) !important;
 }
 
+button:has(.lucide-trash-2):focus-visible {
+  --tw-ring-color: hsl(var(--destructive));
+}
+

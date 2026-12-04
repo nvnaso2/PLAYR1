@@ -2975,6 +2975,7 @@ export default function TrainingLogPage() {
                                     Keep workout
                                   </AlertDialogCancel>
                                   <AlertDialogAction
+                                    destructive
                                     onClick={() => deleteSavedWorkoutMutation.mutate(workout.id)}
                                     className="border-red-700 bg-destructive text-destructive-foreground hover:bg-destructive/90 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                                   >

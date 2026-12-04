@@ -966,7 +966,7 @@ export default function StreakChallengePage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="border-white/10 text-zinc-400 hover:bg-white/5" data-testid="button-leave-cancel-1">Keep my progress</AlertDialogCancel>
-            <AlertDialogAction className="bg-red-600 hover:bg-red-700 text-white border-0" onClick={() => { setShowLeaveConfirm1(false); setShowLeaveConfirm2(true); }} data-testid="button-leave-confirm-1">
+            <AlertDialogAction destructive className="bg-red-600 hover:bg-red-700 text-white border-0" onClick={() => { setShowLeaveConfirm1(false); setShowLeaveConfirm2(true); }} data-testid="button-leave-confirm-1">
               Yes, leave challenge
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -984,7 +984,7 @@ export default function StreakChallengePage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="border-white/10 text-zinc-400 hover:bg-white/5" data-testid="button-leave-cancel-2">Cancel</AlertDialogCancel>
-            <AlertDialogAction className="bg-red-600 hover:bg-red-700 text-white border-0 font-bold" onClick={() => leaveMutation.mutate()} disabled={leaveMutation.isPending} data-testid="button-leave-confirm-2">
+            <AlertDialogAction destructive className="bg-red-600 hover:bg-red-700 text-white border-0 font-bold" onClick={() => leaveMutation.mutate()} disabled={leaveMutation.isPending} data-testid="button-leave-confirm-2">
               {leaveMutation.isPending ? <><Loader2 className="w-4 h-4 mr-1.5 animate-spin" />Leaving…</> : "Delete everything & leave"}
             </AlertDialogAction>
           </AlertDialogFooter>

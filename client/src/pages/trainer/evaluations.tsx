@@ -829,6 +829,7 @@ export default function TrainerEvaluationsPage() {
           <AlertDialogFooter>
             <AlertDialogCancel data-testid="button-cancel-delete-attr">Cancel</AlertDialogCancel>
             <AlertDialogAction
+              destructive
               onClick={() => { if (deleteAttrId) deleteAttrMutation.mutate(deleteAttrId); }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               data-testid="button-confirm-delete-attr"

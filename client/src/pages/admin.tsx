@@ -3180,6 +3180,7 @@ export default function AdminPage() {
                               <AlertDialogFooter>
                                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                                 <AlertDialogAction
+                                  destructive
                                   onClick={() => deleteVideoMutation.mutate(video.id)}
                                   className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                                   data-testid={`button-confirm-delete-video-${video.id}`}
@@ -3324,6 +3325,7 @@ export default function AdminPage() {
                                 <AlertDialogFooter>
                                   <AlertDialogCancel>Cancel</AlertDialogCancel>
                                   <AlertDialogAction
+                                    destructive
                                     onClick={() => deleteMetricMutation.mutate(template.id)}
                                     className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                                     data-testid={`button-confirm-delete-metric-${template.id}`}
@@ -3661,6 +3663,7 @@ export default function AdminPage() {
                                   <AlertDialogFooter>
                                     <AlertDialogCancel>Cancel</AlertDialogCancel>
                                     <AlertDialogAction
+                                      destructive
                                       onClick={() => deleteMutation.mutate(drill.id)}
                                       className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                                       data-testid={`button-confirm-delete-${drill.id}`}
@@ -3889,6 +3892,7 @@ export default function AdminPage() {
                                   <AlertDialogFooter>
                                     <AlertDialogCancel>Cancel</AlertDialogCancel>
                                     <AlertDialogAction
+                                      destructive
                                       onClick={() => deleteWorkoutMutation.mutate(workout.id)}
                                       className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                                       data-testid={`button-confirm-delete-workout-${workout.id}`}
@@ -4621,6 +4625,7 @@ function FeatureFlagsTab() {
                         <AlertDialogFooter>
                           <AlertDialogCancel>Cancel</AlertDialogCancel>
                           <AlertDialogAction
+                            destructive
                             onClick={() => deleteMutation.mutate(flag.key)}
                             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                           >

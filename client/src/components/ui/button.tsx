@@ -13,7 +13,7 @@ const buttonVariants = cva(
         default:
           "bg-primary text-primary-foreground border border-primary-border",
         destructive:
-          "bg-destructive text-destructive-foreground border border-destructive-border",
+          "bg-destructive text-destructive-foreground border border-destructive-border focus-visible:ring-white/80",
         outline:
           // Shows the background color of whatever card / sidebar / accent background it is inside of.
           // Explicit text-foreground ensures consistent font rendering across platforms.

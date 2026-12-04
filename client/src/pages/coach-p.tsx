@@ -1220,6 +1220,7 @@ export default function CoachPPage() {
               Keep chat
             </AlertDialogCancel>
             <AlertDialogAction
+              destructive
               className="bg-red-500 text-white hover:bg-red-400"
               onClick={() => {
                 if (conversationToDelete) void deleteConversation(conversationToDelete.id);

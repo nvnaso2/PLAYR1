@@ -613,6 +613,7 @@ export default function AdminDrillTagsPage() {
         <AlertDialogFooter>
           <AlertDialogCancel disabled={deleteDrill.isPending} className="border-white/15 bg-transparent text-zinc-200 hover:bg-white/5">Cancel</AlertDialogCancel>
           <AlertDialogAction
+            destructive
             disabled={deleteDrill.isPending || !deleteTarget}
             onClick={(event) => {
               event.preventDefault();

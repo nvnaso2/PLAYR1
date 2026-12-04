@@ -95,6 +95,7 @@ export function PausedWorkoutDock() {
           <AlertDialogFooter>
             <AlertDialogCancel>Keep workout</AlertDialogCancel>
             <AlertDialogAction
+              destructive
               onClick={clearWorkoutDraft}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               data-testid="button-confirm-discard-paused-workout"
