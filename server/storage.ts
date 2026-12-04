@@ -2517,6 +2517,7 @@ export class DatabaseStorage {
         await tx.insert(workoutDrills).values(drillEntries.map((entry, index) => ({
           workoutId: newWorkout.id,
           drillId: entry.drillId,
+          variationId: entry.variationId ?? null,
           sortOrder: entry.sortOrder ?? index,
           defaultDuration: entry.defaultDuration ?? null,
           defaultSets: entry.defaultSets ?? null,

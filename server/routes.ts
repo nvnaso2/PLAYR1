@@ -4950,7 +4950,28 @@ ${JSON.stringify(catalogForPrompt)}
         storage.getUserAssignedWorkoutIds(userId),
       ]);
       const assignedIds = new Set(assignedWorkoutIds);
-      res.json(workouts.filter(({ workout }) => workout.userId === null || !assignedIds.has(workout.id)));
+      const visibleWorkouts = workouts.filter(({ workout }) => (
+        !(workout.userId === null && workout.id.startsWith("playr1-demo-training-analytics-workout-"))
+        && (workout.userId === null || !assignedIds.has(workout.id))
+      ));
+      const userWorkouts = visibleWorkouts.filter(({ workout }) => workout.userId === userId);
+      const copySignature = (entry: typeof visibleWorkouts[number]) => JSON.stringify({
+        description: entry.workout.description ?? null,
+        category: entry.workout.category ?? null,
+        estimatedDuration: entry.workout.estimatedDuration ?? null,
+        drills: entry.drills.map(({ drillId, variationId, defaultDuration, defaultSets, defaultReps, coachingNotes }) => ({
+          drillId,
+          variationId: variationId ?? null,
+          defaultDuration: defaultDuration ?? null,
+          defaultSets: defaultSets ?? null,
+          defaultReps: defaultReps ?? null,
+          coachingNotes: coachingNotes ?? null,
+        })),
+      });
+      const savedCopies = new Map(userWorkouts.map((entry) => [copySignature(entry), entry.workout.id]));
+      res.json(visibleWorkouts.map((entry) => entry.workout.userId === null
+        ? { ...entry, savedCopyId: savedCopies.get(copySignature(entry)) ?? null }
+        : entry));
     } catch (error) {
       console.error("Error fetching workout library:", error);
       res.status(500).json({ message: "Failed to fetch workout library" });
@@ -5002,6 +5023,7 @@ ${JSON.stringify(catalogForPrompt)}
         drillIds: z.array(z.string()).min(1).optional(),
         drillEntries: z.array(z.object({
           drillId: z.string().min(1),
+          variationId: z.string().nullable().optional(),
           defaultDuration: z.number().int().min(1).max(240).nullable().optional(),
           defaultSets: z.number().int().min(1).max(20).nullable().optional(),
           defaultReps: z.number().int().min(1).max(500).nullable().optional(),

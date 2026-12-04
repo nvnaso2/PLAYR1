@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Dumbbell, ListFilter, Play, Plus, Search, User, X } from "lucide-react";
+import { Bookmark, Dumbbell, ListFilter, Play, Plus, Search, User, X } from "lucide-react";
 import {
   getWorkoutFormatTags,
   getWorkoutSkillTags,
@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { WorkoutCover, type WorkoutCoverDrill } from "@/components/workout-cover";
+import type { WorkoutDrill } from "@shared/schema";
 import { getWorkoutCoverSummary } from "@/lib/workout-cover-summary";
 import { Playr1Logo } from "@/components/playr1-logo";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -34,7 +35,8 @@ export type WorkoutLibraryItem = {
   coverUrl?: string | null;
   summary?: string | null;
   status?: string | null;
-  drills: WorkoutCoverDrill[];
+  savedCopyId?: string | null;
+  drills: WorkoutLibraryDrill[];
 };
 
 export type WorkoutLibrarySourceTab = {
@@ -45,6 +47,8 @@ export type WorkoutLibrarySourceTab = {
   items: WorkoutLibraryItem[];
   emptyMessage?: string;
 };
+
+export type WorkoutLibraryDrill = WorkoutCoverDrill & Pick<WorkoutDrill, "drillId" | "variationId" | "coachingNotes">;
 
 export type WorkoutWeekGroup = {
   week: number | null;
@@ -167,10 +171,14 @@ function WorkoutCard({
   workout,
   position,
   onStart,
+  onSave,
+  isSaving = false,
 }: {
   workout: WorkoutLibraryItem;
   position: number;
   onStart: (id: string) => void;
+  onSave?: (workout: WorkoutLibraryItem) => void;
+  isSaving?: boolean;
 }) {
   const summary = workout.summary
     || getWorkoutCoverSummary(workout.drills, workout.estimatedDuration);
@@ -179,6 +187,7 @@ function WorkoutCard({
   const skillLabel = workoutTypeLabel(workout);
 
   return (
+    <div className="relative">
     <button
       type="button"
       onClick={() => onStart(workout.id)}
@@ -225,6 +234,22 @@ function WorkoutCard({
         </div>
       </div>
     </button>
+      {onSave && (
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          disabled={Boolean(workout.savedCopyId) || isSaving}
+          onClick={() => onSave(workout)}
+          aria-label={workout.savedCopyId ? `${workout.name} is saved to My Workouts` : `Save ${workout.name} to My Workouts`}
+          title={workout.savedCopyId ? "Saved to My Workouts" : "Save to My Workouts"}
+          className={`absolute right-2 top-2 z-10 h-9 w-9 rounded-full border-white/30 bg-black/85 p-0 text-white shadow-lg backdrop-blur-sm transition hover:border-white hover:bg-white hover:text-black focus-visible:ring-white/70 ${workout.savedCopyId ? "border-white/50 text-white" : ""}`}
+          data-testid={`button-save-workout-${workout.id}`}
+        >
+          <Bookmark className="h-4 w-4" fill={workout.savedCopyId ? "currentColor" : "none"} />
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -239,6 +264,8 @@ export function WorkoutLibraryBrowser({
   preserveItemOrder = false,
   sourceTabs,
   onCreateWorkout,
+  onSaveWorkout,
+  savingWorkoutId,
   emptyCollectionMessage,
 }: {
   items: WorkoutLibraryItem[];
@@ -251,6 +278,8 @@ export function WorkoutLibraryBrowser({
   preserveItemOrder?: boolean;
   sourceTabs?: WorkoutLibrarySourceTab[];
   onCreateWorkout?: () => void;
+  onSaveWorkout?: (workout: WorkoutLibraryItem) => void;
+  savingWorkoutId?: string | null;
   emptyCollectionMessage?: string;
 }) {
   const [search, setSearch] = useState("");
@@ -287,8 +316,6 @@ export function WorkoutLibraryBrowser({
       title: skill.label,
       items: filtered.filter((workout) => workoutLibraryRowKey(workout) === skill.value),
     })).filter((row) => row.items.length > 0));
-    const generalItems = filtered.filter((workout) => workoutLibraryRowKey(workout) === "general");
-    if (generalItems.length) rows.push({ key: "general", title: "General Workouts", items: generalItems });
     return rows;
   }, [filtered]);
 
@@ -438,12 +465,15 @@ export function WorkoutLibraryBrowser({
                 key={tab.id}
                 value={tab.id}
                 aria-label={tab.ariaLabel}
-                className="h-9 gap-1.5 rounded-lg px-2 text-xs transition-colors hover:bg-white/[0.05] hover:text-white data-[state=active]:bg-white/[0.08] data-[state=active]:text-white data-[state=active]:shadow-[0_0_16px_rgba(255,255,255,.18)] data-[state=active]:ring-1 data-[state=active]:ring-white/25 sm:gap-2 sm:px-4 sm:text-sm"
+                className="group h-9 gap-1.5 rounded-lg px-2 text-xs transition-colors hover:bg-white/[0.03] hover:text-white data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none sm:gap-2 sm:px-4 sm:text-sm"
                 data-testid={`tab-workout-source-${tab.id}`}
               >
                 {tab.kind === "playr1"
                   ? <Playr1Logo className="h-4 w-[58px] object-contain" />
-                  : <><User className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />{tab.label}</>}
+                  : <>
+                      <User className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-data-[state=active]:text-white/80 sm:h-4 sm:w-4" />
+                      <span className="transition-all group-data-[state=active]:drop-shadow-[0_0_8px_rgba(255,255,255,0.9)]">{tab.label}</span>
+                    </>}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -534,7 +564,13 @@ export function WorkoutLibraryBrowser({
                 <div className="flex snap-x gap-3 overflow-x-auto pb-3">
                   {row.items.map((workout, index) => (
                     <div key={`${row.key}-${workout.id}`} className="w-[190px] shrink-0 snap-start sm:w-[220px]">
-                      <WorkoutCard workout={workout} position={index + 1} onStart={onStartWorkout} />
+                              <WorkoutCard
+                                workout={workout}
+                                position={index + 1}
+                                onStart={onStartWorkout}
+                                onSave={activeSource?.kind === "playr1" ? onSaveWorkout : undefined}
+                                isSaving={savingWorkoutId === workout.id}
+                              />
                     </div>
                   ))}
                 </div>

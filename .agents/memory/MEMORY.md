@@ -19,7 +19,7 @@
 - [Shopify subscription access](shopify-subscription-access.md) — the generic Replit Shopify connector lacks contract scopes and cannot reliably sync Pro entitlements
 - [Training streak activity](training-streak-activity.md) — any saved workout advances the streak once per server day; daily challenge completion remains drill-specific
 - [Workout builder flow](workout-builder-flow.md) — Start and Create Workout both enter the Drill Library card selector before save or logging-mode choice
-- [Workout Library source and grouping](workout-library-sources.md) — exclude assignments; show All, focused skills, and General in shooting→finishing→ball-handling order
+- [Workout Library source and grouping](workout-library-sources.md) — hide demo/assigned rows; keep All plus focused skills, bookmark saves, and white text-only tab glow
 - [Training Log navigation](training-log-navigation.md) — keep My Challenges in Admin until its planned Profile move; show workout history as a popup with records only
 - [Workout-specific drill targets](workout-specific-tracking-targets.md) — keep shared drill defaults canonical; apply different targets and metrics per workout without seed drift
 - [PLAYR1 story sharing](workout-story-sharing.md) — workout, dashboard, and Career/Season/Game cards are distinct 9:16 flows with separate content

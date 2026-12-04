@@ -1,10 +1,12 @@
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import workoutOneCover from "@/assets/onboarding-workout-covers/workout-1-cover-cropped.png";
 import workoutTwoCover from "@/assets/onboarding-workout-covers/workout-2-cover-cropped.png";
 import workoutThreeCover from "@/assets/onboarding-workout-covers/workout-3-cover-cropped.png";
 import { WorkoutLibraryBrowser, type WorkoutLibraryItem } from "@/components/workout-library-browser";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import { DAY_TWO_RANGE_WORKOUT_ID } from "@/lib/day-two-workout-art";
 import { DAY_THREE_VOLUME_WORKOUT_ID } from "@/lib/day-three-workout-art";
 import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
@@ -13,6 +15,7 @@ import type { Drill, Workout, WorkoutDrill } from "@shared/schema";
 type WorkoutLibraryResponse = Array<{
   workout: Workout;
   drills: Array<WorkoutDrill & { drill: Drill }>;
+  savedCopyId?: string | null;
 }>;
 
 const featuredWorkouts: Array<{
@@ -47,12 +50,40 @@ const featuredWorkouts: Array<{
 
 export default function WorkoutLibraryPage() {
   const [, navigate] = useLocation();
+  const { toast } = useToast();
   const { data, isLoading, isError, refetch } = useQuery<WorkoutLibraryResponse>({
     queryKey: ["/api/workouts/library"],
   });
+  const saveWorkoutMutation = useMutation({
+    mutationFn: async (workout: WorkoutLibraryItem) => {
+      const response = await apiRequest("POST", "/api/workouts", {
+        name: workout.name,
+        ...(workout.description ? { description: workout.description } : {}),
+        ...(workout.category ? { category: workout.category } : {}),
+        ...(workout.estimatedDuration != null ? { estimatedDuration: workout.estimatedDuration } : {}),
+        drillEntries: workout.drills.map((entry) => ({
+          drillId: entry.drillId,
+          variationId: entry.variationId ?? null,
+          defaultDuration: entry.defaultDuration ?? null,
+          defaultSets: entry.defaultSets ?? null,
+          defaultReps: entry.defaultReps ?? null,
+          coachingNotes: entry.coachingNotes ?? null,
+        })),
+      });
+      return response.json();
+    },
+    onSuccess: (_savedWorkout, workout) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/workouts/personal"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/workouts/library"] });
+      toast({ title: "Workout saved", description: `${workout.name} was added to My Workouts.` });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Could not save workout", description: error.message, variant: "destructive" });
+    },
+  });
 
   const { playr1Items, userCreatedItems } = useMemo(() => {
-    const entries = (data ?? []).map(({ workout, drills }) => ({
+    const entries = (data ?? []).map(({ workout, drills, savedCopyId }) => ({
       userId: workout.userId,
       item: {
         id: workout.id,
@@ -60,6 +91,7 @@ export default function WorkoutLibraryPage() {
         description: workout.description,
         estimatedDuration: workout.estimatedDuration,
         category: workout.category,
+        savedCopyId: savedCopyId ?? null,
         drills,
       } satisfies WorkoutLibraryItem,
     }));
@@ -120,6 +152,8 @@ export default function WorkoutLibraryPage() {
         ]}
         onCreateWorkout={() => navigate("/drills?build=1&intent=save")}
         onStartWorkout={(workoutId) => navigate(`/log?workoutId=${encodeURIComponent(workoutId)}`)}
+        onSaveWorkout={(workout) => saveWorkoutMutation.mutate(workout)}
+        savingWorkoutId={saveWorkoutMutation.variables?.id ?? null}
         isLoading={isLoading}
       />
     </main>

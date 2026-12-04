@@ -5,10 +5,14 @@ description: Source tabs and inclusion rules for the player's Workout Library.
 
 The Workout Library has two sources: PLAYR1 workouts and user-created workouts. Do not add a community-created workouts source. Match its page structure to the Drill Library: title with search and create buttons, a source tab row, a count/filter row, and horizontal scrollable workout-card carousels.
 
-Within each source, show All Workouts first, then skill-specific rows in Shooting, Finishing, Ball Handling order, followed by General Workouts. Use a single supported workout category as the primary row; otherwise infer a single skill from the drills. Multi-skill, untagged, or other-category workouts belong in General. Order drill sequences by Shooting, Finishing, then Ball Handling, keeping other drills afterward.
+Within each source, show All Workouts first, then skill-specific rows in Shooting, Finishing, Ball Handling order. Do not add a General row; general and multi-skill workouts remain visible in All Workouts. Use a single supported workout category as the primary skill row; otherwise infer a single skill from the drills. Order drill sequences by Shooting, Finishing, then Ball Handling, keeping other drills afterward.
 
 Do not include coach-assigned workout records in My Workouts or Saved Workouts, and do not count them against the saved-workout limit. A player-created saved copy is a separate workout and can appear normally.
 
-**Why:** The player rejected a generic vertical-list redesign, then clarified category order and grouping, and that assigned sessions are not saved templates.
+Use a small bookmark action to save a PLAYR1 workout as a separate personal copy. Favorite state is separate and should not add a Favorite label to the cover. Hide analytics-demo workout fixtures from the player-facing library without deleting their records.
 
-**How to apply:** Keep source tabs and datasets separate, use the real PLAYR1 logo for the PLAYR1 tab, preserve the Drill Library's header/search/create/count/filter layout, and keep assignments separate from saved templates.
+For source tabs, remove selected-pill rings/backgrounds; only the selected text labels such as Community and My Drills get a white glow. The PLAYR1 logo itself stays unglowed.
+
+**Why:** The player rejected a generic vertical-list redesign and clarified category order, saved-template behavior, white text-only tab glow, and that analytics examples should not appear as real workouts.
+
+**How to apply:** Keep source tabs and datasets separate, use the real PLAYR1 logo, preserve the Drill Library's header/search/create/count/filter layout, and keep assignments separate from saved templates.

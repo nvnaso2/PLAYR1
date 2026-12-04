@@ -1221,26 +1221,26 @@ export default function Drills() {
               value="handlz"
               data-testid="tab-handlz-drills"
               aria-label="PLAYR1 drills"
-              className="h-9 gap-1.5 rounded-lg px-2 text-xs transition-colors hover:bg-white/[0.05] hover:text-white data-[state=active]:bg-white/[0.08] data-[state=active]:text-white data-[state=active]:shadow-[0_0_16px_rgba(255,255,255,.18)] data-[state=active]:ring-1 data-[state=active]:ring-white/25 sm:gap-2 sm:px-4 sm:text-sm"
+              className="group h-9 gap-1.5 rounded-lg px-2 text-xs transition-colors hover:bg-white/[0.03] hover:text-white data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none sm:gap-2 sm:px-4 sm:text-sm"
             >
               <Playr1Logo className="h-4 w-[58px] object-contain" />
             </TabsTrigger>
             <TabsTrigger
               value="community"
               data-testid="tab-community-drills"
-              className="h-9 gap-1.5 rounded-lg px-2 text-xs transition-colors hover:bg-white/[0.05] hover:text-white data-[state=active]:bg-white/[0.08] data-[state=active]:text-white data-[state=active]:shadow-[0_0_16px_rgba(255,255,255,.18)] data-[state=active]:ring-1 data-[state=active]:ring-white/25 sm:gap-2 sm:px-4 sm:text-sm"
+              className="group h-9 gap-1.5 rounded-lg px-2 text-xs transition-colors hover:bg-white/[0.03] hover:text-white data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none sm:gap-2 sm:px-4 sm:text-sm"
             >
-              <Users className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
-              Community
+              <Users className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-data-[state=active]:text-white/80 sm:h-4 sm:w-4" />
+              <span className="transition-all group-data-[state=active]:drop-shadow-[0_0_8px_rgba(255,255,255,0.9)]">Community</span>
             </TabsTrigger>
             {user && (
               <TabsTrigger
                 value="my-drills"
                 data-testid="tab-my-drills"
-                className="h-9 gap-1.5 rounded-lg px-2 text-xs transition-colors hover:bg-white/[0.05] hover:text-white data-[state=active]:bg-white/[0.08] data-[state=active]:text-white data-[state=active]:shadow-[0_0_16px_rgba(255,255,255,.18)] data-[state=active]:ring-1 data-[state=active]:ring-white/25 sm:gap-2 sm:px-4 sm:text-sm"
+                className="group h-9 gap-1.5 rounded-lg px-2 text-xs transition-colors hover:bg-white/[0.03] hover:text-white data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none sm:gap-2 sm:px-4 sm:text-sm"
               >
-                <User className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
-                My Drills
+                <User className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-data-[state=active]:text-white/80 sm:h-4 sm:w-4" />
+                <span className="transition-all group-data-[state=active]:drop-shadow-[0_0_8px_rgba(255,255,255,0.9)]">My Drills</span>
               </TabsTrigger>
             )}
           </TabsList>

@@ -520,7 +520,6 @@ export default function TrainingLogPage() {
     && isAtSavedWorkoutLimit(savedWorkoutCount, savedWorkoutLimit);
   const { data: workoutLibraryData } = useQuery<WorkoutWithDrills[]>({
     queryKey: ["/api/workouts/library"],
-    enabled: Boolean(personalWorkouts?.length),
   });
   const savedWorkoutCards = useMemo(
     () => (personalWorkouts ?? []).filter((workout) => !workout.isAssigned).map((workout, index) => ({
@@ -712,12 +711,43 @@ export default function TrainingLogPage() {
     },
   });
 
+  const saveVolumeWorkoutMutation = useMutation({
+    mutationFn: async () => {
+      const source = workoutLibraryData?.find((entry) => entry.workout.id === DAY_THREE_VOLUME_WORKOUT_ID);
+      if (!source?.drills.length) throw new Error("The Volume Workout is not available right now.");
+      const response = await apiRequest("POST", "/api/workouts", {
+        name: "Volume Workout",
+        ...(source.workout.description ? { description: source.workout.description } : {}),
+        ...(source.workout.category ? { category: source.workout.category } : {}),
+        ...(source.workout.estimatedDuration != null ? { estimatedDuration: source.workout.estimatedDuration } : {}),
+        drillEntries: source.drills.map((entry) => ({
+          drillId: entry.drillId,
+          variationId: entry.variationId ?? null,
+          defaultDuration: entry.defaultDuration ?? null,
+          defaultSets: entry.defaultSets ?? null,
+          defaultReps: entry.defaultReps ?? null,
+          coachingNotes: entry.coachingNotes ?? null,
+        })),
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/workouts/personal"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/workouts/library"] });
+      toast({ title: "Volume Workout saved", description: "It was added to Saved Workouts." });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Could not save Volume Workout", description: error.message, variant: "destructive" });
+    },
+  });
+
   const deleteSavedWorkoutMutation = useMutation({
     mutationFn: async (workoutId: string) => {
       await apiRequest("DELETE", `/api/workouts/${workoutId}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/workouts/personal'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/workouts/library'] });
       toast({ title: "Workout removed" });
     },
     onError: () => {
@@ -2770,7 +2800,6 @@ export default function TrainingLogPage() {
                               name={workout.name}
                               description={workout.description}
                               number={number}
-                              status={workout.isAssigned ? "Assigned" : workout.isFavorite ? "Favorite" : null}
                               estimatedDuration={workout.estimatedDuration}
                               drills={drills}
                             />
@@ -2831,10 +2860,12 @@ export default function TrainingLogPage() {
                                     </AlertDialogDescription>
                                   </AlertDialogHeader>
                                   <AlertDialogFooter>
-                                    <AlertDialogCancel>Keep workout</AlertDialogCancel>
+                                 <AlertDialogCancel className="border-white/15 bg-zinc-900 hover:border-white/30 hover:bg-zinc-800 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+                                   Keep workout
+                                 </AlertDialogCancel>
                                     <AlertDialogAction
                                       onClick={() => deleteSavedWorkoutMutation.mutate(workout.id)}
-                                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                   className="border-red-700 bg-destructive text-destructive-foreground hover:bg-destructive/90 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                                     >
                                       Remove
                                     </AlertDialogAction>
@@ -2848,16 +2879,42 @@ export default function TrainingLogPage() {
                     ))}
                   </div>
                 ) : (
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-card/40 p-4">
-                    <div>
-                      <p className="text-sm font-medium">No saved workouts yet</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Workouts you save with Coach P or build from drills will appear here.
-                      </p>
+                  <div className="mt-3 flex min-h-40 flex-col items-center justify-center px-4 py-6 text-center">
+                    <Bookmark className="mb-3 h-8 w-8 text-white/45" aria-hidden="true" />
+                    <p className="font-heading text-base font-black uppercase tracking-wide text-white">No saved workouts yet</p>
+                    <p className="mt-2 max-w-md text-sm text-muted-foreground">
+                      Save a PLAYR1 workout from the library or build your own.
+                    </p>
+                    <div className="mt-4 flex flex-wrap justify-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => saveVolumeWorkoutMutation.mutate()}
+                        disabled={saveVolumeWorkoutMutation.isPending || !workoutLibraryData?.some((entry) => entry.workout.id === DAY_THREE_VOLUME_WORKOUT_ID && entry.drills.length > 0)}
+                        className="border-white/20 bg-transparent text-white hover:border-white/50 hover:bg-white/[0.05] hover:text-white focus-visible:ring-white/60"
+                      >
+                        {saveVolumeWorkoutMutation.isPending ? "Saving…" : "Save Volume Workout"}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setLocation("/workout-library")}
+                        className="border-white/20 bg-transparent text-white hover:border-white/50 hover:bg-white/[0.05] hover:text-white focus-visible:ring-white/60"
+                      >
+                        Workout Library
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setLocation("/drills?build=1&intent=save")}
+                        className="border-white/20 bg-transparent text-white hover:border-white/50 hover:bg-white/[0.05] hover:text-white focus-visible:ring-white/60"
+                      >
+                        Build a workout
+                      </Button>
                     </div>
-                    <Button type="button" size="sm" variant="outline" onClick={() => setLocation("/drills?build=1&intent=save")}>
-                      Build a workout
-                    </Button>
                   </div>
                 )}
               </section>
