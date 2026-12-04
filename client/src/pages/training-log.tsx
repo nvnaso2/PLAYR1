@@ -48,8 +48,15 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest, nativeFetch } from "@/lib/queryClient";
+import { useAdmin } from "@/hooks/use-admin";
 import { DrillCard } from "@/components/drill-card";
 import { DrillDiagramBuilder } from "@/components/drill-diagram-builder";
 import type { DrillDiagram } from "@/components/drill-diagram-builder";
@@ -109,6 +116,7 @@ import { WorkoutShareDialog } from "@/components/workout-share-dialog";
 import { DrillTimer } from "@/components/drill-timer";
 import { QuickCompleteWorkout } from "@/components/quick-complete-workout";
 import { DrillDetailScreen } from "@/pages/drill";
+import { WorkoutCover } from "@/components/workout-cover";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -179,6 +187,8 @@ export default function TrainingLogPage() {
   const { openProOffer } = useProUpgrade();
   const { toast } = useToast();
   const searchParams = useSearch();
+  const [location, setLocation] = useLocation();
+  const { isAdmin, isLoading: isAdminLoading } = useAdmin();
   const [selectedDrillIds, setSelectedDrillIds] = useState<Set<string>>(new Set());
   const [workoutInProgress, setWorkoutInProgress] = useState(false);
   const [workoutEntries, setWorkoutEntries] = useState<WorkoutDrillEntry[]>([]);
@@ -196,24 +206,6 @@ export default function TrainingLogPage() {
   });
   const [isDrillDiagramOpen, setIsDrillDiagramOpen] = useState(false);
   const [isSaveWorkoutOpen, setIsSaveWorkoutOpen] = useState(false);
-  const [savedWorkoutsExpanded, setSavedWorkoutsExpanded] = useState(() => {
-    if (typeof window === "undefined") return true;
-    try {
-      const saved = window.localStorage.getItem("playr1-training-log-saved-workouts-expanded");
-      if (saved !== null) return saved === "true";
-      return window.matchMedia("(max-width: 639px)").matches ? false : true;
-    } catch {
-      return window.innerWidth >= 640;
-    }
-  });
-  const persistSavedWorkoutsExpanded = (expanded: boolean) => {
-    setSavedWorkoutsExpanded(expanded);
-    try {
-      window.localStorage.setItem("playr1-training-log-saved-workouts-expanded", String(expanded));
-    } catch {
-      // Keep the control usable when browser storage is unavailable.
-    }
-  };
   const [isAddDrillToWorkoutOpen, setIsAddDrillToWorkoutOpen] = useState(false);
   const [isStartWorkoutDialogOpen, setIsStartWorkoutDialogOpen] = useState(false);
   const [startWorkoutDrillSearch, setStartWorkoutDrillSearch] = useState("");
@@ -376,6 +368,16 @@ export default function TrainingLogPage() {
   const [showFreeShotMode, setShowFreeShotMode] = useState(false);
   const [recordingEntryIndex, setRecordingEntryIndex] = useState<number | null>(null);
 
+  useEffect(() => {
+    const params = new URLSearchParams(searchParams);
+    if (params.get("createChallenge") !== "1" || isAdminLoading) return;
+    if (isAdmin) {
+      setShowChallengeDialog(true);
+    } else {
+      setLocation("/log", { replace: true });
+    }
+  }, [isAdmin, isAdminLoading, searchParams, setLocation]);
+
   // View/Edit log state
   const [viewEditLogId, setViewEditLogId] = useState<string | null>(null);
   const [isEditMode, setIsEditMode] = useState(false);
@@ -423,7 +425,6 @@ export default function TrainingLogPage() {
   );
 
   // Handle drill query parameter - auto-start workout with specified drill
-  const [location, setLocation] = useLocation();
   const drillParamHandled = useRef(false);
   
   useEffect(() => {
@@ -497,6 +498,18 @@ export default function TrainingLogPage() {
   const savedWorkoutLimitReached = !personalWorkoutsLoading
     && !workoutSubscriptionLoading
     && isAtSavedWorkoutLimit(savedWorkoutCount, savedWorkoutLimit);
+  const { data: workoutLibraryData } = useQuery<WorkoutWithDrills[]>({
+    queryKey: ["/api/workouts/library"],
+    enabled: Boolean(personalWorkouts?.length),
+  });
+  const savedWorkoutCards = useMemo(
+    () => (personalWorkouts ?? []).map((workout, index) => ({
+      workout,
+      number: String(index + 1),
+      drills: workoutLibraryData?.find((entry) => entry.workout.id === workout.id)?.drills ?? [],
+    })),
+    [personalWorkouts, workoutLibraryData],
+  );
 
   // Fetch training logs
   type TrainingLogWithMetricsResponse = TrainingLog & { metrics: Array<{ metricId: string; value: string | null }> };
@@ -659,6 +672,7 @@ export default function TrainingLogPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/workouts/personal'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/workouts/library'] });
       toast({ title: "Workout saved successfully" });
       setIsSaveWorkoutOpen(false);
       setShowCreateWorkoutMode(false);
@@ -716,6 +730,9 @@ export default function TrainingLogPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/workouts/personal'] });
     },
+    onError: () => {
+      toast({ title: "Could not update favorite", variant: "destructive" });
+    },
   });
 
   const createChallengeMutation = useMutation({
@@ -729,6 +746,9 @@ export default function TrainingLogPage() {
       queryClient.invalidateQueries({ queryKey: ['/api/challenges'] });
       queryClient.invalidateQueries({ queryKey: ['/api/challenges/my-challenges'] });
       setShowChallengeDialog(false);
+      if (new URLSearchParams(searchParams).get("createChallenge") === "1") {
+        setLocation("/log", { replace: true });
+      }
       setNewChallenge({
         name: "",
         description: "",
@@ -2242,22 +2262,47 @@ export default function TrainingLogPage() {
           <p className="hidden text-sm text-muted-foreground sm:block">Build workouts, track progress, get better</p>
         </div>
         
-        <div className="flex shrink-0 gap-2">
-          <Button asChild variant="outline" className="h-9 gap-1.5 px-2.5 text-xs sm:h-10 sm:px-4 sm:text-sm">
-            <Link href="/shooting-tracker">
-              <Video className="h-4 w-4" />
-              <span className="hidden sm:inline">Shooting Tracker</span>
-              <span className="sm:hidden">Tracker</span>
-            </Link>
-          </Button>
-          <Button 
-            variant={activeView === "history" ? "default" : "outline"} 
+        <div className="flex shrink-0 items-center gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-9 w-9 rounded-full border-[#464741] bg-transparent p-0 text-[#c0bfb6] transition hover:border-[#e18153] hover:bg-transparent hover:text-[#e18153] data-[state=open]:rotate-45 data-[state=open]:border-[#e18153] data-[state=open]:bg-[#282925] data-[state=open]:text-[#e18153]"
+                aria-label="Create a drill or workout"
+                title="Create"
+                data-testid="button-create-menu"
+              >
+                <Plus className="h-5 w-5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52 rounded-xl border-[#42433d] bg-[#20211e] p-1.5 text-[#e8e6dd] shadow-xl">
+              <DropdownMenuItem onSelect={() => setIsCreateDrillOpen(true)} className="cursor-pointer rounded-lg px-2.5 py-2.5 text-[#e8e6dd] focus:bg-[#30312c] focus:text-[#e8e6dd]" data-testid="menu-create-drill">
+                <Target className="mr-2 h-4 w-4 text-[#e18153]" />
+                Create a Drill
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setLocation("/drills?build=1")} className="cursor-pointer rounded-lg px-2.5 py-2.5 text-[#e8e6dd] focus:bg-[#30312c] focus:text-[#e8e6dd]" data-testid="menu-create-workout">
+                <Layers className="mr-2 h-4 w-4 text-[#e18153]" />
+                Create a Workout
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button
+            type="button"
+            variant="outline"
             onClick={() => setActiveView(activeView === "history" ? "library" : "history")}
-            className="h-9 gap-1.5 px-2.5 text-xs sm:h-10 sm:gap-2 sm:px-4 sm:text-sm"
+            aria-pressed={activeView === "history"}
+            aria-label={activeView === "history" ? "Return to workouts" : "Open training history"}
+            className={`h-9 gap-2 rounded-full border px-3 text-xs font-semibold transition ${
+              activeView === "history"
+                ? "border-[#e18153] bg-[#e18153] text-[#1c1b18] hover:bg-[#eb8b5b]"
+                : "border-[#464741] bg-transparent text-[#d2d0c7] hover:border-[#8d8d83] hover:bg-transparent"
+            }`}
             data-testid="button-view-history"
           >
-            <Calendar className="w-4 h-4" />
-            History
+            <Calendar className="h-4 w-4" />
+            {activeView === "history" ? "Workouts" : "History"}
           </Button>
           <Dialog open={isCreateDrillOpen} onOpenChange={(open) => {
             setIsCreateDrillOpen(open);
@@ -2606,8 +2651,7 @@ export default function TrainingLogPage() {
         <div className="space-y-5 sm:space-y-6">
           {!showCreateWorkoutMode ? (
             <>
-              {/* Main action layout: 2×2 on mobile, 4-across on desktop. */}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3" aria-label="Training actions">
                 <button
                   type="button"
                   className="group flex min-h-[94px] cursor-pointer flex-row items-center gap-2.5 rounded-xl border border-orange-400/60 bg-gradient-to-br from-orange-500 to-orange-700 p-3 text-left text-white shadow-lg shadow-orange-950/30 transition hover:from-orange-400 hover:to-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] sm:min-h-[132px] sm:flex-col sm:items-start sm:gap-3 sm:p-4"
@@ -2626,198 +2670,207 @@ export default function TrainingLogPage() {
                   </span>
                 </button>
 
-                <button
-                  type="button"
-                  className="group flex min-h-[94px] cursor-pointer flex-row items-center gap-2.5 rounded-xl border border-zinc-700/70 bg-zinc-900 p-3 text-left text-zinc-100 transition hover:border-zinc-500 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] sm:min-h-[132px] sm:flex-col sm:items-start sm:gap-3 sm:p-4"
-                  onClick={() => setIsCreateDrillOpen(true)}
-                  data-testid="action-create-drill"
-                  aria-label="Create a drill"
+                <Link
+                  href="/drills"
+                  className="group flex min-h-[94px] min-w-0 cursor-pointer flex-row items-center gap-2.5 rounded-xl border border-zinc-700/70 bg-zinc-900 p-3 text-left text-zinc-100 transition hover:border-zinc-500 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] sm:min-h-[132px] sm:flex-col sm:items-start sm:gap-3 sm:p-4"
+                  data-testid="action-drill-library"
+                  aria-label="Open Drill Library"
                 >
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-700/60 bg-zinc-950 text-orange-400 sm:h-10 sm:w-10">
-                    <Plus className="h-4 w-4" />
+                    <ClipboardList className="h-4 w-4" />
                   </span>
                   <span>
-                    <span className="block font-heading text-[11px] uppercase leading-tight tracking-wide sm:text-sm">Create a Drill</span>
-                    <span className="mt-0.5 hidden text-[11px] text-zinc-500 sm:block">Add a custom drill</span>
+                    <span className="block font-heading text-[11px] uppercase leading-tight tracking-wide sm:text-sm">Drill Library</span>
+                    <span className="mt-0.5 hidden text-[11px] text-zinc-500 sm:block">Browse every drill</span>
                   </span>
-                </button>
+                </Link>
 
-                <button
-                  type="button"
-                  className="group flex min-h-[94px] cursor-pointer flex-row items-center gap-2.5 rounded-xl border border-zinc-700/70 bg-zinc-900 p-3 text-left text-zinc-100 transition hover:border-zinc-500 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] sm:min-h-[132px] sm:flex-col sm:items-start sm:gap-3 sm:p-4"
-                  onClick={() => setLocation("/drills?build=1")}
-                  data-testid="action-create-workout"
-                  aria-label="Create a workout"
+                <Link
+                  href="/courses"
+                  className="group flex min-h-[94px] min-w-0 cursor-pointer flex-row items-center gap-2.5 rounded-xl border border-zinc-700/70 bg-zinc-900 p-3 text-left text-zinc-100 transition hover:border-zinc-500 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] sm:min-h-[132px] sm:flex-col sm:items-start sm:gap-3 sm:p-4"
+                  data-testid="action-courses"
+                  aria-label="Open Courses"
                 >
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-700/60 bg-zinc-950 text-orange-400 sm:h-10 sm:w-10">
                     <Layers className="h-4 w-4" />
                   </span>
                   <span>
-                    <span className="block font-heading text-[11px] uppercase leading-tight tracking-wide sm:text-sm">Create a Workout</span>
-                    <span className="mt-0.5 hidden text-[11px] text-zinc-500 sm:block">Combine 2+ drills</span>
+                    <span className="block font-heading text-[11px] uppercase leading-tight tracking-wide sm:text-sm">Courses</span>
+                    <span className="mt-0.5 hidden text-[11px] text-zinc-500 sm:block">Follow a training plan</span>
                   </span>
-                </button>
+                </Link>
 
                 <button
                   type="button"
                   className="group flex min-h-[94px] cursor-pointer flex-row items-center gap-2.5 rounded-xl border border-zinc-700/70 bg-zinc-900 p-3 text-left text-zinc-100 transition hover:border-zinc-500 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] sm:min-h-[132px] sm:flex-col sm:items-start sm:gap-3 sm:p-4"
-                  onClick={() => setShowChallengeDialog(true)}
-                  data-testid="action-create-challenge"
-                  aria-label="Create a challenge"
+                  onClick={() => setShowFreeShotMode(true)}
+                  data-testid="action-free-shoot"
+                  aria-label="Start free shoot"
                 >
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-700/60 bg-zinc-950 text-orange-400 sm:h-10 sm:w-10">
-                    <Trophy className="h-4 w-4" />
+                    <Target className="h-4 w-4" />
                   </span>
                   <span>
-                    <span className="block font-heading text-[11px] uppercase leading-tight tracking-wide sm:text-sm">Create a Challenge</span>
-                    <span className="mt-0.5 hidden text-[11px] text-zinc-500 sm:block">Set goals &amp; track</span>
+                    <span className="block font-heading text-[11px] uppercase leading-tight tracking-wide sm:text-sm">Free Shoot</span>
+                    <span className="mt-0.5 hidden text-[11px] text-zinc-500 sm:block">Tap zones to log shots live</span>
                   </span>
                 </button>
-              </div>
-
-              <button
-                type="button"
-                className="group flex min-h-[68px] w-full cursor-pointer items-center gap-3.5 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3.5 text-left text-zinc-100 transition hover:border-zinc-500 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.99]"
-                onClick={() => setShowFreeShotMode(true)}
-                data-testid="action-free-shoot"
-                aria-label="Start free shoot"
-              >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-950 text-orange-400">
-                  <Target className="h-4 w-4" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-heading text-sm uppercase tracking-wide leading-tight">Free Shoot</span>
-                  <span className="mt-0.5 block text-[11px] text-zinc-500">Tap zones to log shots live</span>
-                </span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500 transition group-hover:translate-x-1 group-hover:text-orange-400" />
-              </button>
+              </section>
 
               <section data-testid="section-saved-workouts">
-                <Collapsible open={savedWorkoutsExpanded} onOpenChange={persistSavedWorkoutsExpanded}>
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                    <CollapsibleTrigger asChild>
-                      <button
-                        type="button"
-                        className="flex min-h-9 items-center gap-2 text-left text-sm font-semibold uppercase tracking-wider text-muted-foreground transition hover:text-foreground"
-                        aria-label={`${savedWorkoutsExpanded ? "Collapse" : "Expand"} saved workouts`}
-                        data-testid="button-toggle-saved-workouts"
-                      >
-                        <Bookmark className="h-4 w-4 text-primary" />
-                        <span>Saved Workouts</span>
-                        <Badge variant="secondary" className="normal-case tracking-normal">
-                          {savedWorkoutCount}
-                        </Badge>
-                        <ChevronDown className={`h-4 w-4 transition-transform ${savedWorkoutsExpanded ? "rotate-180" : ""}`} />
-                      </button>
-                    </CollapsibleTrigger>
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <h3 className="flex min-h-9 items-center gap-2 text-sm font-semibold uppercase tracking-wider text-foreground">
+                    <Bookmark className="h-4 w-4 text-primary" />
+                    <span>Saved Workouts</span>
+                    <Badge variant="secondary" className="normal-case tracking-normal">
+                      {savedWorkoutCount}
+                    </Badge>
+                  </h3>
                     <span className="text-xs text-muted-foreground" data-testid="text-saved-workout-limit">
                       {savedWorkoutLimit === null
                         ? `Unlimited saves${assignedWorkoutCount ? ` · ${assignedWorkoutCount} assigned` : ""}`
                         : `${savedWorkoutCount}/${savedWorkoutLimit} saved${assignedWorkoutCount ? ` · ${assignedWorkoutCount} assigned` : ""}`}
                     </span>
+                </div>
+
+                {savedWorkoutLimitReached && (
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-500/20 bg-orange-500/[0.06] px-3 py-2">
+                    <p className="text-xs text-muted-foreground">
+                      Free includes 3 saved workouts. Remove one or upgrade for unlimited saves.
+                    </p>
+                    <Button type="button" size="sm" variant="outline" onClick={() => openProOffer("unlimited saved workouts")}>
+                      Upgrade to Pro
+                    </Button>
                   </div>
+                )}
 
-                  {savedWorkoutLimitReached && (
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-orange-500/20 bg-orange-500/[0.06] px-3 py-2">
-                      <p className="text-xs text-muted-foreground">
-                        Free includes 3 saved workouts. Remove one or upgrade for unlimited saves.
-                      </p>
-                      <Button type="button" size="sm" variant="outline" onClick={() => openProOffer("unlimited saved workouts")}>
-                        Upgrade to Pro
-                      </Button>
-                    </div>
-                  )}
-
-                  <CollapsibleContent className="max-h-[28vh] overflow-y-auto overscroll-contain pt-2 sm:max-h-none sm:overflow-visible">
-                    {personalWorkoutsLoading ? (
-                      <div className="space-y-2">
-                        <Skeleton className="h-12 rounded-lg" />
-                        <Skeleton className="h-12 rounded-lg" />
-                      </div>
-                    ) : personalWorkoutsError ? (
-                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
-                        <p className="text-sm text-muted-foreground">Saved workouts couldn’t be loaded.</p>
-                        <Button type="button" size="sm" variant="outline" onClick={() => void refetchPersonalWorkouts()}>
-                          Try again
-                        </Button>
-                      </div>
-                    ) : personalWorkouts?.length ? (
-                      <div className="space-y-2">
-                        {personalWorkouts.map((workout) => (
-                          <Card
-                            key={`saved-workout-${workout.id}`}
-                            className="border-zinc-800 bg-zinc-950/60 transition-colors hover:border-zinc-700"
-                            data-testid={`saved-workout-${workout.id}`}
-                          >
-                            <CardContent className="flex min-h-12 items-center gap-2.5 p-2">
-                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-orange-500/10 text-orange-300">
-                                <Dumbbell className="h-4 w-4" />
-                              </span>
-                              <h4 className="min-w-0 flex-1 truncate text-sm font-medium">{workout.name}</h4>
-                              {workout.isAssigned ? (
-                                <Badge variant="outline" className="shrink-0 text-[9px]">Assigned</Badge>
-                              ) : (
-                                <AlertDialog>
-                                  <AlertDialogTrigger asChild>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
-                                      aria-label={`Remove ${workout.name}`}
-                                      data-testid={`button-delete-saved-workout-${workout.id}`}
-                                    >
-                                      <Trash2 className="h-3.5 w-3.5" />
-                                    </Button>
-                                  </AlertDialogTrigger>
-                                  <AlertDialogContent>
-                                    <AlertDialogHeader>
-                                      <AlertDialogTitle>Remove saved workout?</AlertDialogTitle>
-                                      <AlertDialogDescription>
-                                        “{workout.name}” will be removed from Saved Workouts. This won’t delete any training history.
-                                      </AlertDialogDescription>
-                                    </AlertDialogHeader>
-                                    <AlertDialogFooter>
-                                      <AlertDialogCancel>Keep workout</AlertDialogCancel>
-                                      <AlertDialogAction
-                                        onClick={() => deleteSavedWorkoutMutation.mutate(workout.id)}
-                                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                                      >
-                                        Remove
-                                      </AlertDialogAction>
-                                    </AlertDialogFooter>
-                                  </AlertDialogContent>
-                                </AlertDialog>
-                              )}
+                {personalWorkoutsLoading ? (
+                  <div className="mt-3 flex snap-x gap-3 overflow-hidden" aria-label="Loading saved workouts">
+                    <Skeleton className="aspect-[3/4] w-[168px] shrink-0 rounded-xl sm:w-[190px]" />
+                    <Skeleton className="aspect-[3/4] w-[168px] shrink-0 rounded-xl sm:w-[190px]" />
+                    <Skeleton className="aspect-[3/4] w-[168px] shrink-0 rounded-xl sm:w-[190px]" />
+                  </div>
+                ) : personalWorkoutsError ? (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
+                    <p className="text-sm text-muted-foreground">Saved workouts couldn’t be loaded.</p>
+                    <Button type="button" size="sm" variant="outline" onClick={() => void refetchPersonalWorkouts()}>
+                      Try again
+                    </Button>
+                  </div>
+                ) : savedWorkoutCards.length ? (
+                  <div
+                    className="mt-3 flex snap-x gap-3 overflow-x-auto overscroll-x-contain pb-3 pr-1"
+                    data-testid="saved-workout-cards"
+                    aria-label="Saved workout cards"
+                  >
+                    {savedWorkoutCards.map(({ workout, number, drills }) => (
+                      <article
+                        key={`saved-workout-${workout.id}`}
+                        className="w-[168px] shrink-0 snap-start sm:w-[190px]"
+                        data-testid={`saved-workout-${workout.id}`}
+                      >
+                        <button
+                          type="button"
+                          className="group relative block w-full overflow-hidden rounded-xl border border-[#3a3b35] bg-[#1b1c19] text-left transition hover:border-[#77776c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e18153] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                          onClick={() => void startWorkoutFromTemplate(workout.id)}
+                          aria-label={`Start ${workout.name}`}
+                          data-testid={`button-start-saved-workout-${workout.id}`}
+                        >
+                          {drills.length ? (
+                            <WorkoutCover
+                              name={workout.name}
+                              description={workout.description}
+                              number={number}
+                              status={workout.isAssigned ? "Assigned" : workout.isFavorite ? "Favorite" : null}
+                              estimatedDuration={workout.estimatedDuration}
+                              drills={drills}
+                            />
+                          ) : (
+                            <div className="flex aspect-[3/4] flex-col justify-between bg-gradient-to-br from-[#282925] via-[#171815] to-[#3c281f] p-3 text-white">
+                              <span className="font-mono text-[8px] font-bold uppercase tracking-[.18em] text-[#e9a27f]">PLAYR1 · Session</span>
+                              <Dumbbell className="h-7 w-7 text-[#e18153]" />
+                              <div>
+                                <span className="font-heading text-[17px] font-black uppercase leading-none">{workout.name}</span>
+                                <span className="mt-2 block font-mono text-[8px] uppercase tracking-wider text-zinc-400">
+                                  {workout.isAssigned ? "Assigned workout" : "Saved workout"}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                          <span className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-[#151613]/90 px-2.5 py-1 text-[10px] font-semibold text-[#eee8dc] opacity-90 transition group-hover:bg-[#e18153] group-hover:text-[#1c1b18]">
+                            <Play className="h-3 w-3 fill-current" />
+                            Start
+                          </span>
+                        </button>
+                        <div className="flex min-h-9 items-center justify-between gap-2 px-0.5">
+                          <span className="truncate text-[10px] text-muted-foreground">
+                            {workout.isAssigned ? "Assigned workout" : `${drills.length} drills`}
+                          </span>
+                          {!workout.isAssigned && (
+                            <div className="flex shrink-0 items-center">
                               <Button
                                 type="button"
-                                size="sm"
-                                className="h-8 shrink-0 px-3"
-                                onClick={() => void startWorkoutFromTemplate(workout.id)}
-                                data-testid={`button-start-saved-workout-${workout.id}`}
+                                variant="ghost"
+                                size="icon"
+                                className={`h-8 w-8 ${workout.isFavorite ? "text-rose-400 hover:text-rose-300" : "text-muted-foreground hover:text-rose-400"}`}
+                                aria-label={workout.isFavorite ? `Remove ${workout.name} from favorites` : `Favorite ${workout.name}`}
+                                title={workout.isFavorite ? "Remove favorite" : "Favorite workout"}
+                                disabled={favoriteWorkoutMutation.isPending}
+                                onClick={() => favoriteWorkoutMutation.mutate(workout.id)}
+                                data-testid={`button-favorite-workout-${workout.id}`}
                               >
-                                <Play className="mr-1 h-3 w-3 fill-current" />
-                                Start
+                                <Heart className={`h-4 w-4 ${workout.isFavorite ? "fill-current" : ""}`} />
                               </Button>
-                            </CardContent>
-                          </Card>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-card/40 p-4">
-                        <div>
-                          <p className="text-sm font-medium">No saved workouts yet</p>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            Workouts you save with Coach P or build from drills will appear here.
-                          </p>
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                                    aria-label={`Remove ${workout.name}`}
+                                    data-testid={`button-delete-saved-workout-${workout.id}`}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle>Remove saved workout?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      “{workout.name}” will be removed from Saved Workouts. This won’t delete any training history.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>Keep workout</AlertDialogCancel>
+                                    <AlertDialogAction
+                                      onClick={() => deleteSavedWorkoutMutation.mutate(workout.id)}
+                                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                    >
+                                      Remove
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            </div>
+                          )}
                         </div>
-                        <Button type="button" size="sm" variant="outline" onClick={() => setLocation("/drills?build=1")}>
-                          Build a workout
-                        </Button>
-                      </div>
-                    )}
-                  </CollapsibleContent>
-                </Collapsible>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-card/40 p-4">
+                    <div>
+                      <p className="text-sm font-medium">No saved workouts yet</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Workouts you save with Coach P or build from drills will appear here.
+                      </p>
+                    </div>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setLocation("/drills?build=1")}>
+                      Build a workout
+                    </Button>
+                  </div>
+                )}
               </section>
 
               {/* Favorite Drills Section */}
@@ -2959,48 +3012,16 @@ export default function TrainingLogPage() {
                 );
               })()}
 
-              {/* Training destinations — separate from actions and challenge tracking. */}
-               <section className="mt-8 space-y-3 sm:mt-5" data-testid="section-training-destinations">
-                <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                  <Layers className="h-4 w-4 text-primary" />
-                  Explore Training
-                </h3>
-                <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
-                  <Link
-                    href="/drills"
-                    className="group flex min-h-[68px] min-w-0 items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-2.5 py-2 text-left text-zinc-100 transition hover:border-zinc-500 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-h-[76px] sm:gap-3 sm:px-4 sm:py-3"
-                    data-testid="action-drill-library"
-                    aria-label="Open Drill Library"
-                  >
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-950 text-orange-400 sm:h-10 sm:w-10">
-                      <ClipboardList className="h-4 w-4" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-heading text-[11px] uppercase leading-tight tracking-wide sm:text-base">Drill Library</span>
-                      <span className="mt-0.5 hidden text-[11px] text-zinc-500 sm:block">Browse every drill</span>
-                    </span>
-                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-500 transition group-hover:translate-x-1 group-hover:text-orange-400 sm:h-4 sm:w-4" />
-                  </Link>
-                  <Link
-                    href="/courses"
-                    className="group flex min-h-[68px] min-w-0 items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-2.5 py-2 text-left text-zinc-100 transition hover:border-zinc-500 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-h-[76px] sm:gap-3 sm:px-4 sm:py-3"
-                    data-testid="action-courses"
-                    aria-label="Open Courses"
-                  >
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-950 text-orange-400 sm:h-10 sm:w-10">
-                      <Layers className="h-4 w-4" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-heading text-[11px] uppercase leading-tight tracking-wide sm:text-base">Courses</span>
-                      <span className="mt-0.5 hidden text-[11px] text-zinc-500 sm:block">Follow a structured plan</span>
-                    </span>
-                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-500 transition group-hover:translate-x-1 group-hover:text-orange-400 sm:h-4 sm:w-4" />
-                  </Link>
-                </div>
-              </section>
-
               {/* Create Challenge Dialog */}
-              <Dialog open={showChallengeDialog} onOpenChange={setShowChallengeDialog}>
+              <Dialog
+                open={showChallengeDialog}
+                onOpenChange={(open) => {
+                  setShowChallengeDialog(open);
+                  if (!open && new URLSearchParams(searchParams).get("createChallenge") === "1") {
+                    setLocation("/log", { replace: true });
+                  }
+                }}
+              >
                       <DialogContent className="border-black/10 bg-white text-zinc-950">
                   <DialogHeader>
                     <DialogTitle>Create a New Challenge</DialogTitle>

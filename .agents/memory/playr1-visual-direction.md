@@ -5,6 +5,8 @@ description: User-approved inspiration for future PLAYR1 interface refinements.
 
 Use the supplied clean mobile-app references as visual inspiration: clear hierarchy, generous but efficient spacing, simple controls, confident typography, and restrained decoration. Keep the PLAYR1 identity and choose color treatment per screen rather than copying any reference app wholesale.
 
-**Why:** The user said the references' clean, simple, smooth presentation should guide future PLAYR1 aesthetic changes, and specifically wants the app to feel less like Spotify.
+For the Training Log's four main action tiles only, keep the previous treatment: orange gradient for Start Workout, dark neutral cards with orange accents for Drill Library, Courses, and Free Shoot. The newer History, plus-menu, and saved-workout-card styling is acceptable.
 
-**How to apply:** Improve PLAYR1 screens with focused layouts and cohesive controls while preserving brand recognition. Scope visual changes to the requested screen unless the user asks for a broader redesign, so they remain easy to revert.
+**Why:** The user clarified that only the four main action tiles should return to their previous styling; the other refreshed controls and cards should keep their newer look.
+
+**How to apply:** Change the four main action tiles independently from History, the plus menu, and saved-workout cards. Preserve the newer styling of those other elements unless the user asks otherwise.

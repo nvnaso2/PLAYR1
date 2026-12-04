@@ -54,6 +54,7 @@ import {
   CalendarDays,
   ClipboardCheck,
   Eye,
+  Video,
   Megaphone,
   Zap,
   Fingerprint,
@@ -292,6 +293,36 @@ export function AppSidebar() {
                           <Link href="/admin" onClick={closeSidebar}>
                             <Settings className="w-4 h-4" />
                             <span>Admin Dashboard</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                      <SidebarMenuItem>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={location.startsWith("/log?createChallenge=1")}
+                          data-testid="link-nav-admin-create-challenge"
+                          onMouseEnter={() => preloadRoute("/log")}
+                          onTouchStart={() => preloadRoute("/log")}
+                          onFocus={() => preloadRoute("/log")}
+                        >
+                          <Link href="/log?createChallenge=1" onClick={closeSidebar}>
+                            <Trophy className="w-4 h-4" />
+                            <span>Create Challenge</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                      <SidebarMenuItem>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={location === "/shooting-tracker"}
+                          data-testid="link-nav-admin-shooting-tracker"
+                          onMouseEnter={() => preloadRoute("/shooting-tracker")}
+                          onTouchStart={() => preloadRoute("/shooting-tracker")}
+                          onFocus={() => preloadRoute("/shooting-tracker")}
+                        >
+                          <Link href="/shooting-tracker" onClick={closeSidebar}>
+                            <Video className="w-4 h-4" />
+                            <span>Shooting Tracker</span>
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
