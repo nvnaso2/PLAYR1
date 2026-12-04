@@ -7,7 +7,7 @@ The Workout Library has two sources: PLAYR1 workouts and user-created workouts. 
 
 Within each source, show All Workouts first, then skill-specific rows in Shooting, Finishing, Ball Handling order. Do not add a General row; general and multi-skill workouts remain visible in All Workouts. Use a single supported workout category as the primary skill row; otherwise infer a single skill from the drills. Order drill sequences by Shooting, Finishing, then Ball Handling, keeping other drills afterward.
 
-Do not include coach-assigned workout records in My Workouts or Saved Workouts, and do not count them against the saved-workout limit. A player-created saved copy is a separate workout and can appear normally.
+My Workouts contains only workout templates the player authored. Saved PLAYR1 copies stay in Saved Workouts and do not appear in My Workouts. Do not include coach-assigned records in either personal list or count them against the saved-workout limit.
 
 Use a small bookmark action to save a PLAYR1 workout as a separate personal copy. Favorite state is separate and should not add a Favorite label to the cover. Hide analytics-demo workout fixtures from the player-facing library without deleting their records.
 
@@ -17,6 +17,6 @@ Use the white workout-cover card with a dark footer for player-facing workout li
 
 When copying a catalog workout, treat zero drill targets as unspecified and store them as null. Volume Workout uses a zero-rep value for a drill whose target is player-defined in its coaching notes.
 
-**Why:** The player rejected a generic vertical-list redesign and clarified category order, saved-template behavior, white text-only tab glow, and that analytics examples should not appear as real workouts. They approved the white workout cover and asked for that format consistently across player-facing workout cards. The Volume Workout also contains template drills that are not standalone-selectable, plus a zero-rep sentinel for a player-defined target; both must remain copyable.
+**Why:** The player rejected a generic vertical-list redesign and clarified category order, saved-template behavior, white text-only tab glow, and that analytics examples should not appear as real workouts. They approved the white workout cover and asked for that format consistently across player-facing workout cards. They also clarified that saved PLAYR1 copies belong in Saved Workouts, while My Workouts is reserved for player-authored templates. The Volume Workout contains template drills that are not standalone-selectable, plus a zero-rep sentinel for a player-defined target; both must remain copyable.
 
 **How to apply:** Keep source tabs and datasets separate, use the real PLAYR1 logo, preserve the Drill Library's header/search/create/count/filter layout, and keep assignments separate from saved templates. Catalog copies should trust their stored drill associations; normalize non-positive targets to null rather than rejecting the copy.

@@ -7,3 +7,15 @@ export function isAnalyticsDemoWorkoutId(workoutId: string): boolean {
 export function normalizeWorkoutCopyTarget(value: number | null | undefined): number | null {
   return value != null && Number.isFinite(value) && value > 0 ? value : null;
 }
+
+export function filterOutSavedCatalogCopies<T extends { id: string }>(
+  userWorkouts: readonly T[],
+  catalogWorkouts: readonly { savedCopyId?: string | null }[],
+): T[] {
+  const savedCopyIds = new Set(
+    catalogWorkouts
+      .map(({ savedCopyId }) => savedCopyId)
+      .filter((id): id is string => Boolean(id)),
+  );
+  return userWorkouts.filter((workout) => !savedCopyIds.has(workout.id));
+}

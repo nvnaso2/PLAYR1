@@ -8,7 +8,7 @@ import { DAY_TWO_RANGE_WORKOUT_ID } from "@/lib/day-two-workout-art";
 import { DAY_THREE_VOLUME_WORKOUT_ID } from "@/lib/day-three-workout-art";
 import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
 import type { Drill, Workout, WorkoutDrill } from "@shared/schema";
-import { isAnalyticsDemoWorkoutId } from "@shared/workout-library-visibility";
+import { filterOutSavedCatalogCopies, isAnalyticsDemoWorkoutId } from "@shared/workout-library-visibility";
 
 type WorkoutLibraryResponse = Array<{
   workout: Workout;
@@ -57,7 +57,7 @@ export default function WorkoutLibraryPage() {
     onSuccess: (_savedWorkout, workout) => {
       queryClient.invalidateQueries({ queryKey: ["/api/workouts/personal"] });
       queryClient.invalidateQueries({ queryKey: ["/api/workouts/library"] });
-      toast({ title: "Workout saved", description: `${workout.name} was added to My Workouts.` });
+      toast({ title: "Workout saved", description: `${workout.name} was added to Saved Workouts.` });
     },
     onError: (error: Error) => {
       toast({ title: "Could not save workout", description: error.message, variant: "destructive" });
@@ -80,7 +80,8 @@ export default function WorkoutLibraryPage() {
     const apiItems = entries
       .filter(({ userId, item }) => userId === null && !isAnalyticsDemoWorkoutId(item.id))
       .map(({ item }) => item);
-    const userCreated = entries.filter(({ userId }) => userId !== null).map(({ item }) => item);
+    const userOwnedItems = entries.filter(({ userId }) => userId !== null).map(({ item }) => item);
+    const userCreated = filterOutSavedCatalogCopies(userOwnedItems, apiItems);
     const byId = new Map(apiItems.map((item) => [item.id, item]));
     const featuredIds = new Set(featuredWorkouts.map((workout) => workout.id));
     const featured = featuredWorkouts.map((metadata): WorkoutLibraryItem => {

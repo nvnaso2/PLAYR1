@@ -211,8 +211,8 @@ function WorkoutCard({
           size="icon"
           disabled={Boolean(workout.savedCopyId) || isSaving}
           onClick={() => onSave(workout)}
-          aria-label={workout.savedCopyId ? `${workout.name} is saved to My Workouts` : `Save ${workout.name} to My Workouts`}
-          title={workout.savedCopyId ? "Saved to My Workouts" : "Save to My Workouts"}
+          aria-label={workout.savedCopyId ? `${workout.name} is in Saved Workouts` : `Save ${workout.name} to Saved Workouts`}
+          title={workout.savedCopyId ? "In Saved Workouts" : "Save to Saved Workouts"}
           className={`h-8 w-8 ${workout.savedCopyId ? "text-white" : "text-muted-foreground hover:text-white"}`}
           data-testid={`button-save-workout-${workout.id}`}
         >

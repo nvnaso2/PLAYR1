@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  filterOutSavedCatalogCopies,
   isAnalyticsDemoWorkoutId,
   normalizeWorkoutCopyTarget,
 } from "../shared/workout-library-visibility";
@@ -18,4 +19,26 @@ test("workout copies omit zero or missing targets", () => {
   assert.equal(normalizeWorkoutCopyTarget(null), null);
   assert.equal(normalizeWorkoutCopyTarget(undefined), null);
   assert.equal(normalizeWorkoutCopyTarget(12), 12);
+});
+
+test("My Workouts excludes copies saved from the PLAYR1 catalog", () => {
+  const authoredWorkout = { id: "player-created" };
+  const savedCatalogCopy = { id: "saved-copy" };
+
+  assert.deepEqual(
+    filterOutSavedCatalogCopies(
+      [authoredWorkout, savedCatalogCopy],
+      [{ savedCopyId: savedCatalogCopy.id }],
+    ),
+    [authoredWorkout],
+  );
+});
+
+test("missing catalog-copy matches leave player-created workouts visible", () => {
+  const authoredWorkouts = [{ id: "first" }, { id: "second" }];
+
+  assert.deepEqual(
+    filterOutSavedCatalogCopies(authoredWorkouts, [{ savedCopyId: null }, {}]),
+    authoredWorkouts,
+  );
 });
