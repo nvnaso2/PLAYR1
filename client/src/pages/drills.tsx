@@ -353,6 +353,7 @@ export default function Drills() {
   const launchedFromTrain = params.get("build") === "1";
   const saveTemplateMode = launchedFromTrain && params.get("intent") === "save";
   const proBuildRequested = params.get("build") === "pro";
+  const fromStartChoice = params.get("fromStartChoice") === "1";
   const cohortAssignmentMode = params.get("cohortAssign") === "1";
   const cohortEditAssignmentId = params.get("cohortEditAssignmentId") || "";
   const cohortEditMode = Boolean(cohortEditAssignmentId);
@@ -860,6 +861,10 @@ export default function Drills() {
       saveAndExitCohortBuilder();
       return;
     }
+    if (fromStartChoice) {
+      setLocation("/log?workoutChoice=1", { replace: true });
+      return;
+    }
     if (launchedFromTrain) {
       setLocation("/log", { replace: true });
       return;
@@ -1140,7 +1145,18 @@ export default function Drills() {
 
   if (drillsError) {
     return (
-      <div className="p-4 sm:p-6 max-w-7xl mx-auto">
+      <div className="mx-auto max-w-7xl p-4 sm:p-6">
+        {fromStartChoice && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setLocation("/log?workoutChoice=1", { replace: true })}
+            className="mb-4"
+          >
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to workout choices
+          </Button>
+        )}
         <QueryError message="Unable to load the drill library. Check your connection and try again." onRetry={refetchDrills} />
       </div>
     );
@@ -1149,6 +1165,9 @@ export default function Drills() {
   if (showProBuilder) {
     return <ProWorkoutBuilder
       drills={adminDrills}
+      onBack={fromStartChoice ? () => {
+        setLocation("/log?workoutChoice=1", { replace: true });
+      } : undefined}
       onUseWorkout={(ids) => {
         track("drill_library_workout_started", { mode: "track", drillCount: ids.length, source: "workout_builder" });
         setLocation(`/log?startDrills=${encodeURIComponent(ids.join(","))}&mode=track`);
@@ -1205,8 +1224,8 @@ export default function Drills() {
               onClick={closeSelectionMode}
               variant="outline"
               size="icon"
-              aria-label={cohortBuilderMode ? "Return to cohort profiles" : "Close workout builder"}
-              title={cohortBuilderMode ? "Return to cohort profiles" : "Close workout builder"}
+              aria-label={cohortBuilderMode ? "Return to cohort profiles" : fromStartChoice ? "Return to workout choices" : "Close workout builder"}
+              title={cohortBuilderMode ? "Return to cohort profiles" : fromStartChoice ? "Return to workout choices" : "Close workout builder"}
               className="h-10 w-10 shrink-0 rounded-full border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-orange-400/50"
             >
               {cohortBuilderMode ? <ArrowLeft className="h-4 w-4" /> : <X className="h-4 w-4" />}

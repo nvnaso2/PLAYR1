@@ -58,6 +58,7 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest, nativeFetch } from "@/lib/queryClient";
 import { useAdmin } from "@/hooks/use-admin";
 import { DrillCard } from "@/components/drill-card";
+import { WorkoutStartChoice } from "@/components/workout-start-choice";
 import { DrillDiagramBuilder } from "@/components/drill-diagram-builder";
 import type { DrillDiagram } from "@/components/drill-diagram-builder";
 import { BallHandlingDiagramBuilder } from "@/components/ball-handling-diagram-builder";
@@ -202,6 +203,7 @@ export default function TrainingLogPage() {
   const { openProOffer } = useProUpgrade();
   const { toast } = useToast();
   const searchParams = useSearch();
+  const showWorkoutChoiceOnReturn = new URLSearchParams(searchParams).get("workoutChoice") === "1";
   const [location, setLocation] = useLocation();
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
   const [selectedDrillIds, setSelectedDrillIds] = useState<Set<string>>(new Set());
@@ -2946,23 +2948,11 @@ export default function TrainingLogPage() {
           {!showCreateWorkoutMode ? (
             <>
               <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3" aria-label="Training actions">
-                <button
-                  type="button"
-                  className="group flex min-h-[94px] cursor-pointer flex-row items-center gap-2.5 rounded-xl border border-orange-400/60 bg-gradient-to-br from-orange-500 to-orange-700 p-3 text-left text-white shadow-lg shadow-orange-950/30 transition hover:from-orange-400 hover:to-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] sm:min-h-[132px] sm:flex-col sm:items-start sm:gap-3 sm:p-4"
-                  onClick={() => setLocation("/drills?build=1")}
-                  data-testid="action-start-workout"
-                  aria-label="Start a workout"
-                >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-white via-zinc-300 to-white p-[2px] sm:h-10 sm:w-10">
-                    <span className="flex h-full w-full items-center justify-center rounded-[6px] bg-black">
-                      <Play className="h-4 w-4 fill-current" />
-                    </span>
-                  </span>
-                  <span>
-                    <span className="block font-heading text-[11px] uppercase leading-tight tracking-wide sm:text-sm">Start Workout</span>
-                    <span className="mt-0.5 hidden text-[11px] text-orange-50/80 sm:block">Select drills and go</span>
-                  </span>
-                </button>
+                <WorkoutStartChoice
+                  initiallyOpen={showWorkoutChoiceOnReturn}
+                  onRegular={() => setLocation("/drills?build=1&fromStartChoice=1")}
+                  onPro={() => setLocation("/drills?build=pro&fromStartChoice=1")}
+                />
 
                 <Link
                   href="/drills"

@@ -9,6 +9,12 @@ Start Workout and Create Workout use the same Drill Library cards but have disti
 
 **How to apply:** Keep both entry points on the shared drill-card selector, but expose only the action that matches the entry intent: Quick/Track plus Start for immediate training, or Save Workout for creating a reusable template.
 
+The Training Log's Start Workout action reveals the Regular and Pro choices in place by splitting into two buttons; do not route through an explanatory choice page.
+
+**Why:** The user clarified that the choice should stay on the same page, with only two separate buttons and no extra explanation.
+
+**How to apply:** Keep the split inside the existing Start Workout tile; Regular opens the manual selector, and Pro opens the question-driven builder.
+
 All of a player's saved workout templates, including Coach P-generated workouts, should be visible in Training Log whether or not they are favorites, with a direct way to start each one. Keep favorite drills in their own section.
 
 **Why:** The user noticed saved workouts were being created but were not discoverable because the Training Log only surfaced favorite workouts.

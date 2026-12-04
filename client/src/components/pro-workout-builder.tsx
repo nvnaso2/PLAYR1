@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, Clock3, Shuffle, Target } from "lucide-react";
+import { ArrowLeft, ArrowRight, Clock3, Shuffle, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DrillDiagramPreview } from "@/components/drill-diagram-preview";
@@ -55,9 +55,11 @@ function formatMinutes(seconds: number) {
 export function ProWorkoutBuilder({
   drills,
   onUseWorkout,
+  onBack,
 }: {
   drills: Drill[];
   onUseWorkout: (ids: string[]) => void;
+  onBack?: () => void;
 }) {
   const [minutes, setMinutes] = useState(30);
   const [skills, setSkills] = useState<WorkoutBuilderSkillTag[]>([]);
@@ -130,6 +132,17 @@ export function ProWorkoutBuilder({
   return (
     <main className="min-h-full bg-black px-4 py-6 text-white sm:px-6">
       <div className="mx-auto max-w-3xl">
+        {onBack && (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onBack}
+            className="mb-5 min-h-11 px-2 text-zinc-300 hover:bg-white/10 hover:text-white"
+          >
+            <ArrowLeft className="mr-1 h-4 w-4" />
+            Back to workout choices
+          </Button>
+        )}
         <div className="mb-8 text-center">
           <h1 className="font-heading text-3xl font-black uppercase sm:text-4xl">Build your workout</h1>
         </div>
