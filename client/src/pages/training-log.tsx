@@ -135,6 +135,7 @@ import { DAY_THREE_VOLUME_WORKOUT_ID, volumeWorkoutArt, volumeWorkoutCardArt, vo
 import { isAnalyticsDemoWorkoutId } from "@shared/workout-library-visibility";
 
 type DrillMetricWithTemplate = DrillMetric & { template: MetricTemplate };
+const EMPTY_DRILL_METRICS: DrillMetricWithTemplate[] = [];
 
 type WorkoutWithDrills = {
   workout: Workout;
@@ -463,6 +464,7 @@ export default function TrainingLogPage() {
   // View/Edit log state
   const [viewEditLogId, setViewEditLogId] = useState<string | null>(null);
   const [isEditMode, setIsEditMode] = useState(false);
+  const [returnToViewAfterEdit, setReturnToViewAfterEdit] = useState(false);
   const [editLogDuration, setEditLogDuration] = useState(0);
   const [editLogNotes, setEditLogNotes] = useState("");
   const [editLogMetrics, setEditLogMetrics] = useState<Record<string, number>>({});
@@ -895,7 +897,7 @@ export default function TrainingLogPage() {
   });
 
   // Fetch single training log with metrics for view/edit
-  type TrainingLogWithMetrics = TrainingLog & { metrics: Array<{ metricId: string; value: string | null }> };
+  type TrainingLogWithMetrics = TrainingLog & { metrics: Array<{ metricId: string; value: string | null; metricName?: string | null }> };
   const { data: viewEditLog, isLoading: viewEditLogLoading } = useQuery<TrainingLogWithMetrics>({
     queryKey: ['/api/training-logs', viewEditLogId],
     enabled: !!viewEditLogId,
@@ -930,6 +932,7 @@ export default function TrainingLogPage() {
       toast({ title: "Training log updated" });
       setViewEditLogId(null);
       setIsEditMode(false);
+      setReturnToViewAfterEdit(false);
     },
     onError: () => {
       toast({ title: "Failed to update log", variant: "destructive" });
@@ -972,24 +975,27 @@ export default function TrainingLogPage() {
   const openViewLog = (logId: string) => {
     setViewEditLogId(logId);
     setIsEditMode(false);
+    setReturnToViewAfterEdit(false);
   };
 
   // Open log for editing
   const openEditLog = (log: TrainingLog) => {
     setViewEditLogId(log.id);
     setIsEditMode(true);
+    setReturnToViewAfterEdit(false);
     setEditLogDuration(log.duration);
     setEditLogNotes(log.notes || "");
     setEditLogMetrics({});
     setEditLogShotLocation(log.shotLocation || null);
-    setEditLogShotsAttempted(log.shotsAttempted || null);
-    setEditLogShotsMade(log.shotsMade || null);
+    setEditLogShotsAttempted(log.shotsAttempted ?? null);
+    setEditLogShotsMade(log.shotsMade ?? null);
   };
 
   // Close view/edit dialog
   const closeViewEdit = () => {
     setViewEditLogId(null);
     setIsEditMode(false);
+    setReturnToViewAfterEdit(false);
     setEditLogMetrics({});
     setEditLogShotLocation(null);
     setEditLogShotsAttempted(null);
@@ -998,19 +1004,38 @@ export default function TrainingLogPage() {
 
   // Save edited log
   const saveEditedLog = async () => {
-    if (!viewEditLogId) return;
-    const metricsArray = Object.entries(editLogMetrics).map(([metricId, value]) => ({
-      metricId,
-      value,
-    }));
+    if (!viewEditLogId || editDrillMetricsLoading) return;
+
+    const shotsMade = isEditingShootingDrill ? currentEditedShotsMade : editLogShotsMade;
+    const shotsAttempted = isEditingShootingDrill ? currentEditedShotsAttempted : editLogShotsAttempted;
+
+    if (shotsMade !== null && shotsAttempted !== null && shotsMade > shotsAttempted) {
+      toast({
+        title: "Check the shooting results",
+        description: "Shots made cannot be greater than attempts.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const metricsArray = editMetricRows.map((metric) => {
+      let value = Number(editLogMetrics[metric.id] ?? 0);
+      if (isEditingShootingDrill && metric.id === madeResultMetric?.id) value = Number(shotsMade ?? 0);
+      if (isEditingShootingDrill && metric.id === attemptsResultMetric?.id) value = Number(shotsAttempted ?? 0);
+      if (isEditingShootingDrill && metric.id === missesResultMetric?.id && shotsMade !== null && shotsAttempted !== null) {
+        value = Math.max(0, shotsAttempted - shotsMade);
+      }
+      return { metricId: metric.id, value };
+    });
+
     updateLogMutation.mutate({
       id: viewEditLogId,
       duration: editLogDuration,
       notes: editLogNotes,
       metrics: metricsArray,
       shotLocation: editLogShotLocation,
-      shotsAttempted: editLogShotsAttempted,
-      shotsMade: editLogShotsMade,
+      shotsAttempted,
+      shotsMade,
     });
   };
 
@@ -1144,6 +1169,82 @@ export default function TrainingLogPage() {
       return [];
     }
   };
+
+  const { data: editDrillMetricsData, isLoading: editDrillMetricsLoading } = useQuery<DrillMetricWithTemplate[]>({
+    queryKey: ["/api/drills", viewEditLog?.drillId, "metrics", "training-log-edit"],
+    queryFn: () => viewEditLog?.drillId ? fetchDrillMetrics(viewEditLog.drillId) : Promise.resolve([]),
+    enabled: isEditMode && Boolean(viewEditLog?.drillId),
+  });
+  const editDrillMetrics = editDrillMetricsData ?? EMPTY_DRILL_METRICS;
+  const editMetricRows = useMemo(() => {
+    const rows = editDrillMetrics.map((metric) => ({
+      id: metric.metricTemplateId,
+      name: metric.template.name,
+      label: metric.template.label || metric.template.name,
+    }));
+    const knownIds = new Set(rows.map((row) => row.id));
+    (viewEditLog?.metrics || []).forEach((metric) => {
+      if (knownIds.has(metric.metricId)) return;
+      const template = metricTemplates?.find((item) => item.id === metric.metricId);
+      rows.push({
+        id: metric.metricId,
+        name: template?.name || metric.metricName || "Result",
+        label: template?.label || template?.name || metric.metricName || "Result",
+      });
+      knownIds.add(metric.metricId);
+    });
+    return rows;
+  }, [editDrillMetrics, viewEditLog?.metrics, metricTemplates]);
+  const editLogDrill = allDrills.find((drill) => drill.id === viewEditLog?.drillId);
+  const isEditingShootingDrill = Boolean(editLogDrill?.trackShots || editLogDrill?.category === "shooting");
+  const madeResultMetric = editMetricRows.find((metric) => {
+    const name = `${metric.name} ${metric.label}`.toLowerCase();
+    return (name.includes("made") || name.includes("make")) && !name.includes("attempt");
+  });
+  const attemptsResultMetric = editMetricRows.find((metric) => `${metric.name} ${metric.label}`.toLowerCase().includes("attempt"));
+  const missesResultMetric = editMetricRows.find((metric) => `${metric.name} ${metric.label}`.toLowerCase().includes("miss"));
+  const currentEditedShotsMade = madeResultMetric
+    ? Number(editLogMetrics[madeResultMetric.id] ?? 0)
+    : editLogShotsMade ?? 0;
+  const currentEditedShotsAttempted = attemptsResultMetric
+    ? Number(editLogMetrics[attemptsResultMetric.id] ?? 0)
+    : missesResultMetric
+      ? currentEditedShotsMade + Number(editLogMetrics[missesResultMetric.id] ?? 0)
+      : editLogShotsAttempted ?? 0;
+
+  useEffect(() => {
+    if (!isEditMode || !viewEditLog || editDrillMetricsLoading) return;
+
+    const initialMetrics: Record<string, number> = {};
+    editMetricRows.forEach((metric) => {
+      const savedValue = viewEditLog.metrics?.find((saved) => saved.metricId === metric.id)?.value;
+      initialMetrics[metric.id] = savedValue == null ? 0 : Number(savedValue);
+    });
+    if (isEditingShootingDrill) {
+      if (madeResultMetric && viewEditLog.shotsMade == null) {
+        setEditLogShotsMade(initialMetrics[madeResultMetric.id] ?? null);
+      }
+      if (attemptsResultMetric && viewEditLog.shotsAttempted == null) {
+        setEditLogShotsAttempted(initialMetrics[attemptsResultMetric.id] ?? null);
+      }
+      if (missesResultMetric && viewEditLog.shotsAttempted == null && viewEditLog.shotsMade == null) {
+        setEditLogShotsAttempted(
+          (initialMetrics[madeResultMetric?.id ?? ""] ?? 0) + (initialMetrics[missesResultMetric.id] ?? 0),
+        );
+      }
+    }
+    setEditLogMetrics(initialMetrics);
+  }, [
+    isEditMode,
+    viewEditLogId,
+    viewEditLog,
+    editDrillMetricsLoading,
+    editMetricRows,
+    isEditingShootingDrill,
+    madeResultMetric,
+    attemptsResultMetric,
+    missesResultMetric,
+  ]);
 
   // Start workout with selected drills
   const startWorkoutFromDrills = async (mode: WorkoutMode = preferredWorkoutMode) => {
@@ -4415,6 +4516,9 @@ export default function TrainingLogPage() {
                             const uniqueDrillCount = groupSessionLogsByDrill(group.logs).length;
                             const totalRounds = group.logs.length;
                             const sessionDuration = formatDuration(group.logs.reduce((sum, log) => sum + log.duration, 0));
+                            const sessionDate = group.logs[0]?.completedAt
+                              ? new Date(group.logs[0].completedAt)
+                              : new Date(date);
                             
                             return (
                               <Card
@@ -4435,8 +4539,9 @@ export default function TrainingLogPage() {
                                         }}
                                         data-testid={`trigger-session-${group.sessionId}`}
                                       >
-                                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#111111] text-white shadow-sm">
-                                          <Dumbbell className="h-4 w-4" />
+                                        <span className="flex h-9 w-9 shrink-0 flex-col items-center justify-center rounded-lg bg-[#111111] leading-none text-white shadow-sm" aria-label={format(sessionDate, "MMMM d")}>
+                                          <span className="font-heading text-lg font-black">{format(sessionDate, "d")}</span>
+                                          <span className="mt-0.5 font-mono text-[7px] font-bold uppercase tracking-wider text-[#ff7a1a]">{format(sessionDate, "MMM")}</span>
                                         </span>
                                         <span className="font-heading text-xs font-bold uppercase tracking-[0.12em] text-[#25231f]">
                                           Workout Session
@@ -4630,8 +4735,15 @@ export default function TrainingLogPage() {
             >
               <DialogHeader className="shrink-0 border-b border-[#d8cdbf] bg-[#f7f4ed] px-4 py-4 pr-12 text-left sm:px-6">
                 <div className="flex items-center gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#111111] text-white shadow-sm">
-                    <Dumbbell className="h-5 w-5" />
+                  <span className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl bg-[#111111] leading-none text-white shadow-sm" aria-label={historySessionDetails[0]?.completedAt ? format(new Date(historySessionDetails[0].completedAt), "MMMM d") : "Workout date"}>
+                    <span className="font-heading text-xl font-black">
+                      {historySessionDetails[0]?.completedAt ? format(new Date(historySessionDetails[0].completedAt), "d") : "—"}
+                    </span>
+                    {historySessionDetails[0]?.completedAt && (
+                      <span className="mt-0.5 font-mono text-[7px] font-bold uppercase tracking-wider text-[#ff7a1a]">
+                        {format(new Date(historySessionDetails[0].completedAt), "MMM")}
+                      </span>
+                    )}
                   </span>
                   <div className="min-w-0">
                     <DialogTitle className="font-heading text-lg font-black uppercase tracking-wide">
@@ -4758,7 +4870,6 @@ export default function TrainingLogPage() {
                                       </>
                                     )}
                                     <span>{formatDuration(log.duration)}</span>
-                                    {log.notes && <span className="basis-full truncate">{log.notes}</span>}
                                   </button>
                                   <Button
                                     variant="ghost"
@@ -4803,14 +4914,20 @@ export default function TrainingLogPage() {
       <Dialog open={!!viewEditLogId} onOpenChange={(open) => { if (!open) closeViewEdit(); }}>
         <DialogContent
           overlayClassName={isHistoryOpen ? "z-[130] bg-black/65" : undefined}
-          className={`max-w-2xl max-h-[90vh] overflow-y-auto ${isHistoryOpen ? "z-[140]" : ""}`}
+          className={`max-h-[90vh] max-w-2xl overflow-y-auto ${
+            isHistoryOpen
+              ? "z-[140] border-[#d2c6b6] bg-[#f3f0e8] p-5 text-[#25231f] shadow-[0_24px_80px_rgba(0,0,0,.55)]"
+              : ""
+          }`}
         >
-          <DialogHeader>
+          <DialogHeader className={isHistoryOpen ? "border-b border-[#d8cdbf] pb-4" : ""}>
             <DialogTitle className="flex items-center gap-2">
-              {isEditMode ? <Pencil className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+              {isEditMode
+                ? <Pencil className={`h-5 w-5 ${isHistoryOpen ? "text-[#c2410c]" : ""}`} />
+                : <Eye className={`h-5 w-5 ${isHistoryOpen ? "text-[#c2410c]" : ""}`} />}
               {isEditMode ? "Edit Training Log" : "Training Log Details"}
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className={isHistoryOpen ? "text-[#716c63]" : ""}>
               {viewEditLog && getDrillTitle(viewEditLog.drillId ?? "")}
             </DialogDescription>
           </DialogHeader>
@@ -4825,7 +4942,7 @@ export default function TrainingLogPage() {
             <div className="space-y-4 pt-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Duration (min)</label>
+                  <label className={`text-sm font-medium ${isHistoryOpen ? "text-[#514b43]" : ""}`}>Duration (min)</label>
                   {isEditMode ? (
                     <Input
                       type="text"
@@ -4834,112 +4951,142 @@ export default function TrainingLogPage() {
                       value={editLogDuration || ''}
                       onChange={(e) => setEditLogDuration(parseInt(e.target.value) || 0)}
                       placeholder="0"
+                      className={isHistoryOpen ? "border-[#d2c6b6] bg-white text-[#25231f] placeholder:text-[#8a8176] focus-visible:ring-[#c2410c]" : ""}
                       data-testid="input-edit-duration"
                     />
                   ) : (
-                    <div className="text-lg font-semibold flex items-center gap-2">
-                      <Clock className="w-4 h-4 text-muted-foreground" />
+                    <div className={`flex items-center gap-2 text-lg font-semibold ${isHistoryOpen ? "text-[#25231f]" : ""}`}>
+                      <Clock className={`h-4 w-4 ${isHistoryOpen ? "text-[#8a8176]" : "text-muted-foreground"}`} />
                       {viewEditLog.duration} min
                     </div>
                   )}
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Notes</label>
-                {isEditMode ? (
-                  <Textarea
-                    value={editLogNotes}
-                    onChange={(e) => setEditLogNotes(e.target.value)}
-                    placeholder="Add notes..."
-                    data-testid="input-edit-notes"
-                  />
-                ) : (
-                  <p className="text-sm text-muted-foreground border rounded-md p-3 bg-muted/30 min-h-[60px]">
-                    {viewEditLog.notes || "No notes"}
-                  </p>
-                )}
-              </div>
+              {!viewEditLog.workoutSessionId && (
+                <div className="space-y-2">
+                  <label className={`text-sm font-medium ${isHistoryOpen ? "text-[#514b43]" : ""}`}>Notes</label>
+                  {isEditMode ? (
+                    <Textarea
+                      value={editLogNotes}
+                      onChange={(e) => setEditLogNotes(e.target.value)}
+                      placeholder="Add notes..."
+                      className={isHistoryOpen ? "border-[#d2c6b6] bg-white text-[#25231f] placeholder:text-[#8a8176] focus-visible:ring-[#c2410c]" : ""}
+                      data-testid="input-edit-notes"
+                    />
+                  ) : (
+                    <p className={`min-h-[60px] rounded-md border p-3 text-sm ${isHistoryOpen ? "border-[#d8cdbf] bg-white/70 text-[#716c63]" : "border bg-muted/30 text-muted-foreground"}`}>
+                      {viewEditLog.notes || "No notes"}
+                    </p>
+                  )}
+                </div>
+              )}
 
-              {/* Shot Location Editing for Shooting Drills */}
-              {(() => {
-                const drill = allDrills.find(d => d.id === viewEditLog.drillId);
-                const isShootingDrill = drill?.trackShots || drill?.category === "shooting";
-                if (isShootingDrill && isEditMode) {
-                  return (
-                    <div className="space-y-3 border-t pt-4">
-                      <label className="text-sm font-medium">Shot Tracking</label>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div className="space-y-1">
-                          <label className="text-xs text-muted-foreground">Location</label>
-                          <Select 
-                            value={editLogShotLocation || ""} 
-                            onValueChange={(val) => setEditLogShotLocation(val)}
-                          >
-                            <SelectTrigger data-testid="select-edit-shot-location">
-                              <SelectValue placeholder="Select location" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {(shotLocationOptions || []).map(loc => (
-                                <SelectItem key={loc.slug} value={loc.slug}>
-                                  <div className="flex items-center gap-2">
-                                    {loc.label}
-                                    <Badge variant="outline" className="text-xs px-1.5">
-                                      {loc.classification === "free-throw" ? "FT" :
-                                       loc.classification === "2-pointer" ? "2PT" : "3PT"}
-                                    </Badge>
-                                  </div>
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="space-y-1">
-                          <label className="text-xs text-muted-foreground">Made</label>
-                          <Input
-                            type="number"
-                            value={editLogShotsMade ?? ""}
-                            onChange={(e) => setEditLogShotsMade(parseInt(e.target.value) || null)}
-                            placeholder="0"
-                            data-testid="input-edit-shots-made"
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <label className="text-xs text-muted-foreground">Attempts</label>
-                          <Input
-                            type="number"
-                            value={editLogShotsAttempted || ""}
-                            onChange={(e) => setEditLogShotsAttempted(parseInt(e.target.value) || null)}
-                            placeholder="0"
-                            data-testid="input-edit-shots-attempted"
-                          />
-                        </div>
-                      </div>
-                      {editLogShotsAttempted && editLogShotsAttempted > 0 && (
-                        <div className="text-sm text-muted-foreground">
-                          Shooting: {Math.round(((editLogShotsMade || 0) / editLogShotsAttempted) * 100)}%
-                        </div>
-                      )}
+              {isEditingShootingDrill && isEditMode && (
+                <div className={`space-y-3 border-t pt-4 ${isHistoryOpen ? "border-[#d8cdbf]" : ""}`}>
+                  <label className={`text-sm font-medium ${isHistoryOpen ? "text-[#514b43]" : ""}`}>Shot Tracking</label>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="space-y-1">
+                      <label className={`text-xs ${isHistoryOpen ? "text-[#716c63]" : "text-muted-foreground"}`}>Location</label>
+                      <Select
+                        value={editLogShotLocation || ""}
+                        onValueChange={(val) => setEditLogShotLocation(val)}
+                      >
+                        <SelectTrigger
+                          className={isHistoryOpen ? "border-[#d2c6b6] bg-white text-[#25231f]" : ""}
+                          data-testid="select-edit-shot-location"
+                        >
+                          <SelectValue placeholder="Select location" />
+                        </SelectTrigger>
+                        <SelectContent className={isHistoryOpen ? "border-[#d2c6b6] bg-[#f7f4ed] text-[#25231f]" : ""}>
+                          {(shotLocationOptions || []).map(loc => (
+                            <SelectItem key={loc.slug} value={loc.slug}>
+                              <div className="flex items-center gap-2">
+                                {loc.label}
+                                <Badge variant="outline" className="px-1.5 text-xs">
+                                  {loc.classification === "free-throw" ? "FT" :
+                                   loc.classification === "2-pointer" ? "2PT" : "3PT"}
+                                </Badge>
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
-                  );
-                }
-                return null;
-              })()}
-
-              {viewEditLog.metrics && viewEditLog.metrics.length > 0 && (
-                <div className="space-y-2 border-t pt-4">
-                  <label className="text-sm font-medium">Recorded Metrics</label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {viewEditLog.metrics.map((metric) => {
-                      const template = metricTemplates?.find(t => t.id === metric.metricId);
-                      return (
-                        <div key={metric.metricId} className="flex justify-between items-center p-2 bg-muted/30 rounded">
-                          <span className="text-sm text-muted-foreground">{template?.label || template?.name || 'Metric'}</span>
-                          <span className="font-medium">{metric.value ? Math.round(parseFloat(metric.value)) : 0}</span>
-                        </div>
-                      );
-                    })}
+                    {!madeResultMetric && (
+                      <div className="space-y-1">
+                        <label className={`text-xs ${isHistoryOpen ? "text-[#716c63]" : "text-muted-foreground"}`}>Made</label>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={editLogShotsMade ?? ""}
+                          onChange={(e) => setEditLogShotsMade(e.target.value === "" ? null : Math.max(0, Number(e.target.value)))}
+                          placeholder="0"
+                          className={isHistoryOpen ? "border-[#d2c6b6] bg-white text-[#25231f] placeholder:text-[#8a8176] focus-visible:ring-[#c2410c]" : ""}
+                          data-testid="input-edit-shots-made"
+                        />
+                      </div>
+                    )}
+                    {!attemptsResultMetric && !missesResultMetric && (
+                      <div className="space-y-1">
+                        <label className={`text-xs ${isHistoryOpen ? "text-[#716c63]" : "text-muted-foreground"}`}>Attempts</label>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={editLogShotsAttempted ?? ""}
+                          onChange={(e) => setEditLogShotsAttempted(e.target.value === "" ? null : Math.max(0, Number(e.target.value)))}
+                          placeholder="0"
+                          className={isHistoryOpen ? "border-[#d2c6b6] bg-white text-[#25231f] placeholder:text-[#8a8176] focus-visible:ring-[#c2410c]" : ""}
+                          data-testid="input-edit-shots-attempted"
+                        />
+                      </div>
+                    )}
                   </div>
+                  {currentEditedShotsAttempted > 0 && (
+                    <div className={`text-sm ${isHistoryOpen ? "text-[#716c63]" : "text-muted-foreground"}`}>
+                      Shooting: {Math.round((currentEditedShotsMade / currentEditedShotsAttempted) * 100)}%
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {(editMetricRows.length > 0 || (isEditMode && editDrillMetricsLoading)) && (
+                <div className={`space-y-3 border-t pt-4 ${isHistoryOpen ? "border-[#d8cdbf]" : ""}`}>
+                  <label className={`text-sm font-medium ${isHistoryOpen ? "text-[#514b43]" : ""}`}>
+                    {isEditMode ? "Results" : "Recorded Results"}
+                  </label>
+                  {isEditMode && editDrillMetricsLoading ? (
+                    <p className={`text-sm ${isHistoryOpen ? "text-[#716c63]" : "text-muted-foreground"}`}>Loading drill results…</p>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {editMetricRows.map((metric) => (
+                        <div key={metric.id} className={`flex items-center justify-between gap-4 rounded-lg border px-3 py-2.5 ${isHistoryOpen ? "border-[#ded6ca] bg-white/75" : "border-border bg-muted/30"}`}>
+                          <span className={`text-sm ${isHistoryOpen ? "text-[#514b43]" : "text-muted-foreground"}`}>{metric.label}</span>
+                          {isEditMode ? (
+                            <Input
+                              type="number"
+                              min="0"
+                              step="any"
+                              value={editLogMetrics[metric.id] ?? 0}
+                              onChange={(e) => setEditLogMetrics((current) => ({
+                                ...current,
+                                [metric.id]: e.target.value === "" ? 0 : Math.max(0, Number(e.target.value)),
+                              }))}
+                              className={`w-24 text-right tabular-nums ${isHistoryOpen ? "border-[#d2c6b6] bg-white text-[#25231f] focus-visible:ring-[#c2410c]" : ""}`}
+                              aria-label={`Edit ${metric.label}`}
+                              data-testid={`input-edit-metric-${metric.id}`}
+                            />
+                          ) : (
+                            <span className={`font-semibold tabular-nums ${isHistoryOpen ? "text-[#25231f]" : ""}`}>
+                              {Number(viewEditLog.metrics?.find((saved) => saved.metricId === metric.id)?.value ?? 0)}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -4948,27 +5095,43 @@ export default function TrainingLogPage() {
                 const shotData = getShotMapData(viewEditLog);
                 if (shotData.length > 0 && !isEditMode) {
                   return (
-                    <div className="border-t pt-4">
-                      <ShotChartButton shotData={shotData} title={`${getDrillTitle(viewEditLog.drillId ?? "")} Shot Chart`} testId={`button-shot-chart-log-${viewEditLog.id}`} />
+                    <div className={`border-t pt-4 ${isHistoryOpen ? "border-[#d8cdbf]" : ""}`}>
+                      <ShotChartButton shotData={shotData} title={`${getDrillTitle(viewEditLog.drillId ?? "")} Shot Chart`} testId={`button-shot-chart-log-${viewEditLog.id}`} tone={isHistoryOpen ? "minimal" : undefined} />
                     </div>
                   );
                 }
                 return null;
               })()}
 
-              <div className="text-xs text-muted-foreground border-t pt-4">
+              <div className={`border-t pt-4 text-xs ${isHistoryOpen ? "border-[#d8cdbf] text-[#8a8176]" : "text-muted-foreground"}`}>
                 Completed: {viewEditLog.completedAt ? format(new Date(viewEditLog.completedAt), 'PPpp') : 'Unknown'}
               </div>
             </div>
           ) : null}
 
-          <DialogFooter className="gap-2">
+          <DialogFooter className={`gap-2 ${isHistoryOpen ? "border-t border-[#d8cdbf] pt-4" : ""}`}>
             {isEditMode ? (
               <>
-                <Button variant="outline" onClick={() => setIsEditMode(false)}>
+                <Button
+                  variant="outline"
+                  className={isHistoryOpen ? "border-[#cfc4b5] bg-white/70 text-[#514b43] hover:bg-white" : ""}
+                  onClick={() => {
+                    if (returnToViewAfterEdit) {
+                      setIsEditMode(false);
+                      setReturnToViewAfterEdit(false);
+                    } else {
+                      closeViewEdit();
+                    }
+                  }}
+                >
                   Cancel
                 </Button>
-                <Button onClick={saveEditedLog} disabled={updateLogMutation.isPending} data-testid="button-save-edit">
+                <Button
+                  onClick={saveEditedLog}
+                  disabled={updateLogMutation.isPending || editDrillMetricsLoading}
+                  className={isHistoryOpen ? "bg-gradient-to-b from-[#ff7a1a] to-[#f45b08] font-bold text-black shadow-[0_3px_0_#a63c08] hover:brightness-105" : ""}
+                  data-testid="button-save-edit"
+                >
                   {updateLogMutation.isPending ? "Saving..." : "Save Changes"}
                 </Button>
               </>
@@ -4996,21 +5159,15 @@ export default function TrainingLogPage() {
                 <Button onClick={() => {
                   if (viewEditLog) {
                     setIsEditMode(true);
+                    setReturnToViewAfterEdit(true);
                     setEditLogDuration(viewEditLog.duration);
                     setEditLogNotes(viewEditLog.notes || "");
                     setEditLogShotLocation(viewEditLog.shotLocation || null);
-                    setEditLogShotsAttempted(viewEditLog.shotsAttempted || null);
-                    setEditLogShotsMade(viewEditLog.shotsMade || null);
-                    // Pre-populate existing metric values so they aren't cleared on save
-                    const existingMetrics: Record<string, number> = {};
-                    (viewEditLog.metrics || []).forEach(m => {
-                      if (m.value !== null && m.value !== undefined) {
-                        existingMetrics[m.metricId] = Number(m.value);
-                      }
-                    });
-                    setEditLogMetrics(existingMetrics);
+                    setEditLogShotsAttempted(viewEditLog.shotsAttempted ?? null);
+                    setEditLogShotsMade(viewEditLog.shotsMade ?? null);
+                    setEditLogMetrics({});
                   }
-                }} className="gap-2" data-testid="button-start-edit">
+                }} className={`gap-2 ${isHistoryOpen ? "bg-gradient-to-b from-[#ff7a1a] to-[#f45b08] font-bold text-black shadow-[0_3px_0_#a63c08] hover:brightness-105" : ""}`} data-testid="button-start-edit">
                   <Pencil className="w-4 h-4" />
                   Edit
                 </Button>
