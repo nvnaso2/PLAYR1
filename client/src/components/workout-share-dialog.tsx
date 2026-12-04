@@ -934,13 +934,14 @@ function PlatformIcon({ p }: { p: Platform }) {
 // ─── Main Dialog ───────────────────────────────────────────────────────────────
 export interface WorkoutShareDialogProps {
   open: boolean;
+  overlayAbove?: boolean;
   onOpenChange: (open: boolean) => void;
   workoutSessionId?: string | null;
   defaultTab?: CardType;
   seasonId?: string | null;
 }
 
-export function WorkoutShareDialog({ open, onOpenChange, workoutSessionId, defaultTab, seasonId }: WorkoutShareDialogProps) {
+export function WorkoutShareDialog({ open, overlayAbove = false, onOpenChange, workoutSessionId, defaultTab, seasonId }: WorkoutShareDialogProps) {
   const { toast } = useToast();
   const cardRef = useRef<HTMLDivElement>(null);
   const [platform, setPlatform] = useState<Platform>("instagram");
@@ -1063,7 +1064,11 @@ export function WorkoutShareDialog({ open, onOpenChange, workoutSessionId, defau
   if (workoutOnly) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="w-[96vw] max-w-md max-h-[94vh] overflow-y-auto" data-testid="dialog-workout-share">
+        <DialogContent
+          overlayClassName={overlayAbove ? "z-[150] bg-black/65" : undefined}
+          className={`w-[96vw] max-w-md max-h-[94vh] overflow-y-auto ${overlayAbove ? "z-[160]" : ""}`}
+          data-testid="dialog-workout-share"
+        >
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Share2 className="w-4 h-4 text-primary" />
@@ -1128,7 +1133,11 @@ export function WorkoutShareDialog({ open, onOpenChange, workoutSessionId, defau
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[96vw] max-w-2xl max-h-[92vh] overflow-y-auto" data-testid="dialog-workout-share">
+      <DialogContent
+        overlayClassName={overlayAbove ? "z-[150] bg-black/65" : undefined}
+        className={`w-[96vw] max-w-2xl max-h-[92vh] overflow-y-auto ${overlayAbove ? "z-[160]" : ""}`}
+        data-testid="dialog-workout-share"
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Share2 className="w-4 h-4 text-primary" />

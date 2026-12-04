@@ -127,7 +127,6 @@ import {
 import { DrillDetailScreen } from "@/pages/drill";
 import { WorkoutPreviewCard } from "@/components/workout-preview-card";
 import { WorkoutPreviewDialog } from "@/components/workout-preview-dialog";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { countSavedWorkouts, getSavedWorkoutLimit, isAtSavedWorkoutLimit } from "@shared/workout-limits";
@@ -611,6 +610,7 @@ export default function TrainingLogPage() {
   const { data: logs, isLoading: logsLoading } = useQuery<TrainingLogWithMetricsResponse[]>({
     queryKey: ['/api/training-logs'],
   });
+  const [historySessionId, setHistorySessionId] = useState<string | null>(null);
 
   // Fetch metric templates for displaying stats
   const { data: metricTemplates } = useQuery<MetricTemplate[]>({
@@ -2147,6 +2147,17 @@ export default function TrainingLogPage() {
     return allDrills?.find(d => d.id === drillId)?.category || "training";
   };
 
+  const groupSessionLogsByDrill = (sessionLogs: TrainingLogWithMetricsResponse[]) => {
+    const groups = new Map<string, TrainingLogWithMetricsResponse[]>();
+    sessionLogs.forEach((log) => {
+      const drillId = log.drillId ?? "unknown";
+      const drillLogs = groups.get(drillId) ?? [];
+      drillLogs.push(log);
+      groups.set(drillId, drillLogs);
+    });
+    return Array.from(groups.entries());
+  };
+
   // Group logs by date and then by workout session
   type LogGroup = {
     sessionId: string | null;
@@ -2200,11 +2211,30 @@ export default function TrainingLogPage() {
     return cat.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
   };
 
-  const historyPercentageBadgeClass = (percentage: number) => {
-    if (percentage >= 70) return "bg-emerald-100 text-emerald-800";
-    if (percentage >= 50) return "bg-orange-100 text-orange-800";
-    return "bg-red-100 text-red-800";
+  const historyPercentageTextClass = (percentage: number) => {
+    if (percentage >= 70) return "text-emerald-800";
+    if (percentage >= 50) return "text-orange-800";
+    return "text-red-800";
   };
+  const historySessionDetails = historySessionId
+    ? (logs ?? []).filter((log) => log.workoutSessionId === historySessionId)
+    : [];
+  const historySessionDrillGroups = groupSessionLogsByDrill(historySessionDetails);
+  const historySessionTotals = historySessionDetails.reduce((totals, log) => {
+    const stats = getMetricStats(log, log.drillId ?? "");
+    if (stats) {
+      totals.made += stats.made;
+      totals.attempts += stats.attempts;
+    }
+    return totals;
+  }, { made: 0, attempts: 0 });
+  const historySessionPercentage = historySessionTotals.attempts > 0
+    ? Math.round((historySessionTotals.made / historySessionTotals.attempts) * 100)
+    : null;
+  const historySessionShotData = aggregateShotData(historySessionDetails);
+  const historySessionDuration = formatDuration(
+    historySessionDetails.reduce((sum, log) => sum + log.duration, 0),
+  );
 
   const sessionDrillCount = new Set(workoutEntries.map(getWorkoutEntryKey)).size;
   const completedDrillCount = quickCompletedDrillIds.size;
@@ -3572,6 +3602,7 @@ export default function TrainingLogPage() {
       {/* Share Workout Dialog */}
       <WorkoutShareDialog
         open={showShareDialog}
+        overlayAbove={isHistoryOpen}
         onOpenChange={(open) => {
           setShowShareDialog(open);
           if (!open) setShareSessionId(null);
@@ -4326,6 +4357,7 @@ export default function TrainingLogPage() {
         >
           <DialogHeader className="sr-only">
             <DialogTitle>Workout history</DialogTitle>
+            <DialogDescription>Browse training records by date and open workouts to review their drills and rounds.</DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-14 sm:px-6 sm:pb-6">
           {logsLoading ? (
@@ -4358,15 +4390,14 @@ export default function TrainingLogPage() {
                         <h3 className="font-heading text-[10px] font-bold uppercase tracking-[0.18em] text-white">
                           {format(new Date(date), 'EEEE, MMMM d, yyyy')}
                         </h3>
-                        <Badge variant="outline" className="border-[#dedbd4] bg-[#fbfaf7] text-[10px] font-bold uppercase tracking-wide text-[#25231f]">
+                        <span className="shrink-0 font-mono text-[10px] font-bold uppercase tracking-wide text-zinc-300">
                           {totalLogs} drill{totalLogs > 1 ? 's' : ''}
-                        </Badge>
+                        </span>
                         <div className="h-px flex-1 bg-white/20" />
                       </div>
                       <div className="space-y-3">
-                        {logGroups.map((group, groupIndex) => (
-                          group.sessionId && group.logs.length > 1 ? (() => {
-                            // Calculate session totals for shooting stats
+                        {logGroups.map((group) => (
+                          group.sessionId ? (() => {
                             let sessionTotalAttempts = 0;
                             let sessionTotalMade = 0;
                             group.logs.forEach(log => {
@@ -4381,238 +4412,136 @@ export default function TrainingLogPage() {
                               : null;
                             
                             const sessionShotData = aggregateShotData(group.logs);
-                            
-                            // Group logs by drillId to create Drills > Rounds hierarchy
-                            const drillGroups: Record<string, TrainingLogWithMetricsResponse[]> = {};
-                            group.logs.forEach(log => {
-                              const drillId = log.drillId ?? "unknown";
-                              if (!drillGroups[drillId]) {
-                                drillGroups[drillId] = [];
-                              }
-                              drillGroups[drillId].push(log);
-                            });
-                            
-                            const uniqueDrillCount = Object.keys(drillGroups).length;
+                            const uniqueDrillCount = groupSessionLogsByDrill(group.logs).length;
                             const totalRounds = group.logs.length;
+                            const sessionDuration = formatDuration(group.logs.reduce((sum, log) => sum + log.duration, 0));
                             
                             return (
-                            <Collapsible key={group.sessionId} defaultOpen={false}>
-                              <Card className="border-[#dedbd4] bg-[#fbfaf7] text-[#25231f] shadow-[0_3px_12px_rgba(0,0,0,.16)]" data-testid={`card-session-${group.sessionId}`}>
-                                <CardHeader className="pb-2 p-3 sm:p-4">
+                              <Card
+                                key={group.sessionId}
+                                className="cursor-pointer border-[#d2c6b6] bg-[#f3f0e8] text-[#25231f] shadow-[0_0_0_1px_rgba(255,255,255,.05),0_8px_24px_rgba(0,0,0,.36)] transition-colors hover:border-[#c2410c]/50"
+                                data-testid={`card-session-${group.sessionId}`}
+                                onClick={() => setHistorySessionId(group.sessionId)}
+                              >
+                                <CardHeader className="p-3 sm:p-4">
                                   <div className="flex items-start gap-2">
-                                    <CollapsibleTrigger asChild>
-                                      <div className="flex-1 cursor-pointer space-y-1 min-w-0" data-testid={`trigger-session-${group.sessionId}`}>
-                                        <div className="flex items-center gap-2 flex-wrap">
-                                          <ChevronRight className="w-4 h-4 shrink-0 text-[#716c63] transition-transform [[data-state=open]_&]:rotate-90" />
-                                          <Layers className="w-4 h-4 shrink-0 text-[#c2410c]" />
-                                          <span className="font-heading text-xs font-bold uppercase tracking-[0.12em] text-[#25231f]">Workout Session</span>
-                                          <Badge variant="secondary" className="border border-[#ead0bc] bg-[#f5e8dc] text-[10px] text-[#8a3a16]">
-                                            {uniqueDrillCount} drill{uniqueDrillCount > 1 ? 's' : ''}, {totalRounds} round{totalRounds > 1 ? 's' : ''}
-                                          </Badge>
-                                        </div>
-                                        <div className="flex flex-wrap items-center gap-1.5 pl-6 text-xs text-[#716c63]">
-                                          {sessionPercentage !== null && (
-                                            <>
-                                              <span className="text-sm font-bold tabular-nums text-[#25231f]">{sessionTotalMade}/{sessionTotalAttempts} shots</span>
-                                              <Badge
-                                                variant="secondary"
-                                                className={`text-xs ${historyPercentageBadgeClass(sessionPercentage)}`}
-                                              >
-                                                {sessionPercentage}%
-                                              </Badge>
-                                              <span>·</span>
-                                            </>
-                                          )}
-                                          <span>
-                                            {formatDuration(group.logs.reduce((sum, l) => sum + l.duration, 0))}
+                                    <div className="min-w-0 flex-1 space-y-2">
+                                      <button
+                                        type="button"
+                                        className="flex w-full items-center gap-2 rounded-sm text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c2410c]"
+                                        onClick={(event) => {
+                                          event.stopPropagation();
+                                          setHistorySessionId(group.sessionId);
+                                        }}
+                                        data-testid={`trigger-session-${group.sessionId}`}
+                                      >
+                                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#111111] text-white shadow-sm">
+                                          <Dumbbell className="h-4 w-4" />
+                                        </span>
+                                        <span className="font-heading text-xs font-bold uppercase tracking-[0.12em] text-[#25231f]">
+                                          Workout Session
+                                        </span>
+                                        <span className="min-w-0 truncate text-[11px] font-semibold text-[#716c63]">
+                                          {uniqueDrillCount} drill{uniqueDrillCount > 1 ? "s" : ""} · {totalRounds} round{totalRounds > 1 ? "s" : ""}
+                                        </span>
+                                      </button>
+                                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-11 text-xs text-[#716c63]">
+                                        {sessionPercentage !== null && (
+                                          <button
+                                            type="button"
+                                            className="rounded-sm font-bold tabular-nums text-[#25231f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c2410c]"
+                                            onClick={(event) => {
+                                              event.stopPropagation();
+                                              setHistorySessionId(group.sessionId);
+                                            }}
+                                          >
+                                            {sessionTotalMade}/{sessionTotalAttempts} shots
+                                          </button>
+                                        )}
+                                        {sessionShotData.length > 0 ? (
+                                          <span className="shrink-0" onClick={(event) => event.stopPropagation()}>
+                                            <ShotChartButton
+                                              shotData={sessionShotData}
+                                              title="Workout Shot Chart"
+                                              testId={`button-shot-chart-workout-${group.sessionId}`}
+                                              tone="minimal"
+                                            />
                                           </span>
-                                          {sessionShotData.length > 0 && (
-                                            <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
-                                              <ShotChartButton shotData={sessionShotData} title="Workout Shot Chart" testId={`button-shot-chart-workout-${group.sessionId}`} tone="light" />
-                                            </span>
-                                          )}
-                                        </div>
+                                        ) : sessionPercentage !== null ? (
+                                          <span className={`font-bold tabular-nums ${historyPercentageTextClass(sessionPercentage)}`}>
+                                            {sessionPercentage}%
+                                          </span>
+                                        ) : null}
+                                        {sessionPercentage !== null && <span aria-hidden="true">·</span>}
+                                        <button
+                                          type="button"
+                                          className="rounded-sm text-[#716c63] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c2410c]"
+                                          onClick={(event) => {
+                                            event.stopPropagation();
+                                            setHistorySessionId(group.sessionId);
+                                          }}
+                                        >
+                                          {sessionDuration}
+                                        </button>
                                       </div>
-                                    </CollapsibleTrigger>
-                                    {group.sessionId && (
+                                    </div>
+                                    <div className="flex shrink-0 items-center gap-1">
                                       <Button
                                         variant="ghost"
                                         size="icon"
-                                        className="h-8 w-8 shrink-0 text-[#716c63] hover:bg-[#f5e8dc] hover:text-[#8a3a16]"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
+                                        className="h-8 w-8 text-[#716c63] hover:bg-[#e9e2d7] hover:text-[#8a3a16]"
+                                        onClick={(event) => {
+                                          event.stopPropagation();
                                           setShareSessionId(group.sessionId);
                                           setShowShareDialog(true);
                                         }}
                                         title="Share workout"
+                                        aria-label="Share workout"
                                         data-testid={`button-share-session-${group.sessionId}`}
                                       >
-                                        <Share2 className="w-4 h-4" />
+                                        <Share2 className="h-4 w-4" />
                                       </Button>
-                                    )}
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8 shrink-0 text-[#716c63] hover:bg-red-50 hover:text-red-700"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        if (confirm('Delete this entire workout session and all its rounds?')) {
-                                          deleteSessionMutation.mutate(group.logs.map(l => l.id));
-                                        }
-                                      }}
-                                      disabled={deleteSessionMutation.isPending}
-                                      data-testid={`button-delete-session-${group.sessionId}`}
-                                    >
-                                      <Trash2 className="w-4 h-4" />
-                                    </Button>
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-8 w-8 text-[#716c63] hover:bg-red-50 hover:text-red-700"
+                                        onClick={(event) => {
+                                          event.stopPropagation();
+                                          if (confirm("Delete this entire workout session and all its rounds?")) {
+                                            deleteSessionMutation.mutate(group.logs.map((log) => log.id));
+                                          }
+                                        }}
+                                        disabled={deleteSessionMutation.isPending}
+                                        aria-label="Delete workout session"
+                                        data-testid={`button-delete-session-${group.sessionId}`}
+                                      >
+                                        <Trash2 className="h-4 w-4" />
+                                      </Button>
+                                    </div>
                                   </div>
                                 </CardHeader>
-                                <CollapsibleContent>
-                                  <CardContent className="space-y-3 pt-0">
-                                    {/* Drills within this workout */}
-                                    {Object.entries(drillGroups).map(([drillId, drillLogs]) => {
-                                      // Calculate drill-level stats
-                                      const drillShotData = aggregateShotData(drillLogs);
-                                      let drillTotalAttempts = 0;
-                                      let drillTotalMade = 0;
-                                      drillLogs.forEach(log => {
-                                        const stats = getMetricStats(log, log.drillId ?? "");
-                                        if (stats) {
-                                          drillTotalAttempts += stats.attempts;
-                                          drillTotalMade += stats.made;
-                                        }
-                                      });
-                                      const drillPercentage = drillTotalAttempts > 0 ? Math.round((drillTotalMade / drillTotalAttempts) * 100) : null;
-                                      const drillDuration = drillLogs.reduce((sum, l) => sum + l.duration, 0);
-                                      
-                                      return (
-                                        <Collapsible key={drillId} defaultOpen={drillLogs.length === 1}>
-                                          <div className="overflow-hidden rounded-lg border border-[#dedbd4] bg-white">
-                                            <CollapsibleTrigger asChild>
-                                              <div 
-                                                className="cursor-pointer p-2.5 transition-colors hover:bg-[#f5e8dc]/45 sm:p-3"
-                                                data-testid={`trigger-drill-${drillId}`}
-                                              >
-                                                <div className="flex items-start gap-2">
-                                                  <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-[#716c63] transition-transform [[data-state=open]_&]:rotate-90" />
-                                                  <Target className="mt-0.5 h-4 w-4 shrink-0 text-[#c2410c]" />
-                                                  <div className="min-w-0 flex-1">
-                                                    <span className="block truncate text-sm font-semibold text-[#25231f]">{getDrillTitle(drillId)}</span>
-                                                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-[#716c63]">
-                                                      <Badge variant="outline" className="border-[#dedbd4] px-1.5 py-0 text-[9px] uppercase tracking-wide text-[#716c63]">{formatCategory(getDrillCategory(drillId))}</Badge>
-                                                      <span>·</span>
-                                                      <span>{drillLogs.length} round{drillLogs.length > 1 ? 's' : ''}</span>
-                                                      <span>·</span>
-                                                      <span>{formatDuration(drillDuration)}</span>
-                                                      {drillPercentage !== null && (
-                                                        <>
-                                                          <span>·</span>
-                                                          <span className="font-medium tabular-nums text-[#25231f]">{drillTotalMade}/{drillTotalAttempts}</span>
-                                                          <Badge
-                                                            variant="secondary"
-                                                            className={`text-xs ${historyPercentageBadgeClass(drillPercentage)}`}
-                                                          >
-                                                            {drillPercentage}%
-                                                          </Badge>
-                                                        </>
-                                                      )}
-                                                      {drillShotData.length > 0 && (
-                                                        <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
-                                                          <ShotChartButton shotData={drillShotData} title={`${getDrillTitle(drillId)} Shot Chart`} testId={`button-shot-chart-drill-${drillId}`} tone="light" />
-                                                        </span>
-                                                      )}
-                                                    </div>
-                                                  </div>
-                                                </div>
-                                              </div>
-                                            </CollapsibleTrigger>
-                                            <CollapsibleContent>
-                                              <div className="border-t border-[#dedbd4] px-3 pb-3 sm:px-4">
-                                                <div className="py-2 font-heading text-[9px] font-bold uppercase tracking-[0.16em] text-[#716c63]">Rounds</div>
-                                                <div className="space-y-2">
-                                                  {drillLogs.map((log, roundIndex) => {
-                                                    const roundStats = getMetricStats(log, log.drillId ?? "");
-                                                    return (
-                                                      <div 
-                                                        key={log.id}
-                                                        className="flex cursor-pointer items-center gap-1.5 rounded-md bg-[#f5f3ee] p-1.5 transition-colors hover:bg-[#f5e8dc]/60 sm:p-2"
-                                                        data-testid={`round-item-${log.id}`}
-                                                        onClick={() => openViewLog(log.id)}
-                                                      >
-                                                        <Badge variant="outline" className="shrink-0 border-[#dedbd4] bg-white px-1.5 text-[10px] text-[#716c63]">
-                                                          R{roundIndex + 1}
-                                                        </Badge>
-                                                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-xs text-[#716c63]">
-                                                          {roundStats?.location && (
-                                                            <span className="truncate max-w-[80px] sm:max-w-[100px]">
-                                                              {getLocationLabel(roundStats.location)}
-                                                            </span>
-                                                          )}
-                                                          {roundStats && (
-                                                            <>
-                                                              <span className="font-medium tabular-nums text-[#25231f]">{roundStats.made}/{roundStats.attempts}</span>
-                                                              <Badge
-                                                                variant="secondary"
-                                                                className={`text-xs ${historyPercentageBadgeClass(roundStats.percentage)}`}
-                                                              >
-                                                                {roundStats.percentage}%
-                                                              </Badge>
-                                                            </>
-                                                          )}
-                                                          <span>{formatDuration(log.duration)}</span>
-                                                        </div>
-                                                        <Button 
-                                                          variant="ghost" 
-                                                          size="icon"
-                                                          className="h-6 w-6 shrink-0 text-[#716c63] hover:bg-[#f5e8dc] hover:text-[#8a3a16]"
-                                                          onClick={(e) => { e.stopPropagation(); openEditLog(log); }}
-                                                          data-testid={`button-edit-round-${log.id}`}
-                                                        >
-                                                          <Pencil className="w-3 h-3" />
-                                                        </Button>
-                                                        <Button 
-                                                          variant="ghost" 
-                                                          size="icon"
-                                                          className="h-6 w-6 shrink-0 text-[#716c63] hover:bg-red-50 hover:text-red-700"
-                                                          onClick={(e) => { e.stopPropagation(); if (confirm('Delete this round?')) deleteLogMutation.mutate(log.id); }}
-                                                          data-testid={`button-delete-round-${log.id}`}
-                                                        >
-                                                          <Trash2 className="w-3 h-3" />
-                                                        </Button>
-                                                      </div>
-                                                    );
-                                                  })}
-                                                </div>
-                                              </div>
-                                            </CollapsibleContent>
-                                          </div>
-                                        </Collapsible>
-                                      );
-                                    })}
-                                  </CardContent>
-                                </CollapsibleContent>
                               </Card>
-                            </Collapsible>
-                          );
+                            );
                           })() : (
                             group.logs.map((log) => {
                               const stats = getMetricStats(log, log.drillId ?? "");
                               return (
                               <Card 
                                 key={log.id} 
-                                className="cursor-pointer border-[#dedbd4] bg-[#fbfaf7] text-[#25231f] shadow-[0_3px_12px_rgba(0,0,0,.16)] transition-colors hover:border-[#c2410c]/50"
+                                className="cursor-pointer border-[#d2c6b6] bg-[#f3f0e8] text-[#25231f] shadow-[0_0_0_1px_rgba(255,255,255,.05),0_8px_24px_rgba(0,0,0,.36)] transition-colors hover:border-[#c2410c]/50"
                                 data-testid={`card-log-${log.id}`}
                                 onClick={() => openViewLog(log.id)}
                               >
                                 <CardContent className="p-3 sm:p-4">
                                   <div className="flex items-center gap-2 sm:gap-3">
-                                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#111111] text-white sm:h-10 sm:w-10">
+                                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#111111] text-white shadow-sm sm:h-10 sm:w-10">
                                       <Target className="h-4 w-4 sm:h-5 sm:w-5" />
                                     </div>
                                     <div className="min-w-0 flex-1">
                                       <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                                        <Badge variant="outline" className="border-[#dedbd4] px-1.5 py-0 text-[9px] uppercase tracking-wide text-[#716c63]">{formatCategory(getDrillCategory(log.drillId ?? ""))}</Badge>
-                                        {typeof log.score === "number" && <span className="text-[10px] font-bold uppercase tracking-wide text-[#c2410c]">Score {log.score}/10</span>}
+                                        <span className="font-mono text-[9px] font-bold uppercase tracking-wide text-[#8a3a16]">
+                                          {formatCategory(getDrillCategory(log.drillId ?? ""))}
+                                        </span>
                                       </div>
                                       <h4 className="truncate text-sm font-semibold text-[#25231f]" data-testid={`text-log-drill-${log.id}`}>
                                         {getDrillTitle(log.drillId ?? "")}
@@ -4625,13 +4554,9 @@ export default function TrainingLogPage() {
                                         {stats && (
                                           <>
                                             <span className="font-medium tabular-nums text-[#25231f]">{stats.made}/{stats.attempts} shots</span>
-                                            <Badge
-                                              variant="secondary"
-                                              className={`text-xs ${historyPercentageBadgeClass(stats.percentage)}`}
-                                              data-testid={`badge-percentage-${log.id}`}
-                                            >
+                                            <span className={`text-xs font-bold tabular-nums ${historyPercentageTextClass(stats.percentage)}`} data-testid={`text-percentage-${log.id}`}>
                                               {stats.percentage}%
-                                            </Badge>
+                                            </span>
                                           </>
                                         )}
                                       </div>
@@ -4692,12 +4617,194 @@ export default function TrainingLogPage() {
             </p>
           )}
           </div>
+          <Dialog
+            open={historySessionId !== null}
+            onOpenChange={(open) => {
+              if (!open) setHistorySessionId(null);
+            }}
+          >
+            <DialogContent
+              overlayClassName="z-[110] bg-black/65"
+              className="z-[120] flex max-h-[90dvh] w-[calc(100vw-1rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-2xl border border-[#d2c6b6] bg-[#f3f0e8] p-0 text-[#25231f] shadow-[0_24px_70px_rgba(0,0,0,.55)]"
+              data-testid="dialog-workout-session-details"
+            >
+              <DialogHeader className="shrink-0 border-b border-[#d8cdbf] bg-[#f7f4ed] px-4 py-4 pr-12 text-left sm:px-6">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#111111] text-white shadow-sm">
+                    <Dumbbell className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <DialogTitle className="font-heading text-lg font-black uppercase tracking-wide">
+                      Workout Session
+                    </DialogTitle>
+                    <DialogDescription className="sr-only">
+                      Review all drills, rounds, and shooting results from this workout.
+                    </DialogDescription>
+                    <p className="mt-1 text-xs font-medium text-[#716c63]">
+                      {historySessionDetails[0]?.completedAt
+                        ? format(new Date(historySessionDetails[0].completedAt), "EEEE, MMMM d, yyyy")
+                        : "Workout details"}
+                    </p>
+                  </div>
+                </div>
+              </DialogHeader>
+              {historySessionDetails.length > 0 ? (
+                <>
+                  <div className="shrink-0 border-b border-[#d8cdbf] px-4 py-3 sm:px-6">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                      {historySessionTotals.attempts > 0 && (
+                        <span className="font-bold tabular-nums">
+                          {historySessionTotals.made}/{historySessionTotals.attempts} shots
+                        </span>
+                      )}
+                      {historySessionShotData.length > 0 ? (
+                        <ShotChartButton
+                          shotData={historySessionShotData}
+                          title="Workout Shot Chart"
+                          testId={`button-shot-chart-workout-details-${historySessionId}`}
+                          tone="minimal"
+                        />
+                      ) : historySessionPercentage !== null ? (
+                        <span className={`font-bold tabular-nums ${historyPercentageTextClass(historySessionPercentage)}`}>
+                          {historySessionPercentage}%
+                        </span>
+                      ) : null}
+                      {historySessionTotals.attempts > 0 && <span aria-hidden="true">·</span>}
+                      <span className="text-[#716c63]">{historySessionDuration}</span>
+                      <span aria-hidden="true" className="text-[#a69c8e]">·</span>
+                      <span className="text-[#716c63]">
+                        {historySessionDrillGroups.length} drill{historySessionDrillGroups.length === 1 ? "" : "s"} · {historySessionDetails.length} round{historySessionDetails.length === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
+                    {historySessionDrillGroups.map(([drillId, drillLogs]) => {
+                      const drillStats = drillLogs.reduce((totals, log) => {
+                        const stats = getMetricStats(log, log.drillId ?? "");
+                        if (stats) {
+                          totals.made += stats.made;
+                          totals.attempts += stats.attempts;
+                        }
+                        return totals;
+                      }, { made: 0, attempts: 0 });
+                      const drillPercentage = drillStats.attempts > 0
+                        ? Math.round((drillStats.made / drillStats.attempts) * 100)
+                        : null;
+                      const drillShotData = aggregateShotData(drillLogs);
+                      const drillDuration = formatDuration(drillLogs.reduce((sum, log) => sum + log.duration, 0));
+
+                      return (
+                        <section
+                          key={drillId}
+                          className="rounded-xl border border-[#d8cdbf] bg-[#faf8f3] p-3 sm:p-4"
+                          data-testid={`history-session-drill-${drillId}`}
+                        >
+                          <div className="flex items-start gap-3">
+                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#111111] text-white">
+                              <Target className="h-4 w-4" />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <h3 className="truncate text-sm font-bold text-[#25231f]">{getDrillTitle(drillId)}</h3>
+                              <p className="mt-1 text-xs text-[#716c63]">
+                                {formatCategory(getDrillCategory(drillId))} · {drillLogs.length} round{drillLogs.length === 1 ? "" : "s"} · {drillDuration}
+                              </p>
+                              {drillStats.attempts > 0 && (
+                                <p className="mt-1 text-xs text-[#716c63]">
+                                  <span className="font-semibold tabular-nums text-[#25231f]">
+                                    {drillStats.made}/{drillStats.attempts} shots
+                                  </span>
+                                  {drillPercentage !== null && (
+                                    <span className={`ml-2 font-bold tabular-nums ${historyPercentageTextClass(drillPercentage)}`}>
+                                      {drillPercentage}%
+                                    </span>
+                                  )}
+                                </p>
+                              )}
+                            </div>
+                            {drillShotData.length > 0 && (
+                              <ShotChartButton
+                                shotData={drillShotData}
+                                title={`${getDrillTitle(drillId)} Shot Chart`}
+                                testId={`button-shot-chart-drill-details-${drillId}`}
+                                tone="minimal"
+                              />
+                            )}
+                          </div>
+                          <div className="mt-3 space-y-1 border-t border-[#dedbd4] pt-2">
+                            {drillLogs.map((log, roundIndex) => {
+                              const roundStats = getMetricStats(log, log.drillId ?? "");
+                              return (
+                                <div
+                                  key={log.id}
+                                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-[#f1ece3]"
+                                  data-testid={`round-item-${log.id}`}
+                                >
+                                  <button
+                                    type="button"
+                                    className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-left text-xs text-[#716c63]"
+                                    onClick={() => openViewLog(log.id)}
+                                    aria-label={`View round ${roundIndex + 1} details`}
+                                  >
+                                    <span className="font-semibold text-[#25231f]">Round {roundIndex + 1}</span>
+                                    {roundStats?.location && <span>{getLocationLabel(roundStats.location)}</span>}
+                                    {roundStats && (
+                                      <>
+                                        <span className="font-medium tabular-nums text-[#25231f]">
+                                          {roundStats.made}/{roundStats.attempts} shots
+                                        </span>
+                                        <span className={`font-bold tabular-nums ${historyPercentageTextClass(roundStats.percentage)}`}>
+                                          {roundStats.percentage}%
+                                        </span>
+                                      </>
+                                    )}
+                                    <span>{formatDuration(log.duration)}</span>
+                                    {log.notes && <span className="basis-full truncate">{log.notes}</span>}
+                                  </button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7 shrink-0 text-[#716c63] hover:bg-[#f5e8dc] hover:text-[#8a3a16]"
+                                    onClick={() => openEditLog(log)}
+                                    aria-label={`Edit round ${roundIndex + 1}`}
+                                    data-testid={`button-edit-round-${log.id}`}
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7 shrink-0 text-[#716c63] hover:bg-red-50 hover:text-red-700"
+                                    onClick={() => {
+                                      if (confirm("Delete this round?")) deleteLogMutation.mutate(log.id);
+                                    }}
+                                    aria-label={`Delete round ${roundIndex + 1}`}
+                                    data-testid={`button-delete-round-${log.id}`}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </section>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : (
+                <p className="p-6 text-sm text-[#716c63]">No workout records remain.</p>
+              )}
+            </DialogContent>
+          </Dialog>
         </DialogContent>
       </Dialog>
 
       {/* View/Edit Log Dialog */}
       <Dialog open={!!viewEditLogId} onOpenChange={(open) => { if (!open) closeViewEdit(); }}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent
+          overlayClassName={isHistoryOpen ? "z-[130] bg-black/65" : undefined}
+          className={`max-w-2xl max-h-[90vh] overflow-y-auto ${isHistoryOpen ? "z-[140]" : ""}`}
+        >
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               {isEditMode ? <Pencil className="w-5 h-5" /> : <Eye className="w-5 h-5" />}

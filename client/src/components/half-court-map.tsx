@@ -405,7 +405,7 @@ export function ShotChartButton({
   shotData: ShotData[];
   title?: string;
   testId?: string;
-  tone?: "default" | "light";
+  tone?: "default" | "light" | "minimal";
 }) {
   const [open, setOpen] = useState(false);
   const hasShots = shotData.some((s) => s.attempted > 0);
@@ -423,14 +423,21 @@ export function ShotChartButton({
         <Button
           variant="outline"
           size="sm"
-          className={`gap-1.5 ${tone === "light" ? "border-[#dedbd4] bg-white text-[#25231f] hover:bg-[#f5f3ee]" : ""}`}
+          className={`gap-1.5 ${
+            tone === "light"
+              ? "border-[#dedbd4] bg-white text-[#25231f] hover:bg-[#f5f3ee]"
+              : tone === "minimal"
+                ? "h-auto border-0 bg-transparent px-0 py-0 text-[#25231f] shadow-none hover:bg-transparent hover:text-[#8a3a16]"
+                : ""
+          }`}
+          aria-label={`Open ${title} shot chart`}
           data-testid={testId || "button-view-shot-chart"}
         >
-          <ChartArea className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Shot Chart</span>
+          <ChartArea className={`w-3.5 h-3.5 ${tone === "minimal" ? "text-[#c2410c]" : ""}`} />
+          <span className={tone === "minimal" ? "sr-only" : "hidden sm:inline"}>Shot Chart</span>
           <span
             className={`text-xs ${
-              tone === "light"
+              tone === "light" || tone === "minimal"
                 ? totals.percentage >= 50
                   ? "text-emerald-800"
                   : totals.percentage >= 40
@@ -447,7 +454,10 @@ export function ShotChartButton({
           </span>
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent
+        overlayClassName={tone === "minimal" ? "z-[130] bg-black/60" : undefined}
+        className={`max-h-[90vh] max-w-2xl overflow-y-auto ${tone === "minimal" ? "z-[140]" : ""}`}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription className="sr-only">Shot chart showing shooting efficiency by court zone.</DialogDescription>
