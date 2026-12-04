@@ -2272,13 +2272,13 @@ export default function TrainingLogPage() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56 rounded-xl border-zinc-800 bg-[#080808] p-1.5 text-zinc-100 shadow-[0_16px_48px_rgba(0,0,0,.7)]">
               <DropdownMenuItem onSelect={() => setIsCreateDrillOpen(true)} className="h-12 cursor-pointer gap-2.5 rounded-lg px-2.5 text-sm text-zinc-100 focus:bg-zinc-900 focus:text-white" data-testid="menu-create-drill">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-[#e18153]">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-[#f26a1b]">
                   <Crosshair className="h-[18px] w-[18px]" />
                 </span>
                 Create a Drill
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setLocation("/drills?build=1&intent=save")} className="h-12 cursor-pointer gap-2.5 rounded-lg px-2.5 text-sm text-zinc-100 focus:bg-zinc-900 focus:text-white" data-testid="menu-create-workout">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-[#e18153]">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-[#f26a1b]">
                   <Dumbbell className="h-[18px] w-[18px]" />
                 </span>
                 Create a Workout
@@ -2333,7 +2333,7 @@ export default function TrainingLogPage() {
                     )}
                   </div>
                     <DialogFooter className="shrink-0 border-t border-zinc-800 px-4 py-3 sm:px-6">
-                      <Button type="button" onClick={() => setIsDrillDiagramOpen(false)} className="w-full rounded-full bg-[#e18153] font-bold text-[#1c1b18] hover:bg-[#eb8b5b] sm:w-auto" data-testid="button-done-drill-diagram">Done</Button>
+                      <Button type="button" onClick={() => setIsDrillDiagramOpen(false)} className="w-full rounded-full bg-[#f26a1b] font-bold text-black hover:bg-[#ff7a2f] sm:w-auto" data-testid="button-done-drill-diagram">Done</Button>
                   </DialogFooter>
                 </>
               ) : (
@@ -2499,8 +2499,8 @@ export default function TrainingLogPage() {
                                         variant="outline"
                                         className={`cursor-pointer select-none transition-colors ${
                                           isSelected
-                                            ? "border-[#e18153] bg-[#e18153] text-[#1c1b18] hover:bg-[#eb8b5b]"
-                                            : "border-zinc-700 bg-transparent text-zinc-300 hover:border-[#e18153]/60 hover:bg-[#e18153]/10"
+                                            ? "border-[#f26a1b] bg-[#f26a1b] text-black hover:bg-[#ff7a2f]"
+                                            : "border-zinc-700 bg-transparent text-zinc-300 hover:border-[#f26a1b]/60 hover:bg-[#f26a1b]/10"
                                         }`}
                                         onClick={() => {
                                           setSelectedMetricTemplateIds((previous) => {
@@ -2596,7 +2596,7 @@ export default function TrainingLogPage() {
                             </div>
                           </div>
                           <DialogFooter>
-                            <Button type="button" onClick={() => setIsMoreOptionsOpen(false)} className="rounded-full bg-[#e18153] font-bold text-[#1c1b18] hover:bg-[#eb8b5b]">
+                            <Button type="button" onClick={() => setIsMoreOptionsOpen(false)} className="rounded-full bg-[#f26a1b] font-bold text-black hover:bg-[#ff7a2f]">
                               Done
                             </Button>
                           </DialogFooter>
@@ -2616,7 +2616,7 @@ export default function TrainingLogPage() {
                     }}>
                       Cancel
                     </Button>
-                    <Button className="w-full rounded-full bg-[#e18153] font-bold text-[#1c1b18] hover:bg-[#eb8b5b] sm:w-auto" type="submit" disabled={createDrillMutation.isPending || drillVideoUploading || !hasCompatibleDrillDiagram} data-testid="button-save-drill">
+                    <Button className="w-full rounded-full bg-[#f26a1b] font-bold text-black hover:bg-[#ff7a2f] sm:w-auto" type="submit" disabled={createDrillMutation.isPending || drillVideoUploading || !hasCompatibleDrillDiagram} data-testid="button-save-drill">
                       {drillVideoUploading ? "Uploading..." : createDrillMutation.isPending ? "Creating..." : "Create Drill"}
                     </Button>
                   </DialogFooter>
@@ -2659,7 +2659,7 @@ export default function TrainingLogPage() {
                   data-testid="action-drill-library"
                   aria-label="Open Drill Library"
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#e18153]/25 bg-gradient-to-br from-[#e18153]/15 via-zinc-900 to-black text-[#e18153] shadow-[0_4px_14px_rgba(225,129,83,.12)] transition duration-300 group-hover:scale-105 group-hover:border-[#e18153]/50 sm:h-12 sm:w-12">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-gradient-to-br from-white/[0.08] via-zinc-900 to-black text-white shadow-[0_4px_14px_rgba(255,255,255,.06)] transition duration-300 group-hover:scale-105 group-hover:border-white/35 sm:h-12 sm:w-12">
                     <LibraryBig className="h-5 w-5 transition-transform duration-300 group-hover:-rotate-3 sm:h-6 sm:w-6" strokeWidth={1.8} />
                   </span>
                   <span>
@@ -2674,7 +2674,7 @@ export default function TrainingLogPage() {
                   data-testid="action-courses"
                   aria-label="Open Courses"
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#e18153]/25 bg-gradient-to-br from-[#e18153]/15 via-zinc-900 to-black text-[#e18153] shadow-[0_4px_14px_rgba(225,129,83,.12)] transition duration-300 group-hover:scale-105 group-hover:border-[#e18153]/50 sm:h-12 sm:w-12">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-gradient-to-br from-white/[0.08] via-zinc-900 to-black text-white shadow-[0_4px_14px_rgba(255,255,255,.06)] transition duration-300 group-hover:scale-105 group-hover:border-white/35 sm:h-12 sm:w-12">
                     <GraduationCap className="h-5 w-5 transition-transform duration-300 group-hover:-rotate-3 sm:h-6 sm:w-6" strokeWidth={1.8} />
                   </span>
                   <span>
@@ -2690,7 +2690,7 @@ export default function TrainingLogPage() {
                   data-testid="action-free-shoot"
                   aria-label="Start free shoot"
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#e18153]/25 bg-gradient-to-br from-[#e18153]/15 via-zinc-900 to-black text-[#e18153] shadow-[0_4px_14px_rgba(225,129,83,.12)] transition duration-300 group-hover:scale-105 group-hover:border-[#e18153]/50 sm:h-12 sm:w-12">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-gradient-to-br from-white/[0.08] via-zinc-900 to-black text-white shadow-[0_4px_14px_rgba(255,255,255,.06)] transition duration-300 group-hover:scale-105 group-hover:border-white/35 sm:h-12 sm:w-12">
                     <Goal className="h-5 w-5 transition-transform duration-300 group-hover:-rotate-3 sm:h-6 sm:w-6" strokeWidth={1.8} />
                   </span>
                   <span>
@@ -2714,10 +2714,10 @@ export default function TrainingLogPage() {
                     size="sm"
                     variant="outline"
                     onClick={() => setLocation("/workout-library")}
-                    className="h-8 gap-1.5 rounded-full border-zinc-700 bg-transparent px-3 text-xs text-zinc-200 hover:border-[#e18153]/60 hover:bg-[#e18153]/10 hover:text-white"
+                    className="h-8 gap-1.5 rounded-full border-zinc-700 bg-transparent px-3 text-xs text-zinc-200 hover:border-[#f26a1b]/60 hover:bg-[#f26a1b]/10 hover:text-white"
                     data-testid="button-open-workout-library"
                   >
-                    <LibraryBig className="h-3.5 w-3.5 text-[#e18153]" />
+                    <Dumbbell className="h-3.5 w-3.5 text-white" />
                     Workout Library
                   </Button>
                 </div>
@@ -2760,7 +2760,7 @@ export default function TrainingLogPage() {
                       >
                         <button
                           type="button"
-                          className="group relative block w-full overflow-hidden rounded-xl border border-[#3a3b35] bg-[#1b1c19] text-left transition hover:border-[#77776c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e18153] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                          className="group relative block w-full overflow-hidden rounded-xl border border-[#3a3b35] bg-[#1b1c19] text-left transition hover:border-[#77776c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f26a1b] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                           onClick={() => void startWorkoutFromTemplate(workout.id)}
                           aria-label={`Start ${workout.name}`}
                           data-testid={`button-start-saved-workout-${workout.id}`}
@@ -2777,7 +2777,7 @@ export default function TrainingLogPage() {
                           ) : (
                             <div className="flex aspect-[3/4] flex-col justify-between bg-gradient-to-br from-[#282925] via-[#171815] to-[#3c281f] p-3 text-white">
                               <span className="font-mono text-[8px] font-bold uppercase tracking-[.18em] text-[#e9a27f]">PLAYR1 · Session</span>
-                              <Dumbbell className="h-7 w-7 text-[#e18153]" />
+                              <Dumbbell className="h-7 w-7 text-[#f26a1b]" />
                               <div>
                                 <span className="font-heading text-[17px] font-black uppercase leading-none">{workout.name}</span>
                                 <span className="mt-2 block font-mono text-[8px] uppercase tracking-wider text-zinc-400">
@@ -2786,7 +2786,7 @@ export default function TrainingLogPage() {
                               </div>
                             </div>
                           )}
-                          <span className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-[#151613]/90 px-2.5 py-1 text-[10px] font-semibold text-[#eee8dc] opacity-90 transition group-hover:bg-[#e18153] group-hover:text-[#1c1b18]">
+                          <span className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-[#151613]/90 px-2.5 py-1 text-[10px] font-semibold text-[#eee8dc] opacity-90 transition group-hover:bg-[#f26a1b] group-hover:text-black">
                             <Play className="h-3 w-3 fill-current" />
                             Start
                           </span>

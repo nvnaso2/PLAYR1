@@ -208,6 +208,75 @@ function WorkoutCard({
   );
 }
 
+function WorkoutRow({
+  workout,
+  position,
+  onStart,
+}: {
+  workout: WorkoutLibraryItem;
+  position: number;
+  onStart: (id: string) => void;
+}) {
+  const summary = workout.summary || getWorkoutCoverSummary(workout.drills, workout.estimatedDuration);
+  const number = workout.number ?? String(position);
+
+  return (
+    <article
+      className="flex min-w-0 items-center gap-3 rounded-xl border border-white/15 bg-zinc-950 p-2 transition hover:border-white/35"
+      data-testid={`row-workout-${workout.id}`}
+    >
+      <button
+        type="button"
+        onClick={() => onStart(workout.id)}
+        aria-label={`Start ${workout.name}${summary ? `, ${summary}` : ""}`}
+        className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f26a1b]"
+      >
+        <div className="relative h-[92px] w-[69px] shrink-0 overflow-hidden rounded-md border border-white/15 bg-zinc-900">
+          {workout.coverUrl ? (
+            <img src={workout.coverUrl} alt="" className="h-full w-full object-cover" />
+          ) : workout.drills.length > 0 ? (
+            <WorkoutCover
+              name={workout.name}
+              description={workout.description}
+              number={number}
+              status={workout.status}
+              estimatedDuration={workout.estimatedDuration}
+              drills={workout.drills}
+            />
+          ) : (
+            <div className="flex h-full w-full flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_35%,rgba(242,106,27,0.2),transparent_42%),linear-gradient(145deg,#272019,#090909_68%)]">
+              <Dumbbell className="h-6 w-6 text-white" />
+              <span className="mt-1 font-mono text-[6px] font-bold uppercase tracking-wide text-zinc-300">PLAYR1</span>
+            </div>
+          )}
+        </div>
+        <span className="min-w-0 flex-1">
+          <span className="flex min-w-0 items-start justify-between gap-2">
+            <span className="line-clamp-2 font-heading text-sm font-black uppercase leading-tight text-white">{workout.name}</span>
+            <span className="shrink-0 font-mono text-[10px] font-bold text-[#f26a1b]">#{number}</span>
+          </span>
+          <span className="mt-1 line-clamp-2 block text-xs leading-snug text-zinc-400">{summary || workout.description || "Workout"}</span>
+          <span className="mt-2 flex flex-wrap gap-x-2.5 gap-y-1 font-mono text-[9px] uppercase tracking-wide text-zinc-500">
+            <span>{workout.drills.length} {workout.drills.length === 1 ? "drill" : "drills"}</span>
+            {workout.estimatedDuration != null && <span>{workout.estimatedDuration} min</span>}
+            {workout.category && <span className="truncate">{workout.category.replace(/-/g, " ")}</span>}
+          </span>
+        </span>
+      </button>
+      <Button
+        type="button"
+        size="sm"
+        onClick={() => onStart(workout.id)}
+        aria-label={`Start workout ${workout.name}`}
+        className="h-9 shrink-0 gap-1.5 rounded-full bg-[#f26a1b] px-3 text-xs font-bold text-black hover:bg-[#ff7a2f]"
+      >
+        <Play className="h-3.5 w-3.5 fill-current" />
+        Start
+      </Button>
+    </article>
+  );
+}
+
 export function WorkoutLibraryBrowser({
   items,
   onStartWorkout,
@@ -217,6 +286,8 @@ export function WorkoutLibraryBrowser({
   hideSearchAndFilters = false,
   isLoading = false,
   preserveItemOrder = false,
+  layout = "grid",
+  emptyCollectionMessage,
 }: {
   items: WorkoutLibraryItem[];
   onStartWorkout: (workoutId: string) => void;
@@ -226,6 +297,8 @@ export function WorkoutLibraryBrowser({
   hideSearchAndFilters?: boolean;
   isLoading?: boolean;
   preserveItemOrder?: boolean;
+  layout?: "grid" | "rows";
+  emptyCollectionMessage?: string;
 }) {
   const [search, setSearch] = useState("");
   const [sortOrder, setSortOrder] = useState<SortOrder>("name-asc");
@@ -329,7 +402,7 @@ export function WorkoutLibraryBrowser({
                     setSelectedFormats([]);
                     setSearch("");
                   }}>Clear filters</Button>
-                  <Button type="button" onClick={() => setFiltersOpen(false)} className="bg-orange-500 text-black hover:bg-orange-400">Show {filtered.length} workouts</Button>
+                  <Button type="button" onClick={() => setFiltersOpen(false)} className="bg-[#f26a1b] text-black hover:bg-[#ff7a2f]">Show {filtered.length} workouts</Button>
                 </div>
               </div>
             </DialogContent>
@@ -339,14 +412,14 @@ export function WorkoutLibraryBrowser({
 
       <p className="shrink-0 text-xs text-muted-foreground" aria-live="polite">
         {isLoading ? "Loading workouts…" : <>
-          {filtered.length} {filtered.length === 1 ? "workout" : "workouts"}
+        {layout === "rows" ? `Showing ${filtered.length} of ${items.length} ${items.length === 1 ? "workout" : "workouts"}` : `${filtered.length} ${filtered.length === 1 ? "workout" : "workouts"}`}
           {activeFilterCount ? ` · ${activeFilterCount} active filter${activeFilterCount === 1 ? "" : "s"}` : ""}
         </>}
       </p>
 
       <div className="min-h-0 flex-1 overflow-y-auto pr-1">
         {isLoading ? (
-          <div className="space-y-2" aria-label="Loading workout weeks">
+          <div className="space-y-2" aria-label="Loading workouts">
             {Array.from({ length: groups?.length || 4 }, (_, index) => <div key={index} className="h-12 animate-pulse rounded-xl border border-white/10 bg-white/[0.04]" />)}
           </div>
         ) : groupsWithFilteredItems ? (
@@ -390,13 +463,19 @@ export function WorkoutLibraryBrowser({
               );
             })}
           </div>
+        ) : filtered.length && layout === "rows" ? (
+          <div className="space-y-2 pb-2">
+            {filtered.map((workout, index) => (
+              <WorkoutRow key={workout.id} workout={workout} position={index + 1} onStart={onStartWorkout} />
+            ))}
+          </div>
         ) : filtered.length ? (
           <div className="grid grid-cols-2 gap-2 pb-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
             {filtered.map((workout, index) => <WorkoutCard key={workout.id} workout={workout} position={index + 1} onStart={onStartWorkout} />)}
           </div>
         ) : (
           <div className="rounded-lg border border-dashed border-zinc-800 p-8 text-center text-sm text-zinc-500">
-            No workouts match your search or filters.
+            {items.length === 0 && emptyCollectionMessage ? emptyCollectionMessage : "No workouts match your search or filters."}
           </div>
         )}
       </div>

@@ -493,7 +493,7 @@ export function DrillDiagramBuilder({ value, onChange }: DrillDiagramBuilderProp
       <div className="min-h-0 min-w-0 flex-1 overflow-auto px-2 py-2 sm:px-4 sm:py-3">
         <div
           className="relative mx-auto aspect-[231/199] max-w-full overflow-visible bg-white"
-          style={{ width: "min(100%, 900px, calc(116dvh - 255px))" }}
+          style={{ width: "min(100%, 900px, max(180px, calc(116dvh - 290px)))" }}
         >
           <svg
             ref={svgRef}

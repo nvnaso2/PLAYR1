@@ -226,7 +226,10 @@ export function BallHandlingDiagramBuilder({ value, onChange, sideView = false, 
       </div>
 
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2 sm:p-3">
-        <div className="relative h-full max-h-full max-w-full flex-none aspect-[4/3] overflow-hidden rounded-lg border border-stone-200 bg-white shadow-[0_4px_18px_rgba(43,34,27,0.06)]">
+        <div
+          className="relative max-h-full max-w-full flex-none aspect-[4/3] overflow-hidden rounded-lg border border-stone-200 bg-white shadow-[0_4px_18px_rgba(43,34,27,0.06)]"
+          style={{ width: "min(100%, 900px, max(180px, calc(133dvh - 347px)))" }}
+        >
           <svg
             ref={svgRef}
             viewBox="0 0 100 75"

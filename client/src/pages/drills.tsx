@@ -1612,23 +1612,26 @@ export default function Drills() {
           </div>
         ) : (
           <div className="z-30 shrink-0 rounded-xl border border-zinc-700 bg-zinc-950/95 p-2.5 shadow-xl backdrop-blur" data-testid="drill-selection-tray">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className={saveTemplateMode
+              ? "flex items-center justify-between gap-2"
+              : "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"}
+            >
               <div className="flex min-w-0 items-center gap-2">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#f26a1b] text-xs font-bold text-black">
                   {activeSelectedDrillIds.size}
                 </span>
-                <p className="font-heading text-xs uppercase tracking-wide text-white sm:text-sm">
+                <p className="truncate font-heading text-xs uppercase tracking-wide text-white sm:text-sm">
                   {activeSelectedDrillIds.size} drill{activeSelectedDrillIds.size === 1 ? "" : "s"} selected
                 </p>
               </div>
-              <div className="flex w-full items-center gap-2 sm:w-auto">
+              <div className={saveTemplateMode ? "flex shrink-0 items-center gap-2" : "flex w-full items-center gap-2 sm:w-auto"}>
                 {saveTemplateMode ? (
                   <Button
                     type="button"
                     size="sm"
                     disabled={activeSelectedDrillIds.size === 0}
                     onClick={() => setIsSaveTemplateDialogOpen(true)}
-                    className="h-10 flex-1 gap-1.5 rounded-full bg-[#e18153] px-4 text-xs font-bold text-[#1c1b18] hover:bg-[#eb8b5b] sm:flex-none sm:text-sm"
+                    className="h-10 shrink-0 gap-1.5 rounded-full bg-[#f26a1b] px-3 text-[11px] font-bold text-black hover:bg-[#ff7a2f] sm:px-4 sm:text-sm"
                     data-testid="button-save-selected-workout"
                   >
                     <Save className="h-3.5 w-3.5" />
@@ -1722,7 +1725,7 @@ export default function Drills() {
               />
             </label>
             {savedWorkoutLimitReached && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e18153]/25 bg-[#e18153]/[0.06] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#f26a1b]/25 bg-[#f26a1b]/[0.06] p-3">
                 <p className="text-xs text-zinc-300">Free accounts can save up to 3 workouts.</p>
                 <Button type="button" size="sm" variant="outline" onClick={() => openProOffer("unlimited saved workouts")}>
                   Upgrade to Pro
@@ -1736,7 +1739,7 @@ export default function Drills() {
               <Button
                 type="submit"
                 disabled={!saveTemplateName.trim() || saveTemplateMutation.isPending || savedWorkoutLimitReached || selectedDrillIds.size === 0}
-                className="bg-[#e18153] font-bold text-[#1c1b18] hover:bg-[#eb8b5b]"
+                className="bg-[#f26a1b] font-bold text-black hover:bg-[#ff7a2f]"
                 data-testid="button-confirm-save-selected-workout"
               >
                 {saveTemplateMutation.isPending ? "Saving..." : "Save Workout"}
