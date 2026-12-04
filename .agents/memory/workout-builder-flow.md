@@ -15,6 +15,12 @@ The Training Log's Start Workout action reveals the Regular and Pro choices in p
 
 **How to apply:** Keep the split inside the existing Start Workout tile; Regular opens the manual selector, and Pro opens the question-driven builder.
 
+Style the expanded choices from the user's supplied references: Pro is an orange pill with a crown and "PLAYR1 Pro"; Regular uses the black square play mark with the PLAYR1 logo. Avoid added basketball line art.
+
+**Why:** The user rejected the earlier decorative treatment and specified these two reference looks.
+
+**How to apply:** Keep the Regular and Pro identities visually distinct while retaining the in-place split and accessible button names.
+
 Do not show a "Back to workout choices" button inside the Pro Workout Builder.
 
 **Why:** The user asked to keep the builder focused on its workout questions instead of showing that return link.

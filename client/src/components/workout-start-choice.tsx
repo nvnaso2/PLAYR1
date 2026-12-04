@@ -1,14 +1,6 @@
 import { useRef, useState } from "react";
-import { Play, Sparkles } from "lucide-react";
-
-function BasketballMark({ className }: { className: string }) {
-  return (
-    <svg viewBox="0 0 64 64" aria-hidden="true" className={className} fill="none">
-      <circle cx="32" cy="32" r="25" stroke="currentColor" strokeWidth="2.5" />
-      <path d="M32 7c-10 8-15 17-15 25s5 17 15 25M32 7c10 8 15 17 15 25s-5 17-15 25M8 24c8 6 16 8 24 8s16-2 24-8M8 40c8-6 16-8 24-8s16 2 24 8" stroke="currentColor" strokeWidth="2.2" />
-    </svg>
-  );
-}
+import { Crown, Play } from "lucide-react";
+import { Playr1Logo } from "@/components/playr1-logo";
 
 type WorkoutStartChoiceProps = {
   onRegular: () => void;
@@ -90,30 +82,29 @@ export function WorkoutStartChoice({
       <button
         ref={regularButtonRef}
         type="button"
-        className="workout-start-choice__regular group/regular relative isolate flex min-h-[94px] min-w-0 items-center justify-center overflow-hidden rounded-xl border border-orange-200/80 bg-gradient-to-br from-orange-400 via-orange-500 to-orange-700 px-1.5 text-center font-heading text-[11px] font-black uppercase tracking-wide text-black shadow-lg shadow-orange-950/40 transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-100 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-h-[132px] sm:text-base"
+        className="workout-start-choice__regular group/regular relative isolate flex min-h-[94px] min-w-0 items-center justify-center overflow-hidden rounded-xl border border-orange-500/50 bg-[#090909] px-1.5 text-center text-white shadow-[0_0_18px_rgba(249,115,22,.16)] transition hover:border-orange-300 hover:shadow-[0_0_24px_rgba(249,115,22,.32)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-h-[132px]"
         onClick={onRegular}
         data-testid="action-start-workout-regular"
         aria-label="Regular workout"
       >
-        <BasketballMark className="absolute -bottom-4 -right-4 z-[-1] h-[4.75rem] w-[4.75rem] text-black/35 transition-transform duration-500 group-hover/regular:rotate-12 sm:h-24 sm:w-24" />
-        <span className="relative z-10 flex items-center gap-1.5 drop-shadow-sm">
-          <BasketballMark className="h-4 w-4 shrink-0 text-black/75 sm:h-5 sm:w-5" />
-          Regular
+        <span className="relative z-10 flex flex-col items-center gap-1">
+          <span className="flex h-10 w-10 items-center justify-center rounded-[10px] border-2 border-orange-400 bg-black shadow-[0_0_0_2px_rgba(255,255,255,.92),0_0_16px_rgba(249,115,22,.42)] transition-transform duration-300 group-hover/regular:scale-105 sm:h-12 sm:w-12">
+            <Play className="ml-0.5 h-5 w-5 fill-white text-white sm:h-6 sm:w-6" />
+          </span>
+          <Playr1Logo className="h-3 w-[54px] object-contain sm:h-3.5 sm:w-[64px]" />
         </span>
       </button>
       <button
         type="button"
-        className="workout-start-choice__pro group/pro relative isolate flex min-h-[94px] min-w-0 items-center justify-center overflow-hidden rounded-xl border border-amber-200 bg-gradient-to-br from-amber-300 via-orange-500 to-orange-700 px-1.5 text-center font-heading text-[11px] font-black uppercase tracking-wide text-black shadow-[0_8px_22px_rgba(194,65,12,.42)] ring-1 ring-orange-200/50 transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-100 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-h-[132px] sm:text-base"
+        className="workout-start-choice__pro group/pro relative isolate flex min-h-[94px] min-w-0 items-center justify-center overflow-hidden rounded-full border border-orange-200/90 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-600 px-1.5 text-center text-black shadow-[0_0_16px_rgba(249,115,22,.42)] ring-1 ring-white/60 transition hover:brightness-110 hover:shadow-[0_0_24px_rgba(249,115,22,.58)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-100 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-h-[132px]"
         onClick={onPro}
         data-testid="action-start-workout-pro"
         aria-label="Pro workout builder"
       >
-        <span className="absolute inset-0 z-[-1] bg-[linear-gradient(135deg,rgba(255,255,255,.18),transparent_42%,rgba(67,20,7,.28))]" />
-        <BasketballMark className="absolute -bottom-4 -right-4 z-[-1] h-[4.75rem] w-[4.75rem] text-black/30 transition-transform duration-500 group-hover/pro:-rotate-12 sm:h-24 sm:w-24" />
-        <Sparkles className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-amber-50 drop-shadow-[0_0_5px_rgba(255,255,255,.7)] sm:right-2 sm:top-2 sm:h-4 sm:w-4" aria-hidden="true" />
-        <span className="relative z-10 flex items-center gap-1.5 drop-shadow-sm">
-          <BasketballMark className="h-4 w-4 shrink-0 text-black/75 sm:h-5 sm:w-5" />
-          Pro
+        <span className="absolute inset-0 z-[-1] bg-[linear-gradient(145deg,rgba(255,255,255,.28),transparent_45%,rgba(124,45,18,.15))]" />
+        <span className="relative z-10 flex items-center gap-1.5 whitespace-nowrap font-sans text-[9px] font-extrabold tracking-tight sm:gap-2 sm:text-base">
+          <Crown className="h-3.5 w-3.5 shrink-0 stroke-[2.4] sm:h-[18px] sm:w-[18px]" />
+          PLAYR1 Pro
         </span>
       </button>
     </div>
