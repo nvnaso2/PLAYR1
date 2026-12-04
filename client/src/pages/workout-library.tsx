@@ -54,6 +54,8 @@ export default function WorkoutLibraryPage() {
   const { toast } = useToast();
   const { data, isLoading, isError, refetch } = useQuery<WorkoutLibraryResponse>({
     queryKey: ["/api/workouts/library"],
+    staleTime: 0,
+    refetchOnMount: "always",
   });
   const saveWorkoutMutation = useMutation({
     mutationFn: async (workout: WorkoutLibraryItem) => {

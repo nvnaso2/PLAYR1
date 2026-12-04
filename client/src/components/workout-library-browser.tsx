@@ -57,6 +57,7 @@ export type WorkoutWeekGroup = {
 };
 
 type SortOrder =
+  | "workout-number"
   | "name-asc"
   | "name-desc"
   | "duration-asc"
@@ -69,6 +70,7 @@ type SortOrder =
   | "difficulty-desc";
 
 const SORT_OPTIONS: Array<{ value: SortOrder; label: string }> = [
+  { value: "workout-number", label: "Workout Number" },
   { value: "name-asc", label: "Name: A to Z" },
   { value: "name-desc", label: "Name: Z to A" },
   { value: "duration-asc", label: "Time: Shortest First" },
@@ -136,6 +138,15 @@ function matchesFilters(
 function sortWorkouts(workouts: WorkoutLibraryItem[], order: SortOrder): WorkoutLibraryItem[] {
   return [...workouts].sort((a, b) => {
     const titleOrder = a.name.localeCompare(b.name);
+    if (order === "workout-number") {
+      const aNumber = Number(a.number);
+      const bNumber = Number(b.number);
+      const aHasNumber = Number.isFinite(aNumber);
+      const bHasNumber = Number.isFinite(bNumber);
+      if (aHasNumber && bHasNumber) return aNumber - bNumber || titleOrder;
+      if (aHasNumber !== bHasNumber) return aHasNumber ? -1 : 1;
+      return titleOrder;
+    }
     if (order === "name-asc") return titleOrder;
     if (order === "name-desc") return -titleOrder;
     if (order === "type-asc" || order === "type-desc") {
@@ -285,7 +296,7 @@ export function WorkoutLibraryBrowser({
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [activeSourceId, setActiveSourceId] = useState(sourceTabs?.[0]?.id ?? "");
-  const [sortOrder, setSortOrder] = useState<SortOrder>("name-asc");
+  const [sortOrder, setSortOrder] = useState<SortOrder>("workout-number");
   const [selectedSkills, setSelectedSkills] = useState<WorkoutBuilderSkillTag[]>([]);
   const [selectedFormats, setSelectedFormats] = useState<WorkoutBuilderFormatTag[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -379,7 +390,7 @@ export function WorkoutLibraryBrowser({
           </fieldset>
           <div className="flex justify-between gap-3 border-t border-zinc-800 pt-4">
             <Button type="button" variant="ghost" className="text-zinc-300 hover:text-white" onClick={() => {
-              setSortOrder("name-asc");
+              setSortOrder("workout-number");
               setSelectedSkills([]);
               setSelectedFormats([]);
               setSearch("");
@@ -485,7 +496,7 @@ export function WorkoutLibraryBrowser({
           <p className="min-w-0 flex-1 text-xs text-muted-foreground" aria-live="polite">
             {isLoading ? "Loading workouts…" : `Showing ${filtered.length} of ${activeItems.length} ${activeItems.length === 1 ? "workout" : "workouts"}`}
             {activeFilterCount ? ` · ${activeFilterCount} active filter${activeFilterCount === 1 ? "" : "s"}` : ""}
-            {sortOrder !== "name-asc" ? ` · ${SORT_OPTIONS.find((option) => option.value === sortOrder)?.label}` : ""}
+            {sortOrder !== "workout-number" ? ` · ${SORT_OPTIONS.find((option) => option.value === sortOrder)?.label}` : ""}
           </p>
           {filterDialog}
         </div>

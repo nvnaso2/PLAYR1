@@ -15,6 +15,6 @@ For source tabs, remove selected-pill rings/backgrounds; only the selected text 
 
 When copying a catalog workout, treat zero drill targets as unspecified and store them as null. Volume Workout uses a zero-rep value for a drill whose target is player-defined in its coaching notes.
 
-**Why:** The player rejected a generic vertical-list redesign and clarified category order, saved-template behavior, white text-only tab glow, and that analytics examples should not appear as real workouts. The zero-rep sentinel otherwise fails the save API's positive-target validation.
+**Why:** The player rejected a generic vertical-list redesign and clarified category order, saved-template behavior, white text-only tab glow, and that analytics examples should not appear as real workouts. The Volume Workout also contains template drills that are not standalone-selectable, plus a zero-rep sentinel for a player-defined target; both must remain copyable.
 
-**How to apply:** Keep source tabs and datasets separate, use the real PLAYR1 logo, preserve the Drill Library's header/search/create/count/filter layout, and keep assignments separate from saved templates.
+**How to apply:** Keep source tabs and datasets separate, use the real PLAYR1 logo, preserve the Drill Library's header/search/create/count/filter layout, and keep assignments separate from saved templates. Catalog copies should trust their stored drill associations; normalize non-positive targets to null rather than rejecting the copy.

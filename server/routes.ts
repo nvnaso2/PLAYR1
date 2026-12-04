@@ -5055,11 +5055,6 @@ ${JSON.stringify(catalogForPrompt)}
         return res.status(200).json(existingCopy.workout);
       }
 
-      const availableDrillIds = new Set((await storage.getDrillsForUser(userId)).map((drill) => drill.id));
-      if (source.drills.some((entry) => !availableDrillIds.has(entry.drillId))) {
-        return res.status(400).json({ message: "This workout includes a drill that is not available to this player." });
-      }
-
       const limit = await hasProAccess(userId) ? null : FREE_SAVED_WORKOUT_LIMIT;
       const result = await storage.createUserWorkoutWithLimit(
         userId,
