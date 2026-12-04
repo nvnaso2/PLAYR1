@@ -130,13 +130,17 @@ export function ProWorkoutBuilder({
   const estimatedWorkoutMinutes = Math.ceil(result.reduce((total, drill) => total + estimatedDrillSeconds(drill), 0) / 60);
 
   return (
-    <main className="min-h-full bg-black px-4 py-6 text-white sm:px-6">
-      <div className="mx-auto max-w-3xl">
-        <div className="mb-8 text-center">
+    <main className="flex h-full min-h-0 flex-col overflow-hidden bg-black px-4 pt-6 text-white sm:px-6">
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col">
+        <div className="mb-5 shrink-0 text-center">
           <h1 className="font-heading text-3xl font-black uppercase sm:text-4xl">Build your workout</h1>
         </div>
 
-        <section className="space-y-8">
+        <section
+          className="min-h-0 flex-1 space-y-8 overflow-y-auto overscroll-contain pb-6 pr-1"
+          data-testid="pro-builder-choice-scroll"
+          aria-label="Workout choices"
+        >
             <div>
               <h2 className="mb-4 flex items-center justify-center gap-2 text-center font-heading text-base font-black uppercase tracking-wide text-zinc-100"><Clock3 className="h-4 w-4 text-orange-400" />How long is your workout?</h2>
               <div className="flex flex-wrap justify-center gap-2.5">{DURATIONS.map((value) => <button key={value} type="button" onClick={() => { setMinutes(value); setResult([]); }} className={`min-w-24 rounded-full border px-5 py-3 text-sm font-semibold transition ${minutes === value ? activeChoiceClass : inactiveChoiceClass} sm:text-base`}>{value} min</button>)}</div>
@@ -152,9 +156,10 @@ export function ProWorkoutBuilder({
               <h2 className="mb-4 text-center font-heading text-base font-black uppercase tracking-wide text-zinc-100">Choose a level</h2>
               <div className="mx-auto grid max-w-xl grid-cols-3 gap-2.5">{LEVELS.map((value) => <button key={value} type="button" onClick={() => { setLevel(value); setResult([]); }} className={`rounded-full border px-3 py-3 text-sm font-bold capitalize transition ${level === value ? activeChoiceClass : inactiveChoiceClass}`}>{value}</button>)}</div>
             </div>
-
-            <Button onClick={build} disabled={!skills.length || skills.some((skill) => formatsForSkill(skill).length > 0 && !formats[skill]?.length)} className="mx-auto flex h-12 w-full max-w-xl justify-center rounded-full border border-white bg-gradient-to-b from-white via-zinc-100 to-zinc-300 font-black uppercase tracking-wide text-zinc-950 shadow-[0_0_0_1px_rgba(255,255,255,.32),0_8px_24px_rgba(255,255,255,.18)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60 disabled:saturate-50"><Shuffle className="mr-2 h-4 w-4" />Build my workout</Button>
         </section>
+        <footer className="relative z-10 shrink-0 border-t border-white/10 bg-black/95 pb-3 pt-3 shadow-[0_-10px_24px_rgba(0,0,0,.65)]" data-testid="pro-builder-fixed-footer">
+          <Button onClick={build} disabled={!skills.length || skills.some((skill) => formatsForSkill(skill).length > 0 && !formats[skill]?.length)} className="mx-auto flex h-12 w-full max-w-xl justify-center rounded-full border border-white bg-gradient-to-b from-white via-zinc-100 to-zinc-300 font-black uppercase tracking-wide text-zinc-950 shadow-[0_0_0_1px_rgba(255,255,255,.32),0_8px_24px_rgba(255,255,255,.18)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60 disabled:saturate-50"><Shuffle className="mr-2 h-4 w-4" />Build my workout</Button>
+        </footer>
       </div>
       <Dialog open={resultOpen} onOpenChange={setResultOpen}>
         <DialogContent className="flex h-[min(88dvh,920px)] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-1.5rem)] w-[calc(100%-1rem)] max-w-xl flex-col overflow-hidden rounded-2xl border-0 bg-transparent p-0 text-zinc-950 shadow-none sm:rounded-2xl [&>button]:right-4 [&>button]:top-4 [&>button]:z-20 [&>button]:flex [&>button]:h-9 [&>button]:w-9 [&>button]:items-center [&>button]:justify-center [&>button]:rounded-full [&>button]:border [&>button]:border-zinc-300 [&>button]:bg-white [&>button]:opacity-100">
