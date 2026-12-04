@@ -31,9 +31,6 @@ import { ShootingCohortPrivateChat } from "@/components/shooting-cohort-private-
 import { WorkoutLibraryBrowser, type WorkoutLibraryItem } from "@/components/workout-library-browser";
 import { sortCohortWorkoutsByDay, sortPracticeDays } from "@/lib/cohort-workout-order";
 import { CohortDashboard, type CohortDashboardSection } from "@/components/cohort/cohort-dashboard";
-import workoutOneCover from "@/assets/onboarding-workout-covers/workout-1-cover-cropped.png";
-import workoutTwoCover from "@/assets/onboarding-workout-covers/workout-2-cover-cropped.png";
-import workoutThreeCover from "@/assets/onboarding-workout-covers/workout-3-cover-cropped.png";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useUpload } from "@/hooks/use-upload";
@@ -1160,30 +1157,27 @@ function CohortWorkoutsSection({
     {
       id: DAY_THREE_VOLUME_WORKOUT_ID,
       name: "Volume Workout",
-      summary: "200 shots",
+      description: "200 shots",
       number: "1",
       estimatedDuration: 45,
-      coverUrl: workoutOneCover,
       status: orderedDays[0] ?? "Monday",
       drills: [],
     },
     {
       id: DAY_TWO_RANGE_WORKOUT_ID,
       name: "Find Your Shooting Range",
-      summary: "125 shots",
+      description: "125 shots",
       number: "2",
       estimatedDuration: 35,
-      coverUrl: workoutTwoCover,
       status: orderedDays[1] ?? "Wednesday",
       drills: [],
     },
     {
       id: DAY_FIVE_GAME_LIKE_WORKOUT_ID,
       name: "Game-Like Reps",
-      summary: "140 shots",
+      description: "140 shots",
       number: "3",
       estimatedDuration: 40,
-      coverUrl: workoutThreeCover,
       status: orderedDays[2] ?? "Friday",
       drills: [],
     },

@@ -13,8 +13,10 @@ Use a small bookmark action to save a PLAYR1 workout as a separate personal copy
 
 For source tabs, remove selected-pill rings/backgrounds; only the selected text labels such as Community and My Drills get a white glow. The PLAYR1 logo itself stays unglowed.
 
+Use the white workout-cover card with a dark footer for player-facing workout lists. Show drill count and duration in the footer, use a bookmark instead of a heart, and keep the empty Saved Workouts state free of a special Volume Workout button.
+
 When copying a catalog workout, treat zero drill targets as unspecified and store them as null. Volume Workout uses a zero-rep value for a drill whose target is player-defined in its coaching notes.
 
-**Why:** The player rejected a generic vertical-list redesign and clarified category order, saved-template behavior, white text-only tab glow, and that analytics examples should not appear as real workouts. The Volume Workout also contains template drills that are not standalone-selectable, plus a zero-rep sentinel for a player-defined target; both must remain copyable.
+**Why:** The player rejected a generic vertical-list redesign and clarified category order, saved-template behavior, white text-only tab glow, and that analytics examples should not appear as real workouts. They approved the white workout cover and asked for that format consistently across player-facing workout cards. The Volume Workout also contains template drills that are not standalone-selectable, plus a zero-rep sentinel for a player-defined target; both must remain copyable.
 
 **How to apply:** Keep source tabs and datasets separate, use the real PLAYR1 logo, preserve the Drill Library's header/search/create/count/filter layout, and keep assignments separate from saved templates. Catalog copies should trust their stored drill associations; normalize non-positive targets to null rather than rejecting the copy.

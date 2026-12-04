@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Bookmark, Dumbbell, ListFilter, Play, Plus, Search, User, X } from "lucide-react";
+import { Bookmark, ListFilter, Plus, Search, User, X } from "lucide-react";
 import {
   getWorkoutFormatTags,
   getWorkoutSkillTags,
@@ -19,9 +19,9 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { WorkoutCover, type WorkoutCoverDrill } from "@/components/workout-cover";
+import type { WorkoutCoverDrill } from "@/components/workout-cover";
+import { WorkoutPreviewCard } from "@/components/workout-preview-card";
 import type { WorkoutDrill } from "@shared/schema";
-import { getWorkoutCoverSummary } from "@/lib/workout-cover-summary";
 import { Playr1Logo } from "@/components/playr1-logo";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -191,76 +191,35 @@ function WorkoutCard({
   onSave?: (workout: WorkoutLibraryItem) => void;
   isSaving?: boolean;
 }) {
-  const summary = workout.summary
-    || getWorkoutCoverSummary(workout.drills, workout.estimatedDuration);
   const number = workout.number ?? String(position);
-  const image = workout.coverUrl;
-  const skillLabel = workoutTypeLabel(workout);
 
   return (
-    <div className="relative">
-    <button
-      type="button"
-      onClick={() => onStart(workout.id)}
-      aria-label={`Start ${workout.name}${summary ? `, ${summary}` : ""}`}
-      className="group flex min-w-0 flex-col overflow-hidden rounded-lg border border-white/20 border-b-2 border-b-orange-500/70 bg-black text-left text-white shadow-[0_8px_24px_rgba(0,0,0,0.25)] transition-all duration-200 hover:border-white/50 hover:border-b-orange-400 hover:shadow-[0_12px_30px_rgba(255,255,255,0.05)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
-      data-testid={`card-workout-${workout.id}`}
-    >
-      <div className="relative aspect-[3/4] w-full shrink-0 overflow-hidden bg-zinc-950">
-        {image ? (
-          <img src={image} alt="" className="h-full w-full object-cover" />
-        ) : workout.drills.length > 0 ? (
-          <WorkoutCover
-            name={workout.name}
-            description={workout.description}
-            number={number}
-            status={workout.status}
-            estimatedDuration={workout.estimatedDuration}
-            drills={workout.drills}
-          />
-        ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_35%,rgba(249,115,22,0.2),transparent_42%),linear-gradient(145deg,#272019,#090909_68%)] px-4 text-center">
-            <Dumbbell className="h-8 w-8 text-orange-300/90" />
-            <span className="mt-4 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-orange-100/70">
-              {skillLabel || "PLAYR1 training"}
-            </span>
-          </div>
-        )}
-        <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-transparent transition-colors group-hover:bg-black/20">
-          <span className="flex h-11 w-11 scale-90 items-center justify-center rounded-full border border-white/25 bg-zinc-950/70 text-orange-300 opacity-0 shadow-lg backdrop-blur-md transition-all duration-200 group-hover:scale-100 group-hover:border-white/60 group-hover:bg-zinc-950/90 group-hover:text-orange-400 group-hover:opacity-100">
-            <Play className="ml-0.5 h-4 w-4 fill-current" />
-          </span>
-        </span>
-        {workout.status && (image || workout.drills.length === 0) && (
-          <span className="absolute left-2 top-2 rounded-full border border-white/20 bg-black px-2 py-1 text-[8px] font-bold uppercase tracking-wide text-white">
-            {workout.status}
-          </span>
-        )}
-      </div>
-      <div className="flex min-h-[56px] flex-1 flex-col justify-center gap-1 bg-black px-2 py-2">
-        <h3 className="line-clamp-1 font-heading text-[11px] font-black uppercase leading-tight text-white">{workout.name}</h3>
-        <div className="flex items-center justify-between gap-1 font-mono text-[9px] text-zinc-400">
-          <span className="truncate">{summary}</span>
-          <span className="shrink-0 text-orange-400">#{number}</span>
-        </div>
-      </div>
-    </button>
-      {onSave && (
+    <WorkoutPreviewCard
+      name={workout.name}
+      description={workout.description}
+      number={number}
+      status={workout.status}
+      estimatedDuration={workout.estimatedDuration}
+      drills={workout.drills}
+      onStart={() => onStart(workout.id)}
+      startAriaLabel={`Start ${workout.name}`}
+      articleTestId={`card-workout-${workout.id}`}
+      footerActions={onSave ? (
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="icon"
           disabled={Boolean(workout.savedCopyId) || isSaving}
           onClick={() => onSave(workout)}
           aria-label={workout.savedCopyId ? `${workout.name} is saved to My Workouts` : `Save ${workout.name} to My Workouts`}
           title={workout.savedCopyId ? "Saved to My Workouts" : "Save to My Workouts"}
-          className={`absolute right-2 top-2 z-10 h-9 w-9 rounded-full border-white/30 bg-black/85 p-0 text-white shadow-lg backdrop-blur-sm transition hover:border-white hover:bg-white hover:text-black focus-visible:ring-white/70 ${workout.savedCopyId ? "border-white/50 text-white" : ""}`}
+          className={`h-8 w-8 ${workout.savedCopyId ? "text-white" : "text-muted-foreground hover:text-white"}`}
           data-testid={`button-save-workout-${workout.id}`}
         >
           <Bookmark className="h-4 w-4" fill={workout.savedCopyId ? "currentColor" : "none"} />
         </Button>
-      )}
-    </div>
+      ) : undefined}
+    />
   );
 }
 

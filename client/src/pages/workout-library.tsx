@@ -1,9 +1,6 @@
 import { useMemo } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import workoutOneCover from "@/assets/onboarding-workout-covers/workout-1-cover-cropped.png";
-import workoutTwoCover from "@/assets/onboarding-workout-covers/workout-2-cover-cropped.png";
-import workoutThreeCover from "@/assets/onboarding-workout-covers/workout-3-cover-cropped.png";
 import { WorkoutLibraryBrowser, type WorkoutLibraryItem } from "@/components/workout-library-browser";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -22,30 +19,22 @@ type WorkoutLibraryResponse = Array<{
 const featuredWorkouts: Array<{
   id: string;
   name: string;
-  summary: string;
   number: string;
-  coverUrl: string;
 }> = [
   {
     id: DAY_THREE_VOLUME_WORKOUT_ID,
     name: "Volume Workout",
-    summary: "200-shot recommended session",
     number: "1",
-    coverUrl: workoutOneCover,
   },
   {
     id: DAY_TWO_RANGE_WORKOUT_ID,
     name: "Find Your Shooting Range",
-    summary: "125-shot recommended session",
     number: "2",
-    coverUrl: workoutTwoCover,
   },
   {
     id: DAY_FIVE_GAME_LIKE_WORKOUT_ID,
     name: "Game-Like Reps",
-    summary: "140-shot recommended session",
     number: "3",
-    coverUrl: workoutThreeCover,
   },
 ];
 
@@ -97,13 +86,11 @@ export default function WorkoutLibraryPage() {
     const featured = featuredWorkouts.map((metadata): WorkoutLibraryItem => {
       const saved = byId.get(metadata.id);
       return saved
-        ? { ...saved, name: metadata.name, summary: metadata.summary, number: metadata.number, coverUrl: metadata.coverUrl }
+        ? { ...saved, name: metadata.name, number: metadata.number }
         : {
             id: metadata.id,
             name: metadata.name,
-            summary: metadata.summary,
             number: metadata.number,
-            coverUrl: metadata.coverUrl,
             drills: [],
           };
     });

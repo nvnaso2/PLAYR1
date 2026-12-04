@@ -98,6 +98,13 @@ export function WorkoutCover({
         className={isDetailPresentation ? "mt-3 grid gap-3" : "mt-1 grid min-h-0 flex-1 gap-1"}
         style={isDetailPresentation ? undefined : { gridTemplateRows: `repeat(${coverDrills.length}, minmax(0, 1fr))` }}
       >
+        {coverDrills.length === 0 && (
+          <div className="flex min-h-20 items-center justify-center border border-dashed border-zinc-300 bg-white/75 px-3 text-center">
+            <span className="font-mono text-[7px] font-bold uppercase tracking-wide text-zinc-500">
+              Workout details unavailable
+            </span>
+          </div>
+        )}
         {coverDrills.map((entry, index) => {
           const { target, duration } = drillTargetLabel(entry);
           return (

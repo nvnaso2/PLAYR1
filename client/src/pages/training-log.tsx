@@ -119,7 +119,7 @@ import { WorkoutShareDialog } from "@/components/workout-share-dialog";
 import { DrillTimer } from "@/components/drill-timer";
 import { QuickCompleteWorkout } from "@/components/quick-complete-workout";
 import { DrillDetailScreen } from "@/pages/drill";
-import { WorkoutCover } from "@/components/workout-cover";
+import { WorkoutPreviewCard } from "@/components/workout-preview-card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -714,24 +714,6 @@ export default function TrainingLogPage() {
     },
   });
 
-  const saveVolumeWorkoutMutation = useMutation({
-    mutationFn: async () => {
-      const response = await apiRequest(
-        "POST",
-        `/api/workouts/${encodeURIComponent(DAY_THREE_VOLUME_WORKOUT_ID)}/save-copy`,
-      );
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/workouts/personal"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/workouts/library"] });
-      toast({ title: "Volume Workout saved", description: "It was added to Saved Workouts." });
-    },
-    onError: (error: Error) => {
-      toast({ title: "Could not save Volume Workout", description: error.message, variant: "destructive" });
-    },
-  });
-
   const deleteSavedWorkoutMutation = useMutation({
     mutationFn: async (workoutId: string) => {
       await apiRequest("DELETE", `/api/workouts/${workoutId}`);
@@ -761,18 +743,6 @@ export default function TrainingLogPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/user/favorite-drills'] });
-    },
-  });
-
-  const favoriteWorkoutMutation = useMutation({
-    mutationFn: async (workoutId: string) => {
-      return await apiRequest("PUT", `/api/workouts/${workoutId}/favorite`);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/workouts/personal'] });
-    },
-    onError: () => {
-      toast({ title: "Could not update favorite", variant: "destructive" });
     },
   });
 
@@ -2774,99 +2744,63 @@ export default function TrainingLogPage() {
                     aria-label="Saved workout cards"
                   >
                     {savedWorkoutCards.map(({ workout, number, drills }) => (
-                      <article
+                      <WorkoutPreviewCard
                         key={`saved-workout-${workout.id}`}
                         className="w-[168px] shrink-0 snap-start sm:w-[190px]"
-                        data-testid={`saved-workout-${workout.id}`}
-                      >
-                        <button
-                          type="button"
-                          className="group relative block w-full overflow-hidden rounded-xl border border-[#3a3b35] bg-[#1b1c19] text-left transition hover:border-[#77776c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f26a1b] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                          onClick={() => void startWorkoutFromTemplate(workout.id)}
-                          aria-label={`Start ${workout.name}`}
-                          data-testid={`button-start-saved-workout-${workout.id}`}
-                        >
-                          {drills.length ? (
-                            <WorkoutCover
-                              name={workout.name}
-                              description={workout.description}
-                              number={number}
-                              estimatedDuration={workout.estimatedDuration}
-                              drills={drills}
-                            />
-                          ) : (
-                            <div className="flex aspect-[3/4] flex-col justify-between bg-gradient-to-br from-[#282925] via-[#171815] to-[#3c281f] p-3 text-white">
-                              <span className="font-mono text-[8px] font-bold uppercase tracking-[.18em] text-[#e9a27f]">PLAYR1 · Session</span>
-                              <Dumbbell className="h-7 w-7 text-[#f26a1b]" />
-                              <div>
-                                <span className="font-heading text-[17px] font-black uppercase leading-none">{workout.name}</span>
-                                <span className="mt-2 block font-mono text-[8px] uppercase tracking-wider text-zinc-400">
-                                  {workout.isAssigned ? "Assigned workout" : "Saved workout"}
-                                </span>
-                              </div>
-                            </div>
-                          )}
-                          <span className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-[#151613]/90 px-2.5 py-1 text-[10px] font-semibold text-[#eee8dc] opacity-90 transition group-hover:bg-[#f26a1b] group-hover:text-black">
-                            <Play className="h-3 w-3 fill-current" />
-                            Start
-                          </span>
-                        </button>
-                        <div className="flex min-h-9 items-center justify-between gap-2 px-0.5">
-                          <span className="truncate text-[10px] text-muted-foreground">
-                            {workout.isAssigned ? "Assigned workout" : `${drills.length} drills`}
-                          </span>
-                          {!workout.isAssigned && (
-                            <div className="flex shrink-0 items-center">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className={`h-8 w-8 ${workout.isFavorite ? "text-rose-400 hover:text-rose-300" : "text-muted-foreground hover:text-rose-400"}`}
-                                aria-label={workout.isFavorite ? `Remove ${workout.name} from favorites` : `Favorite ${workout.name}`}
-                                title={workout.isFavorite ? "Remove favorite" : "Favorite workout"}
-                                disabled={favoriteWorkoutMutation.isPending}
-                                onClick={() => favoriteWorkoutMutation.mutate(workout.id)}
-                                data-testid={`button-favorite-workout-${workout.id}`}
-                              >
-                                <Heart className={`h-4 w-4 ${workout.isFavorite ? "fill-current" : ""}`} />
-                              </Button>
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                                    aria-label={`Remove ${workout.name}`}
-                                    data-testid={`button-delete-saved-workout-${workout.id}`}
+                        name={workout.name}
+                        description={workout.description}
+                        number={number}
+                        estimatedDuration={workout.estimatedDuration}
+                        drills={drills}
+                        onStart={() => void startWorkoutFromTemplate(workout.id)}
+                        articleTestId={`saved-workout-${workout.id}`}
+                        startTestId={`button-start-saved-workout-${workout.id}`}
+                        footerActions={!workout.isAssigned ? (
+                          <>
+                            <span
+                              className="inline-flex h-8 w-8 items-center justify-center text-white"
+                              role="img"
+                              aria-label={`${workout.name} is saved`}
+                              title="Saved workout"
+                            >
+                              <Bookmark className="h-4 w-4" fill="currentColor" />
+                            </span>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                                  aria-label={`Remove ${workout.name}`}
+                                  data-testid={`button-delete-saved-workout-${workout.id}`}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Remove saved workout?</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    “{workout.name}” will be removed from Saved Workouts. This won’t delete any training history.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel className="border-white/15 bg-zinc-900 hover:border-white/30 hover:bg-zinc-800 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+                                    Keep workout
+                                  </AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={() => deleteSavedWorkoutMutation.mutate(workout.id)}
+                                    className="border-red-700 bg-destructive text-destructive-foreground hover:bg-destructive/90 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                                   >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                  <AlertDialogHeader>
-                                    <AlertDialogTitle>Remove saved workout?</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                      “{workout.name}” will be removed from Saved Workouts. This won’t delete any training history.
-                                    </AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <AlertDialogFooter>
-                                 <AlertDialogCancel className="border-white/15 bg-zinc-900 hover:border-white/30 hover:bg-zinc-800 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background">
-                                   Keep workout
-                                 </AlertDialogCancel>
-                                    <AlertDialogAction
-                                      onClick={() => deleteSavedWorkoutMutation.mutate(workout.id)}
-                                   className="border-red-700 bg-destructive text-destructive-foreground hover:bg-destructive/90 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                                    >
-                                      Remove
-                                    </AlertDialogAction>
-                                  </AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
-                            </div>
-                          )}
-                        </div>
-                      </article>
+                                    Remove
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </>
+                        ) : undefined}
+                      />
                     ))}
                   </div>
                 ) : (
@@ -2877,16 +2811,6 @@ export default function TrainingLogPage() {
                       Save a PLAYR1 workout from the library or build your own.
                     </p>
                     <div className="mt-4 flex flex-wrap justify-center gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => saveVolumeWorkoutMutation.mutate()}
-                        disabled={saveVolumeWorkoutMutation.isPending}
-                        className="border-white/20 bg-transparent text-white hover:border-white/50 hover:bg-white/[0.05] hover:text-white focus-visible:ring-white/60"
-                      >
-                        {saveVolumeWorkoutMutation.isPending ? "Saving…" : "Save Volume Workout"}
-                      </Button>
                       <Button
                         type="button"
                         size="sm"
