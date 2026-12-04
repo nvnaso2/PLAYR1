@@ -508,15 +508,22 @@ export function DrillDetailScreen({ drill: suppliedDrill, onClose }: { drill?: D
   })();
 
   return (
-    <div className={onClose
-      ? "fixed inset-0 z-[100] flex min-h-screen items-center justify-center overflow-y-auto bg-black/95 px-2 py-3 sm:px-6 sm:py-6"
-      : "flex min-h-screen items-center justify-center bg-black/95 px-2 py-3 sm:px-6 sm:py-6"}
+    <div
+      className={onClose
+        ? "fixed inset-0 z-[100] flex h-[100dvh] items-center justify-center overflow-hidden bg-black/95 px-2 sm:px-6"
+        : "flex h-full min-h-0 items-center justify-center overflow-hidden bg-black/95 px-2 py-2 sm:px-6 sm:py-6"}
+      style={onClose ? {
+        paddingTop: "calc(env(safe-area-inset-top, 0px) + .5rem)",
+        paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + .5rem)",
+      } : undefined}
     >
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="drill-detail-title"
-        className="relative flex h-[min(90dvh,920px)] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-1rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-[#fbfaf7] text-zinc-950 shadow-2xl"
+        className={`relative flex ${onClose
+          ? "h-[min(90dvh,920px)] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-1rem)]"
+          : "h-full max-h-full"} w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-[#fbfaf7] text-zinc-950 shadow-2xl`}
       >
         {onClose
           ? <button type="button" onClick={onClose} aria-label="Close drill details" className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-zinc-300 bg-white transition hover:bg-zinc-100" data-testid="button-back"><X className="h-4 w-4" /></button>
@@ -531,72 +538,72 @@ export function DrillDetailScreen({ drill: suppliedDrill, onClose }: { drill?: D
         >
           <Map className="h-4 w-4" />
         </button>
-        <header className="shrink-0 bg-white px-5 pb-4 pt-6 sm:px-8">
-          <p className="font-mono text-[10px] font-black uppercase tracking-[.2em] text-orange-600">
-            {categoryLabels[drill.category] || drill.category} <span className="px-1 text-zinc-400">·</span> {selectedVariation?.difficulty || drill.difficulty || "beginner"}
-          </p>
-          <h1 id="drill-detail-title" className="mt-1 max-w-[85%] font-heading text-3xl font-black uppercase leading-none sm:text-5xl" data-testid="text-drill-title">
-            {drill.title}
-          </h1>
-          <div className="mt-4 h-1 bg-black" />
-          {selectedVariation && variations.length > 1 && <p className="mt-3 font-mono text-xs font-bold uppercase tracking-widest text-orange-700">{selectedVariation.title}</p>}
-          {selectedVariation && (selectedVariation.targetReps || selectedVariation.durationSeconds) && <p className="mt-2 font-mono text-xs font-semibold uppercase tracking-wide text-zinc-500">{[selectedVariation.targetReps ? `${selectedVariation.targetReps} reps` : null, selectedVariation.durationSeconds ? `${Math.round(selectedVariation.durationSeconds / 60)} min` : null].filter(Boolean).join(" · ")}</p>}
-          <p className="mt-3 text-sm leading-relaxed text-zinc-700 sm:text-base" data-testid="text-drill-description">
-            {selectedVariation?.description || drill.description || "Master this drill to take your skills to the next level."}
-          </p>
-          {selectedVariation?.tips?.length ? <ul className="mt-3 list-disc space-y-1 pl-5 text-xs leading-relaxed text-zinc-600">{selectedVariation.tips.map((tip, index) => <li key={`${selectedVariation.id}-tip-${index}`}>{tip}</li>)}</ul> : null}
-        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-testid="drill-preview-scroll-region">
+          <header className="shrink-0 bg-white px-5 pb-4 pt-6 sm:px-8">
+            <p className="font-mono text-[10px] font-black uppercase tracking-[.2em] text-orange-600">
+              {categoryLabels[drill.category] || drill.category} <span className="px-1 text-zinc-400">·</span> {selectedVariation?.difficulty || drill.difficulty || "beginner"}
+            </p>
+            <h1 id="drill-detail-title" className="mt-1 max-w-[85%] font-heading text-3xl font-black uppercase leading-none sm:text-5xl" data-testid="text-drill-title">
+              {drill.title}
+            </h1>
+            <div className="mt-4 h-1 bg-black" />
+            {selectedVariation && variations.length > 1 && <p className="mt-3 font-mono text-xs font-bold uppercase tracking-widest text-orange-700">{selectedVariation.title}</p>}
+            {selectedVariation && (selectedVariation.targetReps || selectedVariation.durationSeconds) && <p className="mt-2 font-mono text-xs font-semibold uppercase tracking-wide text-zinc-500">{[selectedVariation.targetReps ? `${selectedVariation.targetReps} reps` : null, selectedVariation.durationSeconds ? `${Math.round(selectedVariation.durationSeconds / 60)} min` : null].filter(Boolean).join(" · ")}</p>}
+            <p className="mt-3 text-sm leading-relaxed text-zinc-700 sm:text-base" data-testid="text-drill-description">
+              {selectedVariation?.description || drill.description || "Master this drill to take your skills to the next level."}
+            </p>
+            {selectedVariation?.tips?.length ? <ul className="mt-3 list-disc space-y-1 pl-5 text-xs leading-relaxed text-zinc-600">{selectedVariation.tips.map((tip, index) => <li key={`${selectedVariation.id}-tip-${index}`}>{tip}</li>)}</ul> : null}
+          </header>
 
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-6">
-          {variations.length > 0 && (
-            <section aria-label="Drill variations" className="rounded-xl bg-white p-3 shadow-md sm:p-4">
-              <p className="mb-2 font-mono text-[10px] font-black uppercase tracking-widest text-zinc-500">Choose a variation</p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {variations.map((variation) => (
-                  <Button key={variation.id} type="button" variant={selectedVariation?.id === variation.id ? "default" : "outline"} onClick={() => setSelectedVariationId(variation.id)} className="min-h-10 whitespace-normal text-xs" aria-pressed={selectedVariation?.id === variation.id}>
-                    {variation.title}
-                  </Button>
-                ))}
-              </div>
+          <div className="space-y-3 p-4 sm:p-6">
+            {variations.length > 0 && (
+              <section aria-label="Drill variations" className="rounded-xl bg-white p-3 shadow-md sm:p-4">
+                <p className="mb-2 font-mono text-[10px] font-black uppercase tracking-widest text-zinc-500">Choose a variation</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {variations.map((variation) => (
+                    <Button key={variation.id} type="button" variant={selectedVariation?.id === variation.id ? "default" : "outline"} onClick={() => setSelectedVariationId(variation.id)} className="min-h-10 whitespace-normal text-xs" aria-pressed={selectedVariation?.id === variation.id}>
+                      {variation.title}
+                    </Button>
+                  ))}
+                </div>
+              </section>
+            )}
+            <section className="overflow-hidden rounded-xl bg-white shadow-md" data-testid="drill-media">
+              {mediaContent}
             </section>
-          )}
-          <section className="overflow-hidden rounded-xl bg-white shadow-md" data-testid="drill-media">
-            {mediaContent}
-          </section>
 
-          <section className="rounded-xl bg-white p-4 shadow-md sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-50 text-orange-700">
-                  <Clock className="h-5 w-5" />
-                </span>
-                <div>
-                  <p className="font-mono text-[10px] font-black uppercase tracking-widest text-zinc-500">Estimated time</p>
-                  <p className="font-heading text-2xl font-black uppercase" data-testid="text-drill-duration">{formatDuration(selectedVariation?.durationSeconds ?? drill.duration)}</p>
+            <section className="rounded-xl bg-white p-4 shadow-md sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-50 text-orange-700">
+                    <Clock className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <p className="font-mono text-[10px] font-black uppercase tracking-widest text-zinc-500">Estimated time</p>
+                    <p className="font-heading text-2xl font-black uppercase" data-testid="text-drill-duration">{formatDuration(selectedVariation?.durationSeconds ?? drill.duration)}</p>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <p className="font-mono text-[10px] font-black uppercase tracking-widest text-zinc-500">Player rating</p>
+                  <BasketballRating drillId={drill.id} size="sm" showCount />
                 </div>
               </div>
-              <div className="text-right">
-                <p className="font-mono text-[10px] font-black uppercase tracking-widest text-zinc-500">Player rating</p>
-                <BasketballRating drillId={drill.id} size="sm" showCount />
-              </div>
-            </div>
-          </section>
-
-          <Button
-            variant="outline"
-            className="h-11 w-full gap-2 rounded-xl border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-100"
-            onClick={() => setShareOpen(true)}
-            data-testid="button-share"
-          >
-            <Share2 className="h-4 w-4" />
-            Share Drill
-          </Button>
+            </section>
+            <Button
+              variant="outline"
+              className="h-11 w-full gap-2 rounded-xl border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-100"
+              onClick={() => setShareOpen(true)}
+              data-testid="button-share"
+            >
+              <Share2 className="h-4 w-4" />
+              Share Drill
+            </Button>
+          </div>
         </div>
 
-        <footer className="flex shrink-0 items-center justify-between gap-3 bg-zinc-950 p-3 pb-[calc(env(safe-area-inset-bottom,0px)+.75rem)] text-white sm:p-4">
+        <footer className="flex shrink-0 items-center justify-between gap-3 bg-zinc-950 p-3 text-white sm:p-4">
           <div className="min-w-0">
             <p className="font-heading text-sm font-black uppercase">Ready to train</p>
-            <p className="text-xs text-zinc-400">Your next reps start here</p>
           </div>
           <Link href={`/log?drill=${drill.id}`}>
             <Button
