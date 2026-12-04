@@ -57,15 +57,15 @@ export function PausedWorkoutDock() {
       data-testid="paused-workout-dock"
       role="region"
       aria-label="Paused workout"
-      className="flex shrink-0 items-center gap-3 border-t border-zinc-800 bg-[#111] px-4 py-2.5 text-white"
+      className="relative z-10 mx-auto mb-10 flex w-[calc(100%-1.5rem)] max-w-3xl shrink-0 items-center gap-3 rounded-2xl border border-[#dedbd4] bg-[#fbfaf7] px-3 py-2.5 text-[#25231f] shadow-[0_8px_24px_rgba(0,0,0,.16)] sm:px-4"
     >
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/15 text-orange-400" aria-hidden="true">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f5e8dc] text-[#b84f24]" aria-hidden="true">
         <Clock3 className="h-5 w-5" />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-[10px] font-bold uppercase tracking-[.16em] text-orange-400">Workout paused</p>
+        <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#b84f24]">Workout paused</p>
         <p className="truncate text-sm font-semibold" title={summary.workoutName}>{summary.workoutName}</p>
-        <p className="text-xs text-zinc-400">
+        <p className="text-xs text-[#716c63]">
           {summary.completedCount}/{summary.totalCount} drills {progressLabel}
           <span aria-hidden="true"> · </span>
           <span>{formatElapsed(summary.elapsedMs)}</span>
@@ -80,7 +80,7 @@ export function PausedWorkoutDock() {
             aria-label="Discard paused workout"
             title="Discard workout"
             data-testid="button-discard-paused-workout"
-            className="h-10 w-10 shrink-0 text-zinc-400 hover:bg-red-500/10 hover:text-red-400"
+            className="h-10 w-10 shrink-0 text-[#716c63] hover:bg-red-50 hover:text-red-700"
           >
             <Trash2 className="h-4 w-4" />
           </Button>
@@ -110,7 +110,7 @@ export function PausedWorkoutDock() {
         onClick={() => setLocation("/log?resumeWorkout=1")}
         aria-label={`Resume ${summary.workoutName}`}
         data-testid="button-resume-paused-workout"
-        className="h-10 shrink-0 gap-1.5 bg-orange-500 px-3 text-xs font-bold uppercase tracking-wide text-black hover:bg-orange-400"
+        className="h-10 shrink-0 gap-1.5 rounded-lg bg-gradient-to-r from-[#ff7a1a] via-[#ff5b1f] to-[#ed4718] px-3 text-xs font-extrabold uppercase tracking-wide text-black shadow-[0_3px_0_#9e3512] hover:brightness-110"
       >
         <Play className="h-4 w-4 fill-current" />
         Resume
