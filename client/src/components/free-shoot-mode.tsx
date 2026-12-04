@@ -230,6 +230,15 @@ function InteractiveCourtSVG({
           <g
             key={`hit-${name}`}
             onClick={() => onZoneClick(name)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onZoneClick(name);
+              }
+            }}
+            role="button"
+            tabIndex={0}
+            aria-label={`Enter shots for ${zone.label}`}
             style={{ cursor: "pointer" }}
             data-testid={`zone-${name}`}
           >
@@ -276,9 +285,11 @@ export function FreeShotMode({
 }: FreeShotModeProps) {
   const [shots, setShots] = useState<Record<string, ShotRecord>>(initialShots || {});
   const [activeZone, setActiveZone] = useState<string | null>(null);
+  const [draftMade, setDraftMade] = useState("0");
+  const [draftMissed, setDraftMissed] = useState("0");
   const [startTime] = useState(Date.now());
   const [elapsed, setElapsed] = useState(0);
-  const [history, setHistory] = useState<Array<{ zone: string; made: boolean }>>([]);
+  const [history, setHistory] = useState<Array<{ zone: string; made: number; missed: number }>>([]);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -291,17 +302,33 @@ export function FreeShotMode({
     return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, "0")}`;
   };
 
-  const addShot = (made: boolean) => {
+  const selectZone = (zone: string) => {
+    setActiveZone(zone);
+    setDraftMade("0");
+    setDraftMissed("0");
+  };
+
+  const addZoneTotals = () => {
     if (!activeZone) return;
     const zone = activeZone;
+    const made = Number(draftMade);
+    const missed = Number(draftMissed);
+    if (
+      !Number.isSafeInteger(made) ||
+      !Number.isSafeInteger(missed) ||
+      made < 0 ||
+      missed < 0 ||
+      made + missed === 0
+    ) return;
+
     setShots(prev => ({
       ...prev,
       [zone]: {
-        made: (prev[zone]?.made || 0) + (made ? 1 : 0),
-        missed: (prev[zone]?.missed || 0) + (made ? 0 : 1),
+        made: (prev[zone]?.made || 0) + made,
+        missed: (prev[zone]?.missed || 0) + missed,
       },
     }));
-    setHistory(prev => [...prev, { zone, made }]);
+    setHistory(prev => [...prev, { zone, made, missed }]);
     setActiveZone(null);
   };
 
@@ -312,8 +339,8 @@ export function FreeShotMode({
     setShots(prev => {
       const z = prev[last.zone];
       if (!z) return prev;
-      const newMade = z.made - (last.made ? 1 : 0);
-      const newMissed = z.missed - (last.made ? 0 : 1);
+      const newMade = z.made - last.made;
+      const newMissed = z.missed - last.missed;
       if (newMade <= 0 && newMissed <= 0) {
         const next = { ...prev };
         delete next[last.zone];
@@ -369,6 +396,14 @@ export function FreeShotMode({
   const activeZoneDef = activeZone ? COURT_ZONES[activeZone] : null;
   const currentZoneShots = activeZone ? shots[activeZone] : null;
   const currentZoneTotal = currentZoneShots ? currentZoneShots.made + currentZoneShots.missed : 0;
+  const parsedDraftMade = Number(draftMade);
+  const parsedDraftMissed = Number(draftMissed);
+  const canAddZoneTotals =
+    Number.isSafeInteger(parsedDraftMade) &&
+    Number.isSafeInteger(parsedDraftMissed) &&
+    parsedDraftMade >= 0 &&
+    parsedDraftMissed >= 0 &&
+    parsedDraftMade + parsedDraftMissed > 0;
 
   return (
     <div className="fixed inset-0 z-[100] flex min-h-[100dvh] flex-col overflow-hidden bg-black" style={{ paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
@@ -398,14 +433,20 @@ export function FreeShotMode({
       {/* Court */}
       <div className="flex min-h-0 flex-1 items-center justify-center px-3 py-1">
         <div className="h-full max-h-full w-full max-w-[420px] aspect-[500/470]">
-          <InteractiveCourtSVG shots={shots} onZoneClick={setActiveZone} activeZone={activeZone} />
+          <InteractiveCourtSVG shots={shots} onZoneClick={selectZone} activeZone={activeZone} />
         </div>
       </div>
 
       {/* Bottom panel */}
       {activeZone && activeZoneDef ? (
-        <div className="shrink-0 bg-zinc-900 border-t-2 border-orange-500/50 px-4 pt-3 pb-3">
-          <div className="flex items-center justify-between mb-3">
+        <form
+          className="shrink-0 bg-zinc-900 border-t-2 border-orange-500/50 px-4 pt-3 pb-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            addZoneTotals();
+          }}
+        >
+          <div className="flex items-center justify-between mb-2">
             <div>
               <span className="text-white font-bold text-base">{activeZoneDef.label}</span>
               {currentZoneTotal > 0 && currentZoneShots && (
@@ -420,16 +461,53 @@ export function FreeShotMode({
             </Button>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Button
-              className="h-14 text-xl font-black bg-green-600 hover:bg-green-500 active:scale-95 transition-transform text-white rounded-xl sm:h-[72px] sm:text-2xl"
-              onClick={() => addShot(true)} data-testid="button-made-shot"
-            >✓ MADE</Button>
-            <Button
-              className="h-14 text-xl font-black bg-red-800 hover:bg-red-700 active:scale-95 transition-transform text-white rounded-xl sm:h-[72px] sm:text-2xl"
-              onClick={() => addShot(false)} data-testid="button-missed-shot"
-            >✗ MISS</Button>
+            <label className="min-w-0 text-sm font-medium text-green-300">
+              Makes
+              <input
+                type="number"
+                min="0"
+                step="1"
+                inputMode="numeric"
+                value={draftMade}
+                onChange={(event) => setDraftMade(event.target.value)}
+                className="mt-1 h-11 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 text-lg font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-green-500"
+                aria-label="Makes"
+                data-testid="input-zone-makes"
+              />
+            </label>
+            <label className="min-w-0 text-sm font-medium text-red-300">
+              Misses
+              <input
+                type="number"
+                min="0"
+                step="1"
+                inputMode="numeric"
+                value={draftMissed}
+                onChange={(event) => setDraftMissed(event.target.value)}
+                className="mt-1 h-11 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 text-lg font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                aria-label="Misses"
+                data-testid="input-zone-misses"
+              />
+            </label>
           </div>
-        </div>
+          <div className="mt-3 flex gap-3">
+            {history.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 shrink-0 border-zinc-700 text-zinc-400 hover:text-white"
+                onClick={undo}
+                data-testid="button-undo-shot"
+              >Undo</Button>
+            )}
+            <Button
+              type="submit"
+              disabled={!canAddZoneTotals}
+              className="h-11 flex-1 rounded-xl bg-orange-500 text-base font-bold text-white hover:bg-orange-600 disabled:opacity-50"
+              data-testid="button-add-zone-totals"
+            >Add shots</Button>
+          </div>
+        </form>
       ) : (
         <div className="shrink-0 px-4 pb-3 pt-3 bg-zinc-950 border-t border-zinc-800">
           {totalAttempted === 0 ? (
