@@ -27,11 +27,11 @@ In the Pro builder, selected options and the build action should use a clean whi
 
 **How to apply:** Use this finish for selected duration, skill, style, and level controls, plus the build action.
 
-When multiple skills expand the Pro builder, scroll the choices inside the builder and keep Build My Workout pinned above the app's bottom navigation.
+When multiple skills expand the Pro builder, scroll the choices inside the builder and keep Build My Workout pinned above the app's bottom navigation, with extra clearance for the raised Hub tab.
 
 **Why:** The user wants to review multiple skill choices without losing access to the build action.
 
-**How to apply:** Constrain scrolling to the choice area and keep the footer outside that scroll region.
+**How to apply:** Constrain scrolling to the choice area and keep the footer outside that scroll region with enough bottom padding to clear the raised navigation button.
 
 Do not show a "Back to workout choices" button inside the Pro Workout Builder.
 

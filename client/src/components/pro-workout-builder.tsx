@@ -157,7 +157,7 @@ export function ProWorkoutBuilder({
               <div className="mx-auto grid max-w-xl grid-cols-3 gap-2.5">{LEVELS.map((value) => <button key={value} type="button" onClick={() => { setLevel(value); setResult([]); }} className={`rounded-full border px-3 py-3 text-sm font-bold capitalize transition ${level === value ? activeChoiceClass : inactiveChoiceClass}`}>{value}</button>)}</div>
             </div>
         </section>
-        <footer className="relative z-10 shrink-0 border-t border-white/10 bg-black/95 pb-3 pt-3 shadow-[0_-10px_24px_rgba(0,0,0,.65)]" data-testid="pro-builder-fixed-footer">
+        <footer className="relative z-10 shrink-0 border-t border-white/10 bg-black/95 pb-9 pt-3 shadow-[0_-10px_24px_rgba(0,0,0,.65)] sm:pb-6" data-testid="pro-builder-fixed-footer">
           <Button onClick={build} disabled={!skills.length || skills.some((skill) => formatsForSkill(skill).length > 0 && !formats[skill]?.length)} className="mx-auto flex h-12 w-full max-w-xl justify-center rounded-full border border-white bg-gradient-to-b from-white via-zinc-100 to-zinc-300 font-black uppercase tracking-wide text-zinc-950 shadow-[0_0_0_1px_rgba(255,255,255,.32),0_8px_24px_rgba(255,255,255,.18)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60 disabled:saturate-50"><Shuffle className="mr-2 h-4 w-4" />Build my workout</Button>
         </footer>
       </div>
