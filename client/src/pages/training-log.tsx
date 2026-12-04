@@ -2314,7 +2314,7 @@ export default function TrainingLogPage() {
             }
           }}>
             <DialogContent className={isDrillDiagramOpen
-              ? "z-[120] !left-0 !top-0 !h-[100dvh] !w-screen !max-w-none !translate-x-0 !translate-y-0 flex flex-col gap-0 overflow-hidden !rounded-none border-0 bg-black p-0 text-zinc-100 shadow-none"
+              ? "z-[120] box-border flex max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-[42rem] min-w-0 flex-col gap-0 overflow-hidden rounded-2xl border border-white/15 bg-black p-0 text-zinc-100 shadow-[0_24px_90px_rgba(0,0,0,.72)]"
                : "z-[100] box-border flex max-h-[90dvh] w-[calc(100vw-1.25rem)] max-w-[42rem] min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#090909] p-4 text-zinc-100 shadow-[0_24px_90px_rgba(0,0,0,.72)] sm:p-7"}>
               {isDrillDiagramOpen ? (
                 <>
@@ -2322,7 +2322,7 @@ export default function TrainingLogPage() {
                     <DialogTitle className="font-heading text-lg font-black uppercase tracking-wide text-zinc-50 sm:text-xl">{isBallHandlingDrill ? "Arrange the ball-handling diagram" : "Arrange the court"}</DialogTitle>
                     <DialogDescription className="sr-only">{isBallHandlingDrill ? "Add a ball and annotations, then drag them into place." : "Add court markers, then drag the handles to resize, rotate, or bend the diagram."}</DialogDescription>
                   </DialogHeader>
-                  <div className="flex min-h-0 flex-1 overflow-hidden">
+                  <div className="min-h-0 overflow-auto p-2">
                     {isBallHandlingDrill ? (
                       <BallHandlingDiagramBuilder
                         value={drillDiagramData?.mode === "ball-handling" ? { ...drillDiagramData, mode: "ball-handling", elements: drillDiagramData.elements.filter((element) => element.type === "ball" || element.type === "arrow" || element.type === "height") as BallHandlingDiagramData["elements"] } : null}
@@ -2332,7 +2332,7 @@ export default function TrainingLogPage() {
                       <DrillDiagramBuilder value={drillDiagramData?.mode === "ball-handling" ? null : drillDiagramData as DrillDiagram | null} onChange={setDrillDiagramData} />
                     )}
                   </div>
-                    <DialogFooter className="shrink-0 border-t border-zinc-800 px-4 py-3 sm:px-6">
+                    <DialogFooter className="shrink-0 border-t border-zinc-800 px-3 py-2 sm:px-5 sm:py-3">
                       <Button type="button" onClick={() => setIsDrillDiagramOpen(false)} className="w-full rounded-full bg-[#f26a1b] font-bold text-black hover:bg-[#ff7a2f] sm:w-auto" data-testid="button-done-drill-diagram">Done</Button>
                   </DialogFooter>
                 </>
@@ -2714,7 +2714,7 @@ export default function TrainingLogPage() {
                     size="sm"
                     variant="outline"
                     onClick={() => setLocation("/workout-library")}
-                    className="h-8 gap-1.5 rounded-full border-zinc-700 bg-transparent px-3 text-xs text-zinc-200 hover:border-[#f26a1b]/60 hover:bg-[#f26a1b]/10 hover:text-white"
+                    className="h-8 gap-1.5 rounded-full border-zinc-700 bg-transparent px-3 text-xs text-zinc-200 transition hover:border-white/40 hover:bg-transparent hover:text-white hover:shadow-[0_0_10px_rgba(255,255,255,0.10)]"
                     data-testid="button-open-workout-library"
                   >
                     <Dumbbell className="h-3.5 w-3.5 text-white" />

@@ -208,7 +208,7 @@ export function BallHandlingDiagramBuilder({ value, onChange, sideView = false, 
   };
 
   return (
-    <section aria-label="Ball handling diagram editor" className="flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-xl border border-stone-200 bg-stone-50 text-stone-900">
+    <section aria-label="Ball handling diagram editor" className="flex w-full min-w-0 flex-col overflow-hidden rounded-xl border border-stone-200 bg-stone-50 text-stone-900">
       <header className="flex items-center justify-between gap-3 border-b border-stone-200 px-3 py-3 sm:px-4">
         <div className="min-w-0">
           <h3 className="text-xs font-extrabold uppercase tracking-[0.14em]">Ball handling</h3>
@@ -225,10 +225,10 @@ export function BallHandlingDiagramBuilder({ value, onChange, sideView = false, 
         ))}
       </div>
 
-      <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2 sm:p-3">
+      <div className="flex shrink-0 items-center justify-center overflow-hidden px-2 py-2 sm:px-3 sm:py-3">
         <div
-          className="relative max-h-full max-w-full flex-none aspect-[4/3] overflow-hidden rounded-lg border border-stone-200 bg-white shadow-[0_4px_18px_rgba(43,34,27,0.06)]"
-          style={{ width: "min(100%, 900px, max(180px, calc(133dvh - 347px)))" }}
+          className="relative max-w-full flex-none aspect-[4/3] overflow-hidden rounded-lg border border-stone-200 bg-white shadow-[0_4px_18px_rgba(43,34,27,0.06)]"
+          style={{ width: "min(100%, 520px, 57dvh)" }}
         >
           <svg
             ref={svgRef}

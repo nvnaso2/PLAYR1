@@ -9,7 +9,6 @@ import { DAY_TWO_RANGE_WORKOUT_ID } from "@/lib/day-two-workout-art";
 import { DAY_THREE_VOLUME_WORKOUT_ID } from "@/lib/day-three-workout-art";
 import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
 import type { Drill, Workout, WorkoutDrill } from "@shared/schema";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type WorkoutLibraryResponse = Array<{
   workout: Workout;
@@ -98,45 +97,31 @@ export default function WorkoutLibraryPage() {
 
   return (
     <main className="mx-auto flex h-full max-w-7xl flex-col overflow-hidden p-4 sm:p-6" data-testid="page-workout-library">
-      <h1 className="mb-4 shrink-0 font-heading text-xl font-black uppercase tracking-wide text-white sm:text-2xl">Workout Library</h1>
-      <Tabs defaultValue="playr1" className="flex min-h-0 flex-1 flex-col">
-        <TabsList className="grid h-auto w-full max-w-[560px] shrink-0 grid-cols-2 gap-1 rounded-xl border border-border/60 bg-muted/30 p-1" data-testid="tabs-workout-library">
-          <TabsTrigger
-            value="playr1"
-            className="h-9 gap-1.5 rounded-lg px-2 text-[11px] data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:text-sm"
-            data-testid="tab-playr1-workouts"
-          >
-            PLAYR1 Workouts
-          </TabsTrigger>
-          <TabsTrigger
-            value="user-created"
-            className="h-9 gap-1.5 rounded-lg px-2 text-[11px] data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:text-sm"
-            data-testid="tab-user-created-workouts"
-          >
-            User Created Workouts
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="playr1" className="mt-3 flex min-h-0 flex-1 flex-col">
-          <WorkoutLibraryBrowser
-            items={playr1Items}
-            onStartWorkout={(workoutId) => navigate(`/log?workoutId=${encodeURIComponent(workoutId)}`)}
-            showTitle={false}
-            isLoading={isLoading}
-            layout="rows"
-            emptyCollectionMessage="No PLAYR1 workouts are available yet."
-          />
-        </TabsContent>
-        <TabsContent value="user-created" className="mt-3 flex min-h-0 flex-1 flex-col">
-          <WorkoutLibraryBrowser
-            items={userCreatedItems}
-            onStartWorkout={(workoutId) => navigate(`/log?workoutId=${encodeURIComponent(workoutId)}`)}
-            showTitle={false}
-            isLoading={isLoading}
-            layout="rows"
-            emptyCollectionMessage="You haven’t created any workouts yet."
-          />
-        </TabsContent>
-      </Tabs>
+      <WorkoutLibraryBrowser
+        title="Workout Library"
+        items={playr1Items}
+        sourceTabs={[
+          {
+            id: "playr1",
+            kind: "playr1",
+            label: "PLAYR1",
+            ariaLabel: "PLAYR1 workouts",
+            items: playr1Items,
+            emptyMessage: "No PLAYR1 workouts are available yet.",
+          },
+          {
+            id: "user-created",
+            kind: "user",
+            label: "My Workouts",
+            ariaLabel: "User-created workouts",
+            items: userCreatedItems,
+            emptyMessage: "You haven’t created any workouts yet.",
+          },
+        ]}
+        onCreateWorkout={() => navigate("/drills?build=1&intent=save")}
+        onStartWorkout={(workoutId) => navigate(`/log?workoutId=${encodeURIComponent(workoutId)}`)}
+        isLoading={isLoading}
+      />
     </main>
   );
 }

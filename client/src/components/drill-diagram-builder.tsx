@@ -457,7 +457,7 @@ export function DrillDiagramBuilder({ value, onChange }: DrillDiagramBuilderProp
   };
 
   return (
-    <section aria-label="Drill diagram editor" className="flex h-full min-h-0 w-full min-w-0 flex-col bg-black text-zinc-100">
+    <section aria-label="Drill diagram editor" className="flex w-full min-w-0 flex-col bg-black text-zinc-100">
       <div className="flex min-w-0 items-center justify-between gap-3 border-b border-zinc-800 px-3 py-2.5 sm:px-4">
         <div className="min-w-0">
           <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-zinc-100">Court diagram</h3>
@@ -489,11 +489,10 @@ export function DrillDiagramBuilder({ value, onChange }: DrillDiagramBuilderProp
         ))}
       </div>
 
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="min-h-0 min-w-0 flex-1 overflow-auto px-2 py-2 sm:px-4 sm:py-3">
+      <div className="min-w-0 px-2 py-2 sm:px-4 sm:py-3">
         <div
           className="relative mx-auto aspect-[231/199] max-w-full overflow-visible bg-white"
-          style={{ width: "min(100%, 900px, max(180px, calc(116dvh - 290px)))" }}
+          style={{ width: "min(100%, 560px, 50dvh)" }}
         >
           <svg
             ref={svgRef}
@@ -533,7 +532,6 @@ export function DrillDiagramBuilder({ value, onChange }: DrillDiagramBuilderProp
             </div>
           )}
         </div>
-      </div>
       </div>
 
       <div className="min-h-[44px] border-t border-zinc-800 px-3 py-2 sm:px-4">
