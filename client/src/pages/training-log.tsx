@@ -4539,9 +4539,8 @@ export default function TrainingLogPage() {
                                         }}
                                         data-testid={`trigger-session-${group.sessionId}`}
                                       >
-                                        <span className="flex h-9 w-9 shrink-0 flex-col items-center justify-center rounded-lg bg-[#111111] leading-none text-white shadow-sm" aria-label={format(sessionDate, "MMMM d")}>
+                                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#111111] text-white shadow-sm" aria-label={`Workout day ${format(sessionDate, "d")}`}>
                                           <span className="font-heading text-lg font-black">{format(sessionDate, "d")}</span>
-                                          <span className="mt-0.5 font-mono text-[7px] font-bold uppercase tracking-wider text-[#ff7a1a]">{format(sessionDate, "MMM")}</span>
                                         </span>
                                         <span className="font-heading text-xs font-bold uppercase tracking-[0.12em] text-[#25231f]">
                                           Workout Session
@@ -4735,15 +4734,10 @@ export default function TrainingLogPage() {
             >
               <DialogHeader className="shrink-0 border-b border-[#d8cdbf] bg-[#f7f4ed] px-4 py-4 pr-12 text-left sm:px-6">
                 <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl bg-[#111111] leading-none text-white shadow-sm" aria-label={historySessionDetails[0]?.completedAt ? format(new Date(historySessionDetails[0].completedAt), "MMMM d") : "Workout date"}>
-                    <span className="font-heading text-xl font-black">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#111111] font-heading text-xl font-black leading-none text-white shadow-sm" aria-label={historySessionDetails[0]?.completedAt ? `Workout day ${format(new Date(historySessionDetails[0].completedAt), "d")}` : "Workout date"}>
+                    <span>
                       {historySessionDetails[0]?.completedAt ? format(new Date(historySessionDetails[0].completedAt), "d") : "—"}
                     </span>
-                    {historySessionDetails[0]?.completedAt && (
-                      <span className="mt-0.5 font-mono text-[7px] font-bold uppercase tracking-wider text-[#ff7a1a]">
-                        {format(new Date(historySessionDetails[0].completedAt), "MMM")}
-                      </span>
-                    )}
                   </span>
                   <div className="min-w-0">
                     <DialogTitle className="font-heading text-lg font-black uppercase tracking-wide">
@@ -4916,11 +4910,11 @@ export default function TrainingLogPage() {
           overlayClassName={isHistoryOpen ? "z-[130] bg-black/65" : undefined}
           className={`max-h-[90vh] max-w-2xl overflow-y-auto ${
             isHistoryOpen
-              ? "z-[140] border-[#d2c6b6] bg-[#f3f0e8] p-5 text-[#25231f] shadow-[0_24px_80px_rgba(0,0,0,.55)]"
+              ? "z-[140] border-[#e5e7eb] bg-white p-5 text-[#25231f] shadow-[0_24px_80px_rgba(0,0,0,.55)]"
               : ""
           }`}
         >
-          <DialogHeader className={isHistoryOpen ? "border-b border-[#d8cdbf] pb-4" : ""}>
+          <DialogHeader className={isHistoryOpen ? "border-b border-[#e5e7eb] pb-4" : ""}>
             <DialogTitle className="flex items-center gap-2">
               {isEditMode
                 ? <Pencil className={`h-5 w-5 ${isHistoryOpen ? "text-[#c2410c]" : ""}`} />
@@ -4975,7 +4969,7 @@ export default function TrainingLogPage() {
                       data-testid="input-edit-notes"
                     />
                   ) : (
-                    <p className={`min-h-[60px] rounded-md border p-3 text-sm ${isHistoryOpen ? "border-[#d8cdbf] bg-white/70 text-[#716c63]" : "border bg-muted/30 text-muted-foreground"}`}>
+                    <p className={`min-h-[60px] rounded-md border p-3 text-sm ${isHistoryOpen ? "border-[#e5e7eb] bg-white text-[#716c63]" : "border bg-muted/30 text-muted-foreground"}`}>
                       {viewEditLog.notes || "No notes"}
                     </p>
                   )}
@@ -4983,7 +4977,7 @@ export default function TrainingLogPage() {
               )}
 
               {isEditingShootingDrill && isEditMode && (
-                <div className={`space-y-3 border-t pt-4 ${isHistoryOpen ? "border-[#d8cdbf]" : ""}`}>
+                <div className={`space-y-3 border-t pt-4 ${isHistoryOpen ? "border-[#e5e7eb]" : ""}`}>
                   <label className={`text-sm font-medium ${isHistoryOpen ? "text-[#514b43]" : ""}`}>Shot Tracking</label>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div className="space-y-1">
@@ -4998,7 +4992,11 @@ export default function TrainingLogPage() {
                         >
                           <SelectValue placeholder="Select location" />
                         </SelectTrigger>
-                        <SelectContent className={isHistoryOpen ? "border-[#d2c6b6] bg-[#f7f4ed] text-[#25231f]" : ""}>
+                        <SelectContent
+                          position="popper"
+                          sideOffset={4}
+                          className={isHistoryOpen ? "z-[160] border-[#e5e7eb] bg-white text-[#25231f]" : ""}
+                        >
                           {(shotLocationOptions || []).map(loc => (
                             <SelectItem key={loc.slug} value={loc.slug}>
                               <div className="flex items-center gap-2">
@@ -5053,7 +5051,7 @@ export default function TrainingLogPage() {
               )}
 
               {(editMetricRows.length > 0 || (isEditMode && editDrillMetricsLoading)) && (
-                <div className={`space-y-3 border-t pt-4 ${isHistoryOpen ? "border-[#d8cdbf]" : ""}`}>
+                <div className={`space-y-3 border-t pt-4 ${isHistoryOpen ? "border-[#e5e7eb]" : ""}`}>
                   <label className={`text-sm font-medium ${isHistoryOpen ? "text-[#514b43]" : ""}`}>
                     {isEditMode ? "Results" : "Recorded Results"}
                   </label>
@@ -5062,7 +5060,7 @@ export default function TrainingLogPage() {
                   ) : (
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       {editMetricRows.map((metric) => (
-                        <div key={metric.id} className={`flex items-center justify-between gap-4 rounded-lg border px-3 py-2.5 ${isHistoryOpen ? "border-[#ded6ca] bg-white/75" : "border-border bg-muted/30"}`}>
+                        <div key={metric.id} className={`flex items-center justify-between gap-4 rounded-lg border px-3 py-2.5 ${isHistoryOpen ? "border-[#e5e7eb] bg-white" : "border-border bg-muted/30"}`}>
                           <span className={`text-sm ${isHistoryOpen ? "text-[#514b43]" : "text-muted-foreground"}`}>{metric.label}</span>
                           {isEditMode ? (
                             <Input
@@ -5095,7 +5093,7 @@ export default function TrainingLogPage() {
                 const shotData = getShotMapData(viewEditLog);
                 if (shotData.length > 0 && !isEditMode) {
                   return (
-                    <div className={`border-t pt-4 ${isHistoryOpen ? "border-[#d8cdbf]" : ""}`}>
+                    <div className={`border-t pt-4 ${isHistoryOpen ? "border-[#e5e7eb]" : ""}`}>
                       <ShotChartButton shotData={shotData} title={`${getDrillTitle(viewEditLog.drillId ?? "")} Shot Chart`} testId={`button-shot-chart-log-${viewEditLog.id}`} tone={isHistoryOpen ? "minimal" : undefined} />
                     </div>
                   );
@@ -5103,13 +5101,13 @@ export default function TrainingLogPage() {
                 return null;
               })()}
 
-              <div className={`border-t pt-4 text-xs ${isHistoryOpen ? "border-[#d8cdbf] text-[#8a8176]" : "text-muted-foreground"}`}>
+              <div className={`border-t pt-4 text-xs ${isHistoryOpen ? "border-[#e5e7eb] text-[#8a8176]" : "text-muted-foreground"}`}>
                 Completed: {viewEditLog.completedAt ? format(new Date(viewEditLog.completedAt), 'PPpp') : 'Unknown'}
               </div>
             </div>
           ) : null}
 
-          <DialogFooter className={`gap-2 ${isHistoryOpen ? "border-t border-[#d8cdbf] pt-4" : ""}`}>
+          <DialogFooter className={`gap-2 ${isHistoryOpen ? "border-t border-[#e5e7eb] pt-4" : ""}`}>
             {isEditMode ? (
               <>
                 <Button
