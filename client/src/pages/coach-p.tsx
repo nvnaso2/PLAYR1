@@ -15,8 +15,6 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Sheet,
   SheetContent,
-  SheetDescription,
-  SheetHeader,
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
@@ -1299,91 +1297,104 @@ export default function CoachPPage() {
           </SheetTrigger>
           <SheetContent
             side="left"
-            className="w-[320px] max-w-[85vw] border-zinc-800 bg-zinc-950 p-0 text-white"
+            className="flex w-[320px] max-w-[85vw] flex-col gap-0 rounded-r-[28px] border-white/[0.07] bg-[#0b0b0c] p-4 text-white shadow-[20px_0_70px_rgba(0,0,0,0.55)] [&>button]:rounded-full [&>button]:bg-white/[0.04] [&>button]:text-zinc-400 [&>button]:opacity-100 [&>button:hover]:bg-white/[0.09] [&>button:hover]:text-white [&>button:focus]:ring-0 [&>button:focus]:ring-offset-0 [&>button:focus-visible]:ring-1 [&>button:focus-visible]:ring-white/30 [&>button:focus-visible]:ring-offset-0"
+            style={{
+              background:
+                "radial-gradient(ellipse at 18% 0%, rgba(255,255,255,0.035), transparent 46%), linear-gradient(170deg, #101011 0%, #0a0a0b 40%, #0b0b0c 100%)",
+            }}
           >
-              <SheetHeader className="border-b border-zinc-800 px-5 py-5 text-left">
-                <SheetTitle className="text-white">Coach P</SheetTitle>
-                <SheetDescription className="text-zinc-500">
-                  Your saved coaching conversations
-                </SheetDescription>
-              </SheetHeader>
-              <div className="p-3">
-                <Button
-                  className="w-full justify-start bg-orange-500 text-black hover:bg-orange-400"
-                  onClick={startNewConversation}
-                  disabled={chatMutation.isPending}
-                  data-testid="button-coach-p-drawer-new"
-                >
-                  <MessageSquarePlus className="w-4 h-4 mr-2" />
-                  New chat
-                </Button>
-              </div>
-              <div className="px-3 pb-4 overflow-y-auto max-h-[calc(100vh-150px)]">
-                <p className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-600">
-                  Recent chats
+            <SheetTitle className="sr-only">Saved Coach P conversations</SheetTitle>
+            <div className="mb-7 flex shrink-0 items-center">
+              <Button
+                className="h-11 w-fit justify-start gap-3 rounded-full border border-[#e4d8c5]/20 bg-[#d4c4aa] px-3.5 text-[#171511] shadow-none transition-colors hover:border-[#e4d8c5]/30 hover:bg-[#e2d4bd] hover:text-[#171511] focus-visible:ring-2 focus-visible:ring-[#d4c4aa]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0b0c]"
+                onClick={startNewConversation}
+                disabled={chatMutation.isPending}
+                data-testid="button-coach-p-drawer-new"
+              >
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-black/[0.08] text-[#2a241d]">
+                  <MessageSquarePlus className="h-4 w-4" />
+                </span>
+                <span className="pr-1">New chat</span>
+              </Button>
+            </div>
+            <div className="mb-3 shrink-0 px-2">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.13em] text-zinc-500">
+                Recent chats
+              </p>
+            </div>
+            <div className="min-h-0 flex-1 space-y-1 overflow-y-auto pb-3">
+              {playerConversations.length === 0 ? (
+                <p className="px-3 py-5 text-sm leading-relaxed text-zinc-500">
+                  Your Coach P conversations will appear here.
                 </p>
-                {playerConversations.length === 0 ? (
-                  <p className="px-2 py-6 text-sm leading-relaxed text-zinc-500">
-                    Your Coach P conversations will appear here.
-                  </p>
-                ) : (
-                  <div className="space-y-1">
-                    {playerConversations.map((conversation) => (
-                      <div
-                        key={conversation.id}
-                        className={`group flex items-center rounded-lg ${
-                          conversationId === conversation.id ? "bg-orange-500/15 text-orange-100" : "hover:bg-zinc-900"
-                        }`}
+              ) : (
+                playerConversations.map((conversation) => {
+                  const isPinned = conversation.pinned;
+                  const isActive = conversationId === conversation.id;
+                  return (
+                    <div
+                      key={conversation.id}
+                      className={`group relative flex items-center rounded-2xl transition-colors ${
+                        isActive
+                          ? "bg-[#d5c3a3]/[0.08] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.045)]"
+                          : "hover:bg-white/[0.035]"
+                      }`}
+                    >
+                      <button
+                        onClick={() => openConversation(conversation.id)}
+                        disabled={loadingConversation || chatMutation.isPending}
+                        className="min-w-0 flex-1 truncate rounded-2xl px-3 py-3 pr-12 text-left text-sm leading-snug text-zinc-300 transition-[padding,color] group-hover:pr-24 group-focus-within:pr-24 hover:text-white disabled:opacity-50"
+                        title={conversation.title}
+                        data-testid={`button-coach-p-drawer-conversation-${conversation.id}`}
                       >
-                        <button
-                          onClick={() => openConversation(conversation.id)}
-                          disabled={loadingConversation || chatMutation.isPending}
-                          className="min-w-0 flex-1 truncate px-3 py-2.5 text-left text-sm text-zinc-300 hover:text-white disabled:opacity-50"
-                          title={conversation.title}
-                          data-testid={`button-coach-p-drawer-conversation-${conversation.id}`}
-                        >
-                          <span className="flex min-w-0 items-center gap-2">
-                            {conversation.pinned && <Pin className="h-3 w-3 shrink-0 fill-orange-300 text-orange-300" />}
-                            <span className="truncate">{conversation.title}</span>
-                          </span>
-                        </button>
-                        <button
-                          onClick={() => {
-                            setConversationToRename(conversation);
-                            setRenameDraft(conversation.title);
-                          }}
-                          disabled={chatMutation.isPending}
-                          className="rounded p-1.5 text-zinc-600 opacity-0 transition-opacity hover:text-orange-300 group-hover:opacity-100 disabled:opacity-50"
-                          aria-label={`Rename ${conversation.title}`}
-                          title="Rename chat"
-                          data-testid={`button-coach-p-drawer-rename-${conversation.id}`}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          onClick={() => void togglePinConversation(conversation)}
-                          disabled={chatMutation.isPending}
-                          className="rounded p-1.5 text-zinc-600 transition-colors hover:text-orange-300 disabled:opacity-50"
-                          aria-label={conversation.pinned ? `Unpin ${conversation.title}` : `Pin ${conversation.title}`}
-                          title={conversation.pinned ? "Unpin chat" : "Pin chat"}
-                          data-testid={`button-coach-p-drawer-pin-${conversation.id}`}
-                        >
-                          {conversation.pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
-                        </button>
-                        <button
-                          onClick={() => setConversationToDelete(conversation)}
-                          disabled={chatMutation.isPending}
-                          className="mr-1 rounded p-1.5 text-zinc-600 opacity-0 transition-opacity hover:text-red-300 group-hover:opacity-100 disabled:opacity-50"
-                          aria-label={`Delete ${conversation.title}`}
-                          data-testid={`button-coach-p-drawer-delete-${conversation.id}`}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          {isActive ? (
+                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#d4c2a4]" />
+                          ) : isPinned ? (
+                            <Pin className="h-3 w-3 shrink-0 fill-[#b9a88d] text-[#b9a88d]" />
+                          ) : null}
+                          <span className="truncate">{conversation.title}</span>
+                        </span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          setConversationToRename(conversation);
+                          setRenameDraft(conversation.title);
+                        }}
+                        disabled={chatMutation.isPending}
+                        className="absolute right-[4.5rem] rounded-full p-2 text-zinc-600 opacity-0 transition-colors hover:bg-white/[0.07] hover:text-zinc-200 group-hover:opacity-100 group-focus-within:opacity-100 disabled:opacity-50"
+                        aria-label={`Rename ${conversation.title}`}
+                        title="Rename chat"
+                        data-testid={`button-coach-p-drawer-rename-${conversation.id}`}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        onClick={() => void togglePinConversation(conversation)}
+                        disabled={chatMutation.isPending}
+                        className={`absolute right-2 rounded-full p-2 transition-colors hover:bg-white/[0.07] disabled:opacity-50 ${
+                          isPinned ? "text-[#c2b096]" : "text-zinc-700 hover:text-zinc-300"
+                        }`}
+                        aria-label={isPinned ? `Unpin ${conversation.title}` : `Pin ${conversation.title}`}
+                        title={isPinned ? "Unpin chat" : "Pin chat"}
+                        data-testid={`button-coach-p-drawer-pin-${conversation.id}`}
+                      >
+                        {isPinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
+                      </button>
+                      <button
+                        onClick={() => setConversationToDelete(conversation)}
+                        disabled={chatMutation.isPending}
+                        className="absolute right-10 rounded-full p-2 text-zinc-600 opacity-0 transition-colors hover:bg-white/[0.07] hover:text-red-300 group-hover:opacity-100 group-focus-within:opacity-100 disabled:opacity-50"
+                        aria-label={`Delete ${conversation.title}`}
+                        data-testid={`button-coach-p-drawer-delete-${conversation.id}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
           </SheetContent>
         </Sheet>
       </header>
