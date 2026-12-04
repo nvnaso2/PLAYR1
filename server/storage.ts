@@ -109,6 +109,7 @@ import { users, type User } from "@shared/models/auth";
 import { db, pool } from "./db";
 import { eq, desc, asc, and, or, sql, gte, isNotNull, isNull, inArray, notExists } from "drizzle-orm";
 import { isAtSavedWorkoutLimit } from "@shared/workout-limits";
+import { orderWorkoutDrillEntries } from "@shared/workout-builder-taxonomy";
 import { DRILL_TAG_CATALOG_IDS } from "../shared/drill-tag-catalog";
 import { generateAiDrill } from "./ai-drill-generator";
 import { getCohortWorkoutEditDisposition } from "./custom-workout";
@@ -2421,7 +2422,10 @@ export class DatabaseStorage {
         entry.drills.push({ ...row.workoutDrill, drill: row.drill });
       }
     }
-    return [...grouped.values()];
+    return [...grouped.values()].map((entry) => ({
+      ...entry,
+      drills: orderWorkoutDrillEntries(entry.drills),
+    }));
   }
 
   async getUserAssignedWorkoutIds(userId: string): Promise<string[]> {
@@ -2451,10 +2455,10 @@ export class DatabaseStorage {
 
     return {
       workout,
-      drills: results.map(r => ({
+      drills: orderWorkoutDrillEntries(results.map(r => ({
         ...r.workoutDrill,
         drill: r.drill
-      }))
+      })))
     };
   }
 

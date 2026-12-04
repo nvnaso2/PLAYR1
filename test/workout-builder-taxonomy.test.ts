@@ -4,6 +4,7 @@ import {
   getWorkoutFormatTags,
   getWorkoutSkillTags,
   matchesWorkoutBuilderDrillTags,
+  orderWorkoutDrillEntries,
   orderWorkoutBuilderDrillGroups,
   WORKOUT_BUILDER_FORMATS_BY_SKILL,
   WORKOUT_BUILDER_SKILL_OPTIONS,
@@ -84,6 +85,20 @@ test("generated builder drills group skills in Shooting, Finishing, Ball Handlin
       shooting: ["Shooting drill"],
     }),
     ["Shooting drill", "Finishing drill", "Ball Handling drill"],
+  );
+});
+
+test("workout drill entries sort Shooting, Finishing, Ball Handling before other skills", () => {
+  const entries = [
+    { sortOrder: 0, drill: { category: "ball-handling", title: "Handle work" } },
+    { sortOrder: 1, drill: { category: "finishing", title: "Finish at rim" } },
+    { sortOrder: 2, drill: { category: "shooting", title: "Form shooting" } },
+    { sortOrder: 3, drill: { category: "defense", title: "Closeout footwork" } },
+  ];
+
+  assert.deepEqual(
+    orderWorkoutDrillEntries(entries).map(({ drill }) => drill.title),
+    ["Form shooting", "Finish at rim", "Handle work", "Closeout footwork"],
   );
 });
 

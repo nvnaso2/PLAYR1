@@ -1,4 +1,5 @@
 import type { Drill, WorkoutDrill } from "@shared/schema";
+import { getWorkoutSkillTags, orderWorkoutDrillEntries } from "@shared/workout-builder-taxonomy";
 import { DrillDiagramPreview } from "@/components/drill-diagram-preview";
 import { getWorkoutCoverDrills } from "@/lib/workout-cover-content";
 
@@ -41,7 +42,7 @@ export function WorkoutCover({
   presentation = "preview",
 }: WorkoutCoverProps) {
   const isDetailPresentation = presentation === "detail";
-  const coverDrills = getWorkoutCoverDrills(drills);
+  const coverDrills = getWorkoutCoverDrills(orderWorkoutDrillEntries(drills));
   const coverDescription = description?.trim()
     || [
       `${drills.length} drill${drills.length === 1 ? "" : "s"}`,
@@ -117,7 +118,19 @@ export function WorkoutCover({
                 ) : entry.drill.thumbnailUrl ? (
                   <img src={entry.drill.thumbnailUrl} alt="" className={isDetailPresentation ? "aspect-[1.15/1] w-full object-contain" : "h-full w-full object-contain"} />
                 ) : (
-                  <span className={`font-heading font-black text-orange-600 ${isDetailPresentation ? "text-3xl" : "text-lg"}`}>{String(index + 1).padStart(2, "0")}</span>
+                  <div className="relative h-full w-full">
+                    <DrillDiagramPreview
+                      diagramData={{
+                        version: 1,
+                        mode: getWorkoutSkillTags(entry.drill).includes("ball-handling") ? "ball-handling" : "court",
+                        elements: [],
+                      }}
+                      className={isDetailPresentation ? "aspect-[1.15/1] w-full object-contain" : "h-full w-full object-contain"}
+                    />
+                    <span className={`absolute bottom-1 left-1 rounded bg-white/90 px-1 py-0.5 font-mono font-bold uppercase text-zinc-500 ${
+                      isDetailPresentation ? "text-[8px]" : "text-[5px]"
+                    }`}>Diagram not added</span>
+                  </div>
                 )}
               </div>
               <div className={`flex min-w-0 flex-1 flex-col justify-center overflow-hidden ${isDetailPresentation ? "py-1" : ""}`}>

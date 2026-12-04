@@ -80,6 +80,15 @@ const SORT_OPTIONS: Array<{ value: SortOrder; label: string }> = [
 const DIFFICULTY_RANK: Record<string, number> = { beginner: 0, intermediate: 1, advanced: 2 };
 const SKILL_LABELS = Object.fromEntries(WORKOUT_BUILDER_SKILL_OPTIONS.map((skill) => [skill.value, skill.label]));
 
+function workoutLibraryRowKey(workout: WorkoutLibraryItem): WorkoutBuilderSkillTag | "general" {
+  const category = workout.category?.toLowerCase();
+  const explicitSkill = WORKOUT_BUILDER_SKILL_OPTIONS.find((skill) => skill.value === category);
+  if (explicitSkill) return explicitSkill.value;
+  if (category && category !== "workouts" && category !== "general") return "general";
+  const tags = workoutSkillTags(workout);
+  return tags.length === 1 ? tags[0] : "general";
+}
+
 function workoutSkillTags(workout: WorkoutLibraryItem): WorkoutBuilderSkillTag[] {
   return [...new Set(workout.drills.flatMap(({ drill }) => getWorkoutSkillTags(drill))
     .filter((tag): tag is WorkoutBuilderSkillTag => tag in SKILL_LABELS))];
@@ -271,14 +280,15 @@ export function WorkoutLibraryBrowser({
       : sortWorkouts(group.items.filter((item) => filteredIds.has(item.id)), sortOrder),
   }));
   const workoutRows = useMemo(() => {
-    const rows: Array<{ key: string; title: string; items: WorkoutLibraryItem[] }> = WORKOUT_BUILDER_SKILL_OPTIONS.map((skill) => ({
+    const rows: Array<{ key: string; title: string; items: WorkoutLibraryItem[] }> = [];
+    if (filtered.length) rows.push({ key: "all", title: "All Workouts", items: filtered });
+    rows.push(...WORKOUT_BUILDER_SKILL_OPTIONS.map((skill) => ({
       key: skill.value,
       title: skill.label,
-      items: filtered.filter((workout) => workoutSkillTags(workout).includes(skill.value)),
-    })).filter((row) => row.items.length > 0);
-    const groupedIds = new Set(rows.flatMap((row) => row.items.map((workout) => workout.id)));
-    const otherItems = filtered.filter((workout) => !groupedIds.has(workout.id));
-    if (otherItems.length) rows.push({ key: "other", title: "Other Workouts", items: otherItems });
+      items: filtered.filter((workout) => workoutLibraryRowKey(workout) === skill.value),
+    })).filter((row) => row.items.length > 0));
+    const generalItems = filtered.filter((workout) => workoutLibraryRowKey(workout) === "general");
+    if (generalItems.length) rows.push({ key: "general", title: "General Workouts", items: generalItems });
     return rows;
   }, [filtered]);
 
@@ -428,7 +438,7 @@ export function WorkoutLibraryBrowser({
                 key={tab.id}
                 value={tab.id}
                 aria-label={tab.ariaLabel}
-                className="h-9 gap-1.5 rounded-lg px-2 text-xs data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:gap-2 sm:px-4 sm:text-sm"
+                className="h-9 gap-1.5 rounded-lg px-2 text-xs transition-colors hover:bg-white/[0.05] hover:text-white data-[state=active]:bg-white/[0.08] data-[state=active]:text-white data-[state=active]:shadow-[0_0_16px_rgba(255,255,255,.18)] data-[state=active]:ring-1 data-[state=active]:ring-white/25 sm:gap-2 sm:px-4 sm:text-sm"
                 data-testid={`tab-workout-source-${tab.id}`}
               >
                 {tab.kind === "playr1"

@@ -245,17 +245,15 @@ function DrillGrid({ drills, viewMode, searchQuery, isLoading, showShareToggle, 
 
   if (!drills || drills.length === 0) {
     return (
-      <Card>
-        <CardContent className="p-12 text-center">
-          <Play className="w-16 h-16 text-muted-foreground/30 mx-auto mb-4" />
-          <h3 className="font-semibold text-lg mb-2">No Drills Found</h3>
-          <p className="text-muted-foreground mb-4 max-w-md mx-auto">
+      <div className="flex min-h-40 flex-col items-center justify-center px-4 py-8 text-center">
+          <Dumbbell className="mb-3 h-8 w-8 text-white/45" aria-hidden="true" />
+          <h3 className="font-heading text-base font-black uppercase tracking-wide text-white">No drills to show</h3>
+          <p className="mt-2 max-w-md text-sm text-muted-foreground">
             {searchQuery 
               ? `No drills match "${searchQuery}". Try a different search term.`
               : "No drills available in this category yet. Check back soon!"}
           </p>
-        </CardContent>
-      </Card>
+      </div>
     );
   }
 
@@ -1223,14 +1221,14 @@ export default function Drills() {
               value="handlz"
               data-testid="tab-handlz-drills"
               aria-label="PLAYR1 drills"
-              className="h-9 gap-1.5 rounded-lg px-2 text-xs data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:gap-2 sm:px-4 sm:text-sm"
+              className="h-9 gap-1.5 rounded-lg px-2 text-xs transition-colors hover:bg-white/[0.05] hover:text-white data-[state=active]:bg-white/[0.08] data-[state=active]:text-white data-[state=active]:shadow-[0_0_16px_rgba(255,255,255,.18)] data-[state=active]:ring-1 data-[state=active]:ring-white/25 sm:gap-2 sm:px-4 sm:text-sm"
             >
               <Playr1Logo className="h-4 w-[58px] object-contain" />
             </TabsTrigger>
             <TabsTrigger
               value="community"
               data-testid="tab-community-drills"
-              className="h-9 gap-1.5 rounded-lg px-2 text-xs data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:gap-2 sm:px-4 sm:text-sm"
+              className="h-9 gap-1.5 rounded-lg px-2 text-xs transition-colors hover:bg-white/[0.05] hover:text-white data-[state=active]:bg-white/[0.08] data-[state=active]:text-white data-[state=active]:shadow-[0_0_16px_rgba(255,255,255,.18)] data-[state=active]:ring-1 data-[state=active]:ring-white/25 sm:gap-2 sm:px-4 sm:text-sm"
             >
               <Users className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
               Community
@@ -1239,7 +1237,7 @@ export default function Drills() {
               <TabsTrigger
                 value="my-drills"
                 data-testid="tab-my-drills"
-                className="h-9 gap-1.5 rounded-lg px-2 text-xs data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:gap-2 sm:px-4 sm:text-sm"
+                className="h-9 gap-1.5 rounded-lg px-2 text-xs transition-colors hover:bg-white/[0.05] hover:text-white data-[state=active]:bg-white/[0.08] data-[state=active]:text-white data-[state=active]:shadow-[0_0_16px_rgba(255,255,255,.18)] data-[state=active]:ring-1 data-[state=active]:ring-white/25 sm:gap-2 sm:px-4 sm:text-sm"
               >
                 <User className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
                 My Drills

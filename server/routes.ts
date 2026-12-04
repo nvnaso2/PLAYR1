@@ -4944,7 +4944,13 @@ ${JSON.stringify(catalogForPrompt)}
 
   app.get("/api/workouts/library", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
-      res.json(await storage.getWorkoutLibraryForUser(req.user.claims.sub));
+      const userId = req.user.claims.sub;
+      const [workouts, assignedWorkoutIds] = await Promise.all([
+        storage.getWorkoutLibraryForUser(userId),
+        storage.getUserAssignedWorkoutIds(userId),
+      ]);
+      const assignedIds = new Set(assignedWorkoutIds);
+      res.json(workouts.filter(({ workout }) => workout.userId === null || !assignedIds.has(workout.id)));
     } catch (error) {
       console.error("Error fetching workout library:", error);
       res.status(500).json({ message: "Failed to fetch workout library" });

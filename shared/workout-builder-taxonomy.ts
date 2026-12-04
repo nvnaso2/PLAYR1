@@ -77,6 +77,34 @@ export function orderWorkoutBuilderDrillGroups<T>(
   return WORKOUT_BUILDER_SKILL_OPTIONS.flatMap(({ value }) => groups[value] ?? []);
 }
 
+type WorkoutDrillOrderEntry = {
+  sortOrder?: number | null;
+  drill: Parameters<typeof getWorkoutSkillTags>[0];
+};
+
+const WORKOUT_DRILL_SKILL_PRIORITY: readonly WorkoutSkillTag[] = [
+  "shooting",
+  "finishing",
+  "ball-handling",
+];
+
+export function orderWorkoutDrillEntries<T extends WorkoutDrillOrderEntry>(entries: readonly T[]): T[] {
+  return entries
+    .map((entry, index) => ({ entry, index }))
+    .sort((a, b) => {
+      const rank = (entry: T) => {
+        const skills = getWorkoutSkillTags(entry.drill);
+        const skillIndex = WORKOUT_DRILL_SKILL_PRIORITY.findIndex((skill) => skills.includes(skill));
+        return skillIndex < 0 ? WORKOUT_DRILL_SKILL_PRIORITY.length : skillIndex;
+      };
+      const skillOrder = rank(a.entry) - rank(b.entry);
+      if (skillOrder !== 0) return skillOrder;
+      const savedOrder = (a.entry.sortOrder ?? a.index) - (b.entry.sortOrder ?? b.index);
+      return savedOrder || a.index - b.index;
+    })
+    .map(({ entry }) => entry);
+}
+
 export function matchesWorkoutBuilderDrillTags(
   drill: { category: string; title: string; description?: string | null; skillTags?: string[] | null; workoutTags?: string[] | null },
   skill: WorkoutBuilderSkillTag,

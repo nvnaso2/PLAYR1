@@ -523,7 +523,7 @@ export default function TrainingLogPage() {
     enabled: Boolean(personalWorkouts?.length),
   });
   const savedWorkoutCards = useMemo(
-    () => (personalWorkouts ?? []).map((workout, index) => ({
+    () => (personalWorkouts ?? []).filter((workout) => !workout.isAssigned).map((workout, index) => ({
       workout,
       number: String(index + 1),
       drills: workoutLibraryData?.find((entry) => entry.workout.id === workout.id)?.drills ?? [],
