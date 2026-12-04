@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   Dialog,
   DialogContent,
@@ -359,6 +360,7 @@ export default function Drills() {
   const [selectionMode, setSelectionMode] = useState(launchedFromTrain || cohortBuilderMode);
   const [showProBuilder, setShowProBuilder] = useState(proBuildRequested);
   const [selectedDrillIds, setSelectedDrillIds] = useState<Set<string>>(new Set());
+  const [selectedWorkoutMode, setSelectedWorkoutMode] = useState<"complete" | "track">("track");
   const [cohortDayIndex, setCohortDayIndex] = useState(0);
   const [cohortDayDrafts, setCohortDayDrafts] = useState<CohortWorkoutBuildDrafts>({});
   const [cohortSaveDialogOpen, setCohortSaveDialogOpen] = useState(false);
@@ -824,13 +826,6 @@ export default function Drills() {
     setLocation(`/log?startDrills=${encodeURIComponent(ids)}&mode=${mode}`);
   };
 
-  const saveSelectedWorkout = () => {
-    if (selectedDrillIds.size < 2 || savedWorkoutLimitReached) return;
-    const ids = Array.from(selectedDrillIds).join(",");
-    track("drill_library_workout_save_started", { drillCount: selectedDrillIds.size });
-    setLocation(`/log?startDrills=${encodeURIComponent(ids)}&mode=track&saveTemplate=1`);
-  };
-
   useEffect(() => {
     track("drill_library_view", {
       tab: activeTab,
@@ -1108,13 +1103,11 @@ export default function Drills() {
           <h1 className="whitespace-nowrap text-xl font-bold sm:text-2xl" data-testid="text-page-title">
             {selectionMode ? cohortEditMode ? "Edit Assigned Workout" : "Build Your Workout" : "Drill Library"}
           </h1>
-          {selectionMode && (
+          {selectionMode && cohortBuilderMode && (
             <p className="mt-1 text-sm text-muted-foreground">
               {cohortEditMode
                 ? `Edit ${cohortEditAssignmentQuery.data?.workout?.workout.name || "assigned workout"} for ${cohortPlayerName}`
-                : cohortAssignmentMode
-                  ? `Build separate workouts for ${cohortPlayerName}`
-                : "Browse and tap drills to add them"}
+                : `Build separate workouts for ${cohortPlayerName}`}
             </p>
           )}
         </div>
@@ -1149,11 +1142,11 @@ export default function Drills() {
               onClick={closeSelectionMode}
               variant="outline"
               size="icon"
-              aria-label={cohortBuilderMode ? "Return to cohort profiles" : launchedFromTrain ? "Back to training" : "Cancel selection"}
-              title={cohortBuilderMode ? "Return to cohort profiles" : launchedFromTrain ? "Back to training" : "Cancel selection"}
+              aria-label={cohortBuilderMode ? "Return to cohort profiles" : "Close workout builder"}
+              title={cohortBuilderMode ? "Return to cohort profiles" : "Close workout builder"}
               className="h-10 w-10 shrink-0 rounded-full border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-orange-400/50"
             >
-              {cohortBuilderMode || launchedFromTrain ? <ArrowLeft className="h-4 w-4" /> : <X className="h-4 w-4" />}
+              {cohortBuilderMode ? <ArrowLeft className="h-4 w-4" /> : <X className="h-4 w-4" />}
             </Button>
           )}
         </div>
@@ -1167,7 +1160,7 @@ export default function Drills() {
         }}
         className={selectionMode ? "workout-builder-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 pr-1" : undefined}
       >
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2">
           <TabsList
             className={`grid h-auto w-full max-w-[560px] ${user ? "grid-cols-3" : "grid-cols-2"} gap-1 rounded-xl border border-border/60 bg-muted/30 p-1`}
             data-testid="tabs-drill-library"
@@ -1199,14 +1192,20 @@ export default function Drills() {
               </TabsTrigger>
             )}
           </TabsList>
-          <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}>
+          <div className="flex items-center justify-between gap-3">
+            <p className="min-w-0 flex-1 text-xs text-muted-foreground" aria-live="polite">
+              Showing {activeTab === "community" ? filteredCommunityDrills.length : activeTab === "my-drills" ? filteredMyDrills.length : filteredHandlzDrills.length} of {activeDrills.length} drills
+              {activeFilterCount > 0 ? ` · ${activeFilterCount} active filter${activeFilterCount === 1 ? "" : "s"}` : ""}
+              {sortOrder !== "title-asc" ? ` · ${DRILL_SORT_OPTIONS.find((option) => option.value === sortOrder)?.label}` : ""}
+            </p>
+            <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}>
             <DialogTrigger asChild>
               <Button
                 type="button"
                 variant="outline"
                 aria-label={`Sort and filter drills${activeFilterCount ? `, ${activeFilterCount} active filter${activeFilterCount === 1 ? "" : "s"}` : ""}`}
                 title="Sort and filter drills"
-                className="relative flex h-10 w-10 shrink-0 self-end items-center justify-center rounded-full border-zinc-700 bg-zinc-900 p-0 text-zinc-100 hover:border-orange-400/60 sm:self-auto"
+                className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-zinc-700 bg-zinc-900 p-0 text-zinc-100 hover:border-orange-400/60 sm:self-auto"
                 data-testid="button-drill-sort-filter"
               >
                 <ListFilter className="h-4 w-4" />
@@ -1293,13 +1292,14 @@ export default function Drills() {
                   >
                     Clear filters
                   </Button>
-                  <Button type="button" onClick={() => setFiltersOpen(false)} className="bg-orange-500 text-black hover:bg-orange-400">
+                  <Button type="button" onClick={() => setFiltersOpen(false)} className="bg-[#f26a1b] text-black hover:bg-[#ff7a2f]">
                     Show {matchingActiveDrillCount} drills
                   </Button>
                 </div>
               </div>
             </DialogContent>
-          </Dialog>
+            </Dialog>
+          </div>
         </div>
 
         {cohortBuilderMode && activeCohortDayDraft && (
@@ -1348,12 +1348,6 @@ export default function Drills() {
             )}
           </section>
         )}
-
-        <p className="text-xs text-muted-foreground" aria-live="polite">
-          Showing {activeTab === "community" ? filteredCommunityDrills.length : activeTab === "my-drills" ? filteredMyDrills.length : filteredHandlzDrills.length} of {activeDrills.length} drills
-          {activeFilterCount > 0 ? ` · ${activeFilterCount} active filter${activeFilterCount === 1 ? "" : "s"}` : ""}
-          {sortOrder !== "title-asc" ? ` · ${DRILL_SORT_OPTIONS.find((option) => option.value === sortOrder)?.label}` : ""}
-        </p>
 
         <div className="mt-4 space-y-3">
           <TabsContent value="handlz" className="mt-0 space-y-4">
@@ -1564,62 +1558,59 @@ export default function Drills() {
           </div>
         ) : (
           <div className="z-30 shrink-0 rounded-xl border border-zinc-700 bg-zinc-950/95 p-2.5 shadow-xl backdrop-blur" data-testid="drill-selection-tray">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-center gap-2">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-500 text-xs font-bold text-black">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#f26a1b] text-xs font-bold text-black">
                   {activeSelectedDrillIds.size}
                 </span>
                 <p className="font-heading text-xs uppercase tracking-wide text-white sm:text-sm">
                   {activeSelectedDrillIds.size} drill{activeSelectedDrillIds.size === 1 ? "" : "s"} selected
                 </p>
-                <p className="hidden text-xs text-zinc-500 lg:block">Save it or start training now.</p>
               </div>
-              <div className="grid w-full grid-cols-3 gap-1.5 sm:w-auto">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={activeSelectedDrillIds.size < 2 || savedWorkoutLimitReached || savedWorkoutsLoading || subscriptionLoading}
-                  onClick={saveSelectedWorkout}
-                  className="h-9 min-w-0 gap-1 border-zinc-600 px-2 text-xs sm:px-3"
-                  data-testid="button-save-selected-workout"
+              <div className="flex w-full items-center gap-2 sm:w-auto">
+                <ToggleGroup
+                  type="single"
+                  value={selectedWorkoutMode}
+                  onValueChange={(value) => {
+                    if (value === "complete" || value === "track") setSelectedWorkoutMode(value);
+                  }}
+                  aria-label="Choose workout tracking mode"
+                  className="grid h-10 min-w-0 flex-1 grid-cols-2 rounded-full border border-white/10 bg-black p-1 sm:flex-none"
+                  data-testid="toggle-workout-mode"
                 >
-                  <Dumbbell className="h-3.5 w-3.5 shrink-0" />
-                  <span className="sm:hidden">{savedWorkoutLimitReached ? "Limit" : "Save"}</span>
-                  <span className="hidden sm:inline">{savedWorkoutLimitReached ? "Limit Reached" : "Save Workout"}</span>
-                </Button>
+                  <ToggleGroupItem
+                    type="button"
+                    value="complete"
+                    aria-label="Quick Complete"
+                    className="h-8 min-w-0 gap-1 rounded-full px-2 text-[11px] text-zinc-400 hover:text-white data-[state=on]:bg-[#f26a1b] data-[state=on]:text-black data-[state=on]:shadow-sm sm:px-3 sm:text-xs"
+                    data-testid="toggle-workout-mode-complete"
+                  >
+                    <Check className="h-3.5 w-3.5 shrink-0" />
+                    Quick
+                  </ToggleGroupItem>
+                  <ToggleGroupItem
+                    type="button"
+                    value="track"
+                    aria-label="Track Stats"
+                    className="h-8 min-w-0 gap-1 rounded-full px-2 text-[11px] text-zinc-400 hover:text-white data-[state=on]:bg-[#f26a1b] data-[state=on]:text-black data-[state=on]:shadow-sm sm:px-3 sm:text-xs"
+                    data-testid="toggle-workout-mode-track"
+                  >
+                    <Target className="h-3.5 w-3.5 shrink-0" />
+                    Track
+                  </ToggleGroupItem>
+                </ToggleGroup>
                 <Button
                   size="sm"
-                  variant="outline"
                   disabled={activeSelectedDrillIds.size === 0}
-                  onClick={() => startSelectedWorkout("complete")}
-                  className="h-9 min-w-0 gap-1 border-zinc-600 px-2 text-xs sm:px-3"
-                  data-testid="button-start-quick-complete"
+                  onClick={() => startSelectedWorkout(selectedWorkoutMode)}
+                  className="h-10 shrink-0 gap-1.5 rounded-full bg-[#f26a1b] px-4 text-xs font-bold text-black hover:bg-[#ff7a2f] sm:text-sm"
+                  data-testid="button-start-selected-workout"
                 >
-                  <Check className="h-3.5 w-3.5 shrink-0" />
-                  <span className="sm:hidden">Quick</span>
-                  <span className="hidden sm:inline">Quick Complete</span>
-                </Button>
-                <Button
-                  size="sm"
-                  disabled={activeSelectedDrillIds.size === 0}
-                  onClick={() => startSelectedWorkout("track")}
-                  className="h-9 min-w-0 gap-1 px-2 text-xs sm:px-3"
-                  data-testid="button-start-track-stats"
-                >
-                  <Target className="h-3.5 w-3.5 shrink-0" />
-                  <span className="sm:hidden">Track</span>
-                  <span className="hidden sm:inline">Track Stats</span>
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                  Start Workout
                 </Button>
               </div>
             </div>
-            {savedWorkoutLimitReached && (
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1">
-                <p className="text-xs text-zinc-400">Free includes 3 saved workouts. Remove one or upgrade to save another.</p>
-                <Button type="button" size="sm" variant="ghost" className="h-7 px-1 text-orange-300 hover:text-orange-200" onClick={() => openProOffer("unlimited saved workouts")}>
-                  Upgrade to Pro
-                </Button>
-              </div>
-            )}
           </div>
         )
       )}

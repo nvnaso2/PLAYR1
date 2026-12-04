@@ -3,11 +3,11 @@ name: Workout builder flow
 description: Captures the confirmed low-friction entry pattern for selecting drills and deciding what to do with them.
 ---
 
-Start Workout and Create Workout should both enter the same Drill Library card-selection experience. After visually browsing and selecting drills, the player can save the combination, start Quick Complete, or start detailed stat tracking.
+Start Workout and Create Workout should both enter the same Drill Library card-selection experience. At the selection tray, show the selected count, a mutually exclusive Quick Complete / Track Stats toggle, and one Start Workout action. Do not offer Save before starting; saving can happen after completing the workout. Use the PLAYR1 logo orange for these primary controls.
 
-**Why:** The user confirmed that visual drill cards and multi-select provide the right context and remove the friction of remembering drill names in a separate builder.
+**Why:** The user confirmed that visual drill cards and multi-select provide the right context, then requested one selected logging mode and moving Save after workout completion.
 
-**How to apply:** Keep workout entry points converged on the shared library selector rather than creating new name-only drill pickers or divergent selection dialogs.
+**How to apply:** Keep workout entry points converged on the shared library selector rather than creating new name-only drill pickers or divergent selection dialogs. Keep Quick Complete and Track Stats visible together, require one mode to be selected, and only offer the start action at the selection tray.
 
 All of a player's saved workout templates, including Coach P-generated workouts, should be visible in Training Log whether or not they are favorites, with a direct way to start each one. Keep favorite drills in their own section.
 

@@ -2308,7 +2308,7 @@ export default function TrainingLogPage() {
           }}>
             <DialogContent className={isDrillDiagramOpen
               ? "z-[120] !left-0 !top-0 !h-[100dvh] !w-screen !max-w-none !translate-x-0 !translate-y-0 flex flex-col gap-0 overflow-hidden !rounded-none border-0 bg-black p-0 text-zinc-100 shadow-none"
-              : "z-[100] box-border flex max-h-[90dvh] w-[calc(100vw-1.25rem)] max-w-[42rem] min-w-0 flex-col overflow-hidden rounded-2xl border border-orange-500/55 bg-[#090909] p-4 text-zinc-100 shadow-[0_24px_90px_rgba(0,0,0,.72)] sm:p-7"}>
+               : "z-[100] box-border flex max-h-[90dvh] w-[calc(100vw-1.25rem)] max-w-[42rem] min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#090909] p-4 text-zinc-100 shadow-[0_24px_90px_rgba(0,0,0,.72)] sm:p-7"}>
               {isDrillDiagramOpen ? (
                 <>
                   <DialogHeader className="shrink-0 border-b border-zinc-800 px-4 py-3 pr-14 text-left sm:px-6">
@@ -2325,109 +2325,150 @@ export default function TrainingLogPage() {
                       <DrillDiagramBuilder value={drillDiagramData?.mode === "ball-handling" ? null : drillDiagramData as DrillDiagram | null} onChange={setDrillDiagramData} />
                     )}
                   </div>
-                  <DialogFooter className="shrink-0 border-t border-zinc-800 px-4 py-3 sm:px-6">
-                    <Button type="button" onClick={() => setIsDrillDiagramOpen(false)} className="w-full rounded-full bg-orange-500 font-bold text-zinc-950 hover:bg-orange-400 sm:w-auto" data-testid="button-done-drill-diagram">Done</Button>
+                    <DialogFooter className="shrink-0 border-t border-zinc-800 px-4 py-3 sm:px-6">
+                     <Button type="button" onClick={() => setIsDrillDiagramOpen(false)} className="w-full rounded-full bg-[#f26a1b] font-bold text-zinc-950 hover:bg-[#ff7a2f] sm:w-auto" data-testid="button-done-drill-diagram">Done</Button>
                   </DialogFooter>
                 </>
               ) : (
                 <>
               <DialogHeader className="mx-auto w-full max-w-xl min-w-0 text-center">
-                <p className="mb-1 font-mono text-[10px] font-bold uppercase tracking-[0.24em] text-orange-400">Training library / custom drill</p>
                 <DialogTitle className="font-heading text-2xl font-black uppercase tracking-wide text-zinc-50 sm:text-3xl">Create Your Own Drill</DialogTitle>
               </DialogHeader>
               <Form {...createDrillForm}>
                 <form onSubmit={createDrillForm.handleSubmit(d => createDrillMutation.mutate(d))} className="mx-auto flex min-h-0 w-full min-w-0 max-w-xl flex-1 flex-col">
                   <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-0.5 pb-1">
-                    <div className="w-full min-w-0 space-y-5 py-4">
+                    <div className="w-full min-w-0 space-y-4 py-4">
                       <div className="space-y-2">
                         <FormLabel htmlFor="input-drill-title" className="text-[11px] font-bold uppercase tracking-[0.16em] text-zinc-300">Drill name</FormLabel>
-                        <Input id="input-drill-title" value={createDrillForm.watch("title") ?? ""} onChange={(event) => createDrillForm.setValue("title", event.currentTarget.value, { shouldDirty: true, shouldValidate: true })} className="h-12 rounded-full border-orange-500/65 bg-[#0d0d0d] px-5 text-base text-zinc-100 placeholder:text-zinc-600 focus-visible:border-orange-400 focus-visible:ring-orange-400/20" placeholder="e.g., Baseline crossover series" data-testid="input-drill-title" />
+                        <Input id="input-drill-title" value={createDrillForm.watch("title") ?? ""} onChange={(event) => createDrillForm.setValue("title", event.currentTarget.value, { shouldDirty: true, shouldValidate: true })} className="h-11 rounded-xl border-white/10 bg-[#0d0d0d] px-4 text-base text-zinc-100 placeholder:text-zinc-600 focus-visible:border-white/40 focus-visible:ring-white/10" placeholder="e.g., Baseline crossover series" data-testid="input-drill-title" />
                         {createDrillForm.formState.errors.title?.message && <p className="text-sm text-red-400">{createDrillForm.formState.errors.title.message}</p>}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <label className="min-w-0 space-y-1">
+                          <span className="block text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-400">Category</span>
+                          <select aria-label="Category" value={createDrillForm.watch("category")} onChange={(event) => createDrillForm.setValue("category", event.currentTarget.value, { shouldDirty: true, shouldValidate: true })} className="h-9 w-full min-w-0 appearance-none rounded-lg border border-white/10 bg-[#0d0d0d] px-3 text-xs text-zinc-100 outline-none focus:border-white/40 focus:ring-2 focus:ring-white/10" data-testid="select-drill-category">
+                            {DRILL_CATEGORIES.map((category) => <option key={category} value={category} className="bg-zinc-950">{formatCategory(category)}</option>)}
+                          </select>
+                        </label>
+                        <label className="min-w-0 space-y-1">
+                          <span className="block text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-400">Difficulty</span>
+                          <select aria-label="Difficulty" value={createDrillForm.watch("difficulty")} onChange={(event) => createDrillForm.setValue("difficulty", event.currentTarget.value, { shouldDirty: true, shouldValidate: true })} className="h-9 w-full min-w-0 appearance-none rounded-lg border border-white/10 bg-[#0d0d0d] px-3 text-xs text-zinc-100 outline-none focus:border-white/40 focus:ring-2 focus:ring-white/10" data-testid="select-drill-difficulty">
+                            {DIFFICULTY_LEVELS.map((level) => <option key={level} value={level} className="bg-zinc-950">{level.charAt(0).toUpperCase() + level.slice(1)}</option>)}
+                          </select>
+                        </label>
                       </div>
                       <div className="space-y-2">
                         <FormLabel htmlFor="input-drill-description" className="text-[11px] font-bold uppercase tracking-[0.16em] text-zinc-300">Description <span className="font-normal tracking-normal text-zinc-500">(optional)</span></FormLabel>
-                        <Textarea id="input-drill-description" value={createDrillForm.watch("description") ?? ""} onChange={(event) => createDrillForm.setValue("description", event.currentTarget.value, { shouldDirty: true })} className="min-h-24 resize-y rounded-2xl border-orange-500/55 bg-[#0d0d0d] px-5 py-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus-visible:border-orange-400 focus-visible:ring-orange-400/20" placeholder="What should the player focus on?" data-testid="input-drill-description" />
+                        <Textarea id="input-drill-description" value={createDrillForm.watch("description") ?? ""} onChange={(event) => createDrillForm.setValue("description", event.currentTarget.value, { shouldDirty: true })} className="min-h-24 resize-y rounded-xl border-white/10 bg-[#0d0d0d] px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus-visible:border-white/40 focus-visible:ring-white/10" placeholder="What should the player focus on?" data-testid="input-drill-description" />
                       </div>
                       <section className="space-y-2.5">
                         <div className="flex items-end justify-between gap-3">
-                          <div>
-                            <FormLabel className="text-[11px] font-bold uppercase tracking-[0.16em] text-zinc-300">{isBallHandlingDrill ? "Ball-handling diagram" : "Court diagram"}</FormLabel>
-                            <p className="mt-1 text-xs text-zinc-500">{isBallHandlingDrill ? "Show the ball path and dribble height." : "Show where the play begins and how it moves."}</p>
-                          </div>
-                          <span className="shrink-0 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-                            {hasCompatibleDrillDiagram ? `${drillDiagramData?.elements.length} marks` : "Not set"}
-                          </span>
+                          <FormLabel className="text-[11px] font-bold uppercase tracking-[0.16em] text-zinc-300">{isBallHandlingDrill ? "Ball-handling diagram" : "Court diagram"}</FormLabel>
                         </div>
                         <Button
                           type="button"
                           variant="outline"
                           onClick={() => setIsDrillDiagramOpen(true)}
-                          className="h-12 w-full justify-between rounded-full border-orange-500/65 bg-[#0d0d0d] px-5 text-left text-sm font-semibold text-zinc-100 hover:border-orange-400 hover:bg-orange-950/20 hover:text-orange-100"
+                          className="h-11 w-full justify-between rounded-xl border-white/10 bg-[#0d0d0d] px-4 text-left text-sm font-semibold text-zinc-100 hover:border-white/30 hover:bg-white/[0.03] hover:text-white"
                           data-testid="button-open-drill-diagram"
                         >
                           <span>{drillDiagramData?.elements.length ? `Edit ${isBallHandlingDrill ? "ball-handling" : "court"} diagram` : `Arrange ${isBallHandlingDrill ? "ball-handling" : "court"} diagram`}</span>
-                          <ChevronRight className="h-4 w-4 text-orange-400" />
+                          <ChevronRight className="h-4 w-4 text-zinc-400" />
                         </Button>
-                        {!hasCompatibleDrillDiagram && (
-                          <p className="text-xs text-orange-300/90">Add at least one marker to this diagram before creating the drill.</p>
-                        )}
                       </section>
 
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <label className="space-y-2">
-                          <span className="block text-[11px] font-bold uppercase tracking-[0.16em] text-zinc-300">Category</span>
-                          <select aria-label="Category" value={createDrillForm.watch("category")} onChange={(event) => createDrillForm.setValue("category", event.currentTarget.value, { shouldDirty: true, shouldValidate: true })} className="h-11 w-full min-w-0 appearance-none rounded-full border border-orange-500/55 bg-[#0d0d0d] px-4 text-zinc-100 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-400/25" data-testid="select-drill-category">
-                            {DRILL_CATEGORIES.map((category) => <option key={category} value={category} className="bg-zinc-950">{formatCategory(category)}</option>)}
-                          </select>
-                        </label>
-                        <label className="space-y-2">
-                          <span className="block text-[11px] font-bold uppercase tracking-[0.16em] text-zinc-300">Difficulty</span>
-                          <select aria-label="Difficulty" value={createDrillForm.watch("difficulty")} onChange={(event) => createDrillForm.setValue("difficulty", event.currentTarget.value, { shouldDirty: true, shouldValidate: true })} className="h-11 w-full min-w-0 appearance-none rounded-full border border-orange-500/55 bg-[#0d0d0d] px-4 text-zinc-100 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-400/25" data-testid="select-drill-difficulty">
-                            {DIFFICULTY_LEVELS.map((level) => <option key={level} value={level} className="bg-zinc-950">{level.charAt(0).toUpperCase() + level.slice(1)}</option>)}
-                          </select>
-                        </label>
+                      <div className="space-y-2" data-testid="custom-drill-video">
+                        <FormLabel className="text-[11px] font-bold uppercase tracking-[0.16em] text-zinc-300">
+                          Drill Video <span className="font-normal tracking-normal text-zinc-500">(optional)</span>
+                        </FormLabel>
+                        {drillVideoFile ? (
+                          <div className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.02] p-3">
+                            <Video className="h-5 w-5 shrink-0 text-zinc-400" />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-medium">{drillVideoFile.name}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {(drillVideoFile.size / (1024 * 1024)).toFixed(1)} MB
+                              </p>
+                              {drillVideoUploading && <Progress value={drillVideoProgress} className="mt-1 h-1.5" />}
+                            </div>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 shrink-0"
+                              onClick={() => setDrillVideoFile(null)}
+                              disabled={drillVideoUploading}
+                              data-testid="button-remove-drill-video"
+                              aria-label="Remove drill video"
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-white/15 bg-[#0d0d0d] p-3 transition hover:border-white/35">
+                            <Upload className="h-4 w-4 text-zinc-400" />
+                            <span className="text-sm text-zinc-400">Choose a video</span>
+                            <input
+                              type="file"
+                              accept="video/*"
+                              className="hidden"
+                              onChange={(event) => {
+                                const file = event.target.files?.[0];
+                                if (file) setDrillVideoFile(file);
+                                event.target.value = "";
+                              }}
+                              data-testid="input-drill-video"
+                            />
+                          </label>
+                        )}
                       </div>
 
-                       <details className="group overflow-hidden rounded-2xl border border-orange-500/50 bg-[#0d0d0d] shadow-[0_0_24px_rgba(249,115,22,.07)]">
-                         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 marker:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
-                          <span>
-                             <span className="block text-xs font-bold uppercase tracking-[.16em] text-zinc-100">More options</span>
-                             <span className="mt-1 block text-xs text-zinc-400">Tracking, sharing, preset rounds, and video</span>
+                      <details className="group overflow-hidden rounded-xl border border-white/10 bg-[#0d0d0d]">
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 marker:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25">
+                          <span className="text-xs font-bold uppercase tracking-[.16em] text-zinc-100">More options</span>
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/10 bg-black text-zinc-300">
+                            <Plus className="h-4 w-4 transition-transform group-open:rotate-45" aria-hidden="true" />
                           </span>
-                           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-orange-500/60 bg-black text-orange-300">
-                             <Plus className="h-4 w-4 transition-transform group-open:rotate-45" aria-hidden="true" />
-                           </span>
                         </summary>
-                         <div className="space-y-5 border-t border-orange-500/25 p-4">
-                      {/* Track Shots Checkbox */}
-                      <FormField
-                        control={createDrillForm.control}
-                        name="trackShots"
-                        render={({ field }) => (
-                          <FormItem className="flex items-center gap-2">
-                            <FormControl>
-                              <Checkbox
-                                checked={field.value}
-                                onCheckedChange={(checked) => {
-                                  field.onChange(checked);
-                                  if (!checked) setPresetRounds(prev => prev.map(r => ({ ...r, shotLocation: undefined })));
-                                }}
-                                data-testid="checkbox-track-shots"
-                              />
-                            </FormControl>
-                            <FormLabel className="!mt-0">Track Shot Locations</FormLabel>
-                            <span className="text-xs text-muted-foreground">(shows shot chart when logging)</span>
-                          </FormItem>
-                        )}
-                      />
+                        <div className="space-y-4 border-t border-white/10 p-4">
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <FormField
+                              control={createDrillForm.control}
+                              name="trackShots"
+                              render={({ field }) => (
+                                <FormItem className="flex items-center gap-2.5 rounded-lg border border-white/10 bg-black/30 px-3 py-2.5">
+                                  <FormControl>
+                                    <Checkbox
+                                      checked={field.value}
+                                      onCheckedChange={(checked) => {
+                                        field.onChange(checked);
+                                        if (!checked) setPresetRounds((rounds) => rounds.map((round) => ({ ...round, shotLocation: undefined })));
+                                      }}
+                                      data-testid="checkbox-track-shots"
+                                    />
+                                  </FormControl>
+                                  <FormLabel className="!mt-0 text-sm">Track Shot Locations</FormLabel>
+                                </FormItem>
+                              )}
+                            />
+                            <FormField
+                              control={createDrillForm.control}
+                              name="isShared"
+                              render={({ field }) => (
+                                <FormItem className="flex items-center justify-between gap-2.5 rounded-lg border border-white/10 bg-black/30 px-3 py-2.5">
+                                  <FormLabel className="!mt-0 text-sm">Share with Community</FormLabel>
+                                  <FormControl>
+                                    <Switch checked={field.value} onCheckedChange={field.onChange} data-testid="switch-share-community" />
+                                  </FormControl>
+                                </FormItem>
+                              )}
+                            />
+                          </div>
 
                       {/* Metrics Multi-Select */}
                       <div className="space-y-2">
-                        <FormLabel>Tracking Metrics</FormLabel>
-                        <p className="text-xs text-muted-foreground mb-2">
-                          Select which metrics to track when logging this drill
-                        </p>
-                        <div className="flex flex-wrap gap-2 p-3 border rounded-md bg-muted/30">
+                        <FormLabel className="text-sm">Tracking Metrics</FormLabel>
+                        <div className="flex flex-wrap gap-2">
                           {metricTemplates && metricTemplates.length > 0 ? (
                             metricTemplates.map(template => (
                               <Badge
@@ -2466,10 +2507,7 @@ export default function TrainingLogPage() {
                       {/* Preset Rounds Builder */}
                       <div className="space-y-3">
                         <div className="flex items-center justify-between">
-                          <div>
-                            <FormLabel>Preset Rounds <span className="font-normal text-muted-foreground text-xs">(optional)</span></FormLabel>
-                            <p className="text-xs text-muted-foreground mt-0.5">Pre-configure rounds that auto-load when this drill is started.</p>
-                          </div>
+                          <FormLabel>Preset Rounds <span className="font-normal text-muted-foreground text-xs">(optional)</span></FormLabel>
                           <Button type="button" size="sm" variant="outline" onClick={addPresetRound} data-testid="button-add-preset-round">
                             <Plus className="w-3.5 h-3.5 mr-1" /> Add Round
                           </Button>
@@ -2536,78 +2574,6 @@ export default function TrainingLogPage() {
                         )}
                       </div>
 
-                      {/* Share to Community */}
-                      <FormField
-                        control={createDrillForm.control}
-                        name="isShared"
-                        render={({ field }) => (
-                          <FormItem className="flex items-center gap-3 rounded-md border p-3 bg-muted/20">
-                            <FormControl>
-                              <Switch
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                                data-testid="switch-share-community"
-                              />
-                            </FormControl>
-                            <div className="space-y-0.5">
-                              <FormLabel className="!mt-0">Share with Community</FormLabel>
-                              <p className="text-xs text-muted-foreground">
-                                Make this drill visible to all players in the drill library.
-                              </p>
-                            </div>
-                          </FormItem>
-                        )}
-                      />
-
-                      <div className="space-y-2">
-                        <FormLabel>Drill Video (Optional)</FormLabel>
-                        <p className="text-xs text-muted-foreground mb-2">
-                          Upload a video demonstrating this drill
-                        </p>
-                        {drillVideoFile ? (
-                          <div className="flex items-center gap-3 p-3 border rounded-md bg-muted/30">
-                            <Video className="w-5 h-5 text-primary shrink-0" />
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium truncate">{drillVideoFile.name}</p>
-                              <p className="text-xs text-muted-foreground">
-                                {(drillVideoFile.size / (1024 * 1024)).toFixed(1)} MB
-                              </p>
-                              {drillVideoUploading && (
-                                <Progress value={drillVideoProgress} className="h-1.5 mt-1" />
-                              )}
-                            </div>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="shrink-0 h-7 w-7"
-                              onClick={() => {
-                                setDrillVideoFile(null);
-                              }}
-                              disabled={drillVideoUploading}
-                              data-testid="button-remove-drill-video"
-                            >
-                              <X className="w-4 h-4" />
-                            </Button>
-                          </div>
-                        ) : (
-                          <label className="flex items-center justify-center gap-2 p-4 border-2 border-dashed rounded-md cursor-pointer hover:border-primary/40 transition-colors">
-                            <Upload className="w-5 h-5 text-muted-foreground" />
-                            <span className="text-sm text-muted-foreground">Click to upload video</span>
-                            <input
-                              type="file"
-                              accept="video/*"
-                              className="hidden"
-                              onChange={(e) => {
-                                const file = e.target.files?.[0];
-                                if (file) setDrillVideoFile(file);
-                                e.target.value = "";
-                              }}
-                              data-testid="input-drill-video"
-                            />
-                          </label>
-                        )}
-                      </div>
                         </div>
                       </details>
                     </div>
@@ -2624,7 +2590,7 @@ export default function TrainingLogPage() {
                     }}>
                       Cancel
                     </Button>
-                    <Button className="w-full rounded-full bg-orange-500 font-bold text-zinc-950 hover:bg-orange-400 sm:w-auto" type="submit" disabled={createDrillMutation.isPending || drillVideoUploading || !hasCompatibleDrillDiagram} data-testid="button-save-drill">
+                    <Button className="w-full rounded-full bg-[#f26a1b] font-bold text-zinc-950 hover:bg-[#ff7a2f] sm:w-auto" type="submit" disabled={createDrillMutation.isPending || drillVideoUploading || !hasCompatibleDrillDiagram} data-testid="button-save-drill">
                       {drillVideoUploading ? "Uploading..." : createDrillMutation.isPending ? "Creating..." : "Create Drill"}
                     </Button>
                   </DialogFooter>
