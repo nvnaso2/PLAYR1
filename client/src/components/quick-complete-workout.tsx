@@ -24,7 +24,7 @@ type QuickCompleteWorkoutProps = {
   saving: boolean;
   mode: "complete" | "track";
   isDayTwo: boolean;
-  onCancel: () => void;
+  onPause: () => void;
   onToggle: (drillId: string) => void;
   onShowInfo: (drillId: string) => void;
   onQuickComplete: () => void;
@@ -41,7 +41,7 @@ export function QuickCompleteWorkout({
   saving,
   mode,
   isDayTwo,
-  onCancel,
+  onPause,
   onToggle,
   onShowInfo,
   onQuickComplete,
@@ -85,7 +85,13 @@ export function QuickCompleteWorkout({
               </div>
             </div>
             <div className="flex w-[132px] shrink-0 flex-col items-stretch gap-2">
-              <button type="button" onClick={onCancel} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-black/10 px-3 text-xs font-bold uppercase tracking-wide text-zinc-600 transition hover:border-black/25 hover:text-black" data-testid="button-cancel-workout">
+              <button
+                type="button"
+                onClick={onPause}
+                disabled={saving}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-black/10 px-3 text-xs font-bold uppercase tracking-wide text-zinc-600 transition hover:border-black/25 hover:text-black disabled:cursor-not-allowed disabled:opacity-50"
+                data-testid="button-exit-workout"
+              >
                 <ArrowLeft className="h-4 w-4" />
                 Exit
               </button>

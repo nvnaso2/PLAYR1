@@ -118,6 +118,12 @@ import { FreeShotMode, LiveShotCounter } from "@/components/free-shoot-mode";
 import { WorkoutShareDialog } from "@/components/workout-share-dialog";
 import { DrillTimer } from "@/components/drill-timer";
 import { QuickCompleteWorkout } from "@/components/quick-complete-workout";
+import {
+  clearWorkoutDraft,
+  readWorkoutDraft,
+  saveWorkoutDraft,
+  WORKOUT_DRAFT_CHANGE_EVENT,
+} from "@/lib/workout-draft";
 import { DrillDetailScreen } from "@/pages/drill";
 import { WorkoutPreviewCard } from "@/components/workout-preview-card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -199,6 +205,7 @@ export default function TrainingLogPage() {
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
   const [selectedDrillIds, setSelectedDrillIds] = useState<Set<string>>(new Set());
   const [workoutInProgress, setWorkoutInProgress] = useState(false);
+  const [workoutPaused, setWorkoutPaused] = useState(false);
   const [workoutEntries, setWorkoutEntries] = useState<WorkoutDrillEntry[]>([]);
   const [workoutMode, setWorkoutMode] = useState<WorkoutMode>("track");
   const { data: accountProfile } = useQuery<{ preferredWorkoutLoggingMode?: WorkoutMode | null }>({ queryKey: ["/api/profile"] });
@@ -255,16 +262,26 @@ export default function TrainingLogPage() {
   
   // Single workout-level timer state
   const [workoutStartTime, setWorkoutStartTime] = useState<number | null>(null);
+  const [workoutElapsedOffsetMs, setWorkoutElapsedOffsetMs] = useState(0);
   const [, setWorkoutTimerTick] = useState(0);
   // Manual duration override — user can type in actual minutes if timer was inaccurate
   // drillId → timestamp (ms) when that drill was first added to the session
   const [drillStartTimes, setDrillStartTimes] = useState<Record<string, number>>({});
-
+  const [pendingProgramCompletion, setPendingProgramCompletion] = useState<{ enrollmentId: string; programItemId: string } | null>(null);
+  const [pendingCohortCheckIn, setPendingCohortCheckIn] = useState<number | null>(null);
+  const refuseToReplacePausedWorkout = () => {
+    if (!workoutPaused && readWorkoutDraft()?.paused !== true) return false;
+    toast({
+      title: "Resume or discard your paused workout",
+      description: "Your progress is saved. Resume or discard it before starting another workout.",
+    });
+    return true;
+  };
   useEffect(() => {
-    if (!workoutInProgress && accountProfile?.preferredWorkoutLoggingMode) {
+    if (!workoutInProgress && !workoutPaused && accountProfile?.preferredWorkoutLoggingMode) {
       setWorkoutMode(accountProfile.preferredWorkoutLoggingMode);
     }
-  }, [accountProfile?.preferredWorkoutLoggingMode, workoutInProgress]);
+  }, [accountProfile?.preferredWorkoutLoggingMode, workoutInProgress, workoutPaused]);
 
   const saveWorkoutLoggingPreference = async (mode: WorkoutMode) => {
     setSavingLoggingPreference(mode);
@@ -281,51 +298,93 @@ export default function TrainingLogPage() {
     }
   };
 
-  // ── localStorage draft persistence ──────────────────────────────────────────
-  const WORKOUT_DRAFT_KEY = "playr1_workout_draft";
-
-  // Restore draft on first mount
+  // Restore either an active draft or a workout the player previously paused.
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(WORKOUT_DRAFT_KEY);
-      if (!raw) return;
-      const draft = JSON.parse(raw);
-      if (draft.workoutEntries && draft.workoutEntries.length > 0) {
-        setWorkoutEntries(draft.workoutEntries);
-        setWorkoutInProgress(true);
-        if (draft.workoutStartTime) setWorkoutStartTime(draft.workoutStartTime);
-        if (draft.drillStartTimes) setDrillStartTimes(draft.drillStartTimes);
-        if (draft.workoutMode === "complete" || draft.workoutMode === "track") {
-          setWorkoutMode(draft.workoutMode);
-        }
-        if (Array.isArray(draft.quickCompletedDrillIds)) {
-          setQuickCompletedDrillIds(new Set(draft.quickCompletedDrillIds));
-        }
-        if (draft.activeView === "workout") setActiveView("workout");
-      }
-    } catch {
-      // Ignore corrupt drafts
-    }
+    const draft = readWorkoutDraft();
+    if (!draft) return;
+
+    setWorkoutEntries(draft.workoutEntries as WorkoutDrillEntry[]);
+    setWorkoutInProgress(!draft.paused);
+    setWorkoutPaused(draft.paused);
+    setWorkoutStartTime(draft.workoutStartTime);
+    setWorkoutElapsedOffsetMs(draft.elapsedOffsetMs);
+    setDrillStartTimes(draft.drillStartTimes);
+    setWorkoutMode(draft.workoutMode);
+    setQuickCompletedDrillIds(new Set(draft.quickCompletedDrillIds));
+    setTrackedEntryIndexes(new Set(draft.trackedEntryIndexes));
+    setSelectedTrackRoundByDrill(draft.selectedTrackRoundByDrill);
+    setMetricInputDrafts(draft.metricInputDrafts);
+    setActiveWorkoutTemplateId(draft.activeWorkoutTemplateId);
+    setActiveWorkoutName(draft.activeWorkoutName);
+    setPendingProgramCompletion(draft.pendingProgramCompletion);
+    setPendingCohortCheckIn(draft.pendingCohortCheckIn);
+    setActiveView(draft.paused ? "library" : "workout");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Persist draft whenever workout state changes
+  // Resume is requested from the app-wide dock so it works from any page.
   useEffect(() => {
-    if (workoutInProgress && workoutEntries.length > 0) {
-      try {
-        localStorage.setItem(WORKOUT_DRAFT_KEY, JSON.stringify({
-          workoutEntries,
-          workoutStartTime,
-          drillStartTimes,
-          workoutMode,
-          quickCompletedDrillIds: Array.from(quickCompletedDrillIds),
-          activeView,
-        }));
-      } catch {
-        // Ignore storage errors (e.g. quota exceeded)
-      }
+    if (new URLSearchParams(searchParams).get("resumeWorkout") !== "1") return;
+    const draft = readWorkoutDraft();
+    if (draft?.paused) {
+      setWorkoutEntries(draft.workoutEntries as WorkoutDrillEntry[]);
+      setDrillStartTimes(draft.drillStartTimes);
+      setWorkoutMode(draft.workoutMode);
+      setQuickCompletedDrillIds(new Set(draft.quickCompletedDrillIds));
+      setTrackedEntryIndexes(new Set(draft.trackedEntryIndexes));
+      setSelectedTrackRoundByDrill(draft.selectedTrackRoundByDrill);
+      setMetricInputDrafts(draft.metricInputDrafts);
+      setActiveWorkoutTemplateId(draft.activeWorkoutTemplateId);
+      setActiveWorkoutName(draft.activeWorkoutName);
+      setPendingProgramCompletion(draft.pendingProgramCompletion);
+      setPendingCohortCheckIn(draft.pendingCohortCheckIn);
+      setWorkoutElapsedOffsetMs(draft.elapsedOffsetMs);
+      setWorkoutStartTime(Date.now());
+      setWorkoutInProgress(true);
+      setWorkoutPaused(false);
+      setActiveView("workout");
     }
-  }, [workoutInProgress, workoutEntries, workoutStartTime, drillStartTimes, workoutMode, quickCompletedDrillIds, activeView]);
+    setLocation("/log", { replace: true });
+  }, [searchParams, setLocation]);
+
+  // Keep every active or paused draft current; paused drafts remain available while browsing.
+  useEffect(() => {
+    if ((workoutInProgress || workoutPaused) && workoutEntries.length > 0) {
+      saveWorkoutDraft({
+        version: 1,
+        paused: workoutPaused,
+        workoutEntries,
+        workoutStartTime,
+        elapsedOffsetMs: workoutElapsedOffsetMs,
+        drillStartTimes,
+        workoutMode,
+        quickCompletedDrillIds: Array.from(quickCompletedDrillIds),
+        trackedEntryIndexes: Array.from(trackedEntryIndexes),
+        selectedTrackRoundByDrill,
+        metricInputDrafts,
+        activeWorkoutTemplateId,
+        activeWorkoutName,
+        pendingProgramCompletion,
+        pendingCohortCheckIn,
+      });
+    }
+  }, [
+    workoutInProgress,
+    workoutPaused,
+    workoutEntries,
+    workoutStartTime,
+    workoutElapsedOffsetMs,
+    drillStartTimes,
+    workoutMode,
+    quickCompletedDrillIds,
+    trackedEntryIndexes,
+    selectedTrackRoundByDrill,
+    metricInputDrafts,
+    activeWorkoutTemplateId,
+    activeWorkoutName,
+    pendingProgramCompletion,
+    pendingCohortCheckIn,
+  ]);
 
   // Auto-start the timer the moment a workout begins — no manual button needed
   useEffect(() => {
@@ -361,7 +420,9 @@ export default function TrainingLogPage() {
   };
 
   // Current workout elapsed display (re-renders via workoutTimerTick)
-  const workoutElapsed = workoutStartTime ? formatMs(Date.now() - workoutStartTime) : "0:00";
+  const workoutElapsed = formatMs(
+    workoutElapsedOffsetMs + (workoutStartTime ? Date.now() - workoutStartTime : 0),
+  );
 
   // Converts an absolute timestamp to "X:XX into workout"
   const relativeTime = (timestamp: number): string => {
@@ -467,6 +528,10 @@ export default function TrainingLogPage() {
     if (!drillId) return;
 
     drillParamHandled.current = true;
+        if (refuseToReplacePausedWorkout()) {
+          setLocation("/log", { replace: true });
+          return;
+        }
 
     (async () => {
       try {
@@ -479,12 +544,17 @@ export default function TrainingLogPage() {
         if (!drill) return;
 
         const entries = await buildDrillEntries(drillId, drill);
+        setActiveWorkoutTemplateId(null);
+        setActiveWorkoutName(drill.title);
         setWorkoutMode(preferredWorkoutMode);
         setQuickCompletedDrillIds(new Set());
         setTrackedEntryIndexes(new Set());
         setSelectedTrackRoundByDrill({});
         setMetricInputDrafts({});
         setWorkoutEntries(entries);
+        setWorkoutPaused(false);
+        setWorkoutElapsedOffsetMs(0);
+        setWorkoutStartTime(Date.now());
         setWorkoutInProgress(true);
         setActiveView("workout");
         const now = Date.now();
@@ -1074,6 +1144,7 @@ export default function TrainingLogPage() {
 
   // Start workout with selected drills
   const startWorkoutFromDrills = async (mode: WorkoutMode = preferredWorkoutMode) => {
+    if (refuseToReplacePausedWorkout()) return;
     if (selectedDrillIds.size === 0) {
       toast({ title: "Please select at least one drill", variant: "destructive" });
       return;
@@ -1092,7 +1163,17 @@ export default function TrainingLogPage() {
     setActiveWorkoutName("Open training session");
     setWorkoutMode(mode);
     setQuickCompletedDrillIds(new Set());
+    setTrackedEntryIndexes(new Set());
+    setSelectedTrackRoundByDrill({});
+    setMetricInputDrafts({});
     setWorkoutEntries(entries);
+    setPendingProgramCompletion(null);
+    setPendingCohortCheckIn(null);
+    setWorkoutPaused(false);
+    setWorkoutElapsedOffsetMs(0);
+    const now = Date.now();
+    setWorkoutStartTime(now);
+    setDrillStartTimes(entries.reduce((acc, entry) => ({ ...acc, [entry.drillId]: now }), {} as Record<string, number>));
     setWorkoutInProgress(true);
     setActiveView("workout");
   };
@@ -1180,6 +1261,7 @@ export default function TrainingLogPage() {
 
   // Quick start a single drill (for dropdown selection)
   const quickStartDrill = async (drillId: string) => {
+    if (refuseToReplacePausedWorkout()) return;
     const drill = allDrills?.find(d => d.id === drillId);
     if (!drill) {
       toast({ title: "Drill not found", variant: "destructive" });
@@ -1195,6 +1277,11 @@ export default function TrainingLogPage() {
     setSelectedTrackRoundByDrill({});
     setMetricInputDrafts({});
     setWorkoutEntries(entries);
+    setPendingProgramCompletion(null);
+    setPendingCohortCheckIn(null);
+    setWorkoutPaused(false);
+    setWorkoutElapsedOffsetMs(0);
+    setWorkoutStartTime(Date.now());
     setWorkoutInProgress(true);
     setActiveView("workout");
     // Stamp each drill's start time at workout launch
@@ -1204,6 +1291,7 @@ export default function TrainingLogPage() {
 
   // Start workout from saved workout template
   const startWorkoutFromTemplate = async (workoutId: string) => {
+    if (refuseToReplacePausedWorkout()) return;
     try {
       const response = await nativeFetch(`/api/workouts/${workoutId}`);
       if (!response.ok) throw new Error("Failed to fetch workout");
@@ -1233,11 +1321,16 @@ export default function TrainingLogPage() {
       setWorkoutMode(workoutId === DAY_TWO_RANGE_WORKOUT_ID ? "complete" : preferredWorkoutMode);
       setActiveWorkoutTemplateId(workoutId);
       setActiveWorkoutName(data.workout.name);
+      setPendingProgramCompletion(null);
+      setPendingCohortCheckIn(null);
       setQuickCompletedDrillIds(new Set());
       setTrackedEntryIndexes(new Set());
       setSelectedTrackRoundByDrill({});
       setMetricInputDrafts({});
       setWorkoutEntries(entries);
+      setWorkoutPaused(false);
+      setWorkoutElapsedOffsetMs(0);
+      setWorkoutStartTime(Date.now());
       setWorkoutInProgress(true);
       setActiveView("workout");
       // Stamp each drill's start time at workout launch
@@ -1267,8 +1360,6 @@ export default function TrainingLogPage() {
   // `enrollmentId` are also present we remember them so the program item can
   // be auto-completed once the workout is saved.
   const [lastAutoStartKey, setLastAutoStartKey] = useState<string | null>(null);
-  const [pendingProgramCompletion, setPendingProgramCompletion] = useState<{ enrollmentId: string; programItemId: string } | null>(null);
-  const [pendingCohortCheckIn, setPendingCohortCheckIn] = useState<number | null>(null);
   useEffect(() => {
     if (!allDrills || allDrills.length === 0) return;
     const params = new URLSearchParams(searchParams);
@@ -1286,6 +1377,11 @@ export default function TrainingLogPage() {
       : params.get("mode") === "complete" ? "complete" : params.get("mode") === "track" ? "track" : preferredWorkoutMode;
     const dedupKey = [courseWorkoutParam ?? list, programItemId, enrollmentId, mode, saveTemplate ? "save" : "", cohortBaseline ? String(validCohortWeek) : ""].filter(Boolean).join("|");
     if (dedupKey === lastAutoStartKey) return;
+    if (refuseToReplacePausedWorkout()) {
+      setLastAutoStartKey(dedupKey);
+      setLocation("/log", { replace: true });
+      return;
+    }
     let courseItems: Array<{
       drillId?: string;
       title?: string;
@@ -1430,11 +1526,18 @@ export default function TrainingLogPage() {
         return;
       }
       setWorkoutMode(mode);
+      setActiveWorkoutTemplateId(null);
       setActiveWorkoutName(cohortBaseline
         ? "Shooting Cohort Check-In"
         : entries.length === 1 ? entries[0].drill.title : "Training session");
       setQuickCompletedDrillIds(new Set());
+      setTrackedEntryIndexes(new Set());
+      setSelectedTrackRoundByDrill({});
+      setMetricInputDrafts({});
       setWorkoutEntries(entries);
+      setWorkoutPaused(false);
+      setWorkoutElapsedOffsetMs(0);
+      setWorkoutStartTime(Date.now());
       setWorkoutInProgress(true);
       setActiveView("workout");
       if (saveTemplate && entries.length >= 2) {
@@ -1682,8 +1785,8 @@ export default function TrainingLogPage() {
       // the real total. If the timer never started, fall back to the estimated
       // total so old behavior is preserved for ad-hoc logs.
       const saveNow = Date.now();
-      const totalElapsedMs = workoutStartTime ? (saveNow - workoutStartTime) : 0;
-      const totalSessionMinutes = workoutStartTime
+      const totalElapsedMs = workoutElapsedOffsetMs + (workoutStartTime ? saveNow - workoutStartTime : 0);
+      const totalSessionMinutes = workoutStartTime || workoutElapsedOffsetMs > 0
           ? Math.max(0, Math.round(totalElapsedMs / 60000))
           : workoutEntries.reduce((s, e) => s + (e.duration || 0), 0);
 
@@ -1818,19 +1921,24 @@ export default function TrainingLogPage() {
       // Compute summary before state is cleared
       const challengeCount = Object.keys(challengeUpdates).length;
       const drillCount = entriesToSave.length;
-      const elapsedLabel = workoutStartTime ? ` · ${formatMs(Date.now() - workoutStartTime)}` : "";
+      const elapsedLabel = workoutStartTime || workoutElapsedOffsetMs > 0
+        ? ` · ${formatMs(workoutElapsedOffsetMs + (workoutStartTime ? Date.now() - workoutStartTime : 0))}`
+        : "";
 
       // Transition UI state — clear heavy workout entries immediately to free memory,
       // then show the completion dialog. Use startTransition so React treats this as
       // a low-priority update and keeps the UI responsive.
-      localStorage.removeItem(WORKOUT_DRAFT_KEY);
+      clearWorkoutDraft();
       startTransition(() => {
         setWorkoutEntries([]);
         setWorkoutInProgress(false);
+        setWorkoutPaused(false);
         setActiveWorkoutTemplateId(null);
         setActiveWorkoutName("Training session");
+        setPendingProgramCompletion(null);
         setPendingCohortCheckIn(null);
         setWorkoutStartTime(null);
+        setWorkoutElapsedOffsetMs(0);
         setDrillStartTimes({});
         setQuickCompletedDrillIds(new Set());
         setTrackedEntryIndexes(new Set());
@@ -1935,12 +2043,56 @@ export default function TrainingLogPage() {
     }
   };
 
-  // Cancel workout
-  const cancelWorkout = () => {
-    localStorage.removeItem(WORKOUT_DRAFT_KEY);
+  // Exit pauses the workout and leaves a resumable draft in local storage.
+  const pauseWorkout = () => {
+    if (workoutEntries.length === 0) {
+      cancelWorkout();
+      return;
+    }
+
+    const now = Date.now();
+    const elapsedOffsetMs = workoutElapsedOffsetMs + (workoutStartTime ? now - workoutStartTime : 0);
+    const saved = saveWorkoutDraft({
+      version: 1,
+      paused: true,
+      workoutEntries,
+      workoutStartTime: null,
+      elapsedOffsetMs,
+      drillStartTimes,
+      workoutMode,
+      quickCompletedDrillIds: Array.from(quickCompletedDrillIds),
+      trackedEntryIndexes: Array.from(trackedEntryIndexes),
+      selectedTrackRoundByDrill,
+      metricInputDrafts,
+      activeWorkoutTemplateId,
+      activeWorkoutName,
+      pendingProgramCompletion,
+      pendingCohortCheckIn,
+    });
+    if (!saved) {
+      toast({
+        title: "Couldn’t save workout progress",
+        description: "Keep this screen open and try again.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setWorkoutElapsedOffsetMs(elapsedOffsetMs);
+    setWorkoutStartTime(null);
+    setWorkoutPaused(true);
     setWorkoutInProgress(false);
+    setActiveView("library");
+  };
+
+  // Explicitly discard a workout and its saved progress.
+  const cancelWorkout = () => {
+    clearWorkoutDraft();
+    setWorkoutInProgress(false);
+    setWorkoutPaused(false);
     setWorkoutEntries([]);
     setWorkoutStartTime(null);
+    setWorkoutElapsedOffsetMs(0);
     setDrillStartTimes({});
     setQuickCompletedDrillIds(new Set());
     setTrackedEntryIndexes(new Set());
@@ -1953,6 +2105,34 @@ export default function TrainingLogPage() {
     setPendingCohortCheckIn(null);
     setActiveView("library");
   };
+
+  useEffect(() => {
+    const resetAfterExternalDiscard = () => {
+      if (readWorkoutDraft() || !workoutPaused) return;
+      setWorkoutPaused(false);
+      setWorkoutInProgress(false);
+      setWorkoutEntries([]);
+      setWorkoutStartTime(null);
+      setWorkoutElapsedOffsetMs(0);
+      setDrillStartTimes({});
+      setQuickCompletedDrillIds(new Set());
+      setTrackedEntryIndexes(new Set());
+      setSelectedTrackRoundByDrill({});
+      setMetricInputDrafts({});
+      setWorkoutMode(preferredWorkoutMode);
+      setActiveWorkoutTemplateId(null);
+      setActiveWorkoutName("Training session");
+      setPendingProgramCompletion(null);
+      setPendingCohortCheckIn(null);
+      setActiveView("library");
+    };
+    window.addEventListener(WORKOUT_DRAFT_CHANGE_EVENT, resetAfterExternalDiscard);
+    window.addEventListener("storage", resetAfterExternalDiscard);
+    return () => {
+      window.removeEventListener(WORKOUT_DRAFT_CHANGE_EVENT, resetAfterExternalDiscard);
+      window.removeEventListener("storage", resetAfterExternalDiscard);
+    };
+  }, [preferredWorkoutMode, workoutPaused]);
 
   // Get drill title helper
   const getDrillTitle = (drillId: string) => {
@@ -3440,7 +3620,7 @@ export default function TrainingLogPage() {
           saving={isSavingWorkout}
           mode={workoutMode}
           isDayTwo={isDayTwoWorkout}
-          onCancel={cancelWorkout}
+          onPause={pauseWorkout}
           onToggle={(drillId) => {
             setQuickCompletedDrillIds((current) => {
               const next = new Set(current);

@@ -19,6 +19,7 @@ import { useRole, RoleProvider } from "@/hooks/use-role";
 import { pageLoaders, preloadCommonPages } from "@/lib/pageLoaders";
 import { usePageViewTracking } from "@/lib/track";
 import { MessageSquarePlus } from "lucide-react";
+import { PausedWorkoutDock } from "@/components/paused-workout-dock";
 
 // Critical path — load immediately
 import Landing from "@/pages/landing";
@@ -268,6 +269,8 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
               {children}
             </Suspense>
           </main>
+
+          {!hideAppChrome && <PausedWorkoutDock />}
 
           {/* Bottom tab bar */}
           {!hideBottomTabBar && <BottomTabBar />}
