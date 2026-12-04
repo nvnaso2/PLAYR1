@@ -1165,9 +1165,6 @@ export default function Drills() {
   if (showProBuilder) {
     return <ProWorkoutBuilder
       drills={adminDrills}
-      onBack={fromStartChoice ? () => {
-        setLocation("/log?workoutChoice=1", { replace: true });
-      } : undefined}
       onUseWorkout={(ids) => {
         track("drill_library_workout_started", { mode: "track", drillCount: ids.length, source: "workout_builder" });
         setLocation(`/log?startDrills=${encodeURIComponent(ids.join(","))}&mode=track`);

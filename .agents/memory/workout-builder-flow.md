@@ -15,6 +15,12 @@ The Training Log's Start Workout action reveals the Regular and Pro choices in p
 
 **How to apply:** Keep the split inside the existing Start Workout tile; Regular opens the manual selector, and Pro opens the question-driven builder.
 
+Do not show a "Back to workout choices" button inside the Pro Workout Builder.
+
+**Why:** The user asked to keep the builder focused on its workout questions instead of showing that return link.
+
+**How to apply:** Omit the builder's visible return control while preserving the Day 4 direct-entry route.
+
 All of a player's saved workout templates, including Coach P-generated workouts, should be visible in Training Log whether or not they are favorites, with a direct way to start each one. Keep favorite drills in their own section.
 
 **Why:** The user noticed saved workouts were being created but were not discoverable because the Training Log only surfaced favorite workouts.

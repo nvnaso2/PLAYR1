@@ -1,5 +1,14 @@
 import { useRef, useState } from "react";
-import { Play } from "lucide-react";
+import { Play, Sparkles } from "lucide-react";
+
+function BasketballMark({ className }: { className: string }) {
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden="true" className={className} fill="none">
+      <circle cx="32" cy="32" r="25" stroke="currentColor" strokeWidth="2.5" />
+      <path d="M32 7c-10 8-15 17-15 25s5 17 15 25M32 7c10 8 15 17 15 25s-5 17-15 25M8 24c8 6 16 8 24 8s16-2 24-8M8 40c8-6 16-8 24-8s16 2 24 8" stroke="currentColor" strokeWidth="2.2" />
+    </svg>
+  );
+}
 
 type WorkoutStartChoiceProps = {
   onRegular: () => void;
@@ -81,21 +90,31 @@ export function WorkoutStartChoice({
       <button
         ref={regularButtonRef}
         type="button"
-        className="workout-start-choice__regular flex min-h-[94px] min-w-0 items-center justify-center rounded-xl border border-white/20 bg-zinc-950 px-1.5 text-center font-heading text-[11px] font-black uppercase tracking-wide text-white shadow-lg transition hover:border-white/55 hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-h-[132px] sm:text-base"
+        className="workout-start-choice__regular group/regular relative isolate flex min-h-[94px] min-w-0 items-center justify-center overflow-hidden rounded-xl border border-orange-200/80 bg-gradient-to-br from-orange-400 via-orange-500 to-orange-700 px-1.5 text-center font-heading text-[11px] font-black uppercase tracking-wide text-black shadow-lg shadow-orange-950/40 transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-100 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-h-[132px] sm:text-base"
         onClick={onRegular}
         data-testid="action-start-workout-regular"
         aria-label="Regular workout"
       >
-        Regular
+        <BasketballMark className="absolute -bottom-4 -right-4 z-[-1] h-[4.75rem] w-[4.75rem] text-black/35 transition-transform duration-500 group-hover/regular:rotate-12 sm:h-24 sm:w-24" />
+        <span className="relative z-10 flex items-center gap-1.5 drop-shadow-sm">
+          <BasketballMark className="h-4 w-4 shrink-0 text-black/75 sm:h-5 sm:w-5" />
+          Regular
+        </span>
       </button>
       <button
         type="button"
-        className="workout-start-choice__pro flex min-h-[94px] min-w-0 items-center justify-center rounded-xl border border-orange-300/70 bg-gradient-to-br from-orange-400 to-orange-600 px-1.5 text-center font-heading text-[11px] font-black uppercase tracking-wide text-black shadow-lg transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-h-[132px] sm:text-base"
+        className="workout-start-choice__pro group/pro relative isolate flex min-h-[94px] min-w-0 items-center justify-center overflow-hidden rounded-xl border border-amber-200 bg-gradient-to-br from-amber-300 via-orange-500 to-orange-700 px-1.5 text-center font-heading text-[11px] font-black uppercase tracking-wide text-black shadow-[0_8px_22px_rgba(194,65,12,.42)] ring-1 ring-orange-200/50 transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-100 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-h-[132px] sm:text-base"
         onClick={onPro}
         data-testid="action-start-workout-pro"
         aria-label="Pro workout builder"
       >
-        Pro
+        <span className="absolute inset-0 z-[-1] bg-[linear-gradient(135deg,rgba(255,255,255,.18),transparent_42%,rgba(67,20,7,.28))]" />
+        <BasketballMark className="absolute -bottom-4 -right-4 z-[-1] h-[4.75rem] w-[4.75rem] text-black/30 transition-transform duration-500 group-hover/pro:-rotate-12 sm:h-24 sm:w-24" />
+        <Sparkles className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-amber-50 drop-shadow-[0_0_5px_rgba(255,255,255,.7)] sm:right-2 sm:top-2 sm:h-4 sm:w-4" aria-hidden="true" />
+        <span className="relative z-10 flex items-center gap-1.5 drop-shadow-sm">
+          <BasketballMark className="h-4 w-4 shrink-0 text-black/75 sm:h-5 sm:w-5" />
+          Pro
+        </span>
       </button>
     </div>
   );

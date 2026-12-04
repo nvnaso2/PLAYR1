@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, Clock3, Shuffle, Target } from "lucide-react";
+import { ArrowRight, Clock3, Shuffle, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DrillDiagramPreview } from "@/components/drill-diagram-preview";
@@ -19,6 +19,8 @@ import type { DifficultyLevel, Drill } from "@shared/schema";
 const DURATIONS = [15, 30, 45, 60, 75, 90, 120];
 const LEVELS: DifficultyLevel[] = ["beginner", "intermediate", "advanced"];
 const LEVEL_WEIGHT: Record<DifficultyLevel, number> = { beginner: 0, intermediate: 1, advanced: 2, elite: 3 };
+const activeChoiceClass = "border-orange-300 bg-gradient-to-br from-orange-400 via-orange-500 to-orange-600 text-black shadow-[0_0_18px_rgba(249,115,22,.28)]";
+const inactiveChoiceClass = "border-orange-500/70 bg-zinc-950 text-zinc-200 hover:bg-orange-500/10";
 function weightedByLevel(drills: Drill[], targetLevel: number): Drill[] {
   const pool = [...drills];
   const result: Drill[] = [];
@@ -55,11 +57,9 @@ function formatMinutes(seconds: number) {
 export function ProWorkoutBuilder({
   drills,
   onUseWorkout,
-  onBack,
 }: {
   drills: Drill[];
   onUseWorkout: (ids: string[]) => void;
-  onBack?: () => void;
 }) {
   const [minutes, setMinutes] = useState(30);
   const [skills, setSkills] = useState<WorkoutBuilderSkillTag[]>([]);
@@ -132,17 +132,6 @@ export function ProWorkoutBuilder({
   return (
     <main className="min-h-full bg-black px-4 py-6 text-white sm:px-6">
       <div className="mx-auto max-w-3xl">
-        {onBack && (
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={onBack}
-            className="mb-5 min-h-11 px-2 text-zinc-300 hover:bg-white/10 hover:text-white"
-          >
-            <ArrowLeft className="mr-1 h-4 w-4" />
-            Back to workout choices
-          </Button>
-        )}
         <div className="mb-8 text-center">
           <h1 className="font-heading text-3xl font-black uppercase sm:text-4xl">Build your workout</h1>
         </div>
@@ -150,21 +139,21 @@ export function ProWorkoutBuilder({
         <section className="space-y-8">
             <div>
               <h2 className="mb-4 flex items-center justify-center gap-2 text-center font-heading text-base font-black uppercase tracking-wide text-zinc-100"><Clock3 className="h-4 w-4 text-orange-400" />How long is your workout?</h2>
-              <div className="flex flex-wrap justify-center gap-2.5">{DURATIONS.map((value) => <button key={value} type="button" onClick={() => { setMinutes(value); setResult([]); }} className={`min-w-24 rounded-full border px-5 py-3 text-sm font-semibold transition sm:text-base ${minutes === value ? "border-white bg-white text-black shadow-[0_0_18px_rgba(255,255,255,.16)]" : "border-orange-500/70 bg-zinc-950 text-zinc-200 hover:bg-orange-500/10"}`}>{value} min</button>)}</div>
+              <div className="flex flex-wrap justify-center gap-2.5">{DURATIONS.map((value) => <button key={value} type="button" onClick={() => { setMinutes(value); setResult([]); }} className={`min-w-24 rounded-full border px-5 py-3 text-sm font-semibold transition ${minutes === value ? activeChoiceClass : inactiveChoiceClass} sm:text-base`}>{value} min</button>)}</div>
             </div>
 
             <div>
               <h2 className="mb-4 text-center font-heading text-base font-black uppercase tracking-wide text-zinc-100">What skills do you want to work on?</h2>
-              <div className="flex flex-wrap justify-center gap-2.5">{WORKOUT_BUILDER_SKILL_OPTIONS.map((item) => <button key={item.value} type="button" onClick={() => toggleSkill(item.value)} className={`rounded-full border px-5 py-3 text-sm font-semibold transition sm:text-base ${skills.includes(item.value) ? "border-white bg-white text-black shadow-[0_0_18px_rgba(255,255,255,.16)]" : "border-orange-500/70 bg-zinc-950 text-zinc-200 hover:bg-orange-500/10"}`}>{item.label}</button>)}</div>
-              <div className="mt-5 space-y-5">{activeSkills.map((skill) => <div key={skill.value} className="px-2 py-2"><p className="mb-3 text-center text-xs font-black uppercase tracking-[.16em] text-white">{skill.label} style</p>{formatsForSkill(skill.value).length ? <div className="flex flex-wrap justify-center gap-2">{formatsForSkill(skill.value).map((option) => <button key={option.value} type="button" onClick={() => toggleFormat(skill.value, option.value)} className={`rounded-full border px-4 py-2 text-xs font-semibold transition ${formats[skill.value]?.includes(option.value) ? "border-white bg-white text-black shadow-[0_0_14px_rgba(255,255,255,.15)]" : "border-orange-500/60 bg-black text-zinc-200 hover:bg-orange-500/10"}`}>{option.label}</button>)}</div> : <p className="text-center text-xs text-zinc-500">No additional tags needed for this skill.</p>}</div>)}</div>
+              <div className="flex flex-wrap justify-center gap-2.5">{WORKOUT_BUILDER_SKILL_OPTIONS.map((item) => <button key={item.value} type="button" onClick={() => toggleSkill(item.value)} className={`rounded-full border px-5 py-3 text-sm font-semibold transition ${skills.includes(item.value) ? activeChoiceClass : inactiveChoiceClass} sm:text-base`}>{item.label}</button>)}</div>
+              <div className="mt-5 space-y-5">{activeSkills.map((skill) => <div key={skill.value} className="px-2 py-2"><p className="mb-3 text-center text-xs font-black uppercase tracking-[.16em] text-white">{skill.label} style</p>{formatsForSkill(skill.value).length ? <div className="flex flex-wrap justify-center gap-2">{formatsForSkill(skill.value).map((option) => <button key={option.value} type="button" onClick={() => toggleFormat(skill.value, option.value)} className={`rounded-full border px-4 py-2 text-xs font-semibold transition ${formats[skill.value]?.includes(option.value) ? activeChoiceClass : "border-orange-500/60 bg-black text-zinc-200 hover:bg-orange-500/10"}`}>{option.label}</button>)}</div> : <p className="text-center text-xs text-zinc-500">No additional tags needed for this skill.</p>}</div>)}</div>
             </div>
 
             <div>
               <h2 className="mb-4 text-center font-heading text-base font-black uppercase tracking-wide text-zinc-100">Choose a level</h2>
-              <div className="mx-auto grid max-w-xl grid-cols-3 gap-2.5">{LEVELS.map((value) => <button key={value} type="button" onClick={() => { setLevel(value); setResult([]); }} className={`rounded-full border px-3 py-3 text-sm font-bold capitalize transition ${level === value ? "border-white bg-white text-black shadow-[0_0_18px_rgba(255,255,255,.16)]" : "border-orange-500/70 bg-zinc-950 text-zinc-200 hover:bg-orange-500/10"}`}>{value}</button>)}</div>
+              <div className="mx-auto grid max-w-xl grid-cols-3 gap-2.5">{LEVELS.map((value) => <button key={value} type="button" onClick={() => { setLevel(value); setResult([]); }} className={`rounded-full border px-3 py-3 text-sm font-bold capitalize transition ${level === value ? activeChoiceClass : inactiveChoiceClass}`}>{value}</button>)}</div>
             </div>
 
-            <Button onClick={build} disabled={!skills.length || skills.some((skill) => formatsForSkill(skill).length > 0 && !formats[skill]?.length)} className="mx-auto flex h-12 w-full max-w-xl justify-center rounded-full bg-white font-black uppercase tracking-wide text-black hover:bg-zinc-200"><Shuffle className="mr-2 h-4 w-4" />Build my workout</Button>
+            <Button onClick={build} disabled={!skills.length || skills.some((skill) => formatsForSkill(skill).length > 0 && !formats[skill]?.length)} className="mx-auto flex h-12 w-full max-w-xl justify-center rounded-full border border-orange-300 bg-gradient-to-r from-orange-400 via-orange-500 to-orange-600 font-black uppercase tracking-wide text-black shadow-[0_0_24px_rgba(249,115,22,.28)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 disabled:saturate-50"><Shuffle className="mr-2 h-4 w-4" />Build my workout</Button>
         </section>
       </div>
       <Dialog open={resultOpen} onOpenChange={setResultOpen}>
