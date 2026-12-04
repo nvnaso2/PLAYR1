@@ -15,11 +15,17 @@ The Training Log's Start Workout action reveals the Regular and Pro choices in p
 
 **How to apply:** Keep the split inside the existing Start Workout tile; Regular opens the manual selector, and Pro opens the question-driven builder.
 
-Style the expanded choices from the user's supplied references: Regular is black with a thick white border, a white play icon in a subtle outlined circle, and the PLAYR1 logo, with no orange. Pro is an orange square with a crown above the larger "PLAYR1 Pro" label. Avoid added basketball line art.
+Style the expanded choices from the user's supplied references: Regular is black with a thick white border and only the PLAYR1 logo, with no orange or play icon. Pro is an orange square with a crown above the larger "PLAYR1 Pro" label. Avoid added basketball line art.
 
-**Why:** The user rejected the earlier decorative treatment and clarified the black-and-white Regular button and larger square Pro button.
+**Why:** The user rejected the added play symbol as visually worse and asked for the PLAYR1 logo alone.
 
-**How to apply:** Keep the Regular and Pro identities visually distinct while retaining the in-place split and accessible button names. Close the split when the user clicks elsewhere or presses Escape.
+**How to apply:** Keep the Regular and Pro identities visually distinct while retaining the in-place split and accessible button names. On outside click or Escape, animate both choices back into the original Start Workout button.
+
+In the Pro builder, selected options and the build action should use a clean white/silver finish with dark text and a restrained white glow; avoid orange fills and warm off-white.
+
+**Why:** The user rejected the orange selected states and asked for a more polished white than the earlier flat treatment.
+
+**How to apply:** Use this finish for selected duration, skill, style, and level controls, plus the build action.
 
 Do not show a "Back to workout choices" button inside the Pro Workout Builder.
 

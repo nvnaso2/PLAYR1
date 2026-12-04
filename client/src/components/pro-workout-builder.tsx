@@ -19,7 +19,7 @@ import type { DifficultyLevel, Drill } from "@shared/schema";
 const DURATIONS = [15, 30, 45, 60, 75, 90, 120];
 const LEVELS: DifficultyLevel[] = ["beginner", "intermediate", "advanced"];
 const LEVEL_WEIGHT: Record<DifficultyLevel, number> = { beginner: 0, intermediate: 1, advanced: 2, elite: 3 };
-const activeChoiceClass = "border-orange-300 bg-gradient-to-br from-orange-400 via-orange-500 to-orange-600 text-black shadow-[0_0_18px_rgba(249,115,22,.28)]";
+const activeChoiceClass = "border-white bg-gradient-to-b from-white via-zinc-100 to-zinc-300 text-zinc-950 shadow-[0_0_0_1px_rgba(255,255,255,.28),0_8px_22px_rgba(255,255,255,.16)] hover:brightness-105";
 const inactiveChoiceClass = "border-orange-500/70 bg-zinc-950 text-zinc-200 hover:bg-orange-500/10";
 function weightedByLevel(drills: Drill[], targetLevel: number): Drill[] {
   const pool = [...drills];
@@ -153,7 +153,7 @@ export function ProWorkoutBuilder({
               <div className="mx-auto grid max-w-xl grid-cols-3 gap-2.5">{LEVELS.map((value) => <button key={value} type="button" onClick={() => { setLevel(value); setResult([]); }} className={`rounded-full border px-3 py-3 text-sm font-bold capitalize transition ${level === value ? activeChoiceClass : inactiveChoiceClass}`}>{value}</button>)}</div>
             </div>
 
-            <Button onClick={build} disabled={!skills.length || skills.some((skill) => formatsForSkill(skill).length > 0 && !formats[skill]?.length)} className="mx-auto flex h-12 w-full max-w-xl justify-center rounded-full border border-orange-300 bg-gradient-to-r from-orange-400 via-orange-500 to-orange-600 font-black uppercase tracking-wide text-black shadow-[0_0_24px_rgba(249,115,22,.28)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 disabled:saturate-50"><Shuffle className="mr-2 h-4 w-4" />Build my workout</Button>
+            <Button onClick={build} disabled={!skills.length || skills.some((skill) => formatsForSkill(skill).length > 0 && !formats[skill]?.length)} className="mx-auto flex h-12 w-full max-w-xl justify-center rounded-full border border-white bg-gradient-to-b from-white via-zinc-100 to-zinc-300 font-black uppercase tracking-wide text-zinc-950 shadow-[0_0_0_1px_rgba(255,255,255,.32),0_8px_24px_rgba(255,255,255,.18)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60 disabled:saturate-50"><Shuffle className="mr-2 h-4 w-4" />Build my workout</Button>
         </section>
       </div>
       <Dialog open={resultOpen} onOpenChange={setResultOpen}>
