@@ -19,10 +19,10 @@ Keep Coach P visual changes narrowly scoped: preserve the current page styling, 
 
 **How to apply:** Start from the existing Coach P page styles; do not restyle the greeting, prompts, colors, or navigation unless requested.
 
-For the saved-conversation drawer, omit the visible title and description header while keeping an accessible hidden title and a close control. Prefer rounded dark surfaces, a muted warm-neutral accent, and unboxed chat rows; avoid bright orange fills and rigid grids while preserving open, pin, rename, and delete actions.
+For the saved-conversation drawer, omit the visible title and description header while keeping an accessible hidden title and a close control. Prefer rounded dark surfaces and unboxed chat rows; style New chat with the Coach P orange gradient, a white message icon directly on the pill, and no separate icon bubble. Keep the rest neutral and preserve all conversation actions.
 
-**Why:** The user asked to remove the drawer's top copy and make the history feel less rectangular and less orange without losing its controls.
+**Why:** The user asked to remove the drawer's top copy, soften its shape, and match New chat to the Coach P badge instead of using flat orange.
 
-**How to apply:** Keep these styling decisions local to the conversation drawer; preserve the shared Coach P page shell and existing conversation behavior.
+**How to apply:** Keep the gradient treatment limited to New chat; preserve the shared Coach P page shell and existing conversation behavior.
 
 **How to apply:** Keep the Coach P page, Hub entry, and bottom tab pointing to the same experience. Preserve shared app chrome while hiding page-level exit navigation. Do not add Coach P back to the sidebar menu unless the user changes this decision. Keep saved-chat controls inside Coach P. Use Capacitor's iOS Keyboard plugin for accessory-bar visibility; avoid keeping the WebView scroll lock active during message history.

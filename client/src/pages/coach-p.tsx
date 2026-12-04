@@ -1297,6 +1297,7 @@ export default function CoachPPage() {
           </SheetTrigger>
           <SheetContent
             side="left"
+            aria-describedby={undefined}
             className="flex w-[320px] max-w-[85vw] flex-col gap-0 rounded-r-[28px] border-white/[0.07] bg-[#0b0b0c] p-4 text-white shadow-[20px_0_70px_rgba(0,0,0,0.55)] [&>button]:rounded-full [&>button]:bg-white/[0.04] [&>button]:text-zinc-400 [&>button]:opacity-100 [&>button:hover]:bg-white/[0.09] [&>button:hover]:text-white [&>button:focus]:ring-0 [&>button:focus]:ring-offset-0 [&>button:focus-visible]:ring-1 [&>button:focus-visible]:ring-white/30 [&>button:focus-visible]:ring-offset-0"
             style={{
               background:
@@ -1306,14 +1307,12 @@ export default function CoachPPage() {
             <SheetTitle className="sr-only">Saved Coach P conversations</SheetTitle>
             <div className="mb-7 flex shrink-0 items-center">
               <Button
-                className="h-11 w-fit justify-start gap-3 rounded-full border border-[#e4d8c5]/20 bg-[#d4c4aa] px-3.5 text-[#171511] shadow-none transition-colors hover:border-[#e4d8c5]/30 hover:bg-[#e2d4bd] hover:text-[#171511] focus-visible:ring-2 focus-visible:ring-[#d4c4aa]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0b0c]"
+                className="h-11 w-fit justify-start gap-3 rounded-full border border-orange-200/70 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-3.5 text-white shadow-[inset_0_1px_2px_rgba(255,255,255,0.7),0_5px_18px_rgba(249,115,22,0.35)] transition-all hover:brightness-105 focus-visible:ring-2 focus-visible:ring-orange-200/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0b0c]"
                 onClick={startNewConversation}
                 disabled={chatMutation.isPending}
                 data-testid="button-coach-p-drawer-new"
               >
-                <span className="grid h-7 w-7 place-items-center rounded-full bg-black/[0.08] text-[#2a241d]">
-                  <MessageSquarePlus className="h-4 w-4" />
-                </span>
+                <MessageSquarePlus className="h-4 w-4 text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)]" strokeWidth={2.4} />
                 <span className="pr-1">New chat</span>
               </Button>
             </div>
