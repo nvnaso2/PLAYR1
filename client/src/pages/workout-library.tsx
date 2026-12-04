@@ -135,6 +135,7 @@ export default function WorkoutLibraryPage() {
         ]}
         onCreateWorkout={() => navigate("/drills?build=1&intent=save")}
         onStartWorkout={(workoutId) => navigate(`/log?workoutId=${encodeURIComponent(workoutId)}`)}
+        previewOnSelect
         onSaveWorkout={(workout) => saveWorkoutMutation.mutate(workout)}
         savingWorkoutId={saveWorkoutMutation.variables?.id ?? null}
         isLoading={isLoading}

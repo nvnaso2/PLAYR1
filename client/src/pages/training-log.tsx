@@ -126,6 +126,7 @@ import {
 } from "@/lib/workout-draft";
 import { DrillDetailScreen } from "@/pages/drill";
 import { WorkoutPreviewCard } from "@/components/workout-preview-card";
+import { WorkoutPreviewDialog } from "@/components/workout-preview-dialog";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -236,6 +237,7 @@ export default function TrainingLogPage() {
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isMyChallengesOpen, setIsMyChallengesOpen] = useState(false);
   const [isStartingTemplate, setIsStartingTemplate] = useState(() => new URLSearchParams(window.location.search).has("workoutId"));
+  const [previewSavedWorkoutId, setPreviewSavedWorkoutId] = useState<string | null>(null);
   const [showFavoriteDialog, setShowFavoriteDialog] = useState(false);
   const [showLoggingPreferencePrompt, setShowLoggingPreferencePrompt] = useState(false);
   const [selectedLoggingPreference, setSelectedLoggingPreference] = useState<WorkoutMode | null>(null);
@@ -602,6 +604,7 @@ export default function TrainingLogPage() {
       })),
     [personalWorkouts, workoutLibraryData],
   );
+  const selectedSavedWorkout = savedWorkoutCards.find(({ workout }) => workout.id === previewSavedWorkoutId) ?? null;
 
   // Fetch training logs
   type TrainingLogWithMetricsResponse = TrainingLog & { metrics: Array<{ metricId: string; value: string | null }> };
@@ -2932,9 +2935,11 @@ export default function TrainingLogPage() {
                         number={number}
                         estimatedDuration={workout.estimatedDuration}
                         drills={drills}
-                        onStart={() => void startWorkoutFromTemplate(workout.id)}
+                        onStart={() => setPreviewSavedWorkoutId(workout.id)}
+                        startLabel="Preview"
+                        startAriaLabel={`Preview ${workout.name}`}
                         articleTestId={`saved-workout-${workout.id}`}
-                        startTestId={`button-start-saved-workout-${workout.id}`}
+                        startTestId={`button-preview-saved-workout-${workout.id}`}
                         footerActions={!workout.isAssigned ? (
                           <>
                             <span
@@ -3012,6 +3017,23 @@ export default function TrainingLogPage() {
                     </div>
                   </div>
                 )}
+                <WorkoutPreviewDialog
+                  workout={selectedSavedWorkout ? {
+                    name: selectedSavedWorkout.workout.name,
+                    description: selectedSavedWorkout.workout.description,
+                    number: selectedSavedWorkout.number,
+                    estimatedDuration: selectedSavedWorkout.workout.estimatedDuration,
+                    drills: selectedSavedWorkout.drills,
+                  } : null}
+                  open={Boolean(selectedSavedWorkout)}
+                  onOpenChange={(open) => { if (!open) setPreviewSavedWorkoutId(null); }}
+                  onStart={() => {
+                    if (!selectedSavedWorkout) return;
+                    const workoutId = selectedSavedWorkout.workout.id;
+                    setPreviewSavedWorkoutId(null);
+                    void startWorkoutFromTemplate(workoutId);
+                  }}
+                />
               </section>
 
               {/* Favorite Drills Section */}

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Drill, WorkoutDrill } from "@shared/schema";
 import { getWorkoutSkillTags, orderWorkoutDrillEntries } from "@shared/workout-builder-taxonomy";
 import { DrillDiagramPreview } from "@/components/drill-diagram-preview";
@@ -8,6 +9,7 @@ export type WorkoutCoverDrill = Pick<
   "defaultDuration" | "defaultSets" | "defaultReps"
 > & {
   drill: Drill;
+  coachingNotes?: string | null;
 };
 
 type WorkoutCoverProps = {
@@ -18,6 +20,8 @@ type WorkoutCoverProps = {
   estimatedDuration?: number | null;
   drills: WorkoutCoverDrill[];
   presentation?: "preview" | "detail";
+  showAllDrills?: boolean;
+  headerAction?: ReactNode;
 };
 
 function drillTargetLabel(entry: WorkoutCoverDrill) {
@@ -40,9 +44,12 @@ export function WorkoutCover({
   estimatedDuration,
   drills,
   presentation = "preview",
+  showAllDrills = false,
+  headerAction,
 }: WorkoutCoverProps) {
   const isDetailPresentation = presentation === "detail";
-  const coverDrills = getWorkoutCoverDrills(orderWorkoutDrillEntries(drills));
+  const orderedDrills = orderWorkoutDrillEntries(drills);
+  const coverDrills = showAllDrills ? orderedDrills : getWorkoutCoverDrills(orderedDrills);
   const coverDescription = description?.trim()
     || [
       `${drills.length} drill${drills.length === 1 ? "" : "s"}`,
@@ -74,16 +81,19 @@ export function WorkoutCover({
           : `border-b-[3px] px-1 pb-1 ${status ? "pt-5" : "pt-1"}`
       }`}>
         <div className="flex items-start gap-1.5">
-          <h4 className={`min-w-0 flex-1 line-clamp-2 font-heading font-black uppercase leading-[0.95] tracking-tight ${
-            isDetailPresentation ? "text-3xl sm:text-4xl" : "text-[15px]"
-          }`}>
-            {name}
-          </h4>
-          <span className={`shrink-0 font-heading font-black leading-none tracking-tight text-orange-600 ${
-            isDetailPresentation ? "text-3xl sm:text-4xl" : "text-[15px]"
-          }`}>
-            #{number}
-          </span>
+          <div className="flex min-w-0 flex-1 items-start gap-1.5">
+            <h4 className={`min-w-0 flex-1 line-clamp-2 font-heading font-black uppercase leading-[0.95] tracking-tight ${
+              isDetailPresentation ? "text-3xl sm:text-4xl" : "text-[15px]"
+            }`}>
+              {name}
+            </h4>
+            <span className={`shrink-0 font-heading font-black leading-none tracking-tight text-orange-600 ${
+              isDetailPresentation ? "text-3xl sm:text-4xl" : "text-[15px]"
+            }`}>
+              #{number}
+            </span>
+          </div>
+          {headerAction}
         </div>
         <p className={`border-orange-500 font-bold leading-[1.25] text-zinc-800 ${
           isDetailPresentation
@@ -156,6 +166,11 @@ export function WorkoutCover({
                     isDetailPresentation ? "line-clamp-4 text-[11px] sm:text-xs" : "line-clamp-2 text-[6px] leading-[1.15]"
                   }`}>
                     {entry.drill.description}
+                  </p>
+                )}
+                {isDetailPresentation && entry.coachingNotes?.trim() && (
+                  <p className="mt-1 line-clamp-3 text-[10px] italic leading-[1.3] text-zinc-600 sm:text-[11px]">
+                    Coach note: {entry.coachingNotes}
                   </p>
                 )}
                 {target && (

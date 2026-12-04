@@ -21,6 +21,7 @@ import {
 import { Input } from "@/components/ui/input";
 import type { WorkoutCoverDrill } from "@/components/workout-cover";
 import { WorkoutPreviewCard } from "@/components/workout-preview-card";
+import { WorkoutPreviewDialog } from "@/components/workout-preview-dialog";
 import type { WorkoutDrill } from "@shared/schema";
 import { Playr1Logo } from "@/components/playr1-logo";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -181,13 +182,15 @@ function sortWorkouts(workouts: WorkoutLibraryItem[], order: SortOrder): Workout
 function WorkoutCard({
   workout,
   position,
-  onStart,
+  onSelect,
+  previewOnSelect = false,
   onSave,
   isSaving = false,
 }: {
   workout: WorkoutLibraryItem;
   position: number;
-  onStart: (id: string) => void;
+  onSelect: (workout: WorkoutLibraryItem & { number: string }) => void;
+  previewOnSelect?: boolean;
   onSave?: (workout: WorkoutLibraryItem) => void;
   isSaving?: boolean;
 }) {
@@ -201,8 +204,9 @@ function WorkoutCard({
       status={workout.status}
       estimatedDuration={workout.estimatedDuration}
       drills={workout.drills}
-      onStart={() => onStart(workout.id)}
-      startAriaLabel={`Start ${workout.name}`}
+      onStart={() => onSelect({ ...workout, number })}
+      startLabel={previewOnSelect ? "Preview" : "Start"}
+      startAriaLabel={`${previewOnSelect ? "Preview" : "Start"} ${workout.name}`}
       articleTestId={`card-workout-${workout.id}`}
       footerActions={onSave ? (
         <Button
@@ -237,6 +241,7 @@ export function WorkoutLibraryBrowser({
   onSaveWorkout,
   savingWorkoutId,
   emptyCollectionMessage,
+  previewOnSelect = false,
 }: {
   items: WorkoutLibraryItem[];
   onStartWorkout: (workoutId: string) => void;
@@ -251,6 +256,7 @@ export function WorkoutLibraryBrowser({
   onSaveWorkout?: (workout: WorkoutLibraryItem) => void;
   savingWorkoutId?: string | null;
   emptyCollectionMessage?: string;
+  previewOnSelect?: boolean;
 }) {
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -259,6 +265,7 @@ export function WorkoutLibraryBrowser({
   const [selectedSkills, setSelectedSkills] = useState<WorkoutBuilderSkillTag[]>([]);
   const [selectedFormats, setSelectedFormats] = useState<WorkoutBuilderFormatTag[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [selectedWorkout, setSelectedWorkout] = useState<(WorkoutLibraryItem & { number: string }) | null>(null);
   const [openGroup, setOpenGroup] = useState<string | null>(groups?.find((group) => group.items.length > 0)?.label ?? groups?.[0]?.label ?? null);
   const libraryMode = Boolean(sourceTabs);
   const activeSource = sourceTabs?.find((tab) => tab.id === activeSourceId) ?? sourceTabs?.[0];
@@ -288,6 +295,10 @@ export function WorkoutLibraryBrowser({
     })).filter((row) => row.items.length > 0));
     return rows;
   }, [filtered]);
+  const handleWorkoutSelect = (workout: WorkoutLibraryItem & { number: string }) => {
+    if (previewOnSelect) setSelectedWorkout(workout);
+    else onStartWorkout(workout.id);
+  };
 
   const filterDialog = (
     <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}>
@@ -506,7 +517,7 @@ export function WorkoutLibraryBrowser({
                         <div className="flex snap-x gap-3 overflow-x-auto pb-2">
                           {group.items.map((workout, index) => (
                             <div key={`${group.label}-${workout.id}`} className="w-[190px] shrink-0 snap-start sm:w-[220px]">
-                              <WorkoutCard workout={workout} position={index + 1} onStart={onStartWorkout} />
+                           <WorkoutCard workout={workout} position={index + 1} onSelect={handleWorkoutSelect} previewOnSelect={previewOnSelect} />
                             </div>
                           ))}
                         </div>
@@ -537,7 +548,8 @@ export function WorkoutLibraryBrowser({
                               <WorkoutCard
                                 workout={workout}
                                 position={index + 1}
-                                onStart={onStartWorkout}
+                                onSelect={handleWorkoutSelect}
+                                previewOnSelect={previewOnSelect}
                                 onSave={activeSource?.kind === "playr1" ? onSaveWorkout : undefined}
                                 isSaving={savingWorkoutId === workout.id}
                               />
@@ -549,7 +561,7 @@ export function WorkoutLibraryBrowser({
           </div>
         ) : filtered.length ? (
           <div className="grid grid-cols-2 gap-2 pb-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
-            {filtered.map((workout, index) => <WorkoutCard key={workout.id} workout={workout} position={index + 1} onStart={onStartWorkout} />)}
+            {filtered.map((workout, index) => <WorkoutCard key={workout.id} workout={workout} position={index + 1} onSelect={handleWorkoutSelect} previewOnSelect={previewOnSelect} />)}
           </div>
         ) : (
           <div className="rounded-lg border border-dashed border-zinc-800 p-8 text-center text-sm text-zinc-500">
@@ -561,6 +573,16 @@ export function WorkoutLibraryBrowser({
           </div>
         )}
       </div>
+      <WorkoutPreviewDialog
+        workout={selectedWorkout}
+        open={previewOnSelect && Boolean(selectedWorkout)}
+        onOpenChange={(open) => { if (!open) setSelectedWorkout(null); }}
+        onStart={() => {
+          if (!selectedWorkout) return;
+          onStartWorkout(selectedWorkout.id);
+          setSelectedWorkout(null);
+        }}
+      />
     </section>
   );
 }
