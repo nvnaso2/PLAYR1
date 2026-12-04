@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Crown, Play } from "lucide-react";
 import { Playr1Logo } from "@/components/playr1-logo";
 
@@ -14,7 +14,32 @@ export function WorkoutStartChoice({
   initiallyOpen = false,
 }: WorkoutStartChoiceProps) {
   const [isOpen, setIsOpen] = useState(initiallyOpen);
+  const optionsRef = useRef<HTMLDivElement>(null);
+  const triggerButtonRef = useRef<HTMLButtonElement>(null);
   const regularButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (event.target instanceof Node && !optionsRef.current?.contains(event.target)) {
+        setIsOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+        window.requestAnimationFrame(() => triggerButtonRef.current?.focus());
+      }
+    };
+
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [isOpen]);
 
   const revealChoices = () => {
     setIsOpen(true);
@@ -25,6 +50,7 @@ export function WorkoutStartChoice({
     return (
       <button
         type="button"
+        ref={triggerButtonRef}
         className="group flex min-h-[94px] w-full cursor-pointer flex-row items-center gap-2.5 rounded-xl border border-orange-400/60 bg-gradient-to-br from-orange-500 to-orange-700 p-3 text-left text-white shadow-lg shadow-orange-950/30 transition hover:from-orange-400 hover:to-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] sm:min-h-[132px] sm:flex-col sm:items-start sm:gap-3 sm:p-4"
         onClick={revealChoices}
         data-testid="action-start-workout"
@@ -47,6 +73,7 @@ export function WorkoutStartChoice({
   return (
     <div
       id="workout-start-choice-options"
+      ref={optionsRef}
       className="workout-start-choice grid min-h-[94px] w-full grid-cols-2 gap-1.5 sm:min-h-[132px] sm:gap-2"
       role="group"
       aria-label="Choose workout type"
@@ -82,29 +109,29 @@ export function WorkoutStartChoice({
       <button
         ref={regularButtonRef}
         type="button"
-        className="workout-start-choice__regular group/regular relative isolate flex min-h-[94px] min-w-0 items-center justify-center overflow-hidden rounded-xl border border-orange-500/50 bg-[#090909] px-1.5 text-center text-white shadow-[0_0_18px_rgba(249,115,22,.16)] transition hover:border-orange-300 hover:shadow-[0_0_24px_rgba(249,115,22,.32)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-h-[132px]"
+        className="workout-start-choice__regular group/regular relative isolate flex min-h-[98px] min-w-0 items-center justify-center overflow-hidden rounded-xl border-[3px] border-white bg-black px-1.5 text-center text-white shadow-[0_0_16px_rgba(255,255,255,.16)] transition hover:shadow-[0_0_24px_rgba(255,255,255,.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-h-[140px]"
         onClick={onRegular}
         data-testid="action-start-workout-regular"
         aria-label="Regular workout"
       >
         <span className="relative z-10 flex flex-col items-center gap-1">
-          <span className="flex h-10 w-10 items-center justify-center rounded-[10px] border-2 border-orange-400 bg-black shadow-[0_0_0_2px_rgba(255,255,255,.92),0_0_16px_rgba(249,115,22,.42)] transition-transform duration-300 group-hover/regular:scale-105 sm:h-12 sm:w-12">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full border border-white/70 bg-white/10 shadow-inner transition-colors duration-300 group-hover/regular:bg-white/15 sm:h-12 sm:w-12">
             <Play className="ml-0.5 h-5 w-5 fill-white text-white sm:h-6 sm:w-6" />
           </span>
-          <Playr1Logo className="h-3 w-[54px] object-contain sm:h-3.5 sm:w-[64px]" />
+          <Playr1Logo className="h-3.5 w-[58px] object-contain sm:h-4 sm:w-[68px]" />
         </span>
       </button>
       <button
         type="button"
-        className="workout-start-choice__pro group/pro relative isolate flex min-h-[94px] min-w-0 items-center justify-center overflow-hidden rounded-full border border-orange-200/90 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-600 px-1.5 text-center text-black shadow-[0_0_16px_rgba(249,115,22,.42)] ring-1 ring-white/60 transition hover:brightness-110 hover:shadow-[0_0_24px_rgba(249,115,22,.58)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-100 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-h-[132px]"
+        className="workout-start-choice__pro group/pro relative isolate flex min-h-[98px] min-w-0 items-center justify-center overflow-hidden rounded-xl border border-orange-100 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-600 px-1.5 text-center text-black shadow-[0_0_18px_rgba(249,115,22,.48)] ring-1 ring-white/70 transition hover:brightness-110 hover:shadow-[0_0_26px_rgba(249,115,22,.62)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-100 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-h-[140px]"
         onClick={onPro}
         data-testid="action-start-workout-pro"
         aria-label="Pro workout builder"
       >
         <span className="absolute inset-0 z-[-1] bg-[linear-gradient(145deg,rgba(255,255,255,.28),transparent_45%,rgba(124,45,18,.15))]" />
-        <span className="relative z-10 flex items-center gap-1.5 whitespace-nowrap font-sans text-[9px] font-extrabold tracking-tight sm:gap-2 sm:text-base">
-          <Crown className="h-3.5 w-3.5 shrink-0 stroke-[2.4] sm:h-[18px] sm:w-[18px]" />
-          PLAYR1 Pro
+        <span className="relative z-10 flex flex-col items-center gap-1 whitespace-nowrap font-sans text-[10px] font-extrabold leading-none tracking-tight sm:gap-1.5 sm:text-base">
+          <Crown className="h-5 w-5 shrink-0 stroke-[2.4] transition-transform duration-300 group-hover/pro:-translate-y-0.5 sm:h-6 sm:w-6" />
+          <span>PLAYR1 Pro</span>
         </span>
       </button>
     </div>
