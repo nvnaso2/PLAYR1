@@ -1,9 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { X, ChevronLeft, Timer } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { fitFreeShootCourt } from "@/lib/free-shoot-layout";
 import playr1Logo from "@assets/Playr1_App_Logo_1774122925857.png";
 
 // ── Polygon court zones (same as shooting-heatmap.tsx) ───────────────────────
@@ -290,7 +292,43 @@ export function FreeShotMode({
   const [startTime] = useState(Date.now());
   const [elapsed, setElapsed] = useState(0);
   const [history, setHistory] = useState<Array<{ zone: string; made: number; missed: number }>>([]);
+  const courtStageRef = useRef<HTMLDivElement>(null);
+  const [courtSize, setCourtSize] = useState({ width: 0, height: 0 });
   const { toast } = useToast();
+
+  useLayoutEffect(() => {
+    const stage = courtStageRef.current;
+    if (!stage) return;
+
+    const setSizeToFit = (availableWidth: number, availableHeight: number) => {
+      const nextSize = fitFreeShootCourt(availableWidth, availableHeight);
+      if (nextSize.width <= 0 || nextSize.height <= 0) return;
+      setCourtSize((current) =>
+        Math.abs(current.width - nextSize.width) < 0.5 && Math.abs(current.height - nextSize.height) < 0.5
+          ? current
+          : nextSize,
+      );
+    };
+
+    const measure = () => {
+      const bounds = stage.getBoundingClientRect();
+      const styles = window.getComputedStyle(stage);
+      const horizontalPadding = parseFloat(styles.paddingLeft) + parseFloat(styles.paddingRight);
+      const verticalPadding = parseFloat(styles.paddingTop) + parseFloat(styles.paddingBottom);
+      setSizeToFit(bounds.width - horizontalPadding, bounds.height - verticalPadding);
+    };
+
+    const observer = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(([entry]) => setSizeToFit(entry.contentRect.width, entry.contentRect.height))
+      : null;
+    observer?.observe(stage);
+    window.addEventListener("resize", measure);
+    measure();
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
 
   useEffect(() => {
     const interval = setInterval(() => setElapsed(Date.now() - startTime), 1000);
@@ -405,10 +443,19 @@ export function FreeShotMode({
     parsedDraftMissed >= 0 &&
     parsedDraftMade + parsedDraftMissed > 0;
 
-  return (
-    <div className="fixed inset-0 z-[100] flex min-h-[100dvh] flex-col overflow-hidden bg-black" style={{ paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+  return createPortal((
+    <div
+      className="fixed left-0 right-0 top-0 z-[100] flex w-screen flex-col overflow-hidden bg-black"
+      style={{
+        height: "var(--playr1-viewport-height, 100dvh)",
+        maxHeight: "var(--playr1-viewport-height, 100dvh)",
+        boxSizing: "border-box",
+        paddingTop: "env(safe-area-inset-top, 0px)",
+        paddingBottom: "env(safe-area-inset-bottom, 0px)",
+      }}
+    >
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 bg-zinc-950 border-b border-zinc-800 shrink-0">
+      <div className="flex shrink-0 items-center justify-between border-b border-zinc-800 bg-zinc-950 px-3 py-2 sm:px-4 sm:py-3">
         <Button variant="ghost" size="icon" className="text-zinc-400 hover:text-white"
           onClick={onClose} data-testid="button-close-free-shoot">
           <ChevronLeft className="w-5 h-5" />
@@ -431,16 +478,21 @@ export function FreeShotMode({
       </div>
 
       {/* Court */}
-      <div className="flex min-h-0 flex-1 items-center justify-center px-3 py-1">
-        <div className="h-full max-h-full w-full max-w-[420px] aspect-[500/470]">
-          <InteractiveCourtSVG shots={shots} onZoneClick={selectZone} activeZone={activeZone} />
-        </div>
+      <div ref={courtStageRef} className="flex min-h-0 flex-1 items-center justify-center px-3 py-1">
+        {courtSize.width > 0 && courtSize.height > 0 && (
+          <div
+            className="shrink-0"
+            style={{ width: courtSize.width, height: courtSize.height }}
+          >
+            <InteractiveCourtSVG shots={shots} onZoneClick={selectZone} activeZone={activeZone} />
+          </div>
+        )}
       </div>
 
       {/* Bottom panel */}
       {activeZone && activeZoneDef ? (
         <form
-          className="shrink-0 bg-zinc-900 border-t-2 border-orange-500/50 px-4 pt-3 pb-3"
+          className="max-h-[48%] shrink-0 overflow-y-auto overscroll-contain border-t-2 border-orange-500/50 bg-zinc-900 px-4 pt-2 pb-2 sm:pt-3 sm:pb-3"
           onSubmit={(event) => {
             event.preventDefault();
             addZoneTotals();
@@ -530,7 +582,7 @@ export function FreeShotMode({
         </div>
       )}
     </div>
-  );
+  ), document.body);
 }
 
 // ── Live Shot Counter ─────────────────────────────────────────────────────────
