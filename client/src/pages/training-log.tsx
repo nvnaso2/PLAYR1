@@ -126,6 +126,7 @@ import { Progress } from "@/components/ui/progress";
 import { countSavedWorkouts, getSavedWorkoutLimit, isAtSavedWorkoutLimit } from "@shared/workout-limits";
 import { DAY_TWO_RANGE_WORKOUT_ID, dayTwoWorkoutArt, dayTwoWorkoutTotals } from "@/lib/day-two-workout-art";
 import { DAY_THREE_VOLUME_WORKOUT_ID, volumeWorkoutArt, volumeWorkoutCardArt, volumeWorkoutDrills } from "@/lib/day-three-workout-art";
+import { isAnalyticsDemoWorkoutId } from "@shared/workout-library-visibility";
 
 type DrillMetricWithTemplate = DrillMetric & { template: MetricTemplate };
 
@@ -522,11 +523,13 @@ export default function TrainingLogPage() {
     queryKey: ["/api/workouts/library"],
   });
   const savedWorkoutCards = useMemo(
-    () => (personalWorkouts ?? []).filter((workout) => !workout.isAssigned).map((workout, index) => ({
+    () => (personalWorkouts ?? [])
+      .filter((workout) => !workout.isAssigned && !isAnalyticsDemoWorkoutId(workout.id))
+      .map((workout, index) => ({
       workout,
       number: String(index + 1),
       drills: workoutLibraryData?.find((entry) => entry.workout.id === workout.id)?.drills ?? [],
-    })),
+      })),
     [personalWorkouts, workoutLibraryData],
   );
 
@@ -713,22 +716,10 @@ export default function TrainingLogPage() {
 
   const saveVolumeWorkoutMutation = useMutation({
     mutationFn: async () => {
-      const source = workoutLibraryData?.find((entry) => entry.workout.id === DAY_THREE_VOLUME_WORKOUT_ID);
-      if (!source?.drills.length) throw new Error("The Volume Workout is not available right now.");
-      const response = await apiRequest("POST", "/api/workouts", {
-        name: "Volume Workout",
-        ...(source.workout.description ? { description: source.workout.description } : {}),
-        ...(source.workout.category ? { category: source.workout.category } : {}),
-        ...(source.workout.estimatedDuration != null ? { estimatedDuration: source.workout.estimatedDuration } : {}),
-        drillEntries: source.drills.map((entry) => ({
-          drillId: entry.drillId,
-          variationId: entry.variationId ?? null,
-          defaultDuration: entry.defaultDuration ?? null,
-          defaultSets: entry.defaultSets ?? null,
-          defaultReps: entry.defaultReps ?? null,
-          coachingNotes: entry.coachingNotes ?? null,
-        })),
-      });
+      const response = await apiRequest(
+        "POST",
+        `/api/workouts/${encodeURIComponent(DAY_THREE_VOLUME_WORKOUT_ID)}/save-copy`,
+      );
       return response.json();
     },
     onSuccess: () => {
@@ -2891,7 +2882,7 @@ export default function TrainingLogPage() {
                         size="sm"
                         variant="outline"
                         onClick={() => saveVolumeWorkoutMutation.mutate()}
-                        disabled={saveVolumeWorkoutMutation.isPending || !workoutLibraryData?.some((entry) => entry.workout.id === DAY_THREE_VOLUME_WORKOUT_ID && entry.drills.length > 0)}
+                        disabled={saveVolumeWorkoutMutation.isPending}
                         className="border-white/20 bg-transparent text-white hover:border-white/50 hover:bg-white/[0.05] hover:text-white focus-visible:ring-white/60"
                       >
                         {saveVolumeWorkoutMutation.isPending ? "Saving…" : "Save Volume Workout"}

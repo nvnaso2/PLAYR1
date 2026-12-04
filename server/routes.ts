@@ -73,6 +73,10 @@ import {
   type CoachPContextMode,
 } from "./coach-p-flows";
 import type { WorkoutDrillInput } from "./storage";
+import {
+  isAnalyticsDemoWorkoutId,
+  normalizeWorkoutCopyTarget,
+} from "@shared/workout-library-visibility";
 import { canTransitionCustomWorkoutRequest, getCohortWorkoutEditDisposition, hasUniqueDrillIds, isAssignableCohortDrill, isPlayr1CatalogDrill, isValidDrillVariation } from "./custom-workout";
 import { NOTIFICATION_CATALOG } from "@shared/notification-catalog";
 import { selectHubRecommendation, type HubRecommendationCandidate } from "./hub-recommendations";
@@ -128,6 +132,31 @@ import {
   updateShootingCohortVideoPublicUseConsent,
   updateShootingCohortSettings,
 } from "./shooting-cohort";
+
+function workoutCopySignature(entry: {
+  workout: {
+    description?: string | null;
+    category?: string | null;
+    estimatedDuration?: number | null;
+  };
+  drills: Array<Pick<WorkoutDrillInput,
+    "drillId" | "variationId" | "defaultDuration" | "defaultSets" | "defaultReps" | "coachingNotes"
+  >>;
+}): string {
+  return JSON.stringify({
+    description: entry.workout.description ?? null,
+    category: entry.workout.category ?? null,
+    estimatedDuration: entry.workout.estimatedDuration ?? null,
+    drills: entry.drills.map((drill) => ({
+      drillId: drill.drillId,
+      variationId: drill.variationId ?? null,
+      defaultDuration: normalizeWorkoutCopyTarget(drill.defaultDuration),
+      defaultSets: normalizeWorkoutCopyTarget(drill.defaultSets),
+      defaultReps: normalizeWorkoutCopyTarget(drill.defaultReps),
+      coachingNotes: drill.coachingNotes ?? null,
+    })),
+  });
+}
 
 const COACH_P_ARCHETYPE_GUIDANCE: Record<string, string> = {
   "Sharpshooter": "Your shot isn't just a skill, it's a weapon defenses have to respect every second you're on the floor. My job is making sure you can get that shot off in more ways than standing still waiting for a pass.",
@@ -4943,6 +4972,7 @@ ${JSON.stringify(catalogForPrompt)}
   });
 
   app.get("/api/workouts/library", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    res.setHeader("Cache-Control", "no-store");
     try {
       const userId = req.user.claims.sub;
       const [workouts, assignedWorkoutIds] = await Promise.all([
@@ -4951,26 +4981,13 @@ ${JSON.stringify(catalogForPrompt)}
       ]);
       const assignedIds = new Set(assignedWorkoutIds);
       const visibleWorkouts = workouts.filter(({ workout }) => (
-        !(workout.userId === null && workout.id.startsWith("playr1-demo-training-analytics-workout-"))
+        !isAnalyticsDemoWorkoutId(workout.id)
         && (workout.userId === null || !assignedIds.has(workout.id))
       ));
       const userWorkouts = visibleWorkouts.filter(({ workout }) => workout.userId === userId);
-      const copySignature = (entry: typeof visibleWorkouts[number]) => JSON.stringify({
-        description: entry.workout.description ?? null,
-        category: entry.workout.category ?? null,
-        estimatedDuration: entry.workout.estimatedDuration ?? null,
-        drills: entry.drills.map(({ drillId, variationId, defaultDuration, defaultSets, defaultReps, coachingNotes }) => ({
-          drillId,
-          variationId: variationId ?? null,
-          defaultDuration: defaultDuration ?? null,
-          defaultSets: defaultSets ?? null,
-          defaultReps: defaultReps ?? null,
-          coachingNotes: coachingNotes ?? null,
-        })),
-      });
-      const savedCopies = new Map(userWorkouts.map((entry) => [copySignature(entry), entry.workout.id]));
+      const savedCopies = new Map(userWorkouts.map((entry) => [workoutCopySignature(entry), entry.workout.id]));
       res.json(visibleWorkouts.map((entry) => entry.workout.userId === null
-        ? { ...entry, savedCopyId: savedCopies.get(copySignature(entry)) ?? null }
+        ? { ...entry, savedCopyId: savedCopies.get(workoutCopySignature(entry)) ?? null }
         : entry));
     } catch (error) {
       console.error("Error fetching workout library:", error);
@@ -5011,6 +5028,72 @@ ${JSON.stringify(catalogForPrompt)}
     } catch (error) {
       console.error("Error fetching workout:", error);
       res.status(500).json({ message: "Failed to fetch workout" });
+    }
+  });
+
+  app.post("/api/workouts/:id/save-copy", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const source = await storage.getWorkoutWithDrills(req.params.id);
+      if (
+        !source
+        || source.workout.userId !== null
+        || isAnalyticsDemoWorkoutId(source.workout.id)
+      ) {
+        return res.status(404).json({ message: "PLAYR1 workout not found." });
+      }
+      if (source.drills.length === 0) {
+        return res.status(400).json({ message: "This workout has no drills to save." });
+      }
+
+      const library = await storage.getWorkoutLibraryForUser(userId);
+      const signature = workoutCopySignature(source);
+      const existingCopy = library.find((entry) =>
+        entry.workout.userId === userId && workoutCopySignature(entry) === signature
+      );
+      if (existingCopy) {
+        return res.status(200).json(existingCopy.workout);
+      }
+
+      const availableDrillIds = new Set((await storage.getDrillsForUser(userId)).map((drill) => drill.id));
+      if (source.drills.some((entry) => !availableDrillIds.has(entry.drillId))) {
+        return res.status(400).json({ message: "This workout includes a drill that is not available to this player." });
+      }
+
+      const limit = await hasProAccess(userId) ? null : FREE_SAVED_WORKOUT_LIMIT;
+      const result = await storage.createUserWorkoutWithLimit(
+        userId,
+        {
+          name: source.workout.name,
+          description: source.workout.description,
+          category: source.workout.category,
+          estimatedDuration: source.workout.estimatedDuration,
+          userId,
+          isFavorite: false,
+        } as any,
+        source.drills.map((entry, index) => ({
+          drillId: entry.drillId,
+          variationId: entry.variationId ?? null,
+          sortOrder: index,
+          defaultDuration: normalizeWorkoutCopyTarget(entry.defaultDuration),
+          defaultSets: normalizeWorkoutCopyTarget(entry.defaultSets),
+          defaultReps: normalizeWorkoutCopyTarget(entry.defaultReps),
+          coachingNotes: entry.coachingNotes ?? null,
+        })),
+        limit,
+      );
+      if (result.limitReached) {
+        return res.status(403).json({
+          code: "WORKOUT_LIMIT_REACHED",
+          message: "Free accounts can save up to 3 workouts. Delete a saved workout or upgrade to Pro for unlimited saves.",
+          limit: FREE_SAVED_WORKOUT_LIMIT,
+          currentCount: result.savedCount,
+        });
+      }
+      res.status(201).json(result.workout);
+    } catch (error) {
+      console.error("Error saving workout copy:", error);
+      res.status(500).json({ message: "Failed to save workout" });
     }
   });
 

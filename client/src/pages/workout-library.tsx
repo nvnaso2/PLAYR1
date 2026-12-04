@@ -11,6 +11,7 @@ import { DAY_TWO_RANGE_WORKOUT_ID } from "@/lib/day-two-workout-art";
 import { DAY_THREE_VOLUME_WORKOUT_ID } from "@/lib/day-three-workout-art";
 import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
 import type { Drill, Workout, WorkoutDrill } from "@shared/schema";
+import { isAnalyticsDemoWorkoutId } from "@shared/workout-library-visibility";
 
 type WorkoutLibraryResponse = Array<{
   workout: Workout;
@@ -56,20 +57,10 @@ export default function WorkoutLibraryPage() {
   });
   const saveWorkoutMutation = useMutation({
     mutationFn: async (workout: WorkoutLibraryItem) => {
-      const response = await apiRequest("POST", "/api/workouts", {
-        name: workout.name,
-        ...(workout.description ? { description: workout.description } : {}),
-        ...(workout.category ? { category: workout.category } : {}),
-        ...(workout.estimatedDuration != null ? { estimatedDuration: workout.estimatedDuration } : {}),
-        drillEntries: workout.drills.map((entry) => ({
-          drillId: entry.drillId,
-          variationId: entry.variationId ?? null,
-          defaultDuration: entry.defaultDuration ?? null,
-          defaultSets: entry.defaultSets ?? null,
-          defaultReps: entry.defaultReps ?? null,
-          coachingNotes: entry.coachingNotes ?? null,
-        })),
-      });
+      const response = await apiRequest(
+        "POST",
+        `/api/workouts/${encodeURIComponent(workout.id)}/save-copy`,
+      );
       return response.json();
     },
     onSuccess: (_savedWorkout, workout) => {
@@ -95,7 +86,9 @@ export default function WorkoutLibraryPage() {
         drills,
       } satisfies WorkoutLibraryItem,
     }));
-    const apiItems = entries.filter(({ userId }) => userId === null).map(({ item }) => item);
+    const apiItems = entries
+      .filter(({ userId, item }) => userId === null && !isAnalyticsDemoWorkoutId(item.id))
+      .map(({ item }) => item);
     const userCreated = entries.filter(({ userId }) => userId !== null).map(({ item }) => item);
     const byId = new Map(apiItems.map((item) => [item.id, item]));
     const featuredIds = new Set(featuredWorkouts.map((workout) => workout.id));
