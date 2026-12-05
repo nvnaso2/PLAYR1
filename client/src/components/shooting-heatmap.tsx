@@ -1,8 +1,16 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ShotLocationDB } from "@shared/schema";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Info } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import {
   getPersonalHeatScalePosition,
   getShotHeatmapSection,
@@ -26,6 +34,7 @@ type ShootingHeatmapProps = {
   compact?: boolean;
   frameless?: boolean;
   glassCourt?: boolean;
+  headerActions?: ReactNode;
   personalizedScale?: boolean;
   personalBaselines?: ShotHeatmapBaselines;
   baselineLoading?: boolean;
@@ -704,6 +713,7 @@ export function ShootingHeatmap({
   compact = false,
   frameless = false,
   glassCourt = false,
+  headerActions,
   personalizedScale = false,
   personalBaselines,
   baselineLoading = false,
@@ -758,19 +768,92 @@ export function ShootingHeatmap({
       data-testid="shooting-heatmap"
     >
       <CardHeader className={frameless ? "shrink-0 px-0 pt-0 pb-2" : compact ? "py-2 pb-1" : "pb-2"}>
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          {title && <CardTitle className="text-lg text-white" data-testid="heatmap-title">{title}</CardTitle>}
-          <div className="flex items-center gap-2 text-sm" data-testid="heatmap-overall-stats">
-            <span className="text-zinc-400">Overall:</span>
-            <span className="font-bold text-white">{totals.made}/{totals.attempted}</span>
-            <span className={`font-bold ${pctColor}`}>({pct}%)</span>
+        {frameless ? (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              {title && <CardTitle className="text-lg text-white" data-testid="heatmap-title">{title}</CardTitle>}
+              <div className="flex shrink-0 items-center gap-2">
+                {headerActions}
+                <Dialog open={zoneBreakdownOpen} onOpenChange={setZoneBreakdownOpen}>
+                  <DialogTrigger asChild>
+                    <button
+                      type="button"
+                      className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-700/80 bg-white/[0.03] text-zinc-300 transition hover:border-orange-400/60 hover:bg-orange-500/10 hover:text-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+                      aria-label="View shot spot breakdown"
+                      title="Shot spot breakdown"
+                      data-testid="button-open-shot-breakdown"
+                    >
+                      <Info className="h-4 w-4" />
+                    </button>
+                  </DialogTrigger>
+                  <DialogContent className="max-h-[80dvh] overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-lg">
+                    <DialogHeader>
+                      <DialogTitle>Shot spot breakdown</DialogTitle>
+                      <DialogDescription className="text-zinc-400">
+                        Made and attempted shots for each court area.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="grid grid-cols-1 gap-2 pt-2 sm:grid-cols-2">
+                      {Object.entries(zoneData)
+                        .filter(([, data]) => data.made + data.missed > 0)
+                        .sort((a, b) => b[1].percentage - a[1].percentage)
+                        .map(([zoneName, data]) => {
+                          const zone = COURT_ZONES[zoneName];
+                          if (!zone) return null;
+                          const total = data.made + data.missed;
+                          const color = personalizedScale
+                            ? data.personalScalePosition !== undefined
+                              ? getPersonalHeatColor(data.personalScalePosition)
+                              : UNGRADED_ZONE_COLOR
+                            : getHeatColor(data.percentage);
+                          const label = zoneLabelMap[zoneName]?.join(" / ") || zone.label;
+                          const comparisonText = data.personalBaselinePct !== undefined
+                            ? `${data.personalDeviationPct! >= 0 ? "+" : ""}${data.personalDeviationPct!.toFixed(1)} pp vs personal average`
+                            : personalizedScale
+                              ? data.personalBaselineMissing
+                                ? "A recent baseline is missing for one or more shot types in this zone"
+                                : "No recent personal baseline"
+                              : "";
+                          return (
+                            <div
+                              key={zoneName}
+                              className="flex items-center justify-between gap-2 rounded-lg p-2"
+                              style={{ backgroundColor: `${color}28`, border: `1px solid ${color}44` }}
+                              title={comparisonText || undefined}
+                              data-testid={`heatmap-dialog-zone-${zoneName}`}
+                            >
+                              <span className="truncate text-sm text-zinc-200">{label}</span>
+                              <span className="shrink-0 text-sm font-semibold" style={{ color }}>
+                                {data.made}/{total} ({data.percentage}%)
+                              </span>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              </div>
+            </div>
+            <div className="flex items-baseline gap-2 text-sm" data-testid="heatmap-overall-stats">
+              <span className="font-bold text-white">{totals.made}/{totals.attempted}</span>
+              <span className={`font-bold ${pctColor}`}>{pct}%</span>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            {title && <CardTitle className="text-lg text-white" data-testid="heatmap-title">{title}</CardTitle>}
+            <div className="flex items-center gap-2 text-sm" data-testid="heatmap-overall-stats">
+              <span className="text-zinc-400">Overall:</span>
+              <span className="font-bold text-white">{totals.made}/{totals.attempted}</span>
+              <span className={`font-bold ${pctColor}`}>({pct}%)</span>
+            </div>
+          </div>
+        )}
       </CardHeader>
 
       <CardContent className={frameless ? "min-h-0 flex-1 overflow-y-auto p-0" : compact ? "p-2 pt-0" : "p-3 pt-0"}>
         {/* Court */}
-        <div className={`relative w-full ${compact ? "mx-auto h-[min(35dvh,300px)] max-w-[360px]" : "aspect-[500/470]"} rounded-lg overflow-hidden`}>
+        <div className={`relative w-full ${frameless ? "mx-auto aspect-[500/470] max-w-[500px]" : compact ? "mx-auto h-[min(35dvh,300px)] max-w-[360px]" : "aspect-[500/470]"} rounded-lg overflow-hidden`}>
           <HeatmapCourtSVG zoneData={zoneData} personalizedScale={personalizedScale} glassCourt={glassCourt} />
         </div>
 
@@ -806,7 +889,7 @@ export function ShootingHeatmap({
           </div>
         )}
 
-        <div className="mt-3 overflow-hidden rounded-lg border border-zinc-800/80">
+        {!frameless && <div className="mt-3 overflow-hidden rounded-lg border border-zinc-800/80">
           <button
             type="button"
             onClick={() => setZoneBreakdownOpen((open) => !open)}
@@ -857,7 +940,7 @@ export function ShootingHeatmap({
                 })}
             </div>
           )}
-        </div>
+        </div>}
       </CardContent>
     </Card>
   );

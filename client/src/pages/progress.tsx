@@ -442,6 +442,20 @@ export default function ProgressPage() {
   const chartWheelAt = useRef(0);
   const shootingChartMetrics = METRIC_DEFS.filter((metric) => metric.key !== "minutes" && metric.key !== "sessions");
   const dashboardChartCount = activeDashboardPage === "completion" ? 3 : 2;
+  const renderShootingChartDots = () => (
+    <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label={`Shooting chart ${chartIndex + 1} of 2`}>
+      {[0, 1].map((index) => (
+        <button
+          key={index}
+          type="button"
+          aria-label={`Show ${index === 0 ? "Shooting Heatmap" : "Shooting Trends"}`}
+          aria-current={index === chartIndex ? "step" : undefined}
+          onClick={() => setChartIndex(index)}
+          className={`h-1.5 rounded-full transition-all ${index === chartIndex ? "w-5 bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.55)]" : "w-1.5 bg-orange-500/30 hover:bg-orange-500/60"}`}
+        />
+      ))}
+    </div>
+  );
   const handleChartPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     if (event.target instanceof HTMLElement && event.target.closest("select,button,input")) return;
@@ -1103,6 +1117,7 @@ export default function ProgressPage() {
                     compact
                     frameless
                     glassCourt
+                    headerActions={renderShootingChartDots()}
                     personalizedScale
                     personalBaselines={shotHeatmapBaselines?.sections ?? EMPTY_SHOT_HEATMAP_BASELINES}
                     baselineLoading={shotHeatmapBaselinesLoading}
@@ -1110,11 +1125,12 @@ export default function ProgressPage() {
                   />
               ) : (
                 <div className="flex min-h-0 flex-1 flex-col">
-                  <div className="shrink-0 pb-2">
-                    <h2 className="flex items-center gap-2 text-base font-semibold sm:text-lg">
+                  <div className="flex shrink-0 items-center justify-between gap-2 pb-2">
+                    <h2 className="flex min-w-0 items-center gap-2 text-base font-semibold sm:text-lg">
                       <Crosshair className="w-5 h-5 text-primary" />
                       Shooting Heatmap
                     </h2>
+                    {renderShootingChartDots()}
                   </div>
                   <div className="flex min-h-0 flex-1 items-center justify-center text-muted-foreground">
                       <div className="text-center">
@@ -1131,19 +1147,22 @@ export default function ProgressPage() {
           {chartIndex === 1 && <Card className="flex min-h-0 min-w-0 flex-1 flex-col border-zinc-800 bg-zinc-950/70 shadow-none">
             <CardHeader className="shrink-0 pb-2">
               <div className="flex items-center justify-between gap-2">
-                <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
+                <CardTitle className="flex min-w-0 items-center gap-2 truncate text-base sm:text-lg">
                   <LineChart className="w-5 h-5 text-primary" />
                   {activeDef.label} · {periodChartTitle[timePeriod]}
                 </CardTitle>
-                <select
-                  aria-label="Choose shooting statistic"
-                  data-testid="select-shooting-metric"
-                  value={selectedMetric}
-                  onChange={(event) => setSelectedMetric(event.currentTarget.value as MetricKey)}
-                  className="max-w-[48%] rounded-lg border border-zinc-700 bg-black px-2 py-1.5 text-xs font-semibold text-zinc-200 outline-none focus:border-orange-400"
-                >
-                  {shootingChartMetrics.map((metric) => <option key={metric.key} value={metric.key}>{metric.label}</option>)}
-                </select>
+                <div className="flex shrink-0 items-center gap-2">
+                  <select
+                    aria-label="Choose shooting statistic"
+                    data-testid="select-shooting-metric"
+                    value={selectedMetric}
+                    onChange={(event) => setSelectedMetric(event.currentTarget.value as MetricKey)}
+                    className="max-w-[42%] rounded-lg border border-zinc-700 bg-black px-2 py-1.5 text-xs font-semibold text-zinc-200 outline-none focus:border-orange-400"
+                  >
+                    {shootingChartMetrics.map((metric) => <option key={metric.key} value={metric.key}>{metric.label}</option>)}
+                  </select>
+                  {renderShootingChartDots()}
+                </div>
               </div>
             </CardHeader>
             <CardContent
@@ -1338,9 +1357,6 @@ export default function ProgressPage() {
               </CardContent>
             </Card>
           </div>}
-          <div className="flex shrink-0 items-center justify-center gap-1.5 py-2" aria-label={`Shooting chart ${chartIndex + 1} of 2`}>
-            {[0, 1].map((index) => <span key={index} className={`h-1.5 rounded-full transition-all ${index === chartIndex ? "w-5 bg-orange-400" : "w-1.5 bg-zinc-700"}`} />)}
-          </div>
         </div>
       ) : null}
       <DashboardShareDialog
