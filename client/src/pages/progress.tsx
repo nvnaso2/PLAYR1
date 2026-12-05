@@ -8,7 +8,15 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { StatsCard } from "@/components/stats-card";
-import { BasketballStatIcon } from "@/components/basketball-stat-icon";
+import { RetainedDashboardStatIcon } from "@/components/retained-dashboard-stat-icon";
+import whistleIcon from "@/assets/stat-icons/whistle.svg";
+import rimIcon from "@/assets/stat-icons/rim.svg";
+import dribbleIcon from "@/assets/stat-icons/dribble.svg";
+import netIcon from "@/assets/stat-icons/net.svg";
+import threeFingersIcon from "@/assets/stat-icons/three-fingers.svg";
+import freeThrowsIcon from "@/assets/stat-icons/free-throws.svg";
+import fieldGoalIcon from "@/assets/stat-icons/field-goal.svg";
+import layupIcon from "@/assets/stat-icons/layup.svg";
 import { ShootingHeatmap, type ShotData } from "@/components/shooting-heatmap";
 import { DashboardShareDialog } from "@/components/dashboard-share-dialog";
 import {
@@ -80,12 +88,12 @@ type TrainingStatDef = {
 };
 
 const TRAINING_STAT_DEFS: TrainingStatDef[] = [
-  { key: "totalShotsMade", title: "Total Shots Made", icon: <BasketballStatIcon name="net" className="h-7 w-7" />, testId: "stats-total-shots", skillType: "shooting" },
-  { key: "threePointersMade", title: "3-Pointers Made", icon: <BasketballStatIcon name="three-fingers" className="h-7 w-7" />, testId: "stats-three-pointers", skillType: "shooting" },
-  { key: "freeThrowsMade", title: "Free Throws Made", icon: <BasketballStatIcon name="free-throw" className="h-7 w-7" />, testId: "stats-free-throws", skillType: "shooting" },
-  { key: "fgPct", title: "Field Goal %", icon: <BasketballStatIcon name="field-goal" className="h-7 w-7" />, format: (v) => `${v}%`, testId: "stats-field-goal-pct", skillType: "shooting" },
-  { key: "midRangeMade", title: "Mid-Range Shots", icon: <BasketballStatIcon name="mid-range" className="h-7 w-7" />, testId: "stats-mid-range", skillType: "shooting" },
-  { key: "layupsMade", title: "Layups Made", icon: <BasketballStatIcon name="layup" className="h-7 w-7" />, testId: "stats-layups", skillType: "finishing" },
+  { key: "totalShotsMade", title: "Total Shots Made", icon: <img src={netIcon} alt="" className="h-5 w-5 brightness-0 invert" />, testId: "stats-total-shots", skillType: "shooting" },
+  { key: "threePointersMade", title: "3-Pointers Made", icon: <img src={threeFingersIcon} alt="" className="h-5 w-5 brightness-0 invert" />, testId: "stats-three-pointers", skillType: "shooting" },
+  { key: "freeThrowsMade", title: "Free Throws Made", icon: <img src={freeThrowsIcon} alt="" className="h-5 w-5 brightness-0 invert" />, testId: "stats-free-throws", skillType: "shooting" },
+  { key: "fgPct", title: "Field Goal %", icon: <img src={fieldGoalIcon} alt="" className="h-5 w-5 brightness-0 invert" />, format: (v) => `${v}%`, testId: "stats-field-goal-pct", skillType: "shooting" },
+  { key: "midRangeMade", title: "Mid-Range Shots", icon: <RetainedDashboardStatIcon name="mid-range" className="h-7 w-7" />, testId: "stats-mid-range", skillType: "shooting" },
+  { key: "layupsMade", title: "Layups Made", icon: <img src={layupIcon} alt="" className="h-5 w-5 brightness-0 invert" />, testId: "stats-layups", skillType: "finishing" },
   { key: "timeBallHandling", title: "Ball Handling", icon: <HandMetal className="h-7 w-7" />, testId: "stats-ball-handling", skillType: "ball-handling" },
   { key: "leftHandBallHandling", title: "Left-Hand Handling", icon: <HandMetal className="h-7 w-7" />, testId: "stats-left-hand", skillType: "ball-handling" },
   { key: "rightHandBallHandling", title: "Right-Hand Handling", icon: <HandMetal className="h-7 w-7" />, testId: "stats-right-hand", skillType: "ball-handling" },
@@ -478,12 +486,12 @@ export default function ProgressPage() {
           </div>
           {activeDashboardPage === "completion" ? (
             <div className="grid grid-cols-3 gap-2 sm:gap-3">
-              <StatsCard title="Drills Completed" value={trainingStats?.drillsCompleted ?? 0} icon={<BasketballStatIcon name="whistle" className="h-5 w-5" />} testId="stats-sessions" compact iconAccent="white" iconBorder="orange" />
-              <StatsCard title="Hours Trained" value={Math.round((totalMinutes / 60) * 10) / 10} icon={<BasketballStatIcon name="clock" className="h-5 w-5" />} testId="stats-hours" compact iconAccent="white" iconBorder="orange" />
-              <StatsCard title="Workouts" value={trainingStats?.workoutsCompleted ?? 0} icon={<BasketballStatIcon name="workout" className="h-5 w-5" />} testId="stats-workouts-completed" compact iconAccent="white" iconBorder="orange" />
-              <StatsCard title="Shots Taken" value={(trendsData ?? []).reduce((sum, point) => sum + point.shotsAttempted, 0).toLocaleString()} icon={<BasketballStatIcon name="rim" className="h-5 w-5" />} testId="stats-shots-taken" compact iconAccent="white" iconBorder="orange" />
-              <StatsCard title="Dribbles Logged" value={(trainingStats?.totalDribbles ?? 0).toLocaleString()} icon={<BasketballStatIcon name="dribble" className="h-5 w-5" />} testId="stats-ball-handling-total" compact iconAccent="white" iconBorder="orange" />
-              <StatsCard title="Day Streak" value={streak} icon={<BasketballStatIcon name="streak" className="h-5 w-5" />} testId="stats-streak" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Drills Completed" value={trainingStats?.drillsCompleted ?? 0} icon={<img src={whistleIcon} alt="" className="h-5 w-5 brightness-0 invert" />} testId="stats-sessions" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Hours Trained" value={Math.round((totalMinutes / 60) * 10) / 10} icon={<RetainedDashboardStatIcon name="clock" className="h-5 w-5" />} testId="stats-hours" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Workouts" value={trainingStats?.workoutsCompleted ?? 0} icon={<RetainedDashboardStatIcon name="workout" className="h-5 w-5" />} testId="stats-workouts-completed" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Shots Taken" value={(trendsData ?? []).reduce((sum, point) => sum + point.shotsAttempted, 0).toLocaleString()} icon={<img src={rimIcon} alt="" className="h-5 w-5 brightness-0 invert" />} testId="stats-shots-taken" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Dribbles Logged" value={(trainingStats?.totalDribbles ?? 0).toLocaleString()} icon={<img src={dribbleIcon} alt="" className="h-5 w-5 brightness-0 invert" />} testId="stats-ball-handling-total" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Day Streak" value={streak} icon={<RetainedDashboardStatIcon name="streak" className="h-5 w-5" />} testId="stats-streak" compact iconAccent="white" iconBorder="orange" />
             </div>
           ) : (
             <div className="grid grid-cols-3 gap-2 sm:gap-3" data-testid="shooting-stat-breakdown">

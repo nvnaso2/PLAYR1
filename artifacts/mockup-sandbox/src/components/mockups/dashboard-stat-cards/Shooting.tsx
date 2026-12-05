@@ -1,14 +1,21 @@
 import "./_group.css";
-import { BasketballStatIcon } from "./_shared/BasketballStatIcon";
+import { RetainedDashboardStatIcon } from "./_shared/RetainedDashboardStatIcon";
+import netIcon from "../../../assets/stat-icons/net.svg";
+import threeFingersIcon from "../../../assets/stat-icons/three-fingers.svg";
+import freeThrowsIcon from "../../../assets/stat-icons/free-throws.svg";
+import fieldGoalIcon from "../../../assets/stat-icons/field-goal.svg";
+import layupIcon from "../../../assets/stat-icons/layup.svg";
 import { StatsCardPreview, type DashboardStat } from "./_shared/StatsCardPreview";
 
+const webIcon = (src: string) => <img src={src} alt="" className="h-5 w-5 brightness-0 invert" />;
+
 const stats: DashboardStat[] = [
-  { title: "Total Shots Made", value: "128", icon: <BasketballStatIcon name="net" className="h-5 w-5" /> },
-  { title: "3-Pointers Made", value: "46", icon: <BasketballStatIcon name="three-fingers" className="h-5 w-5" /> },
-  { title: "Free Throws Made", value: "18", icon: <BasketballStatIcon name="free-throw" className="h-5 w-5" /> },
-  { title: "Field Goal %", value: "52%", icon: <BasketballStatIcon name="field-goal" className="h-5 w-5" /> },
-  { title: "Mid-Range Shots", value: "32", icon: <BasketballStatIcon name="mid-range" className="h-5 w-5" /> },
-  { title: "Layups Made", value: "22", icon: <BasketballStatIcon name="layup" className="h-5 w-5" /> },
+  { title: "Total Shots Made", value: "128", icon: webIcon(netIcon) },
+  { title: "3-Pointers Made", value: "46", icon: webIcon(threeFingersIcon) },
+  { title: "Free Throws Made", value: "18", icon: webIcon(freeThrowsIcon) },
+  { title: "Field Goal %", value: "52%", icon: webIcon(fieldGoalIcon) },
+  { title: "Mid-Range Shots", value: "32", icon: <RetainedDashboardStatIcon name="mid-range" className="h-5 w-5" /> },
+  { title: "Layups Made", value: "22", icon: webIcon(layupIcon) },
 ];
 
 const shootingCardEdges = ["left", "none", "right", "left", "none", "right"] as const;
