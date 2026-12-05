@@ -6,10 +6,8 @@ import { ChevronDown, Info } from "lucide-react";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
   getPersonalHeatScalePosition,
@@ -498,6 +496,13 @@ function HeatmapCourtSVG({
             <stop offset="38%" stopColor="#101010" />
             <stop offset="100%" stopColor="#030303" />
           </linearGradient>
+          <linearGradient id="dashboard-heatmap-glass-sheen" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="white" stopOpacity="0.2" />
+            <stop offset="18%" stopColor="white" stopOpacity="0.07" />
+            <stop offset="46%" stopColor="white" stopOpacity="0" />
+            <stop offset="86%" stopColor="white" stopOpacity="0" />
+            <stop offset="100%" stopColor="white" stopOpacity="0.035" />
+          </linearGradient>
         </defs>
       )}
       {/* Keep the workout map on the story surface; the dashboard retains its black court. */}
@@ -569,13 +574,21 @@ function HeatmapCourtSVG({
             <polygon
               points={toSvgPoints(zone.points)}
               fill={color}
-              opacity={alpha}
+              opacity={alpha * (glassCourt ? 0.9 : 1)}
               stroke={zone.noStroke ? "none" : "white"}
               strokeWidth={zone.noStroke ? "0" : "1"}
               strokeOpacity={zone.noStroke ? "0" : blendIntoBackground ? "0.28" : "0.5"}
             >
               <title>{`${zone.label}: ${data.made}/${total} (${data.percentage}%)${comparisonText}`}</title>
             </polygon>
+            {glassCourt && (
+              <polygon
+                points={toSvgPoints(zone.points)}
+                fill="url(#dashboard-heatmap-glass-sheen)"
+                opacity="0.56"
+                pointerEvents="none"
+              />
+            )}
 
             {showPct && (
               <text
@@ -774,26 +787,27 @@ export function ShootingHeatmap({
               {title && <CardTitle className="text-lg text-white" data-testid="heatmap-title">{title}</CardTitle>}
               <div className="flex shrink-0 items-center gap-2">
                 {headerActions}
+                <button
+                  type="button"
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setZoneBreakdownOpen(true);
+                  }}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-white/45 bg-white/[0.03] text-white/85 transition hover:border-white hover:bg-white/[0.06] hover:shadow-[0_0_10px_rgba(255,255,255,0.55)] hover:text-white focus-visible:border-white focus-visible:outline-none focus-visible:shadow-[0_0_10px_rgba(255,255,255,0.65)]"
+                  aria-label="View shot spot breakdown"
+                  title="Shot spot breakdown"
+                  data-testid="button-open-shot-breakdown"
+                >
+                  <Info className="h-4 w-4" />
+                </button>
                 <Dialog open={zoneBreakdownOpen} onOpenChange={setZoneBreakdownOpen}>
-                  <DialogTrigger asChild>
-                    <button
-                      type="button"
-                      className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-700/80 bg-white/[0.03] text-zinc-300 transition hover:border-orange-400/60 hover:bg-orange-500/10 hover:text-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
-                      aria-label="View shot spot breakdown"
-                      title="Shot spot breakdown"
-                      data-testid="button-open-shot-breakdown"
-                    >
-                      <Info className="h-4 w-4" />
-                    </button>
-                  </DialogTrigger>
-                  <DialogContent className="max-h-[80dvh] overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-lg">
+                  {zoneBreakdownOpen && (
+                  <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-lg [&>button:last-child]:focus:ring-white/80 [&>button:last-child]:focus:ring-offset-0">
                     <DialogHeader>
                       <DialogTitle>Shot spot breakdown</DialogTitle>
-                      <DialogDescription className="text-zinc-400">
-                        Made and attempted shots for each court area.
-                      </DialogDescription>
                     </DialogHeader>
-                    <div className="grid grid-cols-1 gap-2 pt-2 sm:grid-cols-2">
+                    <div className="grid grid-cols-2 gap-2 pt-2">
                       {Object.entries(zoneData)
                         .filter(([, data]) => data.made + data.missed > 0)
                         .sort((a, b) => b[1].percentage - a[1].percentage)
@@ -831,12 +845,15 @@ export function ShootingHeatmap({
                         })}
                     </div>
                   </DialogContent>
+                  )}
                 </Dialog>
               </div>
             </div>
             <div className="flex items-baseline gap-2 text-sm" data-testid="heatmap-overall-stats">
-              <span className="font-bold text-white">{totals.made}/{totals.attempted}</span>
-              <span className={`font-bold ${pctColor}`}>{pct}%</span>
+              <span className="font-semibold tabular-nums text-zinc-100">
+                {totals.made.toLocaleString()} <span className="font-normal text-zinc-500">made of</span> {totals.attempted.toLocaleString()}
+              </span>
+              <span className={`rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-xs font-black tabular-nums ${pctColor}`}>{pct}%</span>
             </div>
           </div>
         ) : (
@@ -853,7 +870,10 @@ export function ShootingHeatmap({
 
       <CardContent className={frameless ? "min-h-0 flex-1 overflow-y-auto p-0" : compact ? "p-2 pt-0" : "p-3 pt-0"}>
         {/* Court */}
-        <div className={`relative w-full ${frameless ? "mx-auto aspect-[500/470] max-w-[500px]" : compact ? "mx-auto h-[min(35dvh,300px)] max-w-[360px]" : "aspect-[500/470]"} rounded-lg overflow-hidden`}>
+        <div
+          className={`relative w-full ${frameless ? "mx-auto aspect-[500/470] max-w-[500px]" : compact ? "mx-auto h-[min(35dvh,300px)] max-w-[360px]" : "aspect-[500/470]"} rounded-lg overflow-hidden`}
+          style={frameless ? { maxWidth: "min(500px, 48dvh)" } : undefined}
+        >
           <HeatmapCourtSVG zoneData={zoneData} personalizedScale={personalizedScale} glassCourt={glassCourt} />
         </div>
 
@@ -870,11 +890,6 @@ export function ShootingHeatmap({
                 style={{ background: PERSONAL_SHOT_HEAT_GRADIENT }}
               />
               <span className="text-[10px] text-zinc-500 ml-1">100%</span>
-            </div>
-            <div className="flex justify-center gap-1 text-[10px] text-zinc-500">
-              <span>Lower</span>
-              <span className="mx-2" style={{ color: "#3D7A2A" }}>Your section average</span>
-              <span>Higher</span>
             </div>
           </div>
         ) : (
