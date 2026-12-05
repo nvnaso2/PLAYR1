@@ -55,6 +55,8 @@ import {
   Activity,
   PlayCircle,
   BookOpen,
+  Dumbbell,
+  ClipboardCheck,
   TrendingDown,
   LineChart,
   ChevronLeft,
@@ -260,8 +262,66 @@ function smoothSvgPath(points: SvgPoint[]): string {
   return path;
 }
 
+function createSampleTrainingTrends(period: TimePeriod, now: Date = new Date()): TrendPoint[] {
+  const bucketDates: Date[] = [];
+  if (period === "annual") {
+    for (let month = 0; month < 12; month += 1) {
+      bucketDates.push(new Date(now.getFullYear(), month, 1));
+    }
+  } else if (period === "monthly") {
+    for (let day = 1; day <= now.getDate(); day += 1) {
+      bucketDates.push(new Date(now.getFullYear(), now.getMonth(), day));
+    }
+  } else {
+    for (let daysAgo = 6; daysAgo >= 0; daysAgo -= 1) {
+      const date = new Date(now);
+      date.setDate(now.getDate() - daysAgo);
+      bucketDates.push(date);
+    }
+  }
+
+  return bucketDates.map((date, index) => {
+    const rhythm = Math.sin(index * 1.37) * 0.17 + Math.cos(index * 0.63) * 0.1;
+    const shotsAttempted = Math.max(18, Math.round((period === "annual" ? 390 : period === "monthly" ? 52 : 38) * (1 + rhythm)));
+    const shotsMade = Math.round(shotsAttempted * (0.48 + Math.sin(index * 0.82) * 0.045));
+    const threesAttempted = Math.round(shotsAttempted * 0.38);
+    const threesMade = Math.round(threesAttempted * (0.34 + Math.cos(index * 0.71) * 0.04));
+    const freeThrowsAttempted = Math.round(shotsAttempted * 0.15);
+    const freeThrowsMade = Math.round(freeThrowsAttempted * 0.76);
+    const fieldGoalsAttempted = shotsAttempted - freeThrowsAttempted;
+    const fieldGoalsMade = shotsMade - freeThrowsMade;
+    const sessions = Math.max(1, Math.round((period === "annual" ? 18 : period === "monthly" ? 4 : 2) * (1 + rhythm * 0.65)));
+    const workouts = Math.max(1, Math.round(sessions * 0.34));
+    const minutes = Math.round(sessions * (period === "annual" ? 42 : 34));
+    const label = period === "annual"
+      ? date.toLocaleDateString("en-US", { month: "short" })
+      : period === "monthly"
+        ? date.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+        : date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+
+    return {
+      label,
+      shotsMade,
+      shotsAttempted,
+      workouts,
+      fieldGoalsMade,
+      fieldGoalsAttempted,
+      threesMade,
+      threesAttempted,
+      freeThrowsMade,
+      freeThrowsAttempted,
+      layupsMade: Math.round(shotsMade * 0.2),
+      layupsAttempted: Math.round(shotsAttempted * 0.22),
+      midRangeMade: Math.round(shotsMade * 0.3),
+      midRangeAttempted: Math.round(shotsAttempted * 0.32),
+      minutes,
+      sessions,
+    };
+  });
+}
+
 export default function ProgressPage() {
-  const [timePeriod, setTimePeriod] = useState<TimePeriod>("weekly");
+  const [timePeriod, setTimePeriod] = useState<TimePeriod>(() => import.meta.env.DEV ? "annual" : "weekly");
   const nextTimePeriod = TIME_PERIODS[(TIME_PERIODS.indexOf(timePeriod) + 1) % TIME_PERIODS.length];
   const [selectedDashboardPage, setSelectedDashboardPage] = useState<DashboardPage | null>(readSavedDashboardPage);
   const [chartIndex, setChartIndex] = useState(0);
@@ -319,24 +379,30 @@ export default function ProgressPage() {
     const visiblePercent = Math.max(baselineChartMin, Math.min(baselineChartMax, percent));
     return 470 - ((visiblePercent - baselineChartMin) * 430) / (baselineChartMax - baselineChartMin);
   };
-  const beginShootingGuideDrag = (event: React.PointerEvent<SVGElement>, value?: number) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (value !== undefined) setSelectedShootingGuide(value);
-    setIsDraggingShootingGuide(true);
-    shootingChartSvgRef.current?.setPointerCapture(event.pointerId);
-  };
-  const moveShootingGuide = (event: React.PointerEvent<SVGSVGElement>) => {
-    if (!isDraggingShootingGuide) return;
-    const matrix = event.currentTarget.getScreenCTM();
-    if (!matrix) return;
-    const screenPoint = event.currentTarget.createSVGPoint();
+  const shootingGuideValueFromPointer = (event: React.PointerEvent<SVGElement>) => {
+    const svg = shootingChartSvgRef.current;
+    const matrix = svg?.getScreenCTM();
+    if (!svg || !matrix) return null;
+    const screenPoint = svg.createSVGPoint();
     screenPoint.x = event.clientX;
     screenPoint.y = event.clientY;
     const chartPoint = screenPoint.matrixTransform(matrix.inverse());
     const y = Math.max(40, Math.min(470, chartPoint.y));
     const value = baselineChartMin + ((470 - y) * (baselineChartMax - baselineChartMin)) / 430;
-    setSelectedShootingGuide(Math.round(value * 10) / 10);
+    return Math.round(value * 10) / 10;
+  };
+  const beginShootingGuideDrag = (event: React.PointerEvent<SVGElement>, value?: number) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const initialValue = value ?? shootingGuideValueFromPointer(event);
+    if (initialValue !== null && initialValue !== undefined) setSelectedShootingGuide(initialValue);
+    setIsDraggingShootingGuide(true);
+    shootingChartSvgRef.current?.setPointerCapture(event.pointerId);
+  };
+  const moveShootingGuide = (event: React.PointerEvent<SVGSVGElement>) => {
+    if (!isDraggingShootingGuide) return;
+    const value = shootingGuideValueFromPointer(event);
+    if (value !== null) setSelectedShootingGuide(value);
   };
   const endShootingGuideDrag = (event: React.PointerEvent<SVGSVGElement>) => {
     setIsDraggingShootingGuide(false);
@@ -454,6 +520,40 @@ export default function ProgressPage() {
 
   const totalMinutes = overviewStats?.totalMinutes || 0;
   const streak = overviewStats?.streak || 0;
+  const sampleTrainingTrends = useMemo(() => createSampleTrainingTrends(timePeriod), [timePeriod]);
+  const displayTrendsData = import.meta.env.DEV && showShootingSample ? sampleTrainingTrends : trendsData;
+  const sampleTrainingTotals = useMemo(() => sampleTrainingTrends.reduce((totals, point) => ({
+    drillsCompleted: totals.drillsCompleted + point.sessions,
+    workoutsCompleted: totals.workoutsCompleted + point.workouts,
+    totalShotsMade: totals.totalShotsMade + point.shotsMade,
+    totalDribbles: totals.totalDribbles + point.sessions * 28,
+    threePointersMade: totals.threePointersMade + point.threesMade,
+    freeThrowsMade: totals.freeThrowsMade + point.freeThrowsMade,
+    fieldGoalsMade: totals.fieldGoalsMade + point.fieldGoalsMade,
+    fieldGoalsAttempted: totals.fieldGoalsAttempted + point.fieldGoalsAttempted,
+    midRangeMade: totals.midRangeMade + point.midRangeMade,
+    layupsMade: totals.layupsMade + point.layupsMade,
+  }), {
+    drillsCompleted: 0,
+    workoutsCompleted: 0,
+    totalShotsMade: 0,
+    totalDribbles: 0,
+    threePointersMade: 0,
+    freeThrowsMade: 0,
+    fieldGoalsMade: 0,
+    fieldGoalsAttempted: 0,
+    midRangeMade: 0,
+    layupsMade: 0,
+  }), [sampleTrainingTrends]);
+  const displayTrainingStats = import.meta.env.DEV && showShootingSample ? {
+    ...sampleTrainingTotals,
+    fgPct: sampleTrainingTotals.fieldGoalsAttempted > 0
+      ? Math.round((sampleTrainingTotals.fieldGoalsMade / sampleTrainingTotals.fieldGoalsAttempted) * 100)
+      : 0,
+  } : trainingStats;
+  const displayTotalMinutes = import.meta.env.DEV && showShootingSample
+    ? sampleTrainingTrends.reduce((total, point) => total + point.minutes, 0)
+    : totalMinutes;
 
   const pieData = categoryStats?.map((cat, index) => ({
     name: categoryLabels[cat.category] || cat.category,
@@ -462,7 +562,7 @@ export default function ProgressPage() {
   })) || [];
 
   const activeDef = METRIC_DEFS.find(m => m.key === selectedMetric) || METRIC_DEFS[0];
-  const chartData = trendsData?.map(p => ({
+  const chartData = displayTrendsData?.map(p => ({
     label: p.label,
     value: activeDef.getValue(p),
   }));
@@ -551,18 +651,18 @@ export default function ProgressPage() {
         </div>
         <TabsContent value="completion" className="mt-5 shrink-0">
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
-              <StatsCard title="Drills Completed" value={trainingStats?.drillsCompleted ?? 0} icon={<GiWhistle className="h-5 w-5" />} testId="stats-sessions" compact iconAccent="white" iconBorder="orange" />
-              <StatsCard title="Hours Trained" value={Math.round((totalMinutes / 60) * 10) / 10} icon={<RetainedDashboardStatIcon name="clock" className="h-5 w-5" />} testId="stats-hours" compact iconAccent="white" iconBorder="orange" />
-              <StatsCard title="Workouts" value={trainingStats?.workoutsCompleted ?? 0} icon={<RetainedDashboardStatIcon name="workout" className="h-5 w-5" />} testId="stats-workouts-completed" compact iconAccent="white" iconBorder="orange" />
-              <StatsCard title="Shots Taken" value={(trendsData ?? []).reduce((sum, point) => sum + point.shotsAttempted, 0).toLocaleString()} icon={<GiBasketballBall className="h-5 w-5" />} testId="stats-shots-taken" compact iconAccent="white" iconBorder="orange" />
-              <StatsCard title="Dribble Taken" value={(trainingStats?.totalDribbles ?? 0).toLocaleString()} icon={<img src={dribbleBounceDrawnIcon} alt="" className="h-5 w-5 brightness-0 invert" />} testId="stats-ball-handling-total" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Drills Completed" value={displayTrainingStats?.drillsCompleted ?? 0} icon={<GiWhistle className="h-5 w-5" />} testId="stats-sessions" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Hours Trained" value={Math.round((displayTotalMinutes / 60) * 10) / 10} icon={<RetainedDashboardStatIcon name="clock" className="h-5 w-5" />} testId="stats-hours" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Workouts" value={displayTrainingStats?.workoutsCompleted ?? 0} icon={<RetainedDashboardStatIcon name="workout" className="h-5 w-5" />} testId="stats-workouts-completed" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Shots Taken" value={(displayTrendsData ?? []).reduce((sum, point) => sum + point.shotsAttempted, 0).toLocaleString()} icon={<GiBasketballBall className="h-5 w-5" />} testId="stats-shots-taken" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Dribble Taken" value={(displayTrainingStats?.totalDribbles ?? 0).toLocaleString()} icon={<img src={dribbleBounceDrawnIcon} alt="" className="h-5 w-5 brightness-0 invert" />} testId="stats-ball-handling-total" compact iconAccent="white" iconBorder="orange" />
               <StatsCard title="Day Streak" value={streak} icon={<RetainedDashboardStatIcon name="streak" className="h-5 w-5" />} testId="stats-streak" compact iconAccent="white" iconBorder="orange" />
           </div>
         </TabsContent>
         <TabsContent value="shooting" className="mt-5 shrink-0">
           <div className="grid grid-cols-3 gap-2 sm:gap-3" data-testid="shooting-stat-breakdown">
             {TRAINING_STAT_DEFS.filter((stat) => ["totalShotsMade", "threePointersMade", "freeThrowsMade", "fgPct", "midRangeMade", "layupsMade"].includes(stat.key)).map((stat) => {
-              const value = trainingStats?.[stat.key] ?? 0;
+              const value = displayTrainingStats?.[stat.key] ?? 0;
               return <StatsCard key={stat.key} title={stat.title} value={stat.format ? stat.format(value) : value.toLocaleString()} icon={stat.icon} testId={stat.testId} compact iconAccent="white" iconBorder="orange" />;
             })}
           </div>
@@ -586,7 +686,7 @@ export default function ProgressPage() {
                   {["Road to Elite Shooting", "Training Activity", "Training Summary"][chartIndex]}
                 </CardTitle>
                 <div className="flex items-center gap-2">
-                  {chartIndex === 0 && import.meta.env.DEV && (
+                  {import.meta.env.DEV && (
                     <Button
                       size="sm"
                       variant="ghost"
@@ -699,6 +799,7 @@ export default function ProgressPage() {
                       role="group"
                       aria-label={`Shooting baseline history and ${TIME_PERIOD_LABELS[timePeriod].toLowerCase()} projection for three-pointers, mid-range, and free throws`}
                       className="block h-full min-h-0 w-full"
+                      onPointerDown={(event) => beginShootingGuideDrag(event)}
                       onPointerMove={moveShootingGuide}
                       onPointerUp={endShootingGuideDrag}
                       onPointerCancel={endShootingGuideDrag}
@@ -802,7 +903,6 @@ export default function ProgressPage() {
                                 aria-label={`${series.label} result ${point.value.toFixed(1)} percent. Select to add a draggable percentage guide.`}
                                 className="cursor-crosshair"
                                 style={{ touchAction: "none" }}
-                                onClick={() => setSelectedShootingGuide(point.value)}
                                 onPointerDown={(event) => beginShootingGuideDrag(event, point.value)}
                                 onKeyDown={(event) => {
                                   if (event.key === "Enter" || event.key === " ") {
@@ -811,8 +911,8 @@ export default function ProgressPage() {
                                   }
                                 }}
                               >
-                                <circle cx={point.x} cy={point.y} r="9" fill={series.color} fillOpacity="0.18" stroke="white" strokeWidth="2" />
-                                <circle cx={point.x} cy={point.y} r="4.5" fill={series.color} stroke="white" strokeWidth="1.5" />
+                                <circle cx={point.x} cy={point.y} r="9" fill={series.color} fillOpacity="0.18" stroke={series.color} strokeWidth="2" />
+                                <circle cx={point.x} cy={point.y} r="4.5" fill={series.color} stroke={series.color} strokeWidth="1.5" />
                               </g>
                             ))}
                           </g>
@@ -863,41 +963,47 @@ export default function ProgressPage() {
               {chartIndex === 1 && (
                 <div className="relative h-full min-h-[220px] min-w-0 overflow-hidden rounded-xl border border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-zinc-950 to-black p-2 pt-8">
                   <span className="absolute right-3 top-2 z-10 rounded-full border border-zinc-700/80 bg-black/80 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-zinc-300">
-                    {(trendsData ?? []).reduce((total, point) => total + point.shotsAttempted, 0).toLocaleString()} shots · {TIME_PERIOD_LABELS[timePeriod]}
+                    {(displayTrendsData ?? []).reduce((total, point) => total + point.shotsAttempted, 0).toLocaleString()} shots · {TIME_PERIOD_LABELS[timePeriod]}
                   </span>
-                  {trendsData?.length && !trendsData.some((point) => point.shotsAttempted > 0) ? (
+                  {displayTrendsData?.length && !displayTrendsData.some((point) => point.shotsAttempted > 0) ? (
                     <span className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border border-zinc-800 bg-black/80 px-3 py-1.5 text-[10px] font-medium text-zinc-500">
                       No shots logged in this period
                     </span>
                   ) : null}
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={trendsData ?? []} margin={{ left: -15, right: 4, top: 8, bottom: 0 }}>
+                    <BarChart data={displayTrendsData ?? []} margin={{ left: -15, right: 4, top: 8, bottom: 0 }} barCategoryGap="24%">
                       <defs>
-                        <linearGradient id="shotsActivityGradient" x1="0" x2="0" y1="0" y2="1">
-                          <stop offset="0%" stopColor="#fafafa" stopOpacity={0.3} />
-                          <stop offset="100%" stopColor="#71717a" stopOpacity={0.02} />
+                        <linearGradient id="shotsActivityBarGradient" x1="0" x2="0" y1="0" y2="1">
+                          <stop offset="0%" stopColor="#fafafa" stopOpacity={0.95} />
+                          <stop offset="100%" stopColor="#71717a" stopOpacity={0.48} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid vertical={false} strokeDasharray="3 5" stroke="rgba(255,255,255,0.08)" />
+                      <CartesianGrid vertical strokeDasharray="3 5" stroke="rgba(255,255,255,0.1)" />
                       <XAxis dataKey="label" tick={{ fontSize: 9, fill: "#a1a1aa" }} axisLine={false} tickLine={false} tickMargin={8} />
                       <YAxis domain={[0, "auto"]} allowDecimals={false} tick={{ fontSize: 9, fill: "#71717a" }} axisLine={false} tickLine={false} width={30} />
                       <Tooltip cursor={{ stroke: "rgba(255,255,255,0.2)", strokeDasharray: "3 3" }} formatter={(value: number) => [`${value} shots`, "Taken"]} contentStyle={{ backgroundColor: "#111", borderColor: "#3f3f46", borderRadius: 10, color: "#fff" }} />
-                      <Area type="monotone" dataKey="shotsAttempted" name="Shots taken" stroke="#e4e4e7" strokeWidth={3} fill="url(#shotsActivityGradient)" dot={{ r: 3, fill: "#fafafa", stroke: "#18181b", strokeWidth: 2 }} activeDot={{ r: 5, fill: "#fff", stroke: "#18181b", strokeWidth: 2 }} />
-                    </AreaChart>
+                      <Bar dataKey="shotsAttempted" name="Shots taken" fill="url(#shotsActivityBarGradient)" radius={[4, 4, 0, 0]} maxBarSize={30} />
+                    </BarChart>
                   </ResponsiveContainer>
                 </div>
               )}
               {chartIndex === 2 && (
-                <div className="grid h-full min-h-[180px] grid-cols-3 items-stretch gap-2 sm:gap-4">
+                <div className="flex h-full min-h-[220px] flex-col justify-center gap-2 sm:gap-3">
                   {[
-                    { label: "Hours", value: (Math.round((totalMinutes / 60) * 10) / 10).toLocaleString(), icon: <Clock className="h-5 w-5" />, color: "#e4e4e7", hint: "trained", values: (trendsData ?? []).map((point) => point.minutes / 60) },
-                    { label: "Workouts", value: (trainingStats?.workoutsCompleted ?? 0).toLocaleString(), icon: <PlayCircle className="h-5 w-5" />, color: "#a1a1aa", hint: "completed", values: (trendsData ?? []).map((point) => point.workouts) },
-                    { label: "Drills", value: (trainingStats?.drillsCompleted ?? 0).toLocaleString(), icon: <Target className="h-5 w-5" />, color: "#71717a", hint: "completed", values: (trendsData ?? []).map((point) => point.sessions) },
+                    { label: "Hours", value: (Math.round((displayTotalMinutes / 60) * 10) / 10).toLocaleString(), icon: <Clock className="h-5 w-5" />, color: "#e4e4e7", hint: "trained", values: (displayTrendsData ?? []).map((point) => point.minutes / 60) },
+                    { label: "Workouts", value: (displayTrainingStats?.workoutsCompleted ?? 0).toLocaleString(), icon: <Dumbbell className="h-5 w-5" />, color: "#a1a1aa", hint: "completed", values: (displayTrendsData ?? []).map((point) => point.workouts) },
+                    { label: "Drills", value: (displayTrainingStats?.drillsCompleted ?? 0).toLocaleString(), icon: <ClipboardCheck className="h-5 w-5" />, color: "#71717a", hint: "completed", values: (displayTrendsData ?? []).map((point) => point.sessions) },
                   ].map((metric) => (
-                    <div key={metric.label} className="flex min-w-0 flex-col justify-between rounded-2xl border border-zinc-800 bg-gradient-to-b from-zinc-900/80 to-black p-3 sm:p-5">
-                      <div className="flex items-center gap-1.5 text-zinc-400"><span style={{ color: metric.color }}>{metric.icon}</span><span className="text-[9px] font-bold uppercase tracking-wider sm:text-xs">{metric.label}</span></div>
-                      <div><p className="font-heading text-2xl font-black tabular-nums text-white sm:text-4xl">{metric.value}</p><p className="text-[9px] text-zinc-500 sm:text-xs">{metric.hint}</p></div>
-                      <div className="mt-3 flex h-12 items-end gap-[3px]" aria-label={`${metric.label} trend`}>
+                    <div key={metric.label} className="grid min-h-[62px] min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(76px,0.8fr)] items-center gap-3 rounded-xl border border-zinc-800 bg-gradient-to-r from-zinc-900/75 to-black px-3 py-2 sm:min-h-[68px] sm:px-4">
+                      <div className="flex min-w-0 items-center gap-2.5 text-zinc-400">
+                        <span className="shrink-0" style={{ color: metric.color }}>{metric.icon}</span>
+                        <span className="truncate text-[10px] font-bold uppercase tracking-wider sm:text-xs">{metric.label}</span>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-heading text-xl font-black tabular-nums text-white sm:text-2xl">{metric.value}</p>
+                        <p className="text-[9px] text-zinc-500 sm:text-[10px]">{metric.hint}</p>
+                      </div>
+                      <div className="flex h-10 items-end gap-[3px]" aria-label={`${metric.label} trend`}>
                         {metric.values.map((value, index) => {
                           const maxValue = Math.max(1, ...metric.values);
                           const height = value > 0 ? Math.max(12, (value / maxValue) * 100) : 4;
