@@ -29,8 +29,6 @@ import {
 import {
   BarChart,
   Bar,
-  LineChart as RechartsLineChart,
-  Line as RechartsLine,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -39,6 +37,8 @@ import {
   PieChart,
   Pie,
   Cell,
+  Area,
+  AreaChart,
 } from "recharts";
 import {
   TrendingUp,
@@ -195,17 +195,17 @@ const METRIC_DEFS: MetricDef[] = [
     formatTooltip: v => `${v} drills`,
   },
   {
-    key: "fgPct", label: "FG%", color: "#ef4444", isPercent: true,
+    key: "fgPct", label: "FG%", color: "#70f06a", isPercent: true,
     getValue: p => p.fieldGoalsAttempted > 0 ? Math.round((p.fieldGoalsMade / p.fieldGoalsAttempted) * 100) : 0,
     formatTooltip: v => `${v}%`,
   },
   {
-    key: "threePct", label: "3-Point %", color: "#a3e635", isPercent: true,
+    key: "threePct", label: "3-Point %", color: "#ffd84d", isPercent: true,
     getValue: p => p.threesAttempted > 0 ? Math.round((p.threesMade / p.threesAttempted) * 100) : 0,
     formatTooltip: v => `${v}%`,
   },
   {
-    key: "midRangePct", label: "Mid-Range %", color: "#67e8f9", isPercent: true,
+    key: "midRangePct", label: "Mid-Range %", color: "#ff5364", isPercent: true,
     getValue: p => p.midRangeAttempted > 0 ? Math.round((p.midRangeMade / p.midRangeAttempted) * 100) : 0,
     formatTooltip: v => `${v}%`,
   },
@@ -1184,17 +1184,14 @@ export default function ProgressPage() {
               <div className="flex items-center justify-between gap-2">
                 <CardTitle className="flex min-w-0 items-center gap-2 truncate text-base sm:text-lg">
                   {activeDef.isPercent
-                    ? <LineChart className="w-5 h-5 text-primary" />
-                    : <BarChart3 className="w-5 h-5 text-primary" />}
-                  {activeDef.label}
-                </CardTitle>
-                <div className="flex shrink-0 items-center gap-1.5">
+                    ? <LineChart className="h-5 w-5 shrink-0 text-white" />
+                    : <BarChart3 className="h-5 w-5 shrink-0 text-white" />}
                   <select
                     aria-label="Choose shooting statistic"
                     data-testid="select-shooting-metric"
                     value={selectedMetric}
                     onChange={(event) => setSelectedMetric(event.currentTarget.value as MetricKey)}
-                    className="w-[148px] max-w-[44vw] rounded-lg border border-zinc-700 bg-black px-2 py-1.5 text-xs font-semibold text-orange-500 outline-none focus:border-orange-400 sm:w-[176px]"
+                    className="min-w-0 max-w-full appearance-auto border-0 bg-transparent p-0 text-left text-base font-semibold text-white outline-none focus-visible:text-white sm:text-lg"
                   >
                     {shootingChartMetrics.map((metric) => (
                       <option
@@ -1206,8 +1203,8 @@ export default function ProgressPage() {
                       </option>
                     ))}
                   </select>
-                  {renderShootingChartDots()}
-                </div>
+                </CardTitle>
+                {renderShootingChartDots()}
               </div>
             </CardHeader>
             <CardContent
@@ -1217,7 +1214,14 @@ export default function ProgressPage() {
               {hasTrendData ? (
                 <ResponsiveContainer width="100%" height="100%">
                   {activeDef.isPercent ? (
-                    <RechartsLineChart data={chartData} margin={{ left: 4, right: 12, top: 8, bottom: 0 }}>
+                    <AreaChart data={chartData} margin={{ left: 4, right: 12, top: 8, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="shootingPercentAreaGradient" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor={activeDef.color} stopOpacity={0.34} />
+                          <stop offset="65%" stopColor={activeDef.color} stopOpacity={0.12} />
+                          <stop offset="100%" stopColor={activeDef.color} stopOpacity={0.015} />
+                        </linearGradient>
+                      </defs>
                       <CartesianGrid vertical={false} strokeDasharray="3 5" stroke="rgba(255,255,255,0.1)" />
                       <XAxis
                         dataKey="label"
@@ -1250,24 +1254,36 @@ export default function ProgressPage() {
                         labelStyle={{ color: "#fff", fontWeight: 600, marginBottom: 4 }}
                         formatter={(value: number) => [activeDef.formatTooltip(value), activeDef.label]}
                       />
-                      <RechartsLine
+                      <Area
                         type="linear"
                         dataKey="value"
                         stroke={activeDef.color}
                         strokeWidth={3}
                         strokeLinecap="round"
+                        fill="url(#shootingPercentAreaGradient)"
+                        fillOpacity={1}
                         dot={{ r: 3, fill: activeDef.color, stroke: "#080808", strokeWidth: 1.5 }}
                         activeDot={{ r: 5, fill: activeDef.color, strokeWidth: 2, stroke: "#fff" }}
                       />
-                    </RechartsLineChart>
+                    </AreaChart>
                   ) : (
                     <BarChart data={chartData} margin={{ left: 0, right: 8, top: 8, bottom: 0 }} barCategoryGap="8%">
                       <defs>
                         <linearGradient id="shootingGlassTotalBarGradient" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.96" />
-                          <stop offset="12%" stopColor="#fdba74" stopOpacity="0.98" />
-                          <stop offset="30%" stopColor="#f97316" stopOpacity="0.92" />
-                          <stop offset="100%" stopColor="#c2410c" stopOpacity="0.64" />
+                          {activeDef.key.endsWith("Made") ? (
+                            <>
+                              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.98" />
+                              <stop offset="18%" stopColor="#ffffff" stopOpacity="0.94" />
+                              <stop offset="100%" stopColor="#d4d4d8" stopOpacity="0.82" />
+                            </>
+                          ) : (
+                            <>
+                              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.96" />
+                              <stop offset="12%" stopColor="#fdba74" stopOpacity="0.98" />
+                              <stop offset="30%" stopColor="#f97316" stopOpacity="0.92" />
+                              <stop offset="100%" stopColor="#c2410c" stopOpacity="0.64" />
+                            </>
+                          )}
                         </linearGradient>
                       </defs>
                       <CartesianGrid vertical strokeDasharray="3 5" stroke="rgba(255,255,255,0.1)" />
@@ -1305,8 +1321,8 @@ export default function ProgressPage() {
                         dataKey="value"
                         name={activeDef.label}
                         fill="url(#shootingGlassTotalBarGradient)"
-                        stroke="#fb923c"
-                        strokeOpacity={0.72}
+                        stroke={activeDef.key.endsWith("Made") ? "#ffffff" : "#fb923c"}
+                        strokeOpacity={activeDef.key.endsWith("Made") ? 0.75 : 0.72}
                         radius={[4, 4, 0, 0]}
                         maxBarSize={42}
                         activeBar={false}
