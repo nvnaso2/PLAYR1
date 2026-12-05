@@ -713,21 +713,19 @@ export default function ProgressPage() {
                   {["Road to Elite Shooting", "Training Activity", "Training Summary"][chartIndex]}
                 </CardTitle>
                 <div className="flex items-center gap-2">
-                  {import.meta.env.DEV && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setShowShootingSample((current) => !current)}
-                      aria-pressed={showShootingSample}
-                      title={showShootingSample ? "Show your saved results" : "Show a sample projection"}
-                      className="h-8 rounded-lg border border-zinc-800 px-2.5 text-[9px] font-bold uppercase tracking-wider text-zinc-300 hover:bg-zinc-900 hover:text-white"
-                      data-testid="button-toggle-shooting-sample"
-                    >
-                      {showShootingSample ? "Sample" : "My data"}
-                    </Button>
-                  )}
                   {chartIndex === 0 && <Button size="icon" variant="outline" onClick={() => setLocation("/hub?baseline=1")} className="h-10 w-10 rounded-full border border-zinc-500 bg-zinc-900 text-white shadow-md transition hover:border-zinc-300 hover:bg-zinc-800" aria-label="Log shooting baseline again" title="Log baseline again" data-testid="button-log-baseline-again"><Plus className="h-5 w-5" /></Button>}
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">{chartIndex + 1} / 3</span>
+                  <div className="flex items-center gap-1.5" role="group" aria-label={`Training chart ${chartIndex + 1} of 3`}>
+                    {[0, 1, 2].map((index) => (
+                      <button
+                        key={index}
+                        type="button"
+                        aria-label={`Show ${["Road to Elite Shooting", "Training Activity", "Training Summary"][index]}`}
+                        aria-current={index === chartIndex ? "step" : undefined}
+                        onClick={() => setChartIndex(index)}
+                        className={`h-1.5 rounded-full transition-all ${index === chartIndex ? "w-5 bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.55)]" : "w-1.5 bg-orange-500/30 hover:bg-orange-500/60"}`}
+                      />
+                    ))}
+                  </div>
                 </div>
               </div>
             </CardHeader>
@@ -1011,14 +1009,14 @@ export default function ProgressPage() {
                 </div>
               )}
               {chartIndex === 2 && (
-                <div className="flex h-full min-h-[220px] flex-col">
+                <div className="flex h-full min-h-0 flex-col">
                   {[
                     { label: "Hours", value: (Math.round((displayTotalMinutes / 60) * 10) / 10).toLocaleString(), icon: <Clock className="h-5 w-5" />, color: "#e4e4e7", hint: "trained", values: (displayTrendsData ?? []).map((point) => point.minutes / 60) },
                     { label: "Workouts", value: (displayTrainingStats?.workoutsCompleted ?? 0).toLocaleString(), icon: <Dumbbell className="h-5 w-5" />, color: "#a1a1aa", hint: "completed", values: (displayTrendsData ?? []).map((point) => point.workouts) },
                     { label: "Drills", value: (displayTrainingStats?.drillsCompleted ?? 0).toLocaleString(), icon: <ClipboardCheck className="h-5 w-5" />, color: "#71717a", hint: "completed", values: (displayTrendsData ?? []).map((point) => point.sessions) },
                   ].map((metric) => (
-                    <div key={metric.label} className="min-w-0 flex-1 border-b border-zinc-800/70 py-3 last:border-b-0" data-testid={`training-summary-${metric.label.toLowerCase()}`}>
-                      <div className="mb-2 flex items-center justify-between gap-3 px-1">
+                    <div key={metric.label} className="min-w-0 border-b border-zinc-800/70 py-2 last:border-b-0" data-testid={`training-summary-${metric.label.toLowerCase()}`}>
+                      <div className="mb-1 flex items-center justify-between gap-3 px-1">
                         <div className="flex min-w-0 items-center gap-2.5 text-zinc-400">
                           <span className="shrink-0" style={{ color: metric.color }}>{metric.icon}</span>
                           <span className="truncate text-[10px] font-bold uppercase tracking-wider sm:text-xs">{metric.label}</span>
@@ -1028,16 +1026,16 @@ export default function ProgressPage() {
                           <p className="text-[9px] text-zinc-500 sm:text-[10px]">{metric.hint}</p>
                         </div>
                       </div>
-                      <div className="overflow-x-auto overscroll-x-contain pb-1" onWheel={(event) => event.stopPropagation()}>
+                      <div className="pb-0.5">
                         <div
-                          className="grid h-[72px] w-full gap-1"
-                          style={{ gridTemplateColumns: `repeat(${Math.max(1, metric.values.length)}, minmax(28px, 1fr))`, minWidth: `${Math.max(480, metric.values.length * 34)}px` }}
+                          className="grid h-[58px] w-full gap-0.5"
+                          style={{ gridTemplateColumns: `repeat(${Math.max(1, metric.values.length)}, minmax(0, 1fr))` }}
                           role="group"
                           aria-label={`${metric.label} by ${TIME_PERIOD_LABELS[timePeriod].toLowerCase()}`}
                         >
                           {metric.values.map((value, index) => {
                             const maxValue = Math.max(1, ...metric.values);
-                            const height = value > 0 ? Math.max(12, (value / maxValue) * 42) : 3;
+                            const height = value > 0 ? Math.max(10, (value / maxValue) * 34) : 2;
                             const selected = selectedTrainingSummaryBar?.metric === metric.label && selectedTrainingSummaryBar.index === index;
                             const periodLabel = displayTrendsData?.[index]?.label ?? `Period ${index + 1}`;
                             return (
@@ -1048,20 +1046,23 @@ export default function ProgressPage() {
                                 aria-label={`${metric.label}, ${periodLabel}: ${value} ${metric.hint}`}
                                 aria-pressed={selected}
                                 onClick={() => setSelectedTrainingSummaryBar({ metric: metric.label, index })}
-                                className="group flex min-w-0 flex-col items-center justify-end gap-1 rounded-md px-0.5 pb-0.5 outline-none transition-colors hover:bg-zinc-800/60 focus-visible:ring-1 focus-visible:ring-orange-400"
+                                className="group flex min-w-0 flex-col items-center justify-end gap-0.5 rounded px-0.5 pb-0.5 outline-none transition-colors hover:bg-zinc-800/45 focus-visible:ring-1 focus-visible:ring-orange-400"
                               >
-                                <span className="flex h-[48px] w-full items-end justify-center">
+                                <span className="flex h-[38px] w-full items-end justify-center">
                                   <span
                                     className="w-3 max-w-full rounded-t-sm transition-all group-hover:brightness-125"
                                     style={{
                                       height: `${height}px`,
-                                      backgroundColor: metric.color,
-                                      opacity: selected ? 1 : value > 0 ? 0.72 : 0.18,
-                                      boxShadow: selected ? `0 0 8px ${metric.color}80` : "none",
+                                      background: "linear-gradient(180deg, rgba(250,250,252,0.58) 0%, rgba(212,212,220,0.32) 48%, rgba(113,113,122,0.16) 100%)",
+                                      border: selected ? "1px solid rgba(249,115,22,0.9)" : "1px solid rgba(255,255,255,0.2)",
+                                      opacity: selected ? 1 : value > 0 ? 0.76 : 0.2,
+                                      boxShadow: selected
+                                        ? "0 0 8px rgba(249,115,22,0.45), inset 0 1px 2px rgba(255,255,255,0.45)"
+                                        : "inset 0 1px 2px rgba(255,255,255,0.35), 0 0 4px rgba(255,255,255,0.08)",
                                     }}
                                   />
                                 </span>
-                                <span className={`max-w-full truncate text-[8px] leading-none ${selected ? "font-bold text-white" : "text-zinc-500"}`}>
+                                <span className={`max-w-full truncate text-[7px] leading-none sm:text-[8px] ${selected ? "font-bold text-white" : "text-zinc-500"}`}>
                                   {periodLabel.slice(0, 3)}
                                 </span>
                               </button>
@@ -1070,7 +1071,7 @@ export default function ProgressPage() {
                         </div>
                       </div>
                       {selectedTrainingSummaryBar?.metric === metric.label && (
-                        <p className="mt-1 px-1 text-[10px] text-zinc-400" aria-live="polite">
+                        <p className="mt-0.5 px-1 text-[9px] text-zinc-400" aria-live="polite">
                           {displayTrendsData?.[selectedTrainingSummaryBar.index]?.label ?? "Selected period"} · {metric.values[selectedTrainingSummaryBar.index]?.toLocaleString() ?? 0} {metric.hint}
                         </p>
                       )}
@@ -1080,9 +1081,6 @@ export default function ProgressPage() {
               )}
             </CardContent>
           </Card>
-          <div className="flex shrink-0 items-center justify-center gap-1.5 py-2" aria-label={`Training chart ${chartIndex + 1} of 3`}>
-            {[0, 1, 2].map((index) => <span key={index} className={`h-1.5 rounded-full transition-all ${index === chartIndex ? "w-5 bg-orange-400" : "w-1.5 bg-zinc-700"}`} />)}
-          </div>
         </div>
       ) : activeDashboardPage === "shooting" ? (
         <div
