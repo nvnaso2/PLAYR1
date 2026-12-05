@@ -212,6 +212,28 @@ const METRIC_DEFS: MetricDef[] = [
 ];
 
 type SvgPoint = { x: number; y: number };
+type DashboardPage = "completion" | "shooting";
+
+const DASHBOARD_PAGE_STORAGE_KEY = "playr1-dashboard-page";
+
+function readSavedDashboardPage(): DashboardPage | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const savedPage = window.localStorage.getItem(DASHBOARD_PAGE_STORAGE_KEY);
+    return savedPage === "completion" || savedPage === "shooting" ? savedPage : null;
+  } catch (error) {
+    console.warn("Could not read the saved dashboard view.", error);
+    return null;
+  }
+}
+
+function saveDashboardPage(page: DashboardPage): void {
+  try {
+    window.localStorage.setItem(DASHBOARD_PAGE_STORAGE_KEY, page);
+  } catch (error) {
+    console.warn("Could not save the dashboard view.", error);
+  }
+}
 
 function smoothSvgPath(points: SvgPoint[]): string {
   if (points.length === 0) return "";
@@ -241,11 +263,14 @@ function smoothSvgPath(points: SvgPoint[]): string {
 export default function ProgressPage() {
   const [timePeriod, setTimePeriod] = useState<TimePeriod>("weekly");
   const nextTimePeriod = TIME_PERIODS[(TIME_PERIODS.indexOf(timePeriod) + 1) % TIME_PERIODS.length];
-  const [selectedDashboardPage, setSelectedDashboardPage] = useState<"completion" | "shooting" | null>(null);
+  const [selectedDashboardPage, setSelectedDashboardPage] = useState<DashboardPage | null>(readSavedDashboardPage);
   const [chartIndex, setChartIndex] = useState(0);
   const [selectedMetric, setSelectedMetric] = useState<MetricKey>("shotsMade");
   const [shareOpen, setShareOpen] = useState(false);
   const [showShootingSample, setShowShootingSample] = useState(() => import.meta.env.DEV);
+  const [selectedShootingGuide, setSelectedShootingGuide] = useState<number | null>(null);
+  const [isDraggingShootingGuide, setIsDraggingShootingGuide] = useState(false);
+  const shootingChartSvgRef = useRef<SVGSVGElement | null>(null);
   const [, setLocation] = useLocation();
   const search = useSearch();
   const { data: accountProfile } = useQuery<{ preferredWorkoutLoggingMode?: "complete" | "track" | null }>({ queryKey: ["/api/profile"] });
@@ -293,6 +318,31 @@ export default function ProgressPage() {
   const baselineY = (percent: number) => {
     const visiblePercent = Math.max(baselineChartMin, Math.min(baselineChartMax, percent));
     return 470 - ((visiblePercent - baselineChartMin) * 430) / (baselineChartMax - baselineChartMin);
+  };
+  const beginShootingGuideDrag = (event: React.PointerEvent<SVGElement>, value?: number) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (value !== undefined) setSelectedShootingGuide(value);
+    setIsDraggingShootingGuide(true);
+    shootingChartSvgRef.current?.setPointerCapture(event.pointerId);
+  };
+  const moveShootingGuide = (event: React.PointerEvent<SVGSVGElement>) => {
+    if (!isDraggingShootingGuide) return;
+    const matrix = event.currentTarget.getScreenCTM();
+    if (!matrix) return;
+    const screenPoint = event.currentTarget.createSVGPoint();
+    screenPoint.x = event.clientX;
+    screenPoint.y = event.clientY;
+    const chartPoint = screenPoint.matrixTransform(matrix.inverse());
+    const y = Math.max(40, Math.min(470, chartPoint.y));
+    const value = baselineChartMin + ((470 - y) * (baselineChartMax - baselineChartMin)) / 430;
+    setSelectedShootingGuide(Math.round(value * 10) / 10);
+  };
+  const endShootingGuideDrag = (event: React.PointerEvent<SVGSVGElement>) => {
+    setIsDraggingShootingGuide(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
   };
   const activeDashboardPage = selectedDashboardPage ?? (accountProfile?.preferredWorkoutLoggingMode === "track" ? "shooting" : "completion");
   const chartDragStart = useRef<number | null>(null);
@@ -476,6 +526,7 @@ export default function ProgressPage() {
         onValueChange={(value) => {
           if (value !== "completion" && value !== "shooting") return;
           setSelectedDashboardPage(value);
+          saveDashboardPage(value);
           setChartIndex(0);
         }}
         className="shrink-0"
@@ -540,10 +591,12 @@ export default function ProgressPage() {
                       size="sm"
                       variant="ghost"
                       onClick={() => setShowShootingSample((current) => !current)}
+                      aria-pressed={showShootingSample}
+                      title={showShootingSample ? "Show your saved results" : "Show a sample projection"}
                       className="h-8 rounded-lg border border-zinc-800 px-2.5 text-[9px] font-bold uppercase tracking-wider text-zinc-300 hover:bg-zinc-900 hover:text-white"
                       data-testid="button-toggle-shooting-sample"
                     >
-                      {showShootingSample ? "My data" : "Sample"}
+                      {showShootingSample ? "Sample" : "My data"}
                     </Button>
                   )}
                   {chartIndex === 0 && <Button size="icon" variant="outline" onClick={() => setLocation("/hub?baseline=1")} className="h-10 w-10 rounded-full border border-zinc-500 bg-zinc-900 text-white shadow-md transition hover:border-zinc-300 hover:bg-zinc-800" aria-label="Log shooting baseline again" title="Log baseline again" data-testid="button-log-baseline-again"><Plus className="h-5 w-5" /></Button>}
@@ -639,20 +692,19 @@ export default function ProgressPage() {
                       <span className="inline-flex items-center gap-1.5 text-[8px] uppercase text-zinc-300">
                         <span className="h-2 w-2 rounded-full border border-white bg-white/30" />Measured
                       </span>
-                      <span className="inline-flex items-center gap-1.5 text-[8px] uppercase text-zinc-300">
-                        <span className="h-2 w-3 border-t border-dashed border-white/80" />Forecast range
-                      </span>
-                      {showShootingSample && import.meta.env.DEV && (
-                        <span className="rounded-full border border-orange-400/30 bg-orange-500/10 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-orange-200">
-                          Sample · not saved
-                        </span>
-                      )}
                     </div>
                     <svg
+                      ref={shootingChartSvgRef}
                       viewBox="0 0 680 540"
-                      role="img"
+                      role="group"
                       aria-label={`Shooting baseline history and ${TIME_PERIOD_LABELS[timePeriod].toLowerCase()} projection for three-pointers, mid-range, and free throws`}
                       className="block h-full min-h-0 w-full"
+                      onPointerMove={moveShootingGuide}
+                      onPointerUp={endShootingGuideDrag}
+                      onPointerCancel={endShootingGuideDrag}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") setSelectedShootingGuide(null);
+                      }}
                     >
                       <defs>
                         <linearGradient id="dashboard-shot-chart-wash" x1="0" x2="1" y1="0" y2="1">
@@ -711,30 +763,6 @@ export default function ProgressPage() {
                           </g>
                         );
                       })}
-                      {baselineProjectionData.todayOffsetDays !== null && baselineProjectionData.todayOffsetDays > 1 && (
-                        <g aria-hidden="true">
-                          <line
-                            x1={baselineX(baselineProjectionData.todayOffsetDays)}
-                            x2={baselineX(baselineProjectionData.todayOffsetDays)}
-                            y1="38"
-                            y2="470"
-                            stroke="#f97316"
-                            strokeWidth="1.5"
-                            strokeDasharray="4 5"
-                            opacity="0.9"
-                          />
-                          <text
-                            x={baselineX(baselineProjectionData.todayOffsetDays)}
-                            y="30"
-                            textAnchor="middle"
-                            fill="#fb923c"
-                            fontSize="12"
-                            fontWeight="900"
-                          >
-                            TODAY
-                          </text>
-                        </g>
-                      )}
                       <line x1="68" x2="68" y1="40" y2="470" stroke="rgba(255,255,255,0.72)" strokeWidth="2" />
                       <line x1="68" x2="658" y1="470" y2="470" stroke="rgba(255,255,255,0.72)" strokeWidth="2" />
                       {baselineSeries.map((series) => {
@@ -767,7 +795,22 @@ export default function ProgressPage() {
                               <path d={projectionPath} fill="none" stroke={series.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="8 6" opacity="0.95" />
                             )}
                             {actualPoints.map((point) => (
-                              <g key={`${series.key}-${point.key}`}>
+                              <g
+                                key={`${series.key}-${point.key}`}
+                                role="button"
+                                tabIndex={0}
+                                aria-label={`${series.label} result ${point.value.toFixed(1)} percent. Select to add a draggable percentage guide.`}
+                                className="cursor-crosshair"
+                                style={{ touchAction: "none" }}
+                                onClick={() => setSelectedShootingGuide(point.value)}
+                                onPointerDown={(event) => beginShootingGuideDrag(event, point.value)}
+                                onKeyDown={(event) => {
+                                  if (event.key === "Enter" || event.key === " ") {
+                                    event.preventDefault();
+                                    setSelectedShootingGuide(point.value);
+                                  }
+                                }}
+                              >
                                 <circle cx={point.x} cy={point.y} r="9" fill={series.color} fillOpacity="0.18" stroke="white" strokeWidth="2" />
                                 <circle cx={point.x} cy={point.y} r="4.5" fill={series.color} stroke="white" strokeWidth="1.5" />
                               </g>
@@ -775,6 +818,44 @@ export default function ProgressPage() {
                           </g>
                         );
                       })}
+                      {selectedShootingGuide !== null && (
+                        <g
+                          data-testid="shooting-percentage-guide"
+                          onPointerDown={(event) => beginShootingGuideDrag(event)}
+                          style={{ cursor: "ns-resize", touchAction: "none" }}
+                        >
+                          <line
+                            x1="68"
+                            x2="658"
+                            y1={baselineY(selectedShootingGuide)}
+                            y2={baselineY(selectedShootingGuide)}
+                            stroke="rgba(255,255,255,0.9)"
+                            strokeWidth="2"
+                            strokeDasharray="5 5"
+                          />
+                          <circle cx="658" cy={baselineY(selectedShootingGuide)} r="6" fill="white" stroke="#111" strokeWidth="2" />
+                          <rect
+                            x="578"
+                            y={Math.max(42, Math.min(446, baselineY(selectedShootingGuide) - 24))}
+                            width="74"
+                            height="22"
+                            rx="7"
+                            fill="#090909"
+                            stroke="rgba(255,255,255,0.8)"
+                          />
+                          <text
+                            x="644"
+                            y={Math.max(42, Math.min(446, baselineY(selectedShootingGuide) - 24)) + 15}
+                            textAnchor="end"
+                            fill="white"
+                            fontSize="14"
+                            fontWeight="900"
+                            pointerEvents="none"
+                          >
+                            {selectedShootingGuide.toFixed(1)}%
+                          </text>
+                        </g>
+                      )}
                     </svg>
                   </div>
                 )

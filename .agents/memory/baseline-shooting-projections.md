@@ -21,6 +21,12 @@ For the Dashboard's Road to Elite Shooting chart, do not invent a projection bef
 
 **How to apply:** keep the newest measurement as the forecast origin, exclude observations older than one year, use the selected Dashboard period to choose the visible interval, and label measured points separately from projected values and uncertainty.
 
+For the Dashboard's Today and Week selections, keep the global time filters unchanged for other stats, but give the shooting chart a wider context because baseline retests are sparse: 30 days of history plus a 7-day forecast for Today, and 90 days of history plus a 30-day forecast for Week.
+
+**Why:** the user approved expanding the chart context rather than removing the two dashboard filters.
+
+**How to apply:** keep the latest baseline as the forecast origin, widen only the shooting chart's left-side history window, and retain a short forward projection for each selection.
+
 For Dashboard sample-data reviews, use a clearly labeled, temporary preview and keep saved player baseline history untouched. The no-baseline state should retain an illustrative graph treatment, not imply that placeholder paths are measured player data.
 
 **Why:** the user chose preview-only sample data to inspect the updated graph without replacing their actual saved results.

@@ -124,11 +124,8 @@ function tickLabels(period: ShootingProjectionPeriod, isCentered: boolean, histo
         { offsetDays: futureDays, label: "+15D" },
       ];
     }
-    const unit = period === "weekly" ? "D" : "H";
     const offsetLabel = (days: number, sign: string) => {
-      const value = period === "weekly" ? days : days * 24;
-      const formatted = Number(value.toFixed(1)).toString();
-      return `${sign}${formatted}${unit}`;
+      return `${sign}${Math.round(days)}D`;
     };
     return [
       { offsetDays: -historyDays, label: offsetLabel(historyDays, "−") },
@@ -158,10 +155,28 @@ function tickLabels(period: ShootingProjectionPeriod, isCentered: boolean, histo
     ];
   }
   if (period === "weekly") {
+    if (futureDays > 7) {
+      return [
+        { offsetDays: 0, label: "BASELINE" },
+        { offsetDays: futureDays / 4, label: "+1 WK" },
+        { offsetDays: futureDays / 2, label: "+2 WK" },
+        { offsetDays: (futureDays * 3) / 4, label: "+3 WK" },
+        { offsetDays: futureDays, label: "+1 MO" },
+      ];
+    }
     return [
       { offsetDays: 0, label: "BASELINE" },
       { offsetDays: futureDays / 4, label: "+2D" },
       { offsetDays: futureDays / 2, label: "+3.5D" },
+      { offsetDays: (futureDays * 3) / 4, label: "+5D" },
+      { offsetDays: futureDays, label: "+1 WK" },
+    ];
+  }
+  if (futureDays > 1) {
+    return [
+      { offsetDays: 0, label: "BASELINE" },
+      { offsetDays: futureDays / 4, label: "+2D" },
+      { offsetDays: futureDays / 2, label: "+4D" },
       { offsetDays: (futureDays * 3) / 4, label: "+5D" },
       { offsetDays: futureDays, label: "+1 WK" },
     ];
@@ -224,8 +239,14 @@ export function buildDashboardShootingProjection(
   const baselineCount = parsedHistory.length;
   const isCentered = baselineCount > 1;
   const selectedRangeDays = periodDays(period);
-  const historyWindowDays = isCentered ? selectedRangeDays / 2 : 0;
-  const projectionWindowDays = isCentered ? selectedRangeDays / 2 : selectedRangeDays;
+  const shortHistoryDays = period === "daily" ? 30 : period === "weekly" ? 90 : 0;
+  const shortForecastDays = period === "daily" ? 7 : period === "weekly" ? 30 : 0;
+  const historyWindowDays = isCentered
+    ? shortHistoryDays || selectedRangeDays / 2
+    : 0;
+  const projectionWindowDays = isCentered
+    ? shortForecastDays || selectedRangeDays / 2
+    : shortForecastDays || selectedRangeDays;
   const rangeStartOffsetDays = isCentered ? -historyWindowDays : 0;
   const rangeEndOffsetDays = projectionWindowDays;
 
