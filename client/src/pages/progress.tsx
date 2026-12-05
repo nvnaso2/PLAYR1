@@ -9,9 +9,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { StatsCard } from "@/components/stats-card";
 import { RetainedDashboardStatIcon } from "@/components/retained-dashboard-stat-icon";
-import whistleIcon from "@/assets/stat-icons/whistle.svg";
-import rimIcon from "@/assets/stat-icons/rim.svg";
-import dribbleIcon from "@/assets/stat-icons/dribble.svg";
+import whistleDrawnIcon from "@/assets/stat-icons/whistle-drawn.svg";
+import shotArcDrawnIcon from "@/assets/stat-icons/shot-arc-drawn.svg";
+import dribbleBounceDrawnIcon from "@/assets/stat-icons/dribble-bounce-drawn.svg";
 import netIcon from "@/assets/stat-icons/net.svg";
 import threeFingersIcon from "@/assets/stat-icons/three-fingers.svg";
 import fieldGoalIcon from "@/assets/stat-icons/field-goal.svg";
@@ -485,11 +485,11 @@ export default function ProgressPage() {
           </div>
           {activeDashboardPage === "completion" ? (
             <div className="grid grid-cols-3 gap-2 sm:gap-3">
-              <StatsCard title="Drills Completed" value={trainingStats?.drillsCompleted ?? 0} icon={<img src={whistleIcon} alt="" className="h-5 w-5 brightness-0 invert" />} testId="stats-sessions" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Drills Completed" value={trainingStats?.drillsCompleted ?? 0} icon={<img src={whistleDrawnIcon} alt="" className="h-5 w-5 brightness-0 invert" />} testId="stats-sessions" compact iconAccent="white" iconBorder="orange" />
               <StatsCard title="Hours Trained" value={Math.round((totalMinutes / 60) * 10) / 10} icon={<RetainedDashboardStatIcon name="clock" className="h-5 w-5" />} testId="stats-hours" compact iconAccent="white" iconBorder="orange" />
               <StatsCard title="Workouts" value={trainingStats?.workoutsCompleted ?? 0} icon={<RetainedDashboardStatIcon name="workout" className="h-5 w-5" />} testId="stats-workouts-completed" compact iconAccent="white" iconBorder="orange" />
-              <StatsCard title="Shots Taken" value={(trendsData ?? []).reduce((sum, point) => sum + point.shotsAttempted, 0).toLocaleString()} icon={<img src={rimIcon} alt="" className="h-5 w-5 brightness-0 invert" />} testId="stats-shots-taken" compact iconAccent="white" iconBorder="orange" />
-              <StatsCard title="Dribble Taken" value={(trainingStats?.totalDribbles ?? 0).toLocaleString()} icon={<img src={dribbleIcon} alt="" className="h-5 w-5 brightness-0 invert" />} testId="stats-ball-handling-total" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Shots Taken" value={(trendsData ?? []).reduce((sum, point) => sum + point.shotsAttempted, 0).toLocaleString()} icon={<img src={shotArcDrawnIcon} alt="" className="h-5 w-5 brightness-0 invert" />} testId="stats-shots-taken" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Dribble Taken" value={(trainingStats?.totalDribbles ?? 0).toLocaleString()} icon={<img src={dribbleBounceDrawnIcon} alt="" className="h-5 w-5 brightness-0 invert" />} testId="stats-ball-handling-total" compact iconAccent="white" iconBorder="orange" />
               <StatsCard title="Day Streak" value={streak} icon={<RetainedDashboardStatIcon name="streak" className="h-5 w-5" />} testId="stats-streak" compact iconAccent="white" iconBorder="orange" />
             </div>
           ) : (
