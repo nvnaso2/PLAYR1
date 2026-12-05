@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatsCard } from "@/components/stats-card";
 import { RetainedDashboardStatIcon } from "@/components/retained-dashboard-stat-icon";
 import dribbleBounceDrawnIcon from "@/assets/stat-icons/dribble-bounce-drawn.svg";
@@ -259,36 +260,10 @@ export default function ProgressPage() {
   const baselineX = (month: number) => 68 + month * (590 / 12);
   const baselineY = (percent: number) => 470 - ((percent - baselineChartMin) * 430) / (baselineChartMax - baselineChartMin);
   const activeDashboardPage = selectedDashboardPage ?? (accountProfile?.preferredWorkoutLoggingMode === "track" ? "shooting" : "completion");
-  const sectionDragStart = useRef<number | null>(null);
   const chartDragStart = useRef<number | null>(null);
-  const sectionWheelAt = useRef(0);
   const chartWheelAt = useRef(0);
   const shootingChartMetrics = METRIC_DEFS.filter((metric) => metric.key !== "minutes" && metric.key !== "sessions");
   const dashboardChartCount = activeDashboardPage === "completion" ? 3 : 2;
-  const changeSectionBySwipe = (direction: 1 | -1) => {
-    setSelectedDashboardPage(direction === 1
-      ? activeDashboardPage === "completion" ? "shooting" : "completion"
-      : activeDashboardPage === "shooting" ? "completion" : "shooting");
-    setChartIndex(0);
-  };
-  const handleSectionPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
-    sectionDragStart.current = event.clientX;
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-  const handleSectionPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
-    const start = sectionDragStart.current;
-    sectionDragStart.current = null;
-    if (start === null || Math.abs(event.clientX - start) < 48) return;
-    changeSectionBySwipe(event.clientX < start ? 1 : -1);
-  };
-  const handleSectionWheel = (event: React.WheelEvent<HTMLDivElement>) => {
-    if (Math.abs(event.deltaX) < 20 || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
-    const now = Date.now();
-    if (now - sectionWheelAt.current < 450) return;
-    sectionWheelAt.current = now;
-    changeSectionBySwipe(event.deltaX > 0 ? 1 : -1);
-  };
   const handleChartPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     if (event.target instanceof HTMLElement && event.target.closest("select,button,input")) return;
@@ -461,42 +436,52 @@ export default function ProgressPage() {
         </div>
       </header>
 
-      {(
-        <section
-          className="shrink-0 select-none touch-pan-y"
-          aria-label="Swipe between training and shooting statistics"
-          onPointerDown={handleSectionPointerDown}
-          onPointerUp={handleSectionPointerUp}
-          onPointerCancel={() => { sectionDragStart.current = null; }}
-          onWheel={handleSectionWheel}
-        >
-          <div className="mb-2 flex items-center justify-between">
-            <p className="font-heading text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">
-              {activeDashboardPage === "completion" ? "Training" : "Shooting"}
-            </p>
-            <div className="flex items-center gap-1.5" aria-hidden="true">
-              {[0, 1].map((index) => <span key={index} className={`h-1.5 rounded-full transition-all ${index === (activeDashboardPage === "completion" ? 0 : 1) ? "w-5 bg-orange-400" : "w-1.5 bg-zinc-700"}`} />)}
-            </div>
-          </div>
-          {activeDashboardPage === "completion" ? (
-            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+      <Tabs
+        value={activeDashboardPage}
+        onValueChange={(value) => {
+          if (value !== "completion" && value !== "shooting") return;
+          setSelectedDashboardPage(value);
+          setChartIndex(0);
+        }}
+        className="shrink-0"
+      >
+        <div className="sticky top-0 z-20 -mx-3 border-b border-white/[0.06] bg-[#090909]/95 px-3 py-1 backdrop-blur sm:-mx-5 sm:px-5">
+          <TabsList className="grid h-8 w-full max-w-[560px] grid-cols-2 gap-1 rounded-xl border border-zinc-800/80 bg-zinc-950/80 p-0.5" aria-label="Dashboard statistic categories">
+            <TabsTrigger
+              value="completion"
+              data-testid="tab-dashboard-training"
+              className="group h-7 rounded-lg px-3 text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-500 transition-colors hover:bg-white/[0.03] hover:text-white data-[state=active]:bg-white/[0.05] data-[state=active]:text-white data-[state=active]:shadow-[0_0_12px_rgba(255,255,255,0.08)]"
+            >
+              <span className="transition-all group-data-[state=active]:drop-shadow-[0_0_8px_rgba(255,255,255,0.9)]">Training</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="shooting"
+              data-testid="tab-dashboard-shooting"
+              className="group h-7 rounded-lg px-3 text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-500 transition-colors hover:bg-white/[0.03] hover:text-white data-[state=active]:bg-white/[0.05] data-[state=active]:text-white data-[state=active]:shadow-[0_0_12px_rgba(255,255,255,0.08)]"
+            >
+              <span className="transition-all group-data-[state=active]:drop-shadow-[0_0_8px_rgba(255,255,255,0.9)]">Shooting</span>
+            </TabsTrigger>
+          </TabsList>
+        </div>
+        <TabsContent value="completion" className="mt-2 shrink-0">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
               <StatsCard title="Drills Completed" value={trainingStats?.drillsCompleted ?? 0} icon={<GiWhistle className="h-5 w-5" />} testId="stats-sessions" compact iconAccent="white" iconBorder="orange" />
               <StatsCard title="Hours Trained" value={Math.round((totalMinutes / 60) * 10) / 10} icon={<RetainedDashboardStatIcon name="clock" className="h-5 w-5" />} testId="stats-hours" compact iconAccent="white" iconBorder="orange" />
               <StatsCard title="Workouts" value={trainingStats?.workoutsCompleted ?? 0} icon={<RetainedDashboardStatIcon name="workout" className="h-5 w-5" />} testId="stats-workouts-completed" compact iconAccent="white" iconBorder="orange" />
               <StatsCard title="Shots Taken" value={(trendsData ?? []).reduce((sum, point) => sum + point.shotsAttempted, 0).toLocaleString()} icon={<GiBasketballBall className="h-5 w-5" />} testId="stats-shots-taken" compact iconAccent="white" iconBorder="orange" />
               <StatsCard title="Dribble Taken" value={(trainingStats?.totalDribbles ?? 0).toLocaleString()} icon={<img src={dribbleBounceDrawnIcon} alt="" className="h-5 w-5 brightness-0 invert" />} testId="stats-ball-handling-total" compact iconAccent="white" iconBorder="orange" />
               <StatsCard title="Day Streak" value={streak} icon={<RetainedDashboardStatIcon name="streak" className="h-5 w-5" />} testId="stats-streak" compact iconAccent="white" iconBorder="orange" />
-            </div>
-          ) : (
-            <div className="grid grid-cols-3 gap-2 sm:gap-3" data-testid="shooting-stat-breakdown">
-              {TRAINING_STAT_DEFS.filter((stat) => ["totalShotsMade", "threePointersMade", "freeThrowsMade", "fgPct", "midRangeMade", "layupsMade"].includes(stat.key)).map((stat) => {
-                const value = trainingStats?.[stat.key] ?? 0;
-                return <StatsCard key={stat.key} title={stat.title} value={stat.format ? stat.format(value) : value.toLocaleString()} icon={stat.icon} testId={stat.testId} compact iconAccent="white" iconBorder="orange" />;
-              })}
-            </div>
-          )}
-        </section>
-      )}
+          </div>
+        </TabsContent>
+        <TabsContent value="shooting" className="mt-2 shrink-0">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3" data-testid="shooting-stat-breakdown">
+            {TRAINING_STAT_DEFS.filter((stat) => ["totalShotsMade", "threePointersMade", "freeThrowsMade", "fgPct", "midRangeMade", "layupsMade"].includes(stat.key)).map((stat) => {
+              const value = trainingStats?.[stat.key] ?? 0;
+              return <StatsCard key={stat.key} title={stat.title} value={stat.format ? stat.format(value) : value.toLocaleString()} icon={stat.icon} testId={stat.testId} compact iconAccent="white" iconBorder="orange" />;
+            })}
+          </div>
+        </TabsContent>
+      </Tabs>
 
       {activeDashboardPage === "completion" ? (
         <div

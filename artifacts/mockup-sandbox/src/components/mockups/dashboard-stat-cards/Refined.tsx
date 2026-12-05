@@ -1,6 +1,8 @@
 import "./_group.css";
+import { useState } from "react";
 import { Activity, Clock, PlayCircle, Zap } from "lucide-react";
 import { Crosshair } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RetainedDashboardStatIcon } from "./_shared/RetainedDashboardStatIcon";
 import { StatsCardPreview, type DashboardStat } from "./_shared/StatsCardPreview";
 import netIcon from "../../../assets/stat-icons/net.svg";
@@ -31,16 +33,9 @@ const shootingStats: DashboardStat[] = [
   { title: "Layups Made", value: "22", icon: compactLibraryIcon(basketballBasketIcon) },
 ];
 
-function Section({ title, stats, shooting = false }: { title: string; stats: DashboardStat[]; shooting?: boolean }) {
+function StatGrid({ stats }: { stats: DashboardStat[] }) {
   return (
-    <section>
-      <div className="mb-2 flex items-center justify-between">
-        <p className="font-heading text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">{title}</p>
-        <div className="flex items-center gap-1.5" aria-hidden="true">
-          <span className={`h-1.5 rounded-full ${shooting ? "w-1.5 bg-zinc-700" : "w-5 bg-orange-400"}`} />
-          <span className={`h-1.5 rounded-full ${shooting ? "w-5 bg-orange-400" : "w-1.5 bg-zinc-700"}`} />
-        </div>
-      </div>
+    <section className="pt-3" aria-label={stats === trainingStats ? "Training statistics" : "Shooting statistics"}>
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {stats.map((stat) => (
           <StatsCardPreview
@@ -58,10 +53,38 @@ function Section({ title, stats, shooting = false }: { title: string; stats: Das
 }
 
 export function Refined() {
+  const [activePage, setActivePage] = useState<"completion" | "shooting">("completion");
+
   return (
-    <div className="dark min-h-screen w-full space-y-4 bg-[#090909] p-3">
-      <Section title="Training" stats={trainingStats} />
-      <Section title="Shooting" stats={shootingStats} shooting />
+    <div className="dark min-h-screen w-full bg-[#090909] p-3">
+      <Tabs
+        value={activePage}
+        onValueChange={(value) => setActivePage(value as "completion" | "shooting")}
+        className="min-w-0"
+      >
+        <div className="sticky top-0 z-20 -mx-3 -mt-3 border-b border-white/[0.06] bg-[#090909]/95 px-3 pb-2 pt-3 backdrop-blur">
+          <TabsList className="grid h-8 w-full grid-cols-2 gap-1 rounded-xl border border-zinc-800/80 bg-zinc-950/80 p-0.5" aria-label="Dashboard stat categories">
+            <TabsTrigger
+              value="completion"
+              className="group h-7 rounded-lg px-3 text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-500 transition-colors hover:bg-white/[0.03] hover:text-white data-[state=active]:bg-white/[0.05] data-[state=active]:text-white data-[state=active]:shadow-[0_0_12px_rgba(255,255,255,0.08)]"
+            >
+              <span className="transition-all group-data-[state=active]:drop-shadow-[0_0_8px_rgba(255,255,255,0.9)]">Training</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="shooting"
+              className="group h-7 rounded-lg px-3 text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-500 transition-colors hover:bg-white/[0.03] hover:text-white data-[state=active]:bg-white/[0.05] data-[state=active]:text-white data-[state=active]:shadow-[0_0_12px_rgba(255,255,255,0.08)]"
+            >
+              <span className="transition-all group-data-[state=active]:drop-shadow-[0_0_8px_rgba(255,255,255,0.9)]">Shooting</span>
+            </TabsTrigger>
+          </TabsList>
+        </div>
+        <TabsContent value="completion" className="mt-2">
+          <StatGrid stats={trainingStats} />
+        </TabsContent>
+        <TabsContent value="shooting" className="mt-2">
+          <StatGrid stats={shootingStats} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
