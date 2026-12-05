@@ -300,27 +300,27 @@ export const SHOT_HEAT_COLOR_BANDS = [
   { maxPct: 30, label: "≤30%", color: "#8B1111" },
   { maxPct: 38, label: "31–38%", color: "#B91C1C" },
   { maxPct: 45, label: "39–45%", color: "#DC2626" },
-  { maxPct: 52, label: "46–52%", color: "#EF5B2A" },
-  { maxPct: 58, label: "53–58%", color: "#F97316" },
-  { maxPct: 65, label: "59–65%", color: "#E9A322" },
-  { maxPct: 72, label: "66–72%", color: "#77B83F" },
-  { maxPct: 80, label: "73–80%", color: "#38A852" },
-  { maxPct: 88, label: "81–88%", color: "#1DAD59" },
-  { maxPct: Infinity, label: ">88%", color: "#16C172" },
+  { maxPct: 52, label: "46–52%", color: "#E8A91A" },
+  { maxPct: 58, label: "53–58%", color: "#F8D83E" },
+  { maxPct: 65, label: "59–65%", color: "#24C55A" },
+  { maxPct: 72, label: "66–72%", color: "#20D045" },
+  { maxPct: 80, label: "73–80%", color: "#1EEA37" },
+  { maxPct: 88, label: "81–88%", color: "#25F52E" },
+  { maxPct: Infinity, label: ">88%", color: "#45FF33" },
 ] as const;
 
 const PERSONAL_SHOT_HEAT_STOPS = [
   "#8B1111",
   "#B91C1C",
   "#DC2626",
-  "#EF5B2A",
-  "#F97316",
+  "#E8A91A",
+  "#F8D83E",
   "#24C55A",
-  "#1EAD4B",
-  "#18A76C",
-  "#11B981",
-  "#20D096",
-  "#34E7B2",
+  "#20D045",
+  "#1EEA37",
+  "#25F52E",
+  "#35FA2A",
+  "#45FF33",
 ] as const;
 const PERSONAL_SHOT_HEAT_GRADIENT = `linear-gradient(90deg, ${PERSONAL_SHOT_HEAT_STOPS
   .map((color, index) => `${color} ${index * 10}%`)
@@ -794,7 +794,7 @@ export function ShootingHeatmap({
                     event.stopPropagation();
                     setZoneBreakdownOpen(true);
                   }}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-white/45 bg-white/[0.03] text-white/85 transition hover:border-white hover:bg-white/[0.06] hover:shadow-[0_0_10px_rgba(255,255,255,0.55)] hover:text-white focus-visible:border-white focus-visible:outline-none focus-visible:shadow-[0_0_10px_rgba(255,255,255,0.65)]"
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-transparent text-white/80 transition hover:bg-white/[0.04] hover:text-white hover:drop-shadow-[0_0_8px_rgba(255,255,255,0.9)] focus-visible:outline-none focus-visible:drop-shadow-[0_0_8px_rgba(255,255,255,0.9)]"
                   aria-label="View shot spot breakdown"
                   title="Shot spot breakdown"
                   data-testid="button-open-shot-breakdown"
