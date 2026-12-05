@@ -297,30 +297,30 @@ const LOCATION_TO_ZONE: Record<string, string> = {
 // ── Color scale matching the PLAYR1 reference heatmap ───────────────────────
 // Direct performance scale: clear red at the low end, clean green at the high end.
 export const SHOT_HEAT_COLOR_BANDS = [
-  { maxPct: 30, label: "≤30%", color: "#85433D" },
-  { maxPct: 38, label: "31–38%", color: "#98503D" },
-  { maxPct: 45, label: "39–45%", color: "#A96143" },
-  { maxPct: 52, label: "46–52%", color: "#B8794B" },
-  { maxPct: 58, label: "53–58%", color: "#A99155" },
-  { maxPct: 65, label: "59–65%", color: "#89965A" },
-  { maxPct: 72, label: "66–72%", color: "#6F925C" },
-  { maxPct: 80, label: "73–80%", color: "#5B9663" },
-  { maxPct: 88, label: "81–88%", color: "#4E9B6A" },
-  { maxPct: Infinity, label: ">88%", color: "#5AA777" },
+  { maxPct: 30, label: "≤30%", color: "#8B1111" },
+  { maxPct: 38, label: "31–38%", color: "#B91C1C" },
+  { maxPct: 45, label: "39–45%", color: "#DC2626" },
+  { maxPct: 52, label: "46–52%", color: "#EF5B2A" },
+  { maxPct: 58, label: "53–58%", color: "#F97316" },
+  { maxPct: 65, label: "59–65%", color: "#E9A322" },
+  { maxPct: 72, label: "66–72%", color: "#77B83F" },
+  { maxPct: 80, label: "73–80%", color: "#38A852" },
+  { maxPct: 88, label: "81–88%", color: "#1DAD59" },
+  { maxPct: Infinity, label: ">88%", color: "#16C172" },
 ] as const;
 
 const PERSONAL_SHOT_HEAT_STOPS = [
-  "#85433D",
-  "#98503D",
-  "#A96143",
-  "#B8794B",
-  "#A99155",
-  "#89965A",
-  "#6F925C",
-  "#5B9663",
-  "#4E9B6A",
-  "#55A372",
-  "#5AA777",
+  "#8B1111",
+  "#B91C1C",
+  "#DC2626",
+  "#EF5B2A",
+  "#F97316",
+  "#24C55A",
+  "#1EAD4B",
+  "#18A76C",
+  "#11B981",
+  "#20D096",
+  "#34E7B2",
 ] as const;
 const PERSONAL_SHOT_HEAT_GRADIENT = `linear-gradient(90deg, ${PERSONAL_SHOT_HEAT_STOPS
   .map((color, index) => `${color} ${index * 10}%`)
@@ -497,11 +497,11 @@ function HeatmapCourtSVG({
             <stop offset="100%" stopColor="#030303" />
           </linearGradient>
           <linearGradient id="dashboard-heatmap-glass-sheen" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="white" stopOpacity="0.2" />
-            <stop offset="18%" stopColor="white" stopOpacity="0.07" />
-            <stop offset="46%" stopColor="white" stopOpacity="0" />
+            <stop offset="0%" stopColor="white" stopOpacity="0.34" />
+            <stop offset="18%" stopColor="white" stopOpacity="0.14" />
+            <stop offset="46%" stopColor="white" stopOpacity="0.025" />
             <stop offset="86%" stopColor="white" stopOpacity="0" />
-            <stop offset="100%" stopColor="white" stopOpacity="0.035" />
+            <stop offset="100%" stopColor="white" stopOpacity="0.08" />
           </linearGradient>
         </defs>
       )}
@@ -825,7 +825,7 @@ export function ShootingHeatmap({
                         <X className="h-4 w-4" />
                       </button>
                     </DialogHeader>
-                    <div className="grid grid-cols-2 gap-2 pt-1">
+                    <div className="grid grid-cols-1 gap-0.5 pt-1">
                       {Object.entries(zoneData)
                         .filter(([, data]) => data.made + data.missed > 0)
                         .sort((a, b) => b[1].percentage - a[1].percentage)
@@ -838,7 +838,6 @@ export function ShootingHeatmap({
                               ? getPersonalHeatColor(data.personalScalePosition)
                               : UNGRADED_ZONE_COLOR
                             : getHeatColor(data.percentage);
-                          const label = zoneLabelMap[zoneName]?.join(" / ") || zone.label;
                           const comparisonText = data.personalBaselinePct !== undefined
                             ? `${data.personalDeviationPct! >= 0 ? "+" : ""}${data.personalDeviationPct!.toFixed(1)} pp vs personal average`
                             : personalizedScale
@@ -849,14 +848,18 @@ export function ShootingHeatmap({
                           return (
                             <div
                               key={zoneName}
-                              className="flex min-h-[54px] min-w-0 flex-col items-start justify-center gap-1 rounded-lg px-2.5 py-2"
-                              style={{ backgroundColor: `${color}28`, border: `1px solid ${color}44` }}
+                              className="flex min-h-7 min-w-0 items-center gap-3 rounded-md border-b border-white/[0.08] px-2 py-1 transition-colors last:border-b-0 hover:bg-white/[0.04]"
                               title={comparisonText || undefined}
                               data-testid={`heatmap-dialog-zone-${zoneName}`}
                             >
-                              <span className="w-full whitespace-normal break-words text-xs leading-tight text-zinc-200">{label}</span>
-                              <span className="text-xs font-semibold tabular-nums" style={{ color }}>
-                                {data.made}/{total} ({data.percentage}%)
+                              <span
+                                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                style={{ backgroundColor: color, boxShadow: `0 0 8px ${color}cc` }}
+                                aria-hidden="true"
+                              />
+                              <span className="min-w-0 flex-1 truncate text-sm font-medium text-zinc-100">{zone.label}</span>
+                              <span className="shrink-0 text-right text-xs font-semibold tabular-nums text-zinc-200">
+                                {data.made}/{total} <span style={{ color }}>{data.percentage}%</span>
                               </span>
                             </div>
                           );
