@@ -217,6 +217,37 @@ type SvgPoint = { x: number; y: number };
 type DashboardPage = "completion" | "shooting";
 
 const DASHBOARD_PAGE_STORAGE_KEY = "playr1-dashboard-page";
+const DASHBOARD_CHART_INDEX_STORAGE_KEY = "playr1-dashboard-chart-indexes";
+type DashboardChartIndexes = Record<DashboardPage, number>;
+
+function readSavedDashboardChartIndexes(): DashboardChartIndexes {
+  if (typeof window === "undefined") return { completion: 0, shooting: 0 };
+  try {
+    const raw = window.localStorage.getItem(DASHBOARD_CHART_INDEX_STORAGE_KEY);
+    if (!raw) return { completion: 0, shooting: 0 };
+    const saved = JSON.parse(raw) as Partial<DashboardChartIndexes>;
+    return {
+      completion: Number.isInteger(saved.completion) && saved.completion! >= 0 && saved.completion! < 3 ? saved.completion! : 0,
+      shooting: Number.isInteger(saved.shooting) && saved.shooting! >= 0 && saved.shooting! < 2 ? saved.shooting! : 0,
+    };
+  } catch (error) {
+    console.warn("Could not read the saved dashboard chart pages.", error);
+    return { completion: 0, shooting: 0 };
+  }
+}
+
+function saveDashboardChartIndex(page: DashboardPage, index: number): void {
+  try {
+    const raw = window.localStorage.getItem(DASHBOARD_CHART_INDEX_STORAGE_KEY);
+    const saved = raw ? JSON.parse(raw) as Partial<DashboardChartIndexes> : {};
+    window.localStorage.setItem(
+      DASHBOARD_CHART_INDEX_STORAGE_KEY,
+      JSON.stringify({ ...saved, [page]: index }),
+    );
+  } catch (error) {
+    console.warn("Could not save the dashboard chart page.", error);
+  }
+}
 
 function readSavedDashboardPage(): DashboardPage | null {
   if (typeof window === "undefined") return null;
@@ -324,7 +355,7 @@ export default function ProgressPage() {
   const [timePeriod, setTimePeriod] = useState<TimePeriod>(() => import.meta.env.DEV ? "annual" : "weekly");
   const nextTimePeriod = TIME_PERIODS[(TIME_PERIODS.indexOf(timePeriod) + 1) % TIME_PERIODS.length];
   const [selectedDashboardPage, setSelectedDashboardPage] = useState<DashboardPage | null>(readSavedDashboardPage);
-  const [chartIndex, setChartIndex] = useState(0);
+  const [savedChartIndexes, setSavedChartIndexes] = useState<DashboardChartIndexes>(readSavedDashboardChartIndexes);
   const [selectedMetric, setSelectedMetric] = useState<MetricKey>("shotsMade");
   const [selectedTrainingSummaryBar, setSelectedTrainingSummaryBar] = useState<{ metric: string; index: number } | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
@@ -438,6 +469,13 @@ export default function ProgressPage() {
     }
   };
   const activeDashboardPage = selectedDashboardPage ?? (accountProfile?.preferredWorkoutLoggingMode === "track" ? "shooting" : "completion");
+  const chartIndex = savedChartIndexes[activeDashboardPage];
+  const setChartIndex = (requestedIndex: number) => {
+    const chartCount = activeDashboardPage === "completion" ? 3 : 2;
+    const nextIndex = ((requestedIndex % chartCount) + chartCount) % chartCount;
+    setSavedChartIndexes((current) => ({ ...current, [activeDashboardPage]: nextIndex }));
+    saveDashboardChartIndex(activeDashboardPage, nextIndex);
+  };
   const chartDragStart = useRef<number | null>(null);
   const chartWheelAt = useRef(0);
   const shootingChartMetrics = METRIC_DEFS.filter((metric) => metric.key !== "minutes" && metric.key !== "sessions");
@@ -668,7 +706,6 @@ export default function ProgressPage() {
           if (value !== "completion" && value !== "shooting") return;
           setSelectedDashboardPage(value);
           saveDashboardPage(value);
-          setChartIndex(0);
         }}
         className="shrink-0"
       >
@@ -1144,11 +1181,13 @@ export default function ProgressPage() {
           </div>
 
           {/* One selectable trend chart follows the heatmap. */}
-          {chartIndex === 1 && <Card className="flex min-h-0 min-w-0 flex-1 flex-col border-zinc-800 bg-zinc-950/70 shadow-none">
-            <CardHeader className="shrink-0 pb-2">
+          {chartIndex === 1 && <Card className="flex min-h-0 min-w-0 flex-1 flex-col border-0 bg-transparent shadow-none">
+            <CardHeader className="shrink-0 px-0 pt-0 pb-2">
               <div className="flex items-center justify-between gap-2">
                 <CardTitle className="flex min-w-0 items-center gap-2 truncate text-base sm:text-lg">
-                  <LineChart className="w-5 h-5 text-primary" />
+                  {activeDef.isPercent
+                    ? <LineChart className="w-5 h-5 text-primary" />
+                    : <BarChart3 className="w-5 h-5 text-primary" />}
                   {activeDef.label} · {periodChartTitle[timePeriod]}
                 </CardTitle>
                 <div className="flex shrink-0 items-center gap-2">
@@ -1166,55 +1205,110 @@ export default function ProgressPage() {
               </div>
             </CardHeader>
             <CardContent
-              className="min-h-0 flex-1 px-3 pb-3 sm:px-6"
+              className="min-h-0 flex-1 px-0 pb-3"
               data-testid="select-chart-metric"
             >
               {hasTrendData ? (
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chartData} margin={{ left: -10, right: 8, top: 4, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="metricGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor={activeDef.color} stopOpacity={0.4} />
-                        <stop offset="95%" stopColor={activeDef.color} stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
-                    <XAxis
-                      dataKey="label"
-                      tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
-                      axisLine={false}
-                      tickLine={false}
-                      interval={timePeriod === "monthly" ? Math.floor((chartData?.length ?? 1) / 5) : "preserveStartEnd"}
-                    />
-                    <YAxis
-                      tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
-                      axisLine={false}
-                      tickLine={false}
-                      width={activeDef.isPercent ? 36 : 30}
-                      tickFormatter={activeDef.isPercent ? (v) => `${v}%` : undefined}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "hsl(var(--card))",
-                        borderColor: `${activeDef.color}4d`,
-                        borderRadius: "8px",
-                        fontSize: 12,
-                        color: "hsl(var(--foreground))",
-                        boxShadow: `0 4px 20px ${activeDef.color}26`,
-                      }}
-                      labelStyle={{ color: "hsl(var(--foreground))", fontWeight: 600, marginBottom: 4 }}
-                      formatter={(v: number) => [activeDef.formatTooltip(v), activeDef.label]}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="value"
-                      stroke={activeDef.color}
-                      strokeWidth={2.5}
-                      fill="url(#metricGrad)"
-                      dot={timePeriod === "monthly" ? false : { r: 3, fill: activeDef.color, strokeWidth: 0 }}
-                      activeDot={{ r: 5, fill: activeDef.color, strokeWidth: 2, stroke: 'rgba(255,255,255,0.3)' }}
-                    />
-                  </AreaChart>
+                  {activeDef.isPercent ? (
+                    <AreaChart data={chartData} margin={{ left: -10, right: 8, top: 4, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="metricGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor={activeDef.color} stopOpacity={0.42} />
+                          <stop offset="95%" stopColor={activeDef.color} stopOpacity={0.015} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+                      <XAxis
+                        dataKey="label"
+                        tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
+                        axisLine={false}
+                        tickLine={false}
+                        interval={timePeriod === "monthly" ? Math.floor((chartData?.length ?? 1) / 5) : "preserveStartEnd"}
+                      />
+                      <YAxis
+                        tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
+                        axisLine={false}
+                        tickLine={false}
+                        width={36}
+                        tickFormatter={(value) => `${value}%`}
+                      />
+                      <Tooltip
+                        cursor={{ stroke: "rgba(255,255,255,0.14)", strokeDasharray: "3 3" }}
+                        contentStyle={{
+                          backgroundColor: "#111",
+                          borderColor: `${activeDef.color}66`,
+                          borderRadius: 10,
+                          fontSize: 12,
+                          color: "#fff",
+                          boxShadow: `0 4px 20px ${activeDef.color}26`,
+                        }}
+                        labelStyle={{ color: "#fff", fontWeight: 600, marginBottom: 4 }}
+                        formatter={(value: number) => [activeDef.formatTooltip(value), activeDef.label]}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="value"
+                        stroke={activeDef.color}
+                        strokeWidth={2.5}
+                        fill="url(#metricGrad)"
+                        dot={timePeriod === "monthly" ? false : { r: 3, fill: activeDef.color, strokeWidth: 0 }}
+                        activeDot={{ r: 5, fill: activeDef.color, strokeWidth: 2, stroke: "rgba(255,255,255,0.3)" }}
+                      />
+                    </AreaChart>
+                  ) : (
+                    <BarChart data={chartData} margin={{ left: 0, right: 8, top: 8, bottom: 0 }} barCategoryGap="8%">
+                      <defs>
+                        <linearGradient id="shootingGlassTotalBarGradient" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.96" />
+                          <stop offset="12%" stopColor="#fdba74" stopOpacity="0.98" />
+                          <stop offset="30%" stopColor="#f97316" stopOpacity="0.92" />
+                          <stop offset="100%" stopColor="#c2410c" stopOpacity="0.64" />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid vertical strokeDasharray="3 5" stroke="rgba(255,255,255,0.1)" />
+                      <XAxis
+                        dataKey="label"
+                        tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
+                        axisLine={false}
+                        tickLine={false}
+                        tickMargin={8}
+                        interval={timePeriod === "monthly" ? Math.floor((chartData?.length ?? 1) / 5) : "preserveStartEnd"}
+                      />
+                      <YAxis
+                        domain={[0, (dataMax: number) => Math.max(10, Math.ceil((dataMax * 1.12) / 10) * 10)]}
+                        allowDecimals={false}
+                        tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
+                        axisLine={false}
+                        tickLine={false}
+                        tickMargin={4}
+                        width={34}
+                      />
+                      <Tooltip
+                        cursor={false}
+                        contentStyle={{
+                          backgroundColor: "#111",
+                          borderColor: "rgba(249,115,22,0.4)",
+                          borderRadius: 10,
+                          fontSize: 12,
+                          color: "#fff",
+                          boxShadow: "0 4px 20px rgba(249,115,22,0.18)",
+                        }}
+                        labelStyle={{ color: "#fff", fontWeight: 600, marginBottom: 4 }}
+                        formatter={(value: number) => [activeDef.formatTooltip(value), activeDef.label]}
+                      />
+                      <Bar
+                        dataKey="value"
+                        name={activeDef.label}
+                        fill="url(#shootingGlassTotalBarGradient)"
+                        stroke="#fb923c"
+                        strokeOpacity={0.72}
+                        radius={[4, 4, 0, 0]}
+                        maxBarSize={42}
+                        activeBar={false}
+                      />
+                    </BarChart>
+                  )}
                 </ResponsiveContainer>
               ) : (
                 <div className="flex h-full flex-col items-center justify-center gap-3 text-muted-foreground text-sm">
