@@ -1184,8 +1184,8 @@ export default function ProgressPage() {
               <div className="flex items-center justify-between gap-2">
                 <CardTitle className="flex min-w-0 items-center gap-2 truncate text-base sm:text-lg">
                   {activeDef.isPercent
-                    ? <LineChart className="h-5 w-5 shrink-0 text-white" />
-                    : <BarChart3 className="h-5 w-5 shrink-0 text-white" />}
+                    ? <LineChart className="h-5 w-5 shrink-0 text-orange-500" />
+                    : <BarChart3 className="h-5 w-5 shrink-0 text-orange-500" />}
                   <select
                     aria-label="Choose shooting statistic"
                     data-testid="select-shooting-metric"
@@ -1270,20 +1270,10 @@ export default function ProgressPage() {
                     <BarChart data={chartData} margin={{ left: 0, right: 8, top: 8, bottom: 0 }} barCategoryGap="8%">
                       <defs>
                         <linearGradient id="shootingGlassTotalBarGradient" x1="0" y1="0" x2="0" y2="1">
-                          {activeDef.key.endsWith("Made") ? (
-                            <>
-                              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.98" />
-                              <stop offset="18%" stopColor="#ffffff" stopOpacity="0.94" />
-                              <stop offset="100%" stopColor="#d4d4d8" stopOpacity="0.82" />
-                            </>
-                          ) : (
-                            <>
-                              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.96" />
-                              <stop offset="12%" stopColor="#fdba74" stopOpacity="0.98" />
-                              <stop offset="30%" stopColor="#f97316" stopOpacity="0.92" />
-                              <stop offset="100%" stopColor="#c2410c" stopOpacity="0.64" />
-                            </>
-                          )}
+                          <stop offset="0%" stopColor="#fffaf4" stopOpacity="0.9" />
+                          <stop offset="14%" stopColor="#f5eadf" stopOpacity="0.88" />
+                          <stop offset="42%" stopColor="#e2ded9" stopOpacity="0.84" />
+                          <stop offset="100%" stopColor="#bcb9b5" stopOpacity="0.72" />
                         </linearGradient>
                       </defs>
                       <CartesianGrid vertical strokeDasharray="3 5" stroke="rgba(255,255,255,0.1)" />
@@ -1321,8 +1311,8 @@ export default function ProgressPage() {
                         dataKey="value"
                         name={activeDef.label}
                         fill="url(#shootingGlassTotalBarGradient)"
-                        stroke={activeDef.key.endsWith("Made") ? "#ffffff" : "#fb923c"}
-                        strokeOpacity={activeDef.key.endsWith("Made") ? 0.75 : 0.72}
+                        stroke="#f5cda7"
+                        strokeOpacity={0.32}
                         radius={[4, 4, 0, 0]}
                         maxBarSize={42}
                         activeBar={false}
