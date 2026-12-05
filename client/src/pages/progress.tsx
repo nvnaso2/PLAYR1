@@ -643,6 +643,15 @@ export default function ProgressPage() {
     label: p.label,
     value: activeDef.getValue(p),
   }));
+  const currentDate = new Date();
+  const currentBucketLabel = timePeriod === "annual"
+    ? currentDate.toLocaleDateString("en-US", { month: "short" })
+    : currentDate.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const currentBucketIndex = chartData?.findIndex((point) =>
+    timePeriod === "annual"
+      ? point.label === currentBucketLabel
+      : point.label.endsWith(currentBucketLabel),
+  ) ?? -1;
   const hasTrendData = chartData?.some(p => p.value > 0);
 
   const periodChartTitle: Record<TimePeriod, string> = {
@@ -1191,7 +1200,7 @@ export default function ProgressPage() {
                     data-testid="select-shooting-metric"
                     value={selectedMetric}
                     onChange={(event) => setSelectedMetric(event.currentTarget.value as MetricKey)}
-                    className="min-w-0 max-w-full appearance-auto border-0 bg-transparent p-0 text-left text-base font-semibold text-white outline-none focus-visible:text-white sm:text-lg"
+                    className="min-w-0 max-w-[48vw] appearance-auto border-0 bg-transparent p-0 text-left text-base font-semibold text-white outline-none focus-visible:text-white sm:max-w-[280px] sm:text-lg"
                   >
                     {shootingChartMetrics.map((metric) => (
                       <option
@@ -1270,10 +1279,14 @@ export default function ProgressPage() {
                     <BarChart data={chartData} margin={{ left: 0, right: 8, top: 8, bottom: 0 }} barCategoryGap="8%">
                       <defs>
                         <linearGradient id="shootingGlassTotalBarGradient" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#fffaf4" stopOpacity="0.9" />
-                          <stop offset="14%" stopColor="#f5eadf" stopOpacity="0.88" />
-                          <stop offset="42%" stopColor="#e2ded9" stopOpacity="0.84" />
-                          <stop offset="100%" stopColor="#bcb9b5" stopOpacity="0.72" />
+                          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.98" />
+                          <stop offset="18%" stopColor="#ffffff" stopOpacity="0.94" />
+                          <stop offset="100%" stopColor="#d4d4d8" stopOpacity="0.82" />
+                        </linearGradient>
+                        <linearGradient id="shootingCurrentBarGradient" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#fdba74" stopOpacity="0.98" />
+                          <stop offset="24%" stopColor="#f97316" stopOpacity="0.94" />
+                          <stop offset="100%" stopColor="#c2410c" stopOpacity="0.8" />
                         </linearGradient>
                       </defs>
                       <CartesianGrid vertical strokeDasharray="3 5" stroke="rgba(255,255,255,0.1)" />
@@ -1311,12 +1324,21 @@ export default function ProgressPage() {
                         dataKey="value"
                         name={activeDef.label}
                         fill="url(#shootingGlassTotalBarGradient)"
-                        stroke="#f5cda7"
-                        strokeOpacity={0.32}
+                        stroke="#ffffff"
+                        strokeOpacity={0.75}
                         radius={[4, 4, 0, 0]}
                         maxBarSize={42}
                         activeBar={false}
-                      />
+                      >
+                        {chartData?.map((point, index) => (
+                          <Cell
+                            key={`${point.label}-${index}`}
+                            fill={index === currentBucketIndex ? "url(#shootingCurrentBarGradient)" : "url(#shootingGlassTotalBarGradient)"}
+                            stroke={index === currentBucketIndex ? "#f97316" : "#ffffff"}
+                            strokeOpacity={index === currentBucketIndex ? 0.9 : 0.75}
+                          />
+                        ))}
+                      </Bar>
                     </BarChart>
                   )}
                 </ResponsiveContainer>
