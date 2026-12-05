@@ -66,7 +66,8 @@ const categoryLabels: Record<string, string> = {
 
 type TimePeriod = "daily" | "weekly" | "monthly" | "annual";
 const TIME_PERIODS: TimePeriod[] = ["daily", "weekly", "monthly", "annual"];
-const DASHBOARD_STAT_ACCENTS = ["icon", "icon-white", "edge", "icon", "icon-white", "outline"] as const;
+const SHOOTING_CARD_EDGES = ["left", "none", "right", "left", "none", "right"] as const;
+const SHOOTING_ICON_BORDERS = ["neutral", "orange", "neutral", "neutral", "orange", "neutral"] as const;
 
 type TrainingStatDef = {
   key: string;
@@ -476,19 +477,20 @@ export default function ProgressPage() {
           </div>
           {activeDashboardPage === "completion" ? (
             <div className="grid grid-cols-3 gap-2 sm:gap-3">
-              <StatsCard title="Drills Completed" value={trainingStats?.drillsCompleted ?? 0} icon={<Target className="h-5 w-5 text-primary" />} testId="stats-sessions" compact accent={DASHBOARD_STAT_ACCENTS[0]} />
-              <StatsCard title="Hours Trained" value={Math.round((totalMinutes / 60) * 10) / 10} icon={<Clock className="h-5 w-5 text-primary" />} testId="stats-hours" compact accent={DASHBOARD_STAT_ACCENTS[1]} />
-              <StatsCard title="Workouts" value={trainingStats?.workoutsCompleted ?? 0} icon={<PlayCircle className="h-5 w-5 text-primary" />} testId="stats-workouts-completed" compact accent={DASHBOARD_STAT_ACCENTS[2]} />
-              <StatsCard title="Shots Taken" value={(trendsData ?? []).reduce((sum, point) => sum + point.shotsAttempted, 0).toLocaleString()} icon={<Target className="h-5 w-5 text-primary" />} testId="stats-shots-taken" compact accent={DASHBOARD_STAT_ACCENTS[0]} />
-              <StatsCard title="Dribbles Logged" value={(trainingStats?.totalDribbles ?? 0).toLocaleString()} icon={<Activity className="h-5 w-5 text-primary" />} testId="stats-ball-handling-total" compact accent={DASHBOARD_STAT_ACCENTS[1]} />
-              <StatsCard title="Day Streak" value={streak} icon={<Zap className="h-5 w-5 text-primary" />} testId="stats-streak" compact accent={DASHBOARD_STAT_ACCENTS[2]} />
+              <StatsCard title="Drills Completed" value={trainingStats?.drillsCompleted ?? 0} icon={<Target className="h-5 w-5 text-primary" />} testId="stats-sessions" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Hours Trained" value={Math.round((totalMinutes / 60) * 10) / 10} icon={<Clock className="h-5 w-5 text-primary" />} testId="stats-hours" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Workouts" value={trainingStats?.workoutsCompleted ?? 0} icon={<PlayCircle className="h-5 w-5 text-primary" />} testId="stats-workouts-completed" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Shots Taken" value={(trendsData ?? []).reduce((sum, point) => sum + point.shotsAttempted, 0).toLocaleString()} icon={<Target className="h-5 w-5 text-primary" />} testId="stats-shots-taken" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Dribbles Logged" value={(trainingStats?.totalDribbles ?? 0).toLocaleString()} icon={<Activity className="h-5 w-5 text-primary" />} testId="stats-ball-handling-total" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Day Streak" value={streak} icon={<Zap className="h-5 w-5 text-primary" />} testId="stats-streak" compact iconAccent="white" iconBorder="orange" />
             </div>
           ) : (
             <div className="grid grid-cols-3 gap-2 sm:gap-3" data-testid="shooting-stat-breakdown">
               {TRAINING_STAT_DEFS.filter((stat) => ["totalShotsMade", "threePointersMade", "freeThrowsMade", "fgPct", "midRangeMade", "layupsMade"].includes(stat.key)).map((stat, index) => {
                 const value = trainingStats?.[stat.key] ?? 0;
-                const accent = DASHBOARD_STAT_ACCENTS[index % DASHBOARD_STAT_ACCENTS.length];
-                return <StatsCard key={stat.key} title={stat.title} value={stat.format ? stat.format(value) : value.toLocaleString()} icon={<Target className="h-5 w-5 text-primary" />} testId={stat.testId} compact accent={accent} />;
+                const cardEdge = SHOOTING_CARD_EDGES[index % SHOOTING_CARD_EDGES.length];
+                const iconBorder = SHOOTING_ICON_BORDERS[index % SHOOTING_ICON_BORDERS.length];
+                return <StatsCard key={stat.key} title={stat.title} value={stat.format ? stat.format(value) : value.toLocaleString()} icon={<Target className="h-5 w-5 text-primary" />} testId={stat.testId} compact iconAccent="white" iconBorder={iconBorder} cardEdge={cardEdge} />;
               })}
             </div>
           )}

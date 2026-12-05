@@ -11,8 +11,6 @@ const stats: DashboardStat[] = [
   { title: "Day Streak", value: "4", icon: <Zap className="h-5 w-5 text-primary" /> },
 ];
 
-const columnAccents = ["icon", "icon-white", "edge", "icon", "icon-white", "outline"] as const;
-
 export function OrangeColumns() {
   return (
     <div className="dark min-h-screen w-full bg-[#090909] p-3">
@@ -29,7 +27,8 @@ export function OrangeColumns() {
             key={stat.title}
             {...stat}
             appearance="orange-columns"
-            accent={columnAccents[index % columnAccents.length]}
+            iconAccent="white"
+            iconBorder="orange"
           />
         ))}
       </div>

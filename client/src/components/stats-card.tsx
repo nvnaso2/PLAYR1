@@ -15,7 +15,9 @@ interface StatsCardProps {
   onDrop?: (e: React.DragEvent) => void;
   isDragging?: boolean;
   compact?: boolean;
-  accent?: "icon" | "icon-white" | "edge" | "outline";
+  iconAccent?: "orange" | "white";
+  iconBorder?: "orange" | "neutral";
+  cardEdge?: "none" | "left" | "right";
 }
 
 export function StatsCard({ 
@@ -32,7 +34,9 @@ export function StatsCard({
   onDrop,
   isDragging,
   compact = false,
-  accent = "icon",
+  iconAccent = "orange",
+  iconBorder = "orange",
+  cardEdge = "none",
 }: StatsCardProps) {
   const getTrendIcon = () => {
     if (!change) return <Minus className="w-3 h-3" />;
@@ -45,15 +49,15 @@ export function StatsCard({
     if (change > 0) return "text-green-600 dark:text-green-400";
     return "text-red-600 dark:text-red-400";
   };
-  const iconAccentClasses = accent === "icon"
-    ? "border-orange-500/80 text-orange-500 [&>svg]:text-orange-500"
-    : accent === "icon-white"
-      ? "border-orange-500/80 text-white [&>svg]:text-white"
-    : "border-zinc-700 text-white [&>svg]:text-white";
-  const cardAccentClasses = accent === "edge"
+  const iconBorderClasses = iconBorder === "orange" ? "border-orange-500/80" : "border-zinc-700";
+  const iconColorClasses = iconAccent === "orange"
+    ? "text-orange-500 [&>svg]:text-orange-500"
+    : "text-white [&>svg]:text-white";
+  const iconAccentClasses = `${iconBorderClasses} ${iconColorClasses}`;
+  const cardAccentClasses = cardEdge === "left"
     ? "border-l-2 border-l-orange-500/80 hover:border-l-orange-400"
-    : accent === "outline"
-      ? "border-orange-500/80 hover:border-orange-400"
+    : cardEdge === "right"
+      ? "border-r-2 border-r-orange-500/80 hover:border-r-orange-400"
       : "";
 
   return (
