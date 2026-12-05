@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ShotLocationDB } from "@shared/schema";
-import { ChevronDown, Info } from "lucide-react";
+import { ChevronDown, Info, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -297,30 +297,30 @@ const LOCATION_TO_ZONE: Record<string, string> = {
 // ── Color scale matching the PLAYR1 reference heatmap ───────────────────────
 // Direct performance scale: clear red at the low end, clean green at the high end.
 export const SHOT_HEAT_COLOR_BANDS = [
-  { maxPct: 30, label: "≤30%", color: "#6B0E0E" },
-  { maxPct: 38, label: "31–38%", color: "#9B1F0A" },
-  { maxPct: 45, label: "39–45%", color: "#C03410" },
-  { maxPct: 52, label: "46–52%", color: "#C86020" },
-  { maxPct: 58, label: "53–58%", color: "#9B7820" },
-  { maxPct: 65, label: "59–65%", color: "#6B7A20" },
-  { maxPct: 72, label: "66–72%", color: "#3D7A2A" },
-  { maxPct: 80, label: "73–80%", color: "#2E8E2E" },
-  { maxPct: 88, label: "81–88%", color: "#1AA81A" },
-  { maxPct: Infinity, label: ">88%", color: "#0DC80D" },
+  { maxPct: 30, label: "≤30%", color: "#85433D" },
+  { maxPct: 38, label: "31–38%", color: "#98503D" },
+  { maxPct: 45, label: "39–45%", color: "#A96143" },
+  { maxPct: 52, label: "46–52%", color: "#B8794B" },
+  { maxPct: 58, label: "53–58%", color: "#A99155" },
+  { maxPct: 65, label: "59–65%", color: "#89965A" },
+  { maxPct: 72, label: "66–72%", color: "#6F925C" },
+  { maxPct: 80, label: "73–80%", color: "#5B9663" },
+  { maxPct: 88, label: "81–88%", color: "#4E9B6A" },
+  { maxPct: Infinity, label: ">88%", color: "#5AA777" },
 ] as const;
 
 const PERSONAL_SHOT_HEAT_STOPS = [
-  "#6B0E0E",
-  "#9B1F0A",
-  "#C03410",
-  "#C86020",
-  "#9B7820",
-  "#3D7A2A",
-  "#2E8E2E",
-  "#1AA81A",
-  "#0DC80D",
-  "#18D218",
-  "#2BE52B",
+  "#85433D",
+  "#98503D",
+  "#A96143",
+  "#B8794B",
+  "#A99155",
+  "#89965A",
+  "#6F925C",
+  "#5B9663",
+  "#4E9B6A",
+  "#55A372",
+  "#5AA777",
 ] as const;
 const PERSONAL_SHOT_HEAT_GRADIENT = `linear-gradient(90deg, ${PERSONAL_SHOT_HEAT_STOPS
   .map((color, index) => `${color} ${index * 10}%`)
@@ -535,9 +535,9 @@ function HeatmapCourtSVG({
           points={toSvgPoints(zone.points)}
           fill={glassCourt ? "url(#dashboard-heatmap-glass)" : "#1a1a2e"}
           opacity={glassCourt ? 1 : blendIntoBackground ? 0.32 : 0.85}
-          stroke={zone.noStroke ? "none" : "white"}
-          strokeWidth={zone.noStroke ? "0" : "0.8"}
-          strokeOpacity={zone.noStroke ? "0" : blendIntoBackground ? "0.12" : "0.25"}
+          stroke={glassCourt || zone.noStroke ? "none" : "white"}
+          strokeWidth={glassCourt || zone.noStroke ? "0" : "0.8"}
+          strokeOpacity={glassCourt || zone.noStroke ? "0" : blendIntoBackground ? "0.12" : "0.25"}
         />
       ))}
 
@@ -575,9 +575,9 @@ function HeatmapCourtSVG({
               points={toSvgPoints(zone.points)}
               fill={color}
               opacity={alpha * (glassCourt ? 0.9 : 1)}
-              stroke={zone.noStroke ? "none" : "white"}
-              strokeWidth={zone.noStroke ? "0" : "1"}
-              strokeOpacity={zone.noStroke ? "0" : blendIntoBackground ? "0.28" : "0.5"}
+              stroke={glassCourt || zone.noStroke ? "none" : "white"}
+              strokeWidth={glassCourt || zone.noStroke ? "0" : "1"}
+              strokeOpacity={glassCourt || zone.noStroke ? "0" : blendIntoBackground ? "0.28" : "0.5"}
             >
               <title>{`${zone.label}: ${data.made}/${total} (${data.percentage}%)${comparisonText}`}</title>
             </polygon>
@@ -803,11 +803,29 @@ export function ShootingHeatmap({
                 </button>
                 <Dialog open={zoneBreakdownOpen} onOpenChange={setZoneBreakdownOpen}>
                   {zoneBreakdownOpen && (
-                  <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-lg [&>button:last-child]:focus:ring-white/80 [&>button:last-child]:focus:ring-offset-0">
-                    <DialogHeader>
+                  <DialogContent
+                    hideCloseButton
+                    overlayClassName="duration-100"
+                    aria-describedby={undefined}
+                    className="w-[calc(100vw-2rem)] max-w-[620px] border-zinc-800 bg-zinc-950 p-5 text-white duration-100 sm:max-w-[620px]"
+                  >
+                    <DialogHeader className="flex-row items-center justify-between space-y-0 pr-8">
                       <DialogTitle>Shot spot breakdown</DialogTitle>
+                      <button
+                        type="button"
+                        onPointerDown={(event) => event.stopPropagation()}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setZoneBreakdownOpen(false);
+                        }}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-white/15 text-zinc-300 transition hover:border-white/50 hover:bg-white/10 hover:text-white focus-visible:border-white focus-visible:outline-none focus-visible:shadow-[0_0_8px_rgba(255,255,255,0.55)]"
+                        aria-label="Close shot spot breakdown"
+                        data-testid="button-close-shot-breakdown"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
                     </DialogHeader>
-                    <div className="grid grid-cols-2 gap-2 pt-2">
+                    <div className="grid grid-cols-2 gap-2 pt-1">
                       {Object.entries(zoneData)
                         .filter(([, data]) => data.made + data.missed > 0)
                         .sort((a, b) => b[1].percentage - a[1].percentage)
@@ -831,13 +849,13 @@ export function ShootingHeatmap({
                           return (
                             <div
                               key={zoneName}
-                              className="flex items-center justify-between gap-2 rounded-lg p-2"
+                              className="flex min-h-[54px] min-w-0 flex-col items-start justify-center gap-1 rounded-lg px-2.5 py-2"
                               style={{ backgroundColor: `${color}28`, border: `1px solid ${color}44` }}
                               title={comparisonText || undefined}
                               data-testid={`heatmap-dialog-zone-${zoneName}`}
                             >
-                              <span className="truncate text-sm text-zinc-200">{label}</span>
-                              <span className="shrink-0 text-sm font-semibold" style={{ color }}>
+                              <span className="w-full whitespace-normal break-words text-xs leading-tight text-zinc-200">{label}</span>
+                              <span className="text-xs font-semibold tabular-nums" style={{ color }}>
                                 {data.made}/{total} ({data.percentage}%)
                               </span>
                             </div>
