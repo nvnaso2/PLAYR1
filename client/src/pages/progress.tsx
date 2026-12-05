@@ -74,8 +74,6 @@ const categoryLabels: Record<string, string> = {
 
 type TimePeriod = "daily" | "weekly" | "monthly" | "annual";
 const TIME_PERIODS: TimePeriod[] = ["daily", "weekly", "monthly", "annual"];
-const SHOOTING_CARD_EDGES = ["left", "none", "right", "left", "none", "right"] as const;
-const SHOOTING_ICON_BORDERS = ["neutral", "orange", "neutral", "neutral", "orange", "neutral"] as const;
 
 type TrainingStatDef = {
   key: string;
@@ -494,11 +492,9 @@ export default function ProgressPage() {
             </div>
           ) : (
             <div className="grid grid-cols-3 gap-2 sm:gap-3" data-testid="shooting-stat-breakdown">
-              {TRAINING_STAT_DEFS.filter((stat) => ["totalShotsMade", "threePointersMade", "freeThrowsMade", "fgPct", "midRangeMade", "layupsMade"].includes(stat.key)).map((stat, index) => {
+              {TRAINING_STAT_DEFS.filter((stat) => ["totalShotsMade", "threePointersMade", "freeThrowsMade", "fgPct", "midRangeMade", "layupsMade"].includes(stat.key)).map((stat) => {
                 const value = trainingStats?.[stat.key] ?? 0;
-                const cardEdge = SHOOTING_CARD_EDGES[index % SHOOTING_CARD_EDGES.length];
-                const iconBorder = SHOOTING_ICON_BORDERS[index % SHOOTING_ICON_BORDERS.length];
-                return <StatsCard key={stat.key} title={stat.title} value={stat.format ? stat.format(value) : value.toLocaleString()} icon={stat.icon} testId={stat.testId} compact iconAccent="white" iconBorder={iconBorder} cardEdge={cardEdge} />;
+                return <StatsCard key={stat.key} title={stat.title} value={stat.format ? stat.format(value) : value.toLocaleString()} icon={stat.icon} testId={stat.testId} compact iconAccent="white" iconBorder="orange" />;
               })}
             </div>
           )}
