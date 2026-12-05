@@ -83,6 +83,27 @@ function periodDays(period: ShootingProjectionPeriod): number {
   return 1;
 }
 
+export function createSampleShootingBaselineHistory(now: Date = new Date()): ShootingBaselineHistoryEntry[] {
+  const sampleReadings = [
+    { daysAgo: 175, threes: 34, midrange: 45, freeThrows: 66 },
+    { daysAgo: 145, threes: 36, midrange: 48, freeThrows: 69 },
+    { daysAgo: 115, threes: 40, midrange: 52, freeThrows: 72 },
+    { daysAgo: 85, threes: 41, midrange: 53, freeThrows: 74 },
+    { daysAgo: 55, threes: 45, midrange: 57, freeThrows: 78 },
+    { daysAgo: 28, threes: 47, midrange: 59, freeThrows: 80 },
+    { daysAgo: 14, threes: 50, midrange: 61, freeThrows: 84 },
+  ];
+
+  return sampleReadings.map(({ daysAgo, threes, midrange, freeThrows }) => ({
+    recordedAt: new Date(now.getTime() - daysAgo * DAY_MS).toISOString(),
+    baseline: {
+      threes: { makes: threes, attempts: 100 },
+      midrange: { makes: midrange, attempts: 100 },
+      freeThrows: { makes: freeThrows, attempts: 100 },
+    },
+  }));
+}
+
 function tickLabels(period: ShootingProjectionPeriod, isCentered: boolean, historyDays: number, futureDays: number) {
   if (isCentered) {
     if (period === "annual") {
@@ -255,7 +276,7 @@ export function buildDashboardShootingProjection(
     Math.max(1, trainingDaysPerUnit ?? 1) * (trainingPeriodUnit === "month" ? 12 / 52 : 1),
   );
   const trainingDose = Math.pow(sessionsPerWeek, 0.7);
-  const intervals = period === "annual" ? 12 : 4;
+  const intervals = period === "annual" ? 18 : period === "monthly" ? 12 : period === "weekly" ? 8 : 6;
   const projectionPoints: ShootingProjectionFuturePoint[] = [];
 
   for (let step = 0; step <= intervals; step += 1) {
@@ -282,8 +303,12 @@ export function buildDashboardShootingProjection(
       );
       const annualGain = scheduleBasedAnnualGain * (1 - trend.confidence) + limitedObservedGain * trend.confidence;
       const progress = (1 - Math.exp(-2.8 * years)) / (1 - Math.exp(-2.8));
-      const expected = clamp(start + annualGain * progress, 0, ceiling);
-      const uncertainty = years * (2.6 + trainingDose * 0.65);
+      const seriesPhase = series.key === "threes" ? 0.45 : series.key === "midrange" ? 2.15 : 3.8;
+      const cycleCount = period === "annual" ? 2.2 : period === "monthly" ? 1.25 : 1;
+      const amplitude = Math.min(3.2, 1.2 + trainingDose * 0.4);
+      const wave = Math.sin((step / intervals) * Math.PI * 2 * cycleCount + seriesPhase) * Math.sin(Math.PI * progress);
+      const expected = clamp(start + annualGain * progress + wave * amplitude, 0, ceiling);
+      const uncertainty = years * (3.8 + trainingDose * 0.8);
       values[series.key] = {
         expected: Math.round(expected * 10) / 10,
         low: Math.round(clamp(expected - uncertainty, 0, ceiling) * 10) / 10,

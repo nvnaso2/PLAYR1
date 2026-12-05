@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildDashboardShootingProjection,
+  createSampleShootingBaselineHistory,
   type ShootingBaselineHistoryEntry,
   type ShootingBaselineSnapshot,
 } from "../client/src/lib/dashboard-shooting-projection";
@@ -24,6 +25,15 @@ test("no saved baseline produces no fabricated shooting projection", () => {
   assert.equal(chart.baselineCount, 0);
   assert.deepEqual(chart.actualPoints, []);
   assert.deepEqual(chart.projectionPoints, []);
+});
+
+test("sample history is generated for preview only with recent timestamped tests", () => {
+  const now = new Date("2026-12-15T00:00:00.000Z");
+  const sample = createSampleShootingBaselineHistory(now);
+
+  assert.equal(sample.length, 7);
+  assert.equal(Date.parse(sample.at(-1)!.recordedAt), now.getTime() - 14 * 24 * 60 * 60 * 1000);
+  assert.ok(sample.every((point) => point.baseline.threes.attempts === 100));
 });
 
 test("one baseline anchors on the left and projects for the selected year", () => {
@@ -102,4 +112,8 @@ test("training frequency changes the forecast while keeping shot percentages bou
     assert.ok(result.threes!.high <= 95);
     assert.ok(result.freeThrows!.high <= 99);
   }
+  const expectedValues = fiveSessions.projectionPoints.map((point) => point.values.threes!.expected);
+  const stepChanges = expectedValues.slice(1).map((value, index) => value - expectedValues[index]);
+  assert.ok(new Set(stepChanges.map((change) => change.toFixed(2))).size > 3);
+  assert.ok(fiveSessionEnd.threes!.high - fiveSessionEnd.threes!.low > 0);
 });

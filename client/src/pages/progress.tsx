@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useSearch } from "wouter";
 import { nativeFetch, statsUrl } from "@/lib/queryClient";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   buildDashboardShootingProjection,
+  createSampleShootingBaselineHistory,
   SHOOTING_PROJECTION_SERIES,
   type ShootingBaselineHistoryEntry,
 } from "@/lib/dashboard-shooting-projection";
@@ -210,6 +211,33 @@ const METRIC_DEFS: MetricDef[] = [
   },
 ];
 
+type SvgPoint = { x: number; y: number };
+
+function smoothSvgPath(points: SvgPoint[]): string {
+  if (points.length === 0) return "";
+  if (points.length === 1) return `M${points[0].x},${points[0].y}`;
+
+  let path = `M${points[0].x},${points[0].y}`;
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const previous = points[Math.max(0, index - 1)];
+    const current = points[index];
+    const next = points[index + 1];
+    const following = points[Math.min(points.length - 1, index + 2)];
+    const minY = Math.min(current.y, next.y) - 2;
+    const maxY = Math.max(current.y, next.y) + 2;
+    const control1 = {
+      x: current.x + (next.x - previous.x) / 6,
+      y: Math.max(minY, Math.min(maxY, current.y + (next.y - previous.y) / 6)),
+    };
+    const control2 = {
+      x: next.x - (following.x - current.x) / 6,
+      y: Math.max(minY, Math.min(maxY, next.y - (following.y - current.y) / 6)),
+    };
+    path += ` C${control1.x},${control1.y} ${control2.x},${control2.y} ${next.x},${next.y}`;
+  }
+  return path;
+}
+
 export default function ProgressPage() {
   const [timePeriod, setTimePeriod] = useState<TimePeriod>("weekly");
   const nextTimePeriod = TIME_PERIODS[(TIME_PERIODS.indexOf(timePeriod) + 1) % TIME_PERIODS.length];
@@ -217,6 +245,7 @@ export default function ProgressPage() {
   const [chartIndex, setChartIndex] = useState(0);
   const [selectedMetric, setSelectedMetric] = useState<MetricKey>("shotsMade");
   const [shareOpen, setShareOpen] = useState(false);
+  const [showShootingSample, setShowShootingSample] = useState(() => import.meta.env.DEV);
   const [, setLocation] = useLocation();
   const search = useSearch();
   const { data: accountProfile } = useQuery<{ preferredWorkoutLoggingMode?: "complete" | "track" | null }>({ queryKey: ["/api/profile"] });
@@ -232,8 +261,12 @@ export default function ProgressPage() {
       trainingPeriodUnit?: "week" | "month";
     };
   }>({ queryKey: ["/api/player-setup"] });
+  const sampleShootingHistory = useMemo(() => createSampleShootingBaselineHistory(), []);
+  const baselineHistoryForChart = import.meta.env.DEV && showShootingSample
+    ? sampleShootingHistory
+    : playerSetup?.answers?.shootingBaselineHistory;
   const baselineProjectionData = buildDashboardShootingProjection(
-    playerSetup?.answers?.shootingBaselineHistory,
+    baselineHistoryForChart,
     timePeriod,
     playerSetup?.answers?.trainingDaysPerUnit,
     playerSetup?.answers?.trainingPeriodUnit,
@@ -244,23 +277,23 @@ export default function ProgressPage() {
       baselineSeries.map((series) => point.values[series.key]),
     ),
     ...baselineProjectionData.projectionPoints.flatMap((point) =>
-      baselineSeries.flatMap((series) => {
-        const value = point.values[series.key];
-        return value ? [value.low, value.high] : [];
-      }),
+      baselineSeries.map((series) => point.values[series.key]?.expected),
     ),
   ].filter((value): value is number => typeof value === "number" && Number.isFinite(value));
   const baselineMinValue = baselineValues.length ? Math.min(...baselineValues) : 0;
   const baselineMaxValue = baselineValues.length ? Math.max(...baselineValues) : 100;
-  const baselineChartMin = baselineValues.length ? Math.max(0, Math.floor((baselineMinValue - 5) / 5) * 5) : 0;
+  const baselineChartMin = baselineValues.length ? Math.max(0, Math.floor((baselineMinValue - 4) / 5) * 5) : 0;
   const baselineTickStep = baselineValues.length && baselineMaxValue - baselineChartMin <= 40 ? 5 : 10;
   const baselineChartMax = baselineValues.length
-    ? Math.min(100, Math.max(baselineChartMin + baselineTickStep, Math.ceil((baselineMaxValue + 5) / baselineTickStep) * baselineTickStep))
+    ? Math.min(100, Math.max(baselineChartMin + baselineTickStep, Math.ceil((baselineMaxValue + 4) / baselineTickStep) * baselineTickStep))
     : 100;
   const baselineTicks = Array.from({ length: Math.floor((baselineChartMax - baselineChartMin) / baselineTickStep) + 1 }, (_, index) => baselineChartMin + index * baselineTickStep);
   const baselineRangeDays = Math.max(1, baselineProjectionData.rangeEndOffsetDays - baselineProjectionData.rangeStartOffsetDays);
   const baselineX = (offsetDays: number) => 68 + ((offsetDays - baselineProjectionData.rangeStartOffsetDays) * 590) / baselineRangeDays;
-  const baselineY = (percent: number) => 470 - ((percent - baselineChartMin) * 430) / (baselineChartMax - baselineChartMin);
+  const baselineY = (percent: number) => {
+    const visiblePercent = Math.max(baselineChartMin, Math.min(baselineChartMax, percent));
+    return 470 - ((visiblePercent - baselineChartMin) * 430) / (baselineChartMax - baselineChartMin);
+  };
   const activeDashboardPage = selectedDashboardPage ?? (accountProfile?.preferredWorkoutLoggingMode === "track" ? "shooting" : "completion");
   const chartDragStart = useRef<number | null>(null);
   const chartWheelAt = useRef(0);
@@ -502,6 +535,17 @@ export default function ProgressPage() {
                   {["Road to Elite Shooting", "Training Activity", "Training Summary"][chartIndex]}
                 </CardTitle>
                 <div className="flex items-center gap-2">
+                  {chartIndex === 0 && import.meta.env.DEV && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setShowShootingSample((current) => !current)}
+                      className="h-8 rounded-lg border border-zinc-800 px-2.5 text-[9px] font-bold uppercase tracking-wider text-zinc-300 hover:bg-zinc-900 hover:text-white"
+                      data-testid="button-toggle-shooting-sample"
+                    >
+                      {showShootingSample ? "My data" : "Sample"}
+                    </Button>
+                  )}
                   {chartIndex === 0 && <Button size="icon" variant="outline" onClick={() => setLocation("/hub?baseline=1")} className="h-10 w-10 rounded-full border border-zinc-500 bg-zinc-900 text-white shadow-md transition hover:border-zinc-300 hover:bg-zinc-800" aria-label="Log shooting baseline again" title="Log baseline again" data-testid="button-log-baseline-again"><Plus className="h-5 w-5" /></Button>}
                   <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">{chartIndex + 1} / 3</span>
                 </div>
@@ -509,12 +553,12 @@ export default function ProgressPage() {
             </CardHeader>
             <CardContent className={`min-h-0 flex-1 pb-3 ${chartIndex === 0 ? "px-0" : "px-2 sm:px-5"}`}>
               {chartIndex === 0 && (
-                playerSetupLoading ? (
+                playerSetupLoading && !showShootingSample ? (
                   <div className="space-y-3 py-4" data-testid="shooting-baseline-loading">
                     <Skeleton className="h-8 w-2/3 bg-zinc-900" />
                     <Skeleton className="h-[220px] w-full bg-zinc-900" />
                   </div>
-                ) : playerSetupError ? (
+                ) : playerSetupError && !showShootingSample ? (
                   <div className="flex h-full min-h-[240px] flex-col items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-950/40 px-5 py-8 text-center">
                     <p className="font-heading text-base font-black uppercase tracking-wide text-white">Baseline history unavailable</p>
                     <p className="mt-2 max-w-xs text-xs leading-relaxed text-zinc-400">We could not load your saved shooting results.</p>
@@ -528,19 +572,60 @@ export default function ProgressPage() {
                     </Button>
                   </div>
                 ) : baselineProjectionData.baselineCount === 0 ? (
-                  <div className="flex h-full min-h-[240px] flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-800 bg-zinc-950/40 px-5 py-8 text-center">
-                    <Crosshair className="mb-3 h-8 w-8 text-zinc-500" />
-                    <p className="font-heading text-base font-black uppercase tracking-wide text-white">Start with a shooting baseline</p>
-                    <p className="mt-2 max-w-xs text-xs leading-relaxed text-zinc-400">Log your makes to build a real performance history and a projection based on your results.</p>
-                    <Button
-                      variant="outline"
-                      onClick={() => setLocation("/hub?baseline=1")}
-                      className="mt-4 rounded-full border-zinc-700 bg-zinc-900 text-white hover:border-zinc-500 hover:bg-zinc-800"
-                      data-testid="button-log-first-shooting-baseline"
-                    >
-                      <Plus className="mr-1.5 h-4 w-4" />
-                      Log first baseline
-                    </Button>
+                  <div className="relative flex h-full min-h-[300px] items-center justify-center overflow-hidden rounded-2xl border border-zinc-800/80 bg-[#090909] px-4 py-6">
+                    <svg viewBox="0 0 680 540" className="absolute inset-0 h-full w-full" aria-hidden="true">
+                      <defs>
+                        <linearGradient id="empty-shooting-chart-wash" x1="0" x2="1" y1="0" y2="1">
+                          <stop offset="0%" stopColor="#70f06a" stopOpacity="0.12" />
+                          <stop offset="52%" stopColor="#ffd84d" stopOpacity="0.07" />
+                          <stop offset="100%" stopColor="#ff5364" stopOpacity="0.12" />
+                        </linearGradient>
+                      </defs>
+                      <rect width="680" height="540" fill="url(#empty-shooting-chart-wash)" />
+                      {[20, 40, 60, 80].map((tick) => {
+                        const y = 470 - ((tick - 10) * 430) / 80;
+                        return (
+                          <g key={tick}>
+                            <line x1="68" x2="658" y1={y} y2={y} stroke="rgba(255,255,255,0.12)" strokeDasharray="4 8" />
+                            <text x="56" y={y + 5} textAnchor="end" fill="#a1a1aa" fontSize="16" fontWeight="700">{tick}%</text>
+                          </g>
+                        );
+                      })}
+                      <line x1="68" x2="68" y1="40" y2="470" stroke="rgba(255,255,255,0.45)" strokeWidth="2" />
+                      <line x1="68" x2="658" y1="470" y2="470" stroke="rgba(255,255,255,0.45)" strokeWidth="2" />
+                      <path d="M68 368 C145 354 195 342 270 326 C360 306 412 317 490 282 C560 252 612 252 658 228 L658 292 C590 300 548 314 484 332 C402 356 340 347 270 361 C190 376 135 385 68 400 Z" fill="#ffd84d" fillOpacity="0.13" />
+                      <path d="M68 368 C145 354 195 342 270 326 C360 306 412 317 490 282 C560 252 612 252 658 228" fill="none" stroke="#ffd84d" strokeWidth="4" strokeDasharray="8 7" strokeLinecap="round" opacity="0.62" />
+                      <path d="M68 290 C142 284 206 270 276 250 C350 230 422 253 496 222 C562 194 611 197 658 174 L658 232 C600 244 550 252 496 270 C418 296 352 279 276 295 C204 310 140 319 68 325 Z" fill="#ff5364" fillOpacity="0.12" />
+                      <path d="M68 290 C142 284 206 270 276 250 C350 230 422 253 496 222 C562 194 611 197 658 174" fill="none" stroke="#ff5364" strokeWidth="4" strokeDasharray="8 7" strokeLinecap="round" opacity="0.6" />
+                      <path d="M68 216 C148 208 211 190 282 174 C358 156 422 177 497 148 C566 122 616 125 658 104 L658 160 C606 173 553 180 497 198 C421 222 358 205 282 220 C209 235 144 245 68 250 Z" fill="#70f06a" fillOpacity="0.12" />
+                      <path d="M68 216 C148 208 211 190 282 174 C358 156 422 177 497 148 C566 122 616 125 658 104" fill="none" stroke="#70f06a" strokeWidth="4" strokeDasharray="8 7" strokeLinecap="round" opacity="0.6" />
+                    </svg>
+                    <div className="relative z-10 flex max-w-sm flex-col items-center rounded-2xl border border-white/10 bg-black/65 px-5 py-5 text-center shadow-2xl backdrop-blur-md">
+                      <Crosshair className="mb-2 h-7 w-7 text-zinc-300" />
+                      <p className="font-heading text-base font-black uppercase tracking-wide text-white">Your shooting story starts here</p>
+                      <p className="mt-2 text-xs leading-relaxed text-zinc-300">The colored paths are illustrative. Log a baseline to replace them with your own results and projection.</p>
+                      <div className="mt-4 flex flex-wrap justify-center gap-2">
+                        <Button
+                          variant="outline"
+                          onClick={() => setLocation("/hub?baseline=1")}
+                          className="rounded-full border-zinc-600 bg-zinc-900 text-white hover:border-zinc-400 hover:bg-zinc-800"
+                          data-testid="button-log-first-shooting-baseline"
+                        >
+                          <Plus className="mr-1.5 h-4 w-4" />
+                          Log first baseline
+                        </Button>
+                        {import.meta.env.DEV && (
+                          <Button
+                            variant="ghost"
+                            onClick={() => setShowShootingSample(true)}
+                            className="rounded-full border border-orange-400/30 bg-orange-500/10 text-orange-200 hover:bg-orange-500/20"
+                            data-testid="button-preview-shooting-sample"
+                          >
+                            Preview sample
+                          </Button>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 ) : (
                   <div className="flex h-full min-h-0 flex-col">
@@ -557,6 +642,11 @@ export default function ProgressPage() {
                       <span className="inline-flex items-center gap-1.5 text-[8px] uppercase text-zinc-300">
                         <span className="h-2 w-3 border-t border-dashed border-white/80" />Forecast range
                       </span>
+                      {showShootingSample && import.meta.env.DEV && (
+                        <span className="rounded-full border border-orange-400/30 bg-orange-500/10 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-orange-200">
+                          Sample · not saved
+                        </span>
+                      )}
                     </div>
                     <svg
                       viewBox="0 0 680 540"
@@ -570,6 +660,12 @@ export default function ProgressPage() {
                           <stop offset="48%" stopColor="#ffd84d" stopOpacity="0.025" />
                           <stop offset="100%" stopColor="#ff5364" stopOpacity="0.05" />
                         </linearGradient>
+                        {baselineSeries.map((series) => (
+                          <linearGradient key={series.key} id={`dashboard-${series.key}-projection-range`} x1="0" x2="0" y1="0" y2="1">
+                            <stop offset="0%" stopColor={series.color} stopOpacity="0.3" />
+                            <stop offset="100%" stopColor={series.color} stopOpacity="0.1" />
+                          </linearGradient>
+                        ))}
                       </defs>
                       <rect width="680" height="540" fill="url(#dashboard-shot-chart-wash)" />
                       {baselineTicks.map((tick) => {
@@ -652,25 +748,23 @@ export default function ProgressPage() {
                             ? []
                             : [{ x: baselineX(point.offsetDays), expected: value.expected, low: value.low, high: value.high }];
                         });
-                        const actualPath = actualPoints
-                          .map((point, index) => `${index === 0 ? "M" : "L"}${point.x},${point.y}`)
-                          .join(" ");
-                        const upper = projectionPoints.map((point) => `${point.x},${baselineY(point.high)}`);
-                        const lower = projectionPoints.map((point) => `${point.x},${baselineY(point.low)}`).reverse();
-                        const projectionPath = projectionPoints
-                          .map((point, index) => `${index === 0 ? "M" : "L"}${point.x},${baselineY(point.expected)}`)
-                          .join(" ");
+                        const actualPath = smoothSvgPath(actualPoints.map(({ x, y }) => ({ x, y })));
+                        const upperPoints = projectionPoints.map((point) => ({ x: point.x, y: baselineY(point.high) }));
+                        const lowerPoints = projectionPoints.map((point) => ({ x: point.x, y: baselineY(point.low) })).reverse();
+                        const projectionPath = smoothSvgPath(projectionPoints.map((point) => ({ x: point.x, y: baselineY(point.expected) })));
+                        const upperPath = smoothSvgPath(upperPoints);
+                        const lowerPath = smoothSvgPath(lowerPoints).replace(/^M/, "L");
                         const rangePath = projectionPoints.length > 1
-                          ? `${upper.map((point, index) => `${index === 0 ? "M" : "L"}${point}`).join(" ")} ${lower.map((point) => `L${point}`).join(" ")} Z`
+                          ? `${upperPath} ${lowerPath} Z`
                           : "";
                         return (
                           <g key={series.key}>
-                            {rangePath && <path d={rangePath} fill={series.color} fillOpacity="0.13" />}
+                            {rangePath && <path d={rangePath} fill={`url(#dashboard-${series.key}-projection-range)`} />}
                             {actualPoints.length > 1 && (
-                              <path d={actualPath} fill="none" stroke={series.color} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+                              <path d={actualPath} fill="none" stroke={series.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
                             )}
                             {projectionPath && (
-                              <path d={projectionPath} fill="none" stroke={series.color} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="8 6" opacity="0.9" />
+                              <path d={projectionPath} fill="none" stroke={series.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="8 6" opacity="0.95" />
                             )}
                             {actualPoints.map((point) => (
                               <g key={`${series.key}-${point.key}`}>
@@ -682,13 +776,6 @@ export default function ProgressPage() {
                         );
                       })}
                     </svg>
-                    <p className="mt-1 shrink-0 text-center text-[9px] leading-relaxed text-zinc-500">
-                      {baselineProjectionData.isCentered
-                        ? `Latest baseline centered · ${timePeriod === "annual" ? "up to 6 months of history and projection" : `${TIME_PERIOD_LABELS[timePeriod]} view`}`
-                        : `Measured baseline on the left · projected through ${TIME_PERIOD_LABELS[timePeriod].toLowerCase()}`}
-                      {" · forecast uses recent results and planned training frequency · estimates, not guarantees"}
-                      {baselineProjectionData.actualPoints.some((point) => point.legacy) && " · older baseline date is approximate"}
-                    </p>
                   </div>
                 )
               )}

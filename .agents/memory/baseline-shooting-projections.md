@@ -20,3 +20,9 @@ For the Dashboard's Road to Elite Shooting chart, do not invent a projection bef
 **Why:** the user wants the chart to follow actual retests over time, use only the latest year of information, and show both measured history and a future estimate.
 
 **How to apply:** keep the newest measurement as the forecast origin, exclude observations older than one year, use the selected Dashboard period to choose the visible interval, and label measured points separately from projected values and uncertainty.
+
+For Dashboard sample-data reviews, use a clearly labeled, temporary preview and keep saved player baseline history untouched. The no-baseline state should retain an illustrative graph treatment, not imply that placeholder paths are measured player data.
+
+**Why:** the user chose preview-only sample data to inspect the updated graph without replacing their actual saved results.
+
+**How to apply:** keep sample history local to the development UI, label it as unsaved, and provide a direct switch back to the player's saved results.
