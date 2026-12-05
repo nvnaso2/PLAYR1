@@ -326,6 +326,7 @@ export default function ProgressPage() {
   const [selectedDashboardPage, setSelectedDashboardPage] = useState<DashboardPage | null>(readSavedDashboardPage);
   const [chartIndex, setChartIndex] = useState(0);
   const [selectedMetric, setSelectedMetric] = useState<MetricKey>("shotsMade");
+  const [selectedTrainingSummaryBar, setSelectedTrainingSummaryBar] = useState<{ metric: string; index: number } | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [showShootingSample, setShowShootingSample] = useState(() => import.meta.env.DEV);
   const [selectedShootingGuide, setSelectedShootingGuide] = useState<number | null>(null);
@@ -704,8 +705,8 @@ export default function ProgressPage() {
           onPointerCancel={() => { chartDragStart.current = null; }}
           onWheel={handleChartWheel}
         >
-          <Card className={`flex min-h-0 flex-1 flex-col ${chartIndex === 0 ? "border-0 bg-transparent shadow-none" : "border-zinc-800 bg-zinc-950/70 shadow-none"}`}>
-            <CardHeader className={`shrink-0 pb-2 ${chartIndex === 0 ? "px-0 pt-0" : ""}`}>
+          <Card className="flex min-h-0 flex-1 flex-col border-0 bg-transparent shadow-none">
+            <CardHeader className="shrink-0 px-0 pt-0 pb-2">
               <div className="flex items-center justify-between gap-2">
                 <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
                   {chartIndex === 1 ? <BarChart3 className="h-5 w-5 text-primary" /> : chartIndex === 2 ? <Activity className="h-5 w-5 text-primary" /> : null}
@@ -730,7 +731,7 @@ export default function ProgressPage() {
                 </div>
               </div>
             </CardHeader>
-            <CardContent className={`min-h-0 flex-1 pb-3 ${chartIndex === 0 ? "px-0" : "px-2 sm:px-5"}`}>
+            <CardContent className="min-h-0 flex-1 px-0 pb-3">
               {chartIndex === 0 && (
                 playerSetupLoading && !showShootingSample ? (
                   <div className="space-y-3 py-4" data-testid="shooting-baseline-loading">
@@ -837,11 +838,11 @@ export default function ProgressPage() {
                       }}
                     >
                       <defs>
-                        <linearGradient id="dashboard-shot-chart-wash" x1="0" x2="1" y1="0" y2="1">
-                          <stop offset="0%" stopColor="#70f06a" stopOpacity="0.06" />
-                          <stop offset="48%" stopColor="#ffd84d" stopOpacity="0.025" />
-                          <stop offset="100%" stopColor="#ff5364" stopOpacity="0.05" />
-                        </linearGradient>
+                        <radialGradient id="dashboard-shot-chart-wash" cx="50%" cy="48%" r="72%">
+                          <stop offset="0%" stopColor="#ffd84d" stopOpacity="0.035" />
+                          <stop offset="55%" stopColor="#ff5364" stopOpacity="0.018" />
+                          <stop offset="100%" stopColor="#090909" stopOpacity="0" />
+                        </radialGradient>
                         {baselineSeries.map((series) => (
                           <linearGradient key={series.key} id={`dashboard-${series.key}-projection-range`} x1="0" x2="0" y1="0" y2="1">
                             <stop offset="0%" stopColor={series.color} stopOpacity="0.3" />
@@ -983,7 +984,7 @@ export default function ProgressPage() {
                 )
               )}
               {chartIndex === 1 && (
-                <div className="relative h-full min-h-[220px] min-w-0 overflow-hidden p-2 pt-8">
+                <div className="relative h-full min-h-[220px] min-w-0 overflow-hidden pt-8">
                   <span className="absolute right-3 top-2 z-10 rounded-full border border-zinc-700/80 bg-black/80 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-zinc-300">
                     {(displayTrendsData ?? []).reduce((total, point) => total + point.shotsAttempted, 0).toLocaleString()} shots · {TIME_PERIOD_LABELS[timePeriod]}
                   </span>
@@ -993,7 +994,7 @@ export default function ProgressPage() {
                     </span>
                   ) : null}
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={displayTrendsData ?? []} margin={{ left: 2, right: 10, top: 10, bottom: 0 }} barCategoryGap="24%">
+                    <BarChart data={displayTrendsData ?? []} margin={{ left: 0, right: 0, top: 6, bottom: 0 }} barCategoryGap="8%">
                       <defs>
                         <linearGradient id="shotsActivityBarGradient" x1="0" x2="0" y1="0" y2="1">
                           <stop offset="0%" stopColor="#fafafa" stopOpacity={0.95} />
@@ -1002,9 +1003,9 @@ export default function ProgressPage() {
                       </defs>
                       <CartesianGrid vertical strokeDasharray="3 5" stroke="rgba(255,255,255,0.1)" />
                       <XAxis dataKey="label" tick={{ fontSize: 9, fill: "#a1a1aa" }} axisLine={false} tickLine={false} tickMargin={8} />
-                      <YAxis domain={[0, (dataMax: number) => Math.max(100, Math.ceil((dataMax * 1.35) / 100) * 100)]} allowDecimals={false} tick={{ fontSize: 9, fill: "#a1a1aa" }} axisLine={false} tickLine={false} tickMargin={4} width={42} />
-                      <Tooltip cursor={{ stroke: "rgba(255,255,255,0.2)", strokeDasharray: "3 3" }} formatter={(value: number) => [`${value} shots`, "Taken"]} contentStyle={{ backgroundColor: "#111", borderColor: "#3f3f46", borderRadius: 10, color: "#fff" }} />
-                      <Bar dataKey="shotsAttempted" name="Shots taken" fill="url(#shotsActivityBarGradient)" radius={[4, 4, 0, 0]} maxBarSize={30} />
+                      <YAxis domain={[0, (dataMax: number) => Math.max(100, Math.ceil((dataMax * 1.12) / 100) * 100)]} allowDecimals={false} tick={{ fontSize: 9, fill: "#a1a1aa" }} axisLine={false} tickLine={false} tickMargin={4} width={42} />
+                      <Tooltip cursor={false} formatter={(value: number) => [`${value} shots`, "Taken"]} contentStyle={{ backgroundColor: "#111", borderColor: "#3f3f46", borderRadius: 10, color: "#fff" }} />
+                      <Bar dataKey="shotsAttempted" name="Shots taken" fill="url(#shotsActivityBarGradient)" radius={[4, 4, 0, 0]} maxBarSize={42} activeBar={false} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -1016,22 +1017,63 @@ export default function ProgressPage() {
                     { label: "Workouts", value: (displayTrainingStats?.workoutsCompleted ?? 0).toLocaleString(), icon: <Dumbbell className="h-5 w-5" />, color: "#a1a1aa", hint: "completed", values: (displayTrendsData ?? []).map((point) => point.workouts) },
                     { label: "Drills", value: (displayTrainingStats?.drillsCompleted ?? 0).toLocaleString(), icon: <ClipboardCheck className="h-5 w-5" />, color: "#71717a", hint: "completed", values: (displayTrendsData ?? []).map((point) => point.sessions) },
                   ].map((metric) => (
-                    <div key={metric.label} className="grid min-h-[62px] min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(76px,0.8fr)] items-center gap-3 border-b border-zinc-800/70 px-2 py-2 last:border-b-0 sm:min-h-[68px] sm:px-3">
-                      <div className="flex min-w-0 items-center gap-2.5 text-zinc-400">
-                        <span className="shrink-0" style={{ color: metric.color }}>{metric.icon}</span>
-                        <span className="truncate text-[10px] font-bold uppercase tracking-wider sm:text-xs">{metric.label}</span>
+                    <div key={metric.label} className="min-w-0 flex-1 border-b border-zinc-800/70 py-3 last:border-b-0" data-testid={`training-summary-${metric.label.toLowerCase()}`}>
+                      <div className="mb-2 flex items-center justify-between gap-3 px-1">
+                        <div className="flex min-w-0 items-center gap-2.5 text-zinc-400">
+                          <span className="shrink-0" style={{ color: metric.color }}>{metric.icon}</span>
+                          <span className="truncate text-[10px] font-bold uppercase tracking-wider sm:text-xs">{metric.label}</span>
+                        </div>
+                        <div className="flex shrink-0 items-baseline gap-1.5">
+                          <p className="font-heading text-xl font-black tabular-nums text-white sm:text-2xl">{metric.value}</p>
+                          <p className="text-[9px] text-zinc-500 sm:text-[10px]">{metric.hint}</p>
+                        </div>
                       </div>
-                      <div className="text-right">
-                        <p className="font-heading text-xl font-black tabular-nums text-white sm:text-2xl">{metric.value}</p>
-                        <p className="text-[9px] text-zinc-500 sm:text-[10px]">{metric.hint}</p>
+                      <div className="overflow-x-auto overscroll-x-contain pb-1" onWheel={(event) => event.stopPropagation()}>
+                        <div
+                          className="grid h-[72px] w-full gap-1"
+                          style={{ gridTemplateColumns: `repeat(${Math.max(1, metric.values.length)}, minmax(28px, 1fr))`, minWidth: `${Math.max(480, metric.values.length * 34)}px` }}
+                          role="group"
+                          aria-label={`${metric.label} by ${TIME_PERIOD_LABELS[timePeriod].toLowerCase()}`}
+                        >
+                          {metric.values.map((value, index) => {
+                            const maxValue = Math.max(1, ...metric.values);
+                            const height = value > 0 ? Math.max(12, (value / maxValue) * 42) : 3;
+                            const selected = selectedTrainingSummaryBar?.metric === metric.label && selectedTrainingSummaryBar.index === index;
+                            const periodLabel = displayTrendsData?.[index]?.label ?? `Period ${index + 1}`;
+                            return (
+                              <button
+                                key={`${metric.label}-${index}`}
+                                type="button"
+                                title={`${periodLabel}: ${value} ${metric.hint}`}
+                                aria-label={`${metric.label}, ${periodLabel}: ${value} ${metric.hint}`}
+                                aria-pressed={selected}
+                                onClick={() => setSelectedTrainingSummaryBar({ metric: metric.label, index })}
+                                className="group flex min-w-0 flex-col items-center justify-end gap-1 rounded-md px-0.5 pb-0.5 outline-none transition-colors hover:bg-zinc-800/60 focus-visible:ring-1 focus-visible:ring-orange-400"
+                              >
+                                <span className="flex h-[48px] w-full items-end justify-center">
+                                  <span
+                                    className="w-3 max-w-full rounded-t-sm transition-all group-hover:brightness-125"
+                                    style={{
+                                      height: `${height}px`,
+                                      backgroundColor: metric.color,
+                                      opacity: selected ? 1 : value > 0 ? 0.72 : 0.18,
+                                      boxShadow: selected ? `0 0 8px ${metric.color}80` : "none",
+                                    }}
+                                  />
+                                </span>
+                                <span className={`max-w-full truncate text-[8px] leading-none ${selected ? "font-bold text-white" : "text-zinc-500"}`}>
+                                  {periodLabel.slice(0, 3)}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                      <div className="flex h-10 items-end gap-[3px]" aria-label={`${metric.label} trend`}>
-                        {metric.values.map((value, index) => {
-                          const maxValue = Math.max(1, ...metric.values);
-                          const height = value > 0 ? Math.max(12, (value / maxValue) * 100) : 4;
-                          return <span key={index} title={`${value} ${metric.hint}`} className="min-w-[2px] flex-1 rounded-t-sm" style={{ height: `${height}%`, backgroundColor: metric.color, opacity: value > 0 ? 0.9 : 0.2 }} />;
-                        })}
-                      </div>
+                      {selectedTrainingSummaryBar?.metric === metric.label && (
+                        <p className="mt-1 px-1 text-[10px] text-zinc-400" aria-live="polite">
+                          {displayTrendsData?.[selectedTrainingSummaryBar.index]?.label ?? "Selected period"} · {metric.values[selectedTrainingSummaryBar.index]?.toLocaleString() ?? 0} {metric.hint}
+                        </p>
+                      )}
                     </div>
                   ))}
                 </div>
