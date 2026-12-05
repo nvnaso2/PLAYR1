@@ -5904,6 +5904,24 @@ ${JSON.stringify(catalogForPrompt)}
         }
       }
 
+      const baselineHistory = answers.shootingBaselineHistory;
+      const savedBaseline = answers.shootingBaseline;
+      if (
+        savedBaseline &&
+        typeof savedBaseline === "object" &&
+        !Array.isArray(savedBaseline) &&
+        (!Array.isArray(baselineHistory) || baselineHistory.length === 0)
+      ) {
+        const legacyDate = setup?.completedAt ?? setup?.createdAt ?? setup?.updatedAt;
+        if (legacyDate) {
+          answers.shootingBaselineHistory = [{
+            recordedAt: legacyDate.toISOString(),
+            baseline: savedBaseline,
+            legacy: true,
+          }];
+        }
+      }
+
       res.json({ answers, completed: Boolean(setup?.completedAt) });
     } catch (error) {
       console.error("Error fetching player setup:", error);
@@ -5915,14 +5933,58 @@ ${JSON.stringify(catalogForPrompt)}
     try {
       const userId = req.user.claims.sub;
       const { answers } = z.object({ answers: playerSetupDraftSchema }).strict().parse(req.body);
+      const [existingSetup] = await db
+        .select()
+        .from(playerSetupProfiles)
+        .where(eq(playerSetupProfiles.userId, userId))
+        .limit(1);
+      const savedAt = new Date();
+      const newBaselineEntry = answers.shootingBaseline
+        ? { recordedAt: savedAt.toISOString(), baseline: answers.shootingBaseline }
+        : null;
+      const existingAnswers = existingSetup?.answers ?? {};
+      const existingBaseline = existingAnswers.shootingBaseline as typeof answers.shootingBaseline | undefined;
+      const existingHistory = Array.isArray(existingAnswers.shootingBaselineHistory)
+        ? existingAnswers.shootingBaselineHistory
+        : [];
+      const legacyBaselineEntry = existingBaseline && existingHistory.length === 0
+        ? {
+          recordedAt: (existingSetup?.completedAt ?? existingSetup?.createdAt ?? existingSetup?.updatedAt ?? savedAt).toISOString(),
+          baseline: existingBaseline,
+          legacy: true,
+        }
+        : null;
+      const historyForInsert = newBaselineEntry
+        ? [...existingHistory, ...(legacyBaselineEntry ? [legacyBaselineEntry] : []), newBaselineEntry]
+        : undefined;
+      const answersForInsert = historyForInsert
+        ? { ...answers, shootingBaselineHistory: historyForInsert }
+        : answers;
+      const legacyHistorySql = legacyBaselineEntry
+        ? sql`jsonb_build_array(${JSON.stringify(legacyBaselineEntry)}::jsonb)`
+        : sql`'[]'::jsonb`;
+      const currentHistorySql = sql`CASE
+        WHEN jsonb_typeof(${playerSetupProfiles.answers}->'shootingBaselineHistory') = 'array'
+          AND jsonb_array_length(${playerSetupProfiles.answers}->'shootingBaselineHistory') > 0
+        THEN ${playerSetupProfiles.answers}->'shootingBaselineHistory'
+        ELSE ${legacyHistorySql}
+      END`;
+      const mergedAnswersSql = newBaselineEntry
+        ? sql`coalesce(${playerSetupProfiles.answers}, '{}'::jsonb)
+          || ${JSON.stringify(answers)}::jsonb
+          || jsonb_build_object(
+            'shootingBaselineHistory',
+            ${currentHistorySql} || jsonb_build_array(${JSON.stringify(newBaselineEntry)}::jsonb)
+          )`
+        : sql`coalesce(${playerSetupProfiles.answers}, '{}'::jsonb) || ${JSON.stringify(answers)}::jsonb`;
       const [saved] = await db
         .insert(playerSetupProfiles)
-        .values({ userId, answers, updatedAt: new Date() })
+        .values({ userId, answers: answersForInsert, updatedAt: savedAt })
         .onConflictDoUpdate({
           target: playerSetupProfiles.userId,
           set: {
-            answers: sql`coalesce(${playerSetupProfiles.answers}, '{}'::jsonb) || ${JSON.stringify(answers)}::jsonb`,
-            updatedAt: new Date(),
+            answers: mergedAnswersSql,
+            updatedAt: savedAt,
           },
         })
         .returning();

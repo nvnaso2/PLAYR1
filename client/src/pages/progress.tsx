@@ -8,6 +8,11 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  buildDashboardShootingProjection,
+  SHOOTING_PROJECTION_SERIES,
+  type ShootingBaselineHistoryEntry,
+} from "@/lib/dashboard-shooting-projection";
 import { StatsCard } from "@/components/stats-card";
 import { RetainedDashboardStatIcon } from "@/components/retained-dashboard-stat-icon";
 import dribbleBounceDrawnIcon from "@/assets/stat-icons/dribble-bounce-drawn.svg";
@@ -215,49 +220,46 @@ export default function ProgressPage() {
   const [, setLocation] = useLocation();
   const search = useSearch();
   const { data: accountProfile } = useQuery<{ preferredWorkoutLoggingMode?: "complete" | "track" | null }>({ queryKey: ["/api/profile"] });
-  const { data: playerSetup } = useQuery<{
+  const {
+    data: playerSetup,
+    isLoading: playerSetupLoading,
+    isError: playerSetupError,
+    refetch: refetchPlayerSetup,
+  } = useQuery<{
     answers?: {
-      shootingBaseline?: Partial<Record<"threes" | "midrange" | "freeThrows", { makes: number; attempts: number }>>;
+      shootingBaselineHistory?: ShootingBaselineHistoryEntry[];
       trainingDaysPerUnit?: number;
       trainingPeriodUnit?: "week" | "month";
     };
   }>({ queryKey: ["/api/player-setup"] });
-  const savedShootingBaseline = playerSetup?.answers?.shootingBaseline;
-  const baselineSeries = [
-    { key: "threes" as const, chartKey: "threePoint", label: "3PT", color: "#ffd84d", start: 20, ceiling: 95, phase: 0.2 },
-    { key: "midrange" as const, chartKey: "midRange", label: "MID", color: "#ff5364", start: 30, ceiling: 95, phase: 1.7 },
-    { key: "freeThrows" as const, chartKey: "freeThrows", label: "FT", color: "#70f06a", start: 40, ceiling: 99, phase: 3.1 },
-  ];
-  const trainingFrequency = Math.max(1, Number(playerSetup?.answers?.trainingDaysPerUnit ?? 1));
-  const sessionsPerWeek = Math.min(7, trainingFrequency * (playerSetup?.answers?.trainingPeriodUnit === "month" ? 12 / 52 : 1));
-  const trainingDose = Math.pow(sessionsPerWeek, 0.7);
-  const baselineProjectionData = Array.from({ length: 13 }, (_, month) => {
-    const row: Record<string, string | number> = { month: month === 0 ? "NOW" : `M${month}` };
-    baselineSeries.forEach((series) => {
-      const saved = savedShootingBaseline?.[series.key];
-      const start = saved && saved.attempts > 0 ? Math.round((saved.makes / saved.attempts) * 100) : series.start;
-      const ceiling = Math.max(start, series.ceiling);
-      const potential = ceiling - start;
-      const rate = 0.12 + 0.16 * (1 - start / 100);
-      const annualGain = potential * (1 - Math.exp(-rate * trainingDose));
-      const progress = (1 - Math.exp(-2.8 * (month / 12))) / (1 - Math.exp(-2.8));
-      const yearFraction = month / 12;
-      const wobble = Math.sin(month * 1.55 + series.phase) * yearFraction * (1 - yearFraction) * (8 + trainingDose * 2);
-      const expected = start + annualGain * progress;
-      const uncertainty = (month / 12) * (2.6 + trainingDose * 0.65);
-      row[series.chartKey] = Math.max(0, Math.min(ceiling, expected + wobble));
-      row[`${series.chartKey}Low`] = Math.max(0, Math.min(ceiling, expected - uncertainty));
-      row[`${series.chartKey}High`] = Math.max(0, Math.min(ceiling, expected + uncertainty));
-    });
-    return row;
-  });
-  const baselineMinValue = Math.min(...baselineProjectionData.flatMap((point) => baselineSeries.map((series) => Number(point[`${series.chartKey}Low`]))));
-  const baselineMaxValue = Math.max(...baselineProjectionData.flatMap((point) => baselineSeries.map((series) => Number(point[`${series.chartKey}High`]))));
-  const baselineChartMin = Math.max(0, Math.floor(baselineMinValue / 5) * 5);
-  const baselineTickStep = baselineMaxValue - baselineChartMin <= 40 ? 5 : 10;
-  const baselineChartMax = Math.min(100, Math.max(baselineChartMin + baselineTickStep, Math.ceil((baselineMaxValue + 1) / baselineTickStep) * baselineTickStep));
+  const baselineProjectionData = buildDashboardShootingProjection(
+    playerSetup?.answers?.shootingBaselineHistory,
+    timePeriod,
+    playerSetup?.answers?.trainingDaysPerUnit,
+    playerSetup?.answers?.trainingPeriodUnit,
+  );
+  const baselineSeries = SHOOTING_PROJECTION_SERIES;
+  const baselineValues = [
+    ...baselineProjectionData.actualPoints.flatMap((point) =>
+      baselineSeries.map((series) => point.values[series.key]),
+    ),
+    ...baselineProjectionData.projectionPoints.flatMap((point) =>
+      baselineSeries.flatMap((series) => {
+        const value = point.values[series.key];
+        return value ? [value.low, value.high] : [];
+      }),
+    ),
+  ].filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+  const baselineMinValue = baselineValues.length ? Math.min(...baselineValues) : 0;
+  const baselineMaxValue = baselineValues.length ? Math.max(...baselineValues) : 100;
+  const baselineChartMin = baselineValues.length ? Math.max(0, Math.floor((baselineMinValue - 5) / 5) * 5) : 0;
+  const baselineTickStep = baselineValues.length && baselineMaxValue - baselineChartMin <= 40 ? 5 : 10;
+  const baselineChartMax = baselineValues.length
+    ? Math.min(100, Math.max(baselineChartMin + baselineTickStep, Math.ceil((baselineMaxValue + 5) / baselineTickStep) * baselineTickStep))
+    : 100;
   const baselineTicks = Array.from({ length: Math.floor((baselineChartMax - baselineChartMin) / baselineTickStep) + 1 }, (_, index) => baselineChartMin + index * baselineTickStep);
-  const baselineX = (month: number) => 68 + month * (590 / 12);
+  const baselineRangeDays = Math.max(1, baselineProjectionData.rangeEndOffsetDays - baselineProjectionData.rangeStartOffsetDays);
+  const baselineX = (offsetDays: number) => 68 + ((offsetDays - baselineProjectionData.rangeStartOffsetDays) * 590) / baselineRangeDays;
   const baselineY = (percent: number) => 470 - ((percent - baselineChartMin) * 430) / (baselineChartMax - baselineChartMin);
   const activeDashboardPage = selectedDashboardPage ?? (accountProfile?.preferredWorkoutLoggingMode === "track" ? "shooting" : "completion");
   const chartDragStart = useRef<number | null>(null);
@@ -463,7 +465,7 @@ export default function ProgressPage() {
             </TabsTrigger>
           </TabsList>
         </div>
-        <TabsContent value="completion" className="mt-2 shrink-0">
+        <TabsContent value="completion" className="mt-4 shrink-0">
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
               <StatsCard title="Drills Completed" value={trainingStats?.drillsCompleted ?? 0} icon={<GiWhistle className="h-5 w-5" />} testId="stats-sessions" compact iconAccent="white" iconBorder="orange" />
               <StatsCard title="Hours Trained" value={Math.round((totalMinutes / 60) * 10) / 10} icon={<RetainedDashboardStatIcon name="clock" className="h-5 w-5" />} testId="stats-hours" compact iconAccent="white" iconBorder="orange" />
@@ -473,7 +475,7 @@ export default function ProgressPage() {
               <StatsCard title="Day Streak" value={streak} icon={<RetainedDashboardStatIcon name="streak" className="h-5 w-5" />} testId="stats-streak" compact iconAccent="white" iconBorder="orange" />
           </div>
         </TabsContent>
-        <TabsContent value="shooting" className="mt-2 shrink-0">
+        <TabsContent value="shooting" className="mt-4 shrink-0">
           <div className="grid grid-cols-3 gap-2 sm:gap-3" data-testid="shooting-stat-breakdown">
             {TRAINING_STAT_DEFS.filter((stat) => ["totalShotsMade", "threePointersMade", "freeThrowsMade", "fgPct", "midRangeMade", "layupsMade"].includes(stat.key)).map((stat) => {
               const value = trainingStats?.[stat.key] ?? 0;
@@ -507,46 +509,163 @@ export default function ProgressPage() {
             </CardHeader>
             <CardContent className={`min-h-0 flex-1 pb-3 ${chartIndex === 0 ? "px-0" : "px-2 sm:px-5"}`}>
               {chartIndex === 0 && (
-                <div className="flex h-full min-h-0 flex-col">
-                  <div className="mb-1 flex shrink-0 flex-wrap items-center gap-3 text-[9px] font-black tracking-wide">
-                    {baselineSeries.map((line) => <span key={line.chartKey} className="inline-flex items-center gap-1.5" style={{ color: line.color }}><span className="h-2 w-2 rounded-full" style={{ backgroundColor: line.color, boxShadow: `0 0 9px ${line.color}` }} />{line.label}</span>)}
-                    <span className="inline-flex items-center gap-1.5 text-[8px] uppercase text-white"><span className="h-2.5 w-2.5 rounded-full border border-white bg-white/20" />You are here</span>
+                playerSetupLoading ? (
+                  <div className="space-y-3 py-4" data-testid="shooting-baseline-loading">
+                    <Skeleton className="h-8 w-2/3 bg-zinc-900" />
+                    <Skeleton className="h-[220px] w-full bg-zinc-900" />
                   </div>
-                  <svg viewBox="0 0 680 540" role="img" aria-label="Day 1 shooting baseline with monthly projection ranges for threes, mid-range, and free throws" className="block h-full min-h-0 w-full">
-                    <defs>
-                      <linearGradient id="dashboard-shot-chart-wash" x1="0" x2="1" y1="0" y2="1">
-                        <stop offset="0%" stopColor="#70f06a" stopOpacity="0.06" />
-                        <stop offset="48%" stopColor="#ffd84d" stopOpacity="0.025" />
-                        <stop offset="100%" stopColor="#ff5364" stopOpacity="0.05" />
-                      </linearGradient>
-                    </defs>
-                    <rect width="680" height="540" fill="url(#dashboard-shot-chart-wash)" />
-                    {baselineTicks.map((tick) => {
-                      const y = baselineY(tick);
-                      return <g key={tick}>
-                        {tick !== baselineChartMin && <line x1="68" x2="658" y1={y} y2={y} stroke={tick % 10 === 0 ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.07)"} strokeDasharray="3 7" />}
-                        <text x="58" y={y + 5} textAnchor="end" fill="#c3c7cd" fontSize="18" fontWeight="700">{tick}%</text>
-                      </g>;
-                    })}
-                    {[0, 3, 6, 9, 12].map((month) => <text key={month} x={baselineX(month)} y="520" textAnchor="middle" fill={month === 0 ? "#fff" : "#b5bac2"} fontSize="16" fontWeight="800">{month === 0 ? "NOW" : `M${month}`}</text>)}
-                    {[3, 6, 9].map((month) => <line key={month} x1={baselineX(month)} x2={baselineX(month)} y1="40" y2="470" stroke="rgba(255,255,255,0.07)" strokeDasharray="3 7" />)}
-                    <line x1="68" x2="68" y1="40" y2="470" stroke="rgba(255,255,255,0.72)" strokeWidth="2" />
-                    <line x1="68" x2="658" y1="470" y2="470" stroke="rgba(255,255,255,0.72)" strokeWidth="2" />
-                    {baselineSeries.map((series) => {
-                      const linePoints = baselineProjectionData.map((point, index) => `${baselineX(index)},${baselineY(Number(point[series.chartKey]))}`);
-                      const upper = baselineProjectionData.map((point, index) => `${baselineX(index)},${baselineY(Number(point[`${series.chartKey}High`]))}`);
-                      const lower = baselineProjectionData.map((point, index) => `${baselineX(index)},${baselineY(Number(point[`${series.chartKey}Low`]))}`).reverse();
-                      const linePath = linePoints.map((point, index) => `${index === 0 ? "M" : "L"}${point}`).join(" ");
-                      const rangePath = `${upper.map((point, index) => `${index === 0 ? "M" : "L"}${point}`).join(" ")} ${lower.map((point) => `L${point}`).join(" ")} Z`;
-                      return <g key={series.chartKey}>
-                        <path d={rangePath} fill={series.color} fillOpacity="0.15" />
-                        <path d={linePath} fill="none" stroke={series.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="8 5" opacity="0.82" />
-                        <circle cx={baselineX(0)} cy={baselineY(Number(baselineProjectionData[0][series.chartKey]))} r="10" fill={series.color} fillOpacity="0.2" stroke="white" strokeWidth="2" />
-                        <circle cx={baselineX(0)} cy={baselineY(Number(baselineProjectionData[0][series.chartKey]))} r="5" fill={series.color} stroke="white" strokeWidth="2" />
-                      </g>;
-                    })}
-                  </svg>
-                </div>
+                ) : playerSetupError ? (
+                  <div className="flex h-full min-h-[240px] flex-col items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-950/40 px-5 py-8 text-center">
+                    <p className="font-heading text-base font-black uppercase tracking-wide text-white">Baseline history unavailable</p>
+                    <p className="mt-2 max-w-xs text-xs leading-relaxed text-zinc-400">We could not load your saved shooting results.</p>
+                    <Button
+                      variant="outline"
+                      onClick={() => refetchPlayerSetup()}
+                      className="mt-4 rounded-full border-zinc-700 bg-zinc-900 text-white hover:border-zinc-500 hover:bg-zinc-800"
+                      data-testid="button-retry-shooting-baseline-history"
+                    >
+                      Try again
+                    </Button>
+                  </div>
+                ) : baselineProjectionData.baselineCount === 0 ? (
+                  <div className="flex h-full min-h-[240px] flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-800 bg-zinc-950/40 px-5 py-8 text-center">
+                    <Crosshair className="mb-3 h-8 w-8 text-zinc-500" />
+                    <p className="font-heading text-base font-black uppercase tracking-wide text-white">Start with a shooting baseline</p>
+                    <p className="mt-2 max-w-xs text-xs leading-relaxed text-zinc-400">Log your makes to build a real performance history and a projection based on your results.</p>
+                    <Button
+                      variant="outline"
+                      onClick={() => setLocation("/hub?baseline=1")}
+                      className="mt-4 rounded-full border-zinc-700 bg-zinc-900 text-white hover:border-zinc-500 hover:bg-zinc-800"
+                      data-testid="button-log-first-shooting-baseline"
+                    >
+                      <Plus className="mr-1.5 h-4 w-4" />
+                      Log first baseline
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex h-full min-h-0 flex-col">
+                    <div className="mb-1 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-[9px] font-black tracking-wide">
+                      {baselineSeries.map((line) => (
+                        <span key={line.key} className="inline-flex items-center gap-1.5" style={{ color: line.color }}>
+                          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: line.color, boxShadow: `0 0 9px ${line.color}` }} />
+                          {line.label}
+                        </span>
+                      ))}
+                      <span className="inline-flex items-center gap-1.5 text-[8px] uppercase text-zinc-300">
+                        <span className="h-2 w-2 rounded-full border border-white bg-white/30" />Measured
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-[8px] uppercase text-zinc-300">
+                        <span className="h-2 w-3 border-t border-dashed border-white/80" />Forecast range
+                      </span>
+                    </div>
+                    <svg
+                      viewBox="0 0 680 540"
+                      role="img"
+                      aria-label={`Shooting baseline history and ${TIME_PERIOD_LABELS[timePeriod].toLowerCase()} projection for three-pointers, mid-range, and free throws`}
+                      className="block h-full min-h-0 w-full"
+                    >
+                      <defs>
+                        <linearGradient id="dashboard-shot-chart-wash" x1="0" x2="1" y1="0" y2="1">
+                          <stop offset="0%" stopColor="#70f06a" stopOpacity="0.06" />
+                          <stop offset="48%" stopColor="#ffd84d" stopOpacity="0.025" />
+                          <stop offset="100%" stopColor="#ff5364" stopOpacity="0.05" />
+                        </linearGradient>
+                      </defs>
+                      <rect width="680" height="540" fill="url(#dashboard-shot-chart-wash)" />
+                      {baselineTicks.map((tick) => {
+                        const y = baselineY(tick);
+                        return (
+                          <g key={tick}>
+                            {tick !== baselineChartMin && (
+                              <line
+                                x1="68"
+                                x2="658"
+                                y1={y}
+                                y2={y}
+                                stroke={tick % 10 === 0 ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.07)"}
+                                strokeDasharray="3 7"
+                              />
+                            )}
+                            <text x="58" y={y + 5} textAnchor="end" fill="#c3c7cd" fontSize="18" fontWeight="700">{tick}%</text>
+                          </g>
+                        );
+                      })}
+                      {baselineProjectionData.ticks.map((tick) => {
+                        const x = baselineX(tick.offsetDays);
+                        return (
+                          <g key={`${tick.offsetDays}-${tick.label}`}>
+                            <line
+                              x1={x}
+                              x2={x}
+                              y1="40"
+                              y2="470"
+                              stroke={tick.offsetDays === 0 ? "rgba(255,255,255,0.38)" : "rgba(255,255,255,0.07)"}
+                              strokeDasharray={tick.offsetDays === 0 ? undefined : "3 7"}
+                            />
+                            <text
+                              x={x}
+                              y="520"
+                              textAnchor="middle"
+                              fill={tick.offsetDays === 0 || tick.offsetDays === baselineProjectionData.rangeStartOffsetDays ? "#fff" : "#b5bac2"}
+                              fontSize="14"
+                              fontWeight="800"
+                            >
+                              {tick.label}
+                            </text>
+                          </g>
+                        );
+                      })}
+                      <line x1="68" x2="68" y1="40" y2="470" stroke="rgba(255,255,255,0.72)" strokeWidth="2" />
+                      <line x1="68" x2="658" y1="470" y2="470" stroke="rgba(255,255,255,0.72)" strokeWidth="2" />
+                      {baselineSeries.map((series) => {
+                        const actualPoints = baselineProjectionData.actualPoints.flatMap((point) => {
+                          const value = point.values[series.key];
+                          return value === undefined ? [] : [{ x: baselineX(point.offsetDays), y: baselineY(value), value, key: point.recordedAt }];
+                        });
+                        const projectionPoints = baselineProjectionData.projectionPoints.flatMap((point) => {
+                          const value = point.values[series.key];
+                          return value === undefined
+                            ? []
+                            : [{ x: baselineX(point.offsetDays), expected: value.expected, low: value.low, high: value.high }];
+                        });
+                        const actualPath = actualPoints
+                          .map((point, index) => `${index === 0 ? "M" : "L"}${point.x},${point.y}`)
+                          .join(" ");
+                        const upper = projectionPoints.map((point) => `${point.x},${baselineY(point.high)}`);
+                        const lower = projectionPoints.map((point) => `${point.x},${baselineY(point.low)}`).reverse();
+                        const projectionPath = projectionPoints
+                          .map((point, index) => `${index === 0 ? "M" : "L"}${point.x},${baselineY(point.expected)}`)
+                          .join(" ");
+                        const rangePath = projectionPoints.length > 1
+                          ? `${upper.map((point, index) => `${index === 0 ? "M" : "L"}${point}`).join(" ")} ${lower.map((point) => `L${point}`).join(" ")} Z`
+                          : "";
+                        return (
+                          <g key={series.key}>
+                            {rangePath && <path d={rangePath} fill={series.color} fillOpacity="0.13" />}
+                            {actualPoints.length > 1 && (
+                              <path d={actualPath} fill="none" stroke={series.color} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+                            )}
+                            {projectionPath && (
+                              <path d={projectionPath} fill="none" stroke={series.color} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="8 6" opacity="0.9" />
+                            )}
+                            {actualPoints.map((point) => (
+                              <g key={`${series.key}-${point.key}`}>
+                                <circle cx={point.x} cy={point.y} r="9" fill={series.color} fillOpacity="0.18" stroke="white" strokeWidth="2" />
+                                <circle cx={point.x} cy={point.y} r="4.5" fill={series.color} stroke="white" strokeWidth="1.5" />
+                              </g>
+                            ))}
+                          </g>
+                        );
+                      })}
+                    </svg>
+                    <p className="mt-1 shrink-0 text-center text-[9px] leading-relaxed text-zinc-500">
+                      {baselineProjectionData.isCentered
+                        ? `Latest baseline centered · ${timePeriod === "annual" ? "up to 6 months of history and projection" : `${TIME_PERIOD_LABELS[timePeriod]} view`}`
+                        : `Measured baseline on the left · projected through ${TIME_PERIOD_LABELS[timePeriod].toLowerCase()}`}
+                      {" · projections are estimates, not guarantees"}
+                    </p>
+                  </div>
+                )
               )}
               {chartIndex === 1 && (
                 <div className="relative h-full min-h-[220px] min-w-0 overflow-hidden rounded-xl border border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-zinc-950 to-black p-2 pt-8">
