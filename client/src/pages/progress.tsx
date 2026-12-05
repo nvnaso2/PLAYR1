@@ -329,6 +329,7 @@ export default function ProgressPage() {
   const [shareOpen, setShareOpen] = useState(false);
   const [showShootingSample, setShowShootingSample] = useState(() => import.meta.env.DEV);
   const [selectedShootingGuide, setSelectedShootingGuide] = useState<number | null>(null);
+  const [selectedShootingGuideColor, setSelectedShootingGuideColor] = useState("#a1a1aa");
   const [isDraggingShootingGuide, setIsDraggingShootingGuide] = useState(false);
   const shootingChartSvgRef = useRef<SVGSVGElement | null>(null);
   const [, setLocation] = useLocation();
@@ -379,6 +380,25 @@ export default function ProgressPage() {
     const visiblePercent = Math.max(baselineChartMin, Math.min(baselineChartMax, percent));
     return 470 - ((visiblePercent - baselineChartMin) * 430) / (baselineChartMax - baselineChartMin);
   };
+  const findNearestLoggedShootingResult = (percent: number) => {
+    let closest: { value: number; color: string; distance: number } | null = null;
+    for (const series of baselineSeries) {
+      for (const point of baselineProjectionData.actualPoints) {
+        const value = point.values[series.key];
+        if (value === undefined) continue;
+        const distance = Math.abs(value - percent);
+        if (!closest || distance < closest.distance) {
+          closest = { value, color: series.color, distance };
+        }
+      }
+    }
+    return closest && closest.distance <= 1.5 ? closest : null;
+  };
+  const setShootingGuideAt = (percent: number, preferredColor?: string) => {
+    const nearest = findNearestLoggedShootingResult(percent);
+    setSelectedShootingGuide(preferredColor ? percent : nearest?.value ?? percent);
+    setSelectedShootingGuideColor(preferredColor ?? nearest?.color ?? "#a1a1aa");
+  };
   const shootingGuideValueFromPointer = (event: React.PointerEvent<SVGElement>) => {
     const svg = shootingChartSvgRef.current;
     const matrix = svg?.getScreenCTM();
@@ -391,18 +411,24 @@ export default function ProgressPage() {
     const value = baselineChartMin + ((470 - y) * (baselineChartMax - baselineChartMin)) / 430;
     return Math.round(value * 10) / 10;
   };
-  const beginShootingGuideDrag = (event: React.PointerEvent<SVGElement>, value?: number) => {
+  const beginShootingGuideDrag = (event: React.PointerEvent<SVGElement>, value?: number, color?: string) => {
     event.preventDefault();
     event.stopPropagation();
     const initialValue = value ?? shootingGuideValueFromPointer(event);
-    if (initialValue !== null && initialValue !== undefined) setSelectedShootingGuide(initialValue);
+    if (initialValue !== null && initialValue !== undefined) {
+      setShootingGuideAt(initialValue, color);
+    }
     setIsDraggingShootingGuide(true);
     shootingChartSvgRef.current?.setPointerCapture(event.pointerId);
   };
   const moveShootingGuide = (event: React.PointerEvent<SVGSVGElement>) => {
     if (!isDraggingShootingGuide) return;
     const value = shootingGuideValueFromPointer(event);
-    if (value !== null) setSelectedShootingGuide(value);
+    if (value !== null) {
+      const nearest = findNearestLoggedShootingResult(value);
+      setSelectedShootingGuide(nearest?.value ?? value);
+      setSelectedShootingGuideColor(nearest?.color ?? "#a1a1aa");
+    }
   };
   const endShootingGuideDrag = (event: React.PointerEvent<SVGSVGElement>) => {
     setIsDraggingShootingGuide(false);
@@ -804,7 +830,10 @@ export default function ProgressPage() {
                       onPointerUp={endShootingGuideDrag}
                       onPointerCancel={endShootingGuideDrag}
                       onKeyDown={(event) => {
-                        if (event.key === "Escape") setSelectedShootingGuide(null);
+                        if (event.key === "Escape") {
+                          setSelectedShootingGuide(null);
+                          setSelectedShootingGuideColor("#a1a1aa");
+                        }
                       }}
                     >
                       <defs>
@@ -903,11 +932,11 @@ export default function ProgressPage() {
                                 aria-label={`${series.label} result ${point.value.toFixed(1)} percent. Select to add a draggable percentage guide.`}
                                 className="cursor-crosshair"
                                 style={{ touchAction: "none" }}
-                                onPointerDown={(event) => beginShootingGuideDrag(event, point.value)}
+                                onPointerDown={(event) => beginShootingGuideDrag(event, point.value, series.color)}
                                 onKeyDown={(event) => {
                                   if (event.key === "Enter" || event.key === " ") {
                                     event.preventDefault();
-                                    setSelectedShootingGuide(point.value);
+                                    setShootingGuideAt(point.value, series.color);
                                   }
                                 }}
                               >
@@ -929,27 +958,20 @@ export default function ProgressPage() {
                             x2="658"
                             y1={baselineY(selectedShootingGuide)}
                             y2={baselineY(selectedShootingGuide)}
-                            stroke="rgba(255,255,255,0.9)"
-                            strokeWidth="2"
-                            strokeDasharray="5 5"
+                            stroke={selectedShootingGuideColor}
+                            strokeOpacity="0.28"
+                            strokeWidth="1.5"
+                            strokeDasharray="3 7"
                           />
-                          <circle cx="658" cy={baselineY(selectedShootingGuide)} r="6" fill="white" stroke="#111" strokeWidth="2" />
-                          <rect
-                            x="578"
-                            y={Math.max(42, Math.min(446, baselineY(selectedShootingGuide) - 24))}
-                            width="74"
-                            height="22"
-                            rx="7"
-                            fill="#090909"
-                            stroke="rgba(255,255,255,0.8)"
-                          />
+                          <circle cx="658" cy={baselineY(selectedShootingGuide)} r="4" fill={selectedShootingGuideColor} fillOpacity="0.42" />
                           <text
-                            x="644"
-                            y={Math.max(42, Math.min(446, baselineY(selectedShootingGuide) - 24)) + 15}
+                            x="654"
+                            y={Math.max(48, Math.min(462, baselineY(selectedShootingGuide) - 7))}
                             textAnchor="end"
-                            fill="white"
-                            fontSize="14"
-                            fontWeight="900"
+                            fill={selectedShootingGuideColor}
+                            fillOpacity="0.68"
+                            fontSize="12"
+                            fontWeight="700"
                             pointerEvents="none"
                           >
                             {selectedShootingGuide.toFixed(1)}%
@@ -961,7 +983,7 @@ export default function ProgressPage() {
                 )
               )}
               {chartIndex === 1 && (
-                <div className="relative h-full min-h-[220px] min-w-0 overflow-hidden rounded-xl border border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-zinc-950 to-black p-2 pt-8">
+                <div className="relative h-full min-h-[220px] min-w-0 overflow-hidden p-2 pt-8">
                   <span className="absolute right-3 top-2 z-10 rounded-full border border-zinc-700/80 bg-black/80 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-zinc-300">
                     {(displayTrendsData ?? []).reduce((total, point) => total + point.shotsAttempted, 0).toLocaleString()} shots · {TIME_PERIOD_LABELS[timePeriod]}
                   </span>
@@ -971,7 +993,7 @@ export default function ProgressPage() {
                     </span>
                   ) : null}
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={displayTrendsData ?? []} margin={{ left: -15, right: 4, top: 8, bottom: 0 }} barCategoryGap="24%">
+                    <BarChart data={displayTrendsData ?? []} margin={{ left: 2, right: 10, top: 10, bottom: 0 }} barCategoryGap="24%">
                       <defs>
                         <linearGradient id="shotsActivityBarGradient" x1="0" x2="0" y1="0" y2="1">
                           <stop offset="0%" stopColor="#fafafa" stopOpacity={0.95} />
@@ -980,7 +1002,7 @@ export default function ProgressPage() {
                       </defs>
                       <CartesianGrid vertical strokeDasharray="3 5" stroke="rgba(255,255,255,0.1)" />
                       <XAxis dataKey="label" tick={{ fontSize: 9, fill: "#a1a1aa" }} axisLine={false} tickLine={false} tickMargin={8} />
-                      <YAxis domain={[0, "auto"]} allowDecimals={false} tick={{ fontSize: 9, fill: "#71717a" }} axisLine={false} tickLine={false} width={30} />
+                      <YAxis domain={[0, (dataMax: number) => Math.max(100, Math.ceil((dataMax * 1.35) / 100) * 100)]} allowDecimals={false} tick={{ fontSize: 9, fill: "#a1a1aa" }} axisLine={false} tickLine={false} tickMargin={4} width={42} />
                       <Tooltip cursor={{ stroke: "rgba(255,255,255,0.2)", strokeDasharray: "3 3" }} formatter={(value: number) => [`${value} shots`, "Taken"]} contentStyle={{ backgroundColor: "#111", borderColor: "#3f3f46", borderRadius: 10, color: "#fff" }} />
                       <Bar dataKey="shotsAttempted" name="Shots taken" fill="url(#shotsActivityBarGradient)" radius={[4, 4, 0, 0]} maxBarSize={30} />
                     </BarChart>
@@ -988,13 +1010,13 @@ export default function ProgressPage() {
                 </div>
               )}
               {chartIndex === 2 && (
-                <div className="flex h-full min-h-[220px] flex-col justify-center gap-2 sm:gap-3">
+                <div className="flex h-full min-h-[220px] flex-col">
                   {[
                     { label: "Hours", value: (Math.round((displayTotalMinutes / 60) * 10) / 10).toLocaleString(), icon: <Clock className="h-5 w-5" />, color: "#e4e4e7", hint: "trained", values: (displayTrendsData ?? []).map((point) => point.minutes / 60) },
                     { label: "Workouts", value: (displayTrainingStats?.workoutsCompleted ?? 0).toLocaleString(), icon: <Dumbbell className="h-5 w-5" />, color: "#a1a1aa", hint: "completed", values: (displayTrendsData ?? []).map((point) => point.workouts) },
                     { label: "Drills", value: (displayTrainingStats?.drillsCompleted ?? 0).toLocaleString(), icon: <ClipboardCheck className="h-5 w-5" />, color: "#71717a", hint: "completed", values: (displayTrendsData ?? []).map((point) => point.sessions) },
                   ].map((metric) => (
-                    <div key={metric.label} className="grid min-h-[62px] min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(76px,0.8fr)] items-center gap-3 rounded-xl border border-zinc-800 bg-gradient-to-r from-zinc-900/75 to-black px-3 py-2 sm:min-h-[68px] sm:px-4">
+                    <div key={metric.label} className="grid min-h-[62px] min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(76px,0.8fr)] items-center gap-3 border-b border-zinc-800/70 px-2 py-2 last:border-b-0 sm:min-h-[68px] sm:px-3">
                       <div className="flex min-w-0 items-center gap-2.5 text-zinc-400">
                         <span className="shrink-0" style={{ color: metric.color }}>{metric.icon}</span>
                         <span className="truncate text-[10px] font-bold uppercase tracking-wider sm:text-xs">{metric.label}</span>
