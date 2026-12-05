@@ -407,6 +407,7 @@ export async function registerRoutes(
       midrange: z.object({ makes: z.number().int().min(0).max(100), attempts: z.number().int().min(1).max(100) }),
       freeThrows: z.object({ makes: z.number().int().min(0).max(100), attempts: z.number().int().min(1).max(100) }),
     }).optional(),
+    shootingBaselineHistory: z.array(z.unknown()).optional(),
     leadMagnetOnboardingDay: z.number().int().min(1).max(7).optional(),
     leadMagnetOnboardingComplete: z.boolean().optional(),
     experienceYears: z.union([z.number().min(0).max(100), z.enum(playerSetupExperience)]).optional(),
@@ -5932,7 +5933,8 @@ ${JSON.stringify(catalogForPrompt)}
   app.put("/api/player-setup", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { answers } = z.object({ answers: playerSetupDraftSchema }).strict().parse(req.body);
+      const parsedAnswers = z.object({ answers: playerSetupDraftSchema }).strict().parse(req.body).answers;
+      const { shootingBaselineHistory: _ignoredClientHistory, ...answers } = parsedAnswers;
       const [existingSetup] = await db
         .select()
         .from(playerSetupProfiles)
@@ -5965,8 +5967,11 @@ ${JSON.stringify(catalogForPrompt)}
         : sql`'[]'::jsonb`;
       const currentHistorySql = sql`CASE
         WHEN jsonb_typeof(${playerSetupProfiles.answers}->'shootingBaselineHistory') = 'array'
-          AND jsonb_array_length(${playerSetupProfiles.answers}->'shootingBaselineHistory') > 0
-        THEN ${playerSetupProfiles.answers}->'shootingBaselineHistory'
+        THEN CASE
+          WHEN jsonb_array_length(${playerSetupProfiles.answers}->'shootingBaselineHistory') > 0
+          THEN ${playerSetupProfiles.answers}->'shootingBaselineHistory'
+          ELSE ${legacyHistorySql}
+        END
         ELSE ${legacyHistorySql}
       END`;
       const mergedAnswersSql = newBaselineEntry

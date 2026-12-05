@@ -34,6 +34,7 @@ export const SHOOTING_PROJECTION_SERIES: Array<{
 export type ShootingProjectionActualPoint = {
   offsetDays: number;
   recordedAt: string;
+  legacy?: boolean;
   values: Partial<Record<ShootingProjectionMetricKey, number>>;
   attempts: Partial<Record<ShootingProjectionMetricKey, number>>;
 };
@@ -56,6 +57,7 @@ export type ShootingProjectionChartData = {
   projectionWindowDays: number;
   rangeStartOffsetDays: number;
   rangeEndOffsetDays: number;
+  todayOffsetDays: number | null;
   actualPoints: ShootingProjectionActualPoint[];
   projectionPoints: ShootingProjectionFuturePoint[];
   ticks: Array<{ offsetDays: number; label: string }>;
@@ -187,11 +189,16 @@ export function buildDashboardShootingProjection(
   period: ShootingProjectionPeriod,
   trainingDaysPerUnit: number | undefined,
   trainingPeriodUnit: "week" | "month" | undefined,
+  now: Date = new Date(),
 ): ShootingProjectionChartData {
-  const parsedHistory = (history ?? [])
+  const allHistory = (history ?? [])
     .map((entry, index) => ({ entry, index, timestamp: Date.parse(entry.recordedAt) }))
     .filter(({ entry, timestamp }) => Number.isFinite(timestamp) && !!entry.baseline)
     .sort((a, b) => a.timestamp - b.timestamp || a.index - b.index);
+  const latestTimestamp = allHistory.at(-1)?.timestamp;
+  const parsedHistory = latestTimestamp === undefined
+    ? []
+    : allHistory.filter(({ timestamp }) => timestamp >= latestTimestamp - 365 * DAY_MS);
 
   const baselineCount = parsedHistory.length;
   const isCentered = baselineCount > 1;
@@ -209,6 +216,7 @@ export function buildDashboardShootingProjection(
       projectionWindowDays,
       rangeStartOffsetDays,
       rangeEndOffsetDays,
+      todayOffsetDays: null,
       actualPoints: [],
       projectionPoints: [],
       ticks: [],
@@ -216,8 +224,9 @@ export function buildDashboardShootingProjection(
   }
 
   const latest = parsedHistory[parsedHistory.length - 1];
-  const latestTimestamp = latest.timestamp;
-  const cutoffTimestamp = latestTimestamp - historyWindowDays * DAY_MS;
+  const latestBaselineTimestamp = latest.timestamp;
+  const todayOffsetDays = Math.max(0, (now.getTime() - latestBaselineTimestamp) / DAY_MS);
+  const cutoffTimestamp = latestBaselineTimestamp - historyWindowDays * DAY_MS;
   const visibleHistory = parsedHistory.filter(({ timestamp }, index) =>
     timestamp >= cutoffTimestamp || index === parsedHistory.length - 1,
   );
@@ -233,17 +242,17 @@ export function buildDashboardShootingProjection(
       }
     }
     return {
-      offsetDays: (timestamp - latestTimestamp) / DAY_MS,
+      offsetDays: (timestamp - latestBaselineTimestamp) / DAY_MS,
       recordedAt: entry.recordedAt,
+      legacy: entry.legacy,
       values,
       attempts,
     };
   });
 
-  const sessionsPerWeek = clamp(
-    (trainingDaysPerUnit ?? 1) * (trainingPeriodUnit === "month" ? 12 / 52 : 1),
-    1,
+  const sessionsPerWeek = Math.min(
     7,
+    Math.max(1, trainingDaysPerUnit ?? 1) * (trainingPeriodUnit === "month" ? 12 / 52 : 1),
   );
   const trainingDose = Math.pow(sessionsPerWeek, 0.7);
   const intervals = period === "annual" ? 12 : 4;
@@ -264,6 +273,8 @@ export function buildDashboardShootingProjection(
       const rate = 0.12 + 0.16 * (1 - start / 100);
       const scheduleBasedAnnualGain = potential * (1 - Math.exp(-rate * trainingDose));
       const trend = weightedAnnualTrend(actualPoints, series.key);
+      // Short histories are shrunk toward the schedule-based forecast so a brief hot or cold stretch
+      // cannot be annualized into an unrealistic prediction.
       const limitedObservedGain = clamp(
         trend.annualChange,
         -scheduleBasedAnnualGain * 0.35,
@@ -290,6 +301,7 @@ export function buildDashboardShootingProjection(
     projectionWindowDays,
     rangeStartOffsetDays,
     rangeEndOffsetDays,
+    todayOffsetDays: todayOffsetDays > 0 && todayOffsetDays <= projectionWindowDays ? todayOffsetDays : null,
     actualPoints,
     projectionPoints,
     ticks: tickLabels(period, isCentered, historyWindowDays, projectionWindowDays),

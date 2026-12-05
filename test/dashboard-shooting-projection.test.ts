@@ -48,7 +48,7 @@ test("multiple baselines center the latest result and limit annual history to si
     entry("2026-07-01T00:00:00.000Z", 40),
     entry("2026-10-01T00:00:00.000Z", 50),
     entry("2026-12-01T00:00:00.000Z", 55),
-  ], "annual", 3, "week");
+  ], "annual", 3, "week", new Date("2026-12-15T00:00:00.000Z"));
 
   assert.equal(chart.baselineCount, 4);
   assert.equal(chart.isCentered, true);
@@ -57,7 +57,20 @@ test("multiple baselines center the latest result and limit annual history to si
   assert.ok(chart.actualPoints[0].offsetDays < 0);
   assert.equal(chart.rangeStartOffsetDays, -182.5);
   assert.equal(chart.rangeEndOffsetDays, 182.5);
+  assert.equal(chart.todayOffsetDays, 14);
   assert.equal(chart.projectionPoints.at(-1)?.offsetDays, 182.5);
+});
+
+test("baselines older than one year do not change the active timeline", () => {
+  const chart = buildDashboardShootingProjection([
+    entry("2024-01-01T00:00:00.000Z", 25),
+    entry("2026-12-01T00:00:00.000Z", 50),
+  ], "annual", 3, "week", new Date("2026-12-15T00:00:00.000Z"));
+
+  assert.equal(chart.baselineCount, 1);
+  assert.equal(chart.isCentered, false);
+  assert.equal(chart.actualPoints.length, 1);
+  assert.equal(chart.projectionPoints.at(-1)?.offsetDays, 365);
 });
 
 test("month selection narrows the centered history and forecast window", () => {
@@ -75,12 +88,15 @@ test("month selection narrows the centered history and forecast window", () => {
 test("training frequency changes the forecast while keeping shot percentages bounded", () => {
   const history = [entry("2026-12-01T00:00:00.000Z", 45, 55, 70)];
   const oneSession = buildDashboardShootingProjection(history, "annual", 1, "week");
+  const oneMonthlySession = buildDashboardShootingProjection(history, "annual", 1, "month");
   const fiveSessions = buildDashboardShootingProjection(history, "annual", 5, "week");
   const oneSessionEnd = oneSession.projectionPoints.at(-1)!.values;
+  const oneMonthlySessionEnd = oneMonthlySession.projectionPoints.at(-1)!.values;
   const fiveSessionEnd = fiveSessions.projectionPoints.at(-1)!.values;
 
+  assert.ok(oneMonthlySessionEnd.threes!.expected < oneSessionEnd.threes!.expected);
   assert.ok(fiveSessionEnd.threes!.expected > oneSessionEnd.threes!.expected);
-  for (const result of [oneSessionEnd, fiveSessionEnd]) {
+  for (const result of [oneMonthlySessionEnd, oneSessionEnd, fiveSessionEnd]) {
     assert.ok(result.threes!.low <= result.threes!.expected);
     assert.ok(result.threes!.expected <= result.threes!.high);
     assert.ok(result.threes!.high <= 95);

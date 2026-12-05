@@ -12,3 +12,11 @@ On the Hub, keep the shooting title and baseline action above a borderless, full
 **Why:** The user requested forecasts that respond to both the player's baseline and planned training frequency rather than showing the same path for everyone, and explicitly rejected a trivial 1% annual projection.
 
 **How to apply:** Recalculate the chart from makes divided by attempts and the player's weekly-equivalent training frequency. Clearly mark the current baseline, show future outcomes as an illustrative range with modest variation, keep plotted data inside the chart, and do not present the result as guaranteed. Preserve the agreed full-width hierarchy, right-align the baseline action, keep the default domain based on plotted data, and keep the editable session summary and left-grouped filter buttons below the graph.
+
+## Dashboard baseline history
+
+For the Dashboard's Road to Elite Shooting chart, do not invent a projection before the first saved baseline. Preserve each new baseline with its date. With one baseline, start the chart on the left and project forward; with multiple baselines within the last year, center the newest result, show up to six months of measured history on the left, and project up to six months on the right. The Dashboard's time-range control changes the chart window, and a Today marker helps distinguish elapsed forecast time from the future.
+
+**Why:** the user wants the chart to follow actual retests over time, use only the latest year of information, and show both measured history and a future estimate.
+
+**How to apply:** keep the newest measurement as the forecast origin, exclude observations older than one year, use the selected Dashboard period to choose the visible interval, and label measured points separately from projected values and uncertainty.

@@ -465,7 +465,7 @@ export default function ProgressPage() {
             </TabsTrigger>
           </TabsList>
         </div>
-        <TabsContent value="completion" className="mt-4 shrink-0">
+        <TabsContent value="completion" className="mt-5 shrink-0">
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
               <StatsCard title="Drills Completed" value={trainingStats?.drillsCompleted ?? 0} icon={<GiWhistle className="h-5 w-5" />} testId="stats-sessions" compact iconAccent="white" iconBorder="orange" />
               <StatsCard title="Hours Trained" value={Math.round((totalMinutes / 60) * 10) / 10} icon={<RetainedDashboardStatIcon name="clock" className="h-5 w-5" />} testId="stats-hours" compact iconAccent="white" iconBorder="orange" />
@@ -475,7 +475,7 @@ export default function ProgressPage() {
               <StatsCard title="Day Streak" value={streak} icon={<RetainedDashboardStatIcon name="streak" className="h-5 w-5" />} testId="stats-streak" compact iconAccent="white" iconBorder="orange" />
           </div>
         </TabsContent>
-        <TabsContent value="shooting" className="mt-4 shrink-0">
+        <TabsContent value="shooting" className="mt-5 shrink-0">
           <div className="grid grid-cols-3 gap-2 sm:gap-3" data-testid="shooting-stat-breakdown">
             {TRAINING_STAT_DEFS.filter((stat) => ["totalShotsMade", "threePointersMade", "freeThrowsMade", "fgPct", "midRangeMade", "layupsMade"].includes(stat.key)).map((stat) => {
               const value = trainingStats?.[stat.key] ?? 0;
@@ -615,6 +615,30 @@ export default function ProgressPage() {
                           </g>
                         );
                       })}
+                      {baselineProjectionData.todayOffsetDays !== null && baselineProjectionData.todayOffsetDays > 1 && (
+                        <g aria-hidden="true">
+                          <line
+                            x1={baselineX(baselineProjectionData.todayOffsetDays)}
+                            x2={baselineX(baselineProjectionData.todayOffsetDays)}
+                            y1="38"
+                            y2="470"
+                            stroke="#f97316"
+                            strokeWidth="1.5"
+                            strokeDasharray="4 5"
+                            opacity="0.9"
+                          />
+                          <text
+                            x={baselineX(baselineProjectionData.todayOffsetDays)}
+                            y="30"
+                            textAnchor="middle"
+                            fill="#fb923c"
+                            fontSize="12"
+                            fontWeight="900"
+                          >
+                            TODAY
+                          </text>
+                        </g>
+                      )}
                       <line x1="68" x2="68" y1="40" y2="470" stroke="rgba(255,255,255,0.72)" strokeWidth="2" />
                       <line x1="68" x2="658" y1="470" y2="470" stroke="rgba(255,255,255,0.72)" strokeWidth="2" />
                       {baselineSeries.map((series) => {
@@ -662,7 +686,8 @@ export default function ProgressPage() {
                       {baselineProjectionData.isCentered
                         ? `Latest baseline centered · ${timePeriod === "annual" ? "up to 6 months of history and projection" : `${TIME_PERIOD_LABELS[timePeriod]} view`}`
                         : `Measured baseline on the left · projected through ${TIME_PERIOD_LABELS[timePeriod].toLowerCase()}`}
-                      {" · projections are estimates, not guarantees"}
+                      {" · forecast uses recent results and planned training frequency · estimates, not guarantees"}
+                      {baselineProjectionData.actualPoints.some((point) => point.legacy) && " · older baseline date is approximate"}
                     </p>
                   </div>
                 )
