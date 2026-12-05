@@ -1,6 +1,7 @@
 export const HUB_RECOMMENDATION_SOURCES = [
   "active_program",
   "human_assignment",
+  "favorite_workout",
   "coach_p_workout",
   "assessment_focus",
   "personalized_drill",

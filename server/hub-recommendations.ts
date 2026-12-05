@@ -13,7 +13,10 @@ export function selectHubRecommendation(
   candidates: HubRecommendationCandidate[],
 ): { recommendation: HubRecommendation; supporting: HubRecommendation[]; fallbackReason: string | null } {
   const available = candidates
-    .filter((candidate) => plan !== "free" || candidate.source === "assessment_focus" || candidate.source === "library_fallback")
+    .filter((candidate) => plan !== "free"
+      || candidate.source === "favorite_workout"
+      || candidate.source === "assessment_focus"
+      || candidate.source === "library_fallback")
     .sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id));
 
   const selected = available[0] ?? createFallbackCandidate();

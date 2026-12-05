@@ -962,6 +962,28 @@ export async function registerRoutes(
           });
         });
 
+      const favoriteWorkout = personalWorkouts.find((workout) =>
+        workout.isFavorite && !workout.description?.includes("Why these drills:"),
+      );
+      if (favoriteWorkout) {
+        candidates.push({
+          id: `favorite-workout-${favoriteWorkout.id}`,
+          source: "favorite_workout",
+          title: favoriteWorkout.name,
+          description: favoriteWorkout.description || "A workout you saved as a favorite.",
+          reason: "Pick up with a workout you already like.",
+          durationMinutes: favoriteWorkout.estimatedDuration ?? 20,
+          actionLabel: "Start",
+          route: `/log?workoutId=${encodeURIComponent(favoriteWorkout.id)}`,
+          provenance: {
+            source: "favorite_workout",
+            reasonCode: "saved_favorite_workout",
+            workoutId: favoriteWorkout.id,
+          },
+          priority: 150,
+        });
+      }
+
       const coachPWorkout = personalWorkouts
         .filter((workout) => workout.description?.includes("Why these drills:"))
         .sort((a, b) => {

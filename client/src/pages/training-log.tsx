@@ -445,6 +445,15 @@ export default function TrainingLogPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(searchParams);
+    if (params.get("freeShoot") !== "1") return;
+    setShowFreeShotMode(true);
+    params.delete("freeShoot");
+    const remainingQuery = params.toString();
+    setLocation(remainingQuery ? `/log?${remainingQuery}` : "/log", { replace: true });
+  }, [searchParams, setLocation]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(searchParams);
     if (params.get("createChallenge") !== "1" || isAdminLoading) return;
     if (isAdmin) {
       setShowChallengeDialog(true);

@@ -19,24 +19,28 @@ const candidate = (
   priority,
 });
 
-test("paid recommendations use program, assignment, Coach P, then focus order", () => {
+test("paid recommendations prioritize program, assignment, favorites, Coach P, then focus", () => {
   const result = selectHubRecommendation("pro", [
     candidate("assessment_focus", "focus", 300),
     candidate("coach_p_workout", "coach-p", 200),
+    candidate("favorite_workout", "favorite", 150),
     candidate("human_assignment", "assignment", 100),
     candidate("active_program", "program", 10),
   ]);
   assert.equal(result.recommendation.source, "active_program");
+  assert.equal(result.supporting[1]?.source, "favorite_workout");
 });
 
-test("free recommendations are gated to assessment focus before library fallback", () => {
+test("free recommendations allow saved favorites and assessment focus before library fallback", () => {
   const result = selectHubRecommendation("free", [
     candidate("coach_p_workout", "coach-p", 1),
+    candidate("favorite_workout", "favorite", 250),
     candidate("assessment_focus", "focus", 300),
     candidate("library_fallback", "library", 1000),
   ]);
-  assert.equal(result.recommendation.source, "assessment_focus");
-  assert.equal(result.supporting[0]?.source, "library_fallback");
+  assert.equal(result.recommendation.source, "favorite_workout");
+  assert.equal(result.supporting[0]?.source, "assessment_focus");
+  assert.equal(result.supporting[1]?.source, "library_fallback");
 });
 
 test("free players without onboarding receive a useful deterministic fallback", () => {

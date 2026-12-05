@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Calendar } from "@/components/ui/calendar";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { DrillCard } from "@/components/drill-card";
+import { HubTodayCarousel, type HubTodaySlide } from "@/components/hub/today-carousel";
 import { CoachPIcon } from "@/components/coach-p-icon";
 import { apiRequest, getObjectUrl, nativeFetch, queryClient, statsUrl } from "@/lib/queryClient";
 import {
@@ -49,6 +50,8 @@ import {
 } from "lucide-react";
 import type { Drill, Workout, WorkoutDrill } from "@shared/schema";
 import { selectDailyDrillSuggestions } from "@shared/daily-drill-recommendations";
+import { getDailyProWorkoutDuration, selectDailyProWorkout } from "@shared/daily-pro-workout";
+import type { HubRecommendationResponse } from "@shared/hub-recommendations";
 import { getDailyCoachPrompt } from "@/lib/coach-p-hub-prompts";
 import { OnboardingPreviewMenu } from "@/components/onboarding-preview-menu";
 import { BottomTabBar } from "@/components/bottom-tab-bar";
@@ -464,7 +467,17 @@ export default function HubPage() {
   const showProfileSetup = onboardingPreview || (import.meta.env.DEV && testHubView !== null
     ? testHubView === "onboarding"
     : profileIncomplete);
-  const { data: setupData } = useQuery<{ answers?: Record<string, any> }>({
+  const isEverydayHub = !onboardingPreview && !showProfileSetup;
+  const {
+    data: hubRecommendation,
+    isLoading: hubRecommendationLoading,
+    refetch: refetchHubRecommendation,
+  } = useQuery<HubRecommendationResponse>({
+    queryKey: ["/api/hub/recommendation", user?.id],
+    enabled: !!user && isEverydayHub,
+    staleTime: 30_000,
+  });
+  const { data: setupData, isLoading: playerSetupLoading } = useQuery<{ answers?: Record<string, any> }>({
     queryKey: ["/api/player-setup"],
     enabled: !!user,
     staleTime: 60_000,
@@ -500,6 +513,7 @@ export default function HubPage() {
     data: drillLibrary = [],
     isLoading: drillLibraryLoading,
     isError: drillLibraryError,
+    refetch: refetchDrillLibrary,
   } = useQuery<Drill[]>({
     queryKey: ["/api/drills"],
     enabled: !!user && !showProfileSetup,
@@ -516,6 +530,25 @@ export default function HubPage() {
     },
     recommendationDay,
   ), [drillLibrary, user?.id, careerData?.positions, setupData, recommendationDay]);
+  const dailyProWorkoutProfile = useMemo(() => {
+    const answers = setupData?.answers;
+    const sessionLength = Number(answers?.sessionLengthMinutes);
+    return {
+      userId: user?.id,
+      positions: careerData?.positions ?? answers?.positions,
+      currentSituation: typeof answers?.currentSituation === "string" ? answers.currentSituation : null,
+      experienceYears: typeof answers?.experienceYears === "number" || typeof answers?.experienceYears === "string"
+        ? answers.experienceYears
+        : null,
+      sessionLengthMinutes: Number.isFinite(sessionLength) ? sessionLength : null,
+      skillRankings: answers?.skillRankings,
+    };
+  }, [user?.id, careerData?.positions, setupData]);
+  const dailyProWorkout = useMemo(() => selectDailyProWorkout(
+    drillLibrary,
+    dailyProWorkoutProfile,
+    recommendationDay,
+  ), [drillLibrary, dailyProWorkoutProfile, recommendationDay]);
 
   const saveDayTwoProfile = async () => {
     setDayTwoSaving(true);
@@ -867,6 +900,57 @@ export default function HubPage() {
     ? setupData.answers.skillRankings.improveMost
     : null;
   const coachPrompt = getDailyCoachPrompt(improvementFocus, localDateKey(new Date()));
+  const isProUser = hubRecommendation?.plan === "pro" || hubRecommendation?.plan === "pro-infinity";
+  const hubTodaySlides = useMemo<HubTodaySlide[]>(() => {
+    if (!hubRecommendation) return [];
+    const recommendations = [hubRecommendation.recommendation, ...hubRecommendation.supporting]
+      .filter((recommendation, index, items) =>
+        recommendation.source !== "library_fallback" &&
+        items.findIndex((item) => item.id === recommendation.id) === index,
+      );
+    const resumableSources = new Set(["active_program", "human_assignment", "favorite_workout", "coach_p_workout"]);
+    const resumable = recommendations.filter((recommendation) => resumableSources.has(recommendation.source));
+    const otherRecommendations = recommendations.filter((recommendation) => !resumableSources.has(recommendation.source));
+    const recommendationSlide = (recommendation: HubRecommendationResponse["recommendation"]): HubTodaySlide => ({
+      id: `recommendation-${recommendation.id}`,
+      type: "recommendation",
+      recommendation,
+    });
+    const dailySlide: HubTodaySlide = isProUser
+      ? {
+          id: "daily-pro-workout",
+          type: "daily-workout",
+          drills: dailyProWorkout,
+          durationMinutes: getDailyProWorkoutDuration(dailyProWorkoutProfile),
+          loading: drillLibraryLoading || playerSetupLoading,
+        }
+      : {
+          id: "daily-free-drills",
+          type: "daily-drills",
+          drills: dailyDrillSuggestions.slice(0, 2),
+          loading: drillLibraryLoading || playerSetupLoading,
+        };
+    const recommendationSlides: HubTodaySlide[] = [
+      ...resumable.map(recommendationSlide),
+      dailySlide,
+      ...otherRecommendations.map(recommendationSlide),
+      { id: "coach-p-prompt", type: "coach-prompt", prompt: coachPrompt },
+      ...(trendTotals.shotsAttempted > 0 ? [{ id: "free-shoot", type: "free-shoot" as const }] : []),
+      { id: "quick-start", type: "quick-start" },
+    ];
+    return recommendationSlides;
+  }, [
+    hubRecommendation,
+    isProUser,
+    dailyProWorkout,
+    dailyProWorkoutProfile,
+    dailyDrillSuggestions,
+    drillLibraryLoading,
+    playerSetupLoading,
+    coachPrompt,
+    trendTotals.shotsAttempted,
+  ]);
+  const defaultHubTodaySlideId = hubTodaySlides[0]?.id ?? (isProUser ? "daily-pro-workout" : "daily-free-drills");
   const startPlayerBlueprint = () => {
     const profileAnswers = {
       currentSituation: dayTwoAnswers.currentSituation || "Not provided",
@@ -952,7 +1036,9 @@ export default function HubPage() {
       ? "flex h-[100dvh] flex-col overflow-hidden bg-background pb-[calc(5rem+env(safe-area-inset-bottom,0px))]"
       : onboardingPreview
         ? "min-h-full bg-background pb-[calc(5rem+env(safe-area-inset-bottom,0px))]"
-        : "min-h-full bg-background pb-6"}>
+        : isEverydayHub
+          ? "flex h-full min-h-0 flex-col overflow-hidden bg-background"
+          : "min-h-full bg-background pb-6"}>
       {/* Greeting Header */}
       <div className="shrink-0 px-5 pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] pb-1">
         {isSandboxPreview && <OnboardingPreviewMenu page={dayTwoProfileStep ? "player-profile" : previewDay === 7 ? "day7-hub" : previewDay === 6 ? "day6-hub" : previewDay === 5 ? "day5-hub" : previewDay === 4 ? "day4-hub" : previewDay === 3 ? "day3" : previewDay === 2 ? "day2" : "hub"} showFeedback />}
@@ -1244,7 +1330,9 @@ export default function HubPage() {
 
       <div className={fitOnboardingHub || fitOnboardingDayTwo || fitOnboardingDayThree || fitOnboardingDayFour || fitOnboardingDayFive || fitOnboardingDaySix || fitOnboardingDaySeven
         ? "min-h-0 flex flex-1 flex-col overflow-hidden px-4 mt-1"
-        : "px-4 space-y-5 mt-4"}>
+        : isEverydayHub
+          ? "min-h-0 flex flex-1 flex-col overflow-hidden px-4 pb-2 mt-1"
+          : "px-4 space-y-5 mt-4"}>
         {onboardingPreview ? (
           <>
             <div className={previewDay === 1 || previewDay === 7 ? "flex min-h-0 flex-1 flex-col" : "hidden"} data-testid={previewDay === 7 ? "card-day-seven-mission" : "card-day-one-mission"}>
@@ -2095,6 +2183,20 @@ export default function HubPage() {
           </>
         )}
 
+        {isEverydayHub ? (
+          <HubTodayCarousel
+            userId={user?.id ?? "unknown"}
+            slides={hubTodaySlides}
+            defaultSlideId={defaultHubTodaySlideId}
+            loading={hubRecommendationLoading}
+            onNavigate={navigate}
+            onRetry={() => {
+              void refetchHubRecommendation();
+              void refetchDrillLibrary();
+            }}
+          />
+        ) : (
+          <>
         {!showProfileSetup && weeklyRecapSection}
         {!showProfileSetup && customDrillsSection}
 
@@ -2163,9 +2265,11 @@ export default function HubPage() {
             ))}
           </div>
         </section>
+          </>
+        )}
 
         {!showProfileSetup && (
-        <section className="space-y-3" aria-label="Player shortcuts" data-testid="section-hub-player-tools">
+        <section className={`shrink-0 space-y-3 ${isEverydayHub ? "mt-auto pt-1" : ""}`} aria-label="Player shortcuts" data-testid="section-hub-player-tools">
           <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-zinc-500">PLAYR1 TOOLS</p>
           <div className="grid grid-cols-4 gap-2.5 sm:gap-3">
             <button
