@@ -1053,12 +1053,14 @@ export default function ProgressPage() {
                                     className="w-3 max-w-full rounded-t-sm transition-all group-hover:brightness-125"
                                     style={{
                                       height: `${height}px`,
-                                      background: "linear-gradient(180deg, rgba(250,250,252,0.58) 0%, rgba(212,212,220,0.32) 48%, rgba(113,113,122,0.16) 100%)",
-                                      border: selected ? "1px solid rgba(249,115,22,0.9)" : "1px solid rgba(255,255,255,0.2)",
-                                      opacity: selected ? 1 : value > 0 ? 0.76 : 0.2,
+                                      background: selected
+                                        ? "linear-gradient(180deg, #fdba74 0%, #f97316 52%, #c2410c 100%)"
+                                        : "linear-gradient(180deg, rgba(250,250,252,0.82) 0%, rgba(212,212,220,0.55) 48%, rgba(113,113,122,0.32) 100%)",
+                                      border: selected ? "1px solid rgba(255,237,213,0.8)" : "1px solid rgba(255,255,255,0.28)",
+                                      opacity: selected ? 1 : value > 0 ? 0.9 : 0.3,
                                       boxShadow: selected
-                                        ? "0 0 8px rgba(249,115,22,0.45), inset 0 1px 2px rgba(255,255,255,0.45)"
-                                        : "inset 0 1px 2px rgba(255,255,255,0.35), 0 0 4px rgba(255,255,255,0.08)",
+                                        ? "0 0 10px rgba(249,115,22,0.55), inset 0 1px 2px rgba(255,255,255,0.38)"
+                                        : "inset 0 1px 2px rgba(255,255,255,0.5), 0 0 5px rgba(255,255,255,0.12)",
                                     }}
                                   />
                                 </span>
