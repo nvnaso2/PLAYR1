@@ -46,9 +46,7 @@ import {
   TrendingDown,
   LineChart,
   ChevronLeft,
-  ChevronRight,
   Share2,
-  Settings2,
   ChevronDown,
   Plus,
 } from "lucide-react";
@@ -67,6 +65,7 @@ const categoryLabels: Record<string, string> = {
 };
 
 type TimePeriod = "daily" | "weekly" | "monthly" | "annual";
+const TIME_PERIODS: TimePeriod[] = ["daily", "weekly", "monthly", "annual"];
 
 type TrainingStatDef = {
   key: string;
@@ -108,6 +107,12 @@ const TIME_PERIOD_LABELS: Record<TimePeriod, string> = {
   weekly: "This Week",
   monthly: "This Month",
   annual: "This Year",
+};
+const TIME_PERIOD_BUTTON_LABELS: Record<TimePeriod, string> = {
+  daily: "Today",
+  weekly: "Week",
+  monthly: "Month",
+  annual: "Year",
 };
 
 type TrendPoint = {
@@ -196,11 +201,12 @@ const METRIC_DEFS: MetricDef[] = [
 
 export default function ProgressPage() {
   const [timePeriod, setTimePeriod] = useState<TimePeriod>("weekly");
+  const nextTimePeriod = TIME_PERIODS[(TIME_PERIODS.indexOf(timePeriod) + 1) % TIME_PERIODS.length];
   const [selectedDashboardPage, setSelectedDashboardPage] = useState<"completion" | "shooting" | null>(null);
   const [chartIndex, setChartIndex] = useState(0);
   const [selectedMetric, setSelectedMetric] = useState<MetricKey>("shotsMade");
   const [shareOpen, setShareOpen] = useState(false);
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
   const search = useSearch();
   const { data: accountProfile } = useQuery<{ preferredWorkoutLoggingMode?: "complete" | "track" | null }>({ queryKey: ["/api/profile"] });
   const { data: playerSetup } = useQuery<{
@@ -302,7 +308,6 @@ export default function ProgressPage() {
     setChartIndex(next);
   };
   const dayThreeTrainingLogId = new URLSearchParams(search).get("day3TrainingLogId");
-  const fromHub = location.includes("from=hub");
 
   const { data: weeklyStats } = useQuery<{ date: string; minutes: number; sessions: number }[]>({
     queryKey: ['/api/stats/weekly', timePeriod],
@@ -438,32 +443,16 @@ export default function ProgressPage() {
               <Share2 className="h-4 w-4" />
             </Button>
             <Button
-              size="icon"
-              variant="outline"
-              onClick={() => setLocation(`/progress/customize${fromHub ? "?from=hub" : ""}`)}
-              className="h-9 w-9 border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-orange-400/40 hover:bg-zinc-800 hover:text-orange-300"
-              data-testid="button-customize-dashboard-stats"
-              aria-label="Customize dashboard"
+              size="sm"
+              onClick={() => setTimePeriod(nextTimePeriod)}
+              className="h-10 gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-zinc-200 shadow-md transition hover:-translate-y-0.5 hover:border-zinc-500 hover:bg-zinc-800 hover:text-white"
+              data-testid="button-cycle-time-period"
+              aria-label={`Time range: ${TIME_PERIOD_BUTTON_LABELS[timePeriod]}. Click to switch to ${TIME_PERIOD_BUTTON_LABELS[nextTimePeriod]}.`}
+              title={`Switch to ${TIME_PERIOD_BUTTON_LABELS[nextTimePeriod]}`}
             >
-              <Settings2 className="h-4 w-4" />
+              <span className="text-[11px] font-semibold">{TIME_PERIOD_BUTTON_LABELS[timePeriod]}</span>
             </Button>
           </div>
-        </div>
-        <div className="grid w-full grid-cols-4 gap-1 sm:w-auto" role="group" aria-label="Choose dashboard time range">
-            {(["daily", "weekly", "monthly", "annual"] as TimePeriod[]).map((period) => (
-              <Button
-                key={period}
-                size="sm"
-                variant={timePeriod === period ? "default" : "outline"}
-                onClick={() => setTimePeriod(period)}
-                className={timePeriod === period
-                  ? "h-9 min-w-0 bg-orange-500 px-1 text-[10px] font-bold text-black hover:bg-orange-400 sm:h-10 sm:px-2 sm:text-xs"
-                  : "h-9 min-w-0 border-zinc-800 bg-transparent px-1 text-[10px] text-zinc-400 hover:border-orange-500/40 hover:bg-orange-500/10 hover:text-orange-300 sm:h-10 sm:px-2 sm:text-xs"}
-                data-testid={`button-period-${period}`}
-              >
-                {TIME_PERIOD_LABELS[period]}
-              </Button>
-            ))}
         </div>
       </header>
 
