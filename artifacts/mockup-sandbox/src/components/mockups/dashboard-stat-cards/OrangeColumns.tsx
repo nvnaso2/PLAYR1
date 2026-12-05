@@ -1,14 +1,14 @@
 import "./_group.css";
-import { Activity, Clock, PlayCircle, Target, Zap } from "lucide-react";
+import { BasketballStatIcon } from "./_shared/BasketballStatIcon";
 import { StatsCardPreview, type DashboardStat } from "./_shared/StatsCardPreview";
 
 const stats: DashboardStat[] = [
-  { title: "Drills Completed", value: "8", icon: <Target className="h-5 w-5 text-primary" /> },
-  { title: "Hours Trained", value: "3.5", icon: <Clock className="h-5 w-5 text-primary" /> },
-  { title: "Workouts", value: "2", icon: <PlayCircle className="h-5 w-5 text-primary" /> },
-  { title: "Shots Taken", value: "146", icon: <Target className="h-5 w-5 text-primary" /> },
-  { title: "Dribbles Logged", value: "420", icon: <Activity className="h-5 w-5 text-primary" /> },
-  { title: "Day Streak", value: "4", icon: <Zap className="h-5 w-5 text-primary" /> },
+  { title: "Drills Completed", value: "8", icon: <BasketballStatIcon name="whistle" className="h-5 w-5" /> },
+  { title: "Hours Trained", value: "3.5", icon: <BasketballStatIcon name="clock" className="h-5 w-5" /> },
+  { title: "Workouts", value: "2", icon: <BasketballStatIcon name="workout" className="h-5 w-5" /> },
+  { title: "Shots Taken", value: "146", icon: <BasketballStatIcon name="rim" className="h-5 w-5" /> },
+  { title: "Dribbles Logged", value: "420", icon: <BasketballStatIcon name="dribble" className="h-5 w-5" /> },
+  { title: "Day Streak", value: "4", icon: <BasketballStatIcon name="streak" className="h-5 w-5" /> },
 ];
 
 export function OrangeColumns() {

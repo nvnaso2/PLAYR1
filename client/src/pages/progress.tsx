@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { StatsCard } from "@/components/stats-card";
+import { BasketballStatIcon } from "@/components/basketball-stat-icon";
 import { ShootingHeatmap, type ShotData } from "@/components/shooting-heatmap";
 import { DashboardShareDialog } from "@/components/dashboard-share-dialog";
 import {
@@ -79,12 +80,12 @@ type TrainingStatDef = {
 };
 
 const TRAINING_STAT_DEFS: TrainingStatDef[] = [
-  { key: "totalShotsMade", title: "Total Shots Made", icon: <Target className="h-7 w-7" />, testId: "stats-total-shots", skillType: "shooting" },
-  { key: "threePointersMade", title: "3-Pointers Made", icon: <CircleDot className="h-7 w-7" />, testId: "stats-three-pointers", skillType: "shooting" },
-  { key: "freeThrowsMade", title: "Free Throws Made", icon: <Zap className="h-7 w-7" />, testId: "stats-free-throws", skillType: "shooting" },
-  { key: "fgPct", title: "Field Goal %", icon: <TrendingUp className="h-7 w-7" />, format: (v) => `${v}%`, testId: "stats-field-goal-pct", skillType: "shooting" },
-  { key: "midRangeMade", title: "Mid-Range Shots", icon: <Target className="h-7 w-7" />, testId: "stats-mid-range", skillType: "shooting" },
-  { key: "layupsMade", title: "Layups Made", icon: <Flame className="h-7 w-7" />, testId: "stats-layups", skillType: "finishing" },
+  { key: "totalShotsMade", title: "Total Shots Made", icon: <BasketballStatIcon name="net" className="h-7 w-7" />, testId: "stats-total-shots", skillType: "shooting" },
+  { key: "threePointersMade", title: "3-Pointers Made", icon: <BasketballStatIcon name="three-fingers" className="h-7 w-7" />, testId: "stats-three-pointers", skillType: "shooting" },
+  { key: "freeThrowsMade", title: "Free Throws Made", icon: <BasketballStatIcon name="free-throw" className="h-7 w-7" />, testId: "stats-free-throws", skillType: "shooting" },
+  { key: "fgPct", title: "Field Goal %", icon: <BasketballStatIcon name="field-goal" className="h-7 w-7" />, format: (v) => `${v}%`, testId: "stats-field-goal-pct", skillType: "shooting" },
+  { key: "midRangeMade", title: "Mid-Range Shots", icon: <BasketballStatIcon name="mid-range" className="h-7 w-7" />, testId: "stats-mid-range", skillType: "shooting" },
+  { key: "layupsMade", title: "Layups Made", icon: <BasketballStatIcon name="layup" className="h-7 w-7" />, testId: "stats-layups", skillType: "finishing" },
   { key: "timeBallHandling", title: "Ball Handling", icon: <HandMetal className="h-7 w-7" />, testId: "stats-ball-handling", skillType: "ball-handling" },
   { key: "leftHandBallHandling", title: "Left-Hand Handling", icon: <HandMetal className="h-7 w-7" />, testId: "stats-left-hand", skillType: "ball-handling" },
   { key: "rightHandBallHandling", title: "Right-Hand Handling", icon: <HandMetal className="h-7 w-7" />, testId: "stats-right-hand", skillType: "ball-handling" },
@@ -477,12 +478,12 @@ export default function ProgressPage() {
           </div>
           {activeDashboardPage === "completion" ? (
             <div className="grid grid-cols-3 gap-2 sm:gap-3">
-              <StatsCard title="Drills Completed" value={trainingStats?.drillsCompleted ?? 0} icon={<Target className="h-5 w-5 text-primary" />} testId="stats-sessions" compact iconAccent="white" iconBorder="orange" />
-              <StatsCard title="Hours Trained" value={Math.round((totalMinutes / 60) * 10) / 10} icon={<Clock className="h-5 w-5 text-primary" />} testId="stats-hours" compact iconAccent="white" iconBorder="orange" />
-              <StatsCard title="Workouts" value={trainingStats?.workoutsCompleted ?? 0} icon={<PlayCircle className="h-5 w-5 text-primary" />} testId="stats-workouts-completed" compact iconAccent="white" iconBorder="orange" />
-              <StatsCard title="Shots Taken" value={(trendsData ?? []).reduce((sum, point) => sum + point.shotsAttempted, 0).toLocaleString()} icon={<Target className="h-5 w-5 text-primary" />} testId="stats-shots-taken" compact iconAccent="white" iconBorder="orange" />
-              <StatsCard title="Dribbles Logged" value={(trainingStats?.totalDribbles ?? 0).toLocaleString()} icon={<Activity className="h-5 w-5 text-primary" />} testId="stats-ball-handling-total" compact iconAccent="white" iconBorder="orange" />
-              <StatsCard title="Day Streak" value={streak} icon={<Zap className="h-5 w-5 text-primary" />} testId="stats-streak" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Drills Completed" value={trainingStats?.drillsCompleted ?? 0} icon={<BasketballStatIcon name="whistle" className="h-5 w-5" />} testId="stats-sessions" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Hours Trained" value={Math.round((totalMinutes / 60) * 10) / 10} icon={<BasketballStatIcon name="clock" className="h-5 w-5" />} testId="stats-hours" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Workouts" value={trainingStats?.workoutsCompleted ?? 0} icon={<BasketballStatIcon name="workout" className="h-5 w-5" />} testId="stats-workouts-completed" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Shots Taken" value={(trendsData ?? []).reduce((sum, point) => sum + point.shotsAttempted, 0).toLocaleString()} icon={<BasketballStatIcon name="rim" className="h-5 w-5" />} testId="stats-shots-taken" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Dribbles Logged" value={(trainingStats?.totalDribbles ?? 0).toLocaleString()} icon={<BasketballStatIcon name="dribble" className="h-5 w-5" />} testId="stats-ball-handling-total" compact iconAccent="white" iconBorder="orange" />
+              <StatsCard title="Day Streak" value={streak} icon={<BasketballStatIcon name="streak" className="h-5 w-5" />} testId="stats-streak" compact iconAccent="white" iconBorder="orange" />
             </div>
           ) : (
             <div className="grid grid-cols-3 gap-2 sm:gap-3" data-testid="shooting-stat-breakdown">
@@ -490,7 +491,7 @@ export default function ProgressPage() {
                 const value = trainingStats?.[stat.key] ?? 0;
                 const cardEdge = SHOOTING_CARD_EDGES[index % SHOOTING_CARD_EDGES.length];
                 const iconBorder = SHOOTING_ICON_BORDERS[index % SHOOTING_ICON_BORDERS.length];
-                return <StatsCard key={stat.key} title={stat.title} value={stat.format ? stat.format(value) : value.toLocaleString()} icon={<Target className="h-5 w-5 text-primary" />} testId={stat.testId} compact iconAccent="white" iconBorder={iconBorder} cardEdge={cardEdge} />;
+                return <StatsCard key={stat.key} title={stat.title} value={stat.format ? stat.format(value) : value.toLocaleString()} icon={stat.icon} testId={stat.testId} compact iconAccent="white" iconBorder={iconBorder} cardEdge={cardEdge} />;
               })}
             </div>
           )}

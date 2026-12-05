@@ -1,14 +1,14 @@
 import "./_group.css";
-import { Target } from "lucide-react";
+import { BasketballStatIcon } from "./_shared/BasketballStatIcon";
 import { StatsCardPreview, type DashboardStat } from "./_shared/StatsCardPreview";
 
 const stats: DashboardStat[] = [
-  { title: "Total Shots Made", value: "128", icon: <Target className="h-5 w-5 text-primary" /> },
-  { title: "3-Pointers Made", value: "46", icon: <Target className="h-5 w-5 text-primary" /> },
-  { title: "Free Throws Made", value: "18", icon: <Target className="h-5 w-5 text-primary" /> },
-  { title: "Field Goal %", value: "52%", icon: <Target className="h-5 w-5 text-primary" /> },
-  { title: "Mid-Range Shots", value: "32", icon: <Target className="h-5 w-5 text-primary" /> },
-  { title: "Layups Made", value: "22", icon: <Target className="h-5 w-5 text-primary" /> },
+  { title: "Total Shots Made", value: "128", icon: <BasketballStatIcon name="net" className="h-5 w-5" /> },
+  { title: "3-Pointers Made", value: "46", icon: <BasketballStatIcon name="three-fingers" className="h-5 w-5" /> },
+  { title: "Free Throws Made", value: "18", icon: <BasketballStatIcon name="free-throw" className="h-5 w-5" /> },
+  { title: "Field Goal %", value: "52%", icon: <BasketballStatIcon name="field-goal" className="h-5 w-5" /> },
+  { title: "Mid-Range Shots", value: "32", icon: <BasketballStatIcon name="mid-range" className="h-5 w-5" /> },
+  { title: "Layups Made", value: "22", icon: <BasketballStatIcon name="layup" className="h-5 w-5" /> },
 ];
 
 const shootingCardEdges = ["left", "none", "right", "left", "none", "right"] as const;
