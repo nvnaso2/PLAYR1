@@ -39,8 +39,6 @@ import {
   PieChart,
   Pie,
   Cell,
-  Area,
-  AreaChart,
 } from "recharts";
 import {
   TrendingUp,
@@ -1188,17 +1186,25 @@ export default function ProgressPage() {
                   {activeDef.isPercent
                     ? <LineChart className="w-5 h-5 text-primary" />
                     : <BarChart3 className="w-5 h-5 text-primary" />}
-                  {activeDef.label} · {periodChartTitle[timePeriod]}
+                  {activeDef.label}
                 </CardTitle>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <select
                     aria-label="Choose shooting statistic"
                     data-testid="select-shooting-metric"
                     value={selectedMetric}
                     onChange={(event) => setSelectedMetric(event.currentTarget.value as MetricKey)}
-                    className="max-w-[42%] rounded-lg border border-zinc-700 bg-black px-2 py-1.5 text-xs font-semibold text-zinc-200 outline-none focus:border-orange-400"
+                    className="w-[148px] max-w-[44vw] rounded-lg border border-zinc-700 bg-black px-2 py-1.5 text-xs font-semibold text-orange-500 outline-none focus:border-orange-400 sm:w-[176px]"
                   >
-                    {shootingChartMetrics.map((metric) => <option key={metric.key} value={metric.key}>{metric.label}</option>)}
+                    {shootingChartMetrics.map((metric) => (
+                      <option
+                        key={metric.key}
+                        value={metric.key}
+                        className={metric.key === selectedMetric ? "bg-zinc-950 text-orange-500" : "bg-zinc-950 text-white"}
+                      >
+                        {metric.label}
+                      </option>
+                    ))}
                   </select>
                   {renderShootingChartDots()}
                 </div>
@@ -1211,26 +1217,24 @@ export default function ProgressPage() {
               {hasTrendData ? (
                 <ResponsiveContainer width="100%" height="100%">
                   {activeDef.isPercent ? (
-                    <AreaChart data={chartData} margin={{ left: -10, right: 8, top: 4, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="metricGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor={activeDef.color} stopOpacity={0.42} />
-                          <stop offset="95%" stopColor={activeDef.color} stopOpacity={0.015} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+                    <RechartsLineChart data={chartData} margin={{ left: 4, right: 12, top: 8, bottom: 0 }}>
+                      <CartesianGrid vertical={false} strokeDasharray="3 5" stroke="rgba(255,255,255,0.1)" />
                       <XAxis
                         dataKey="label"
                         tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
                         axisLine={false}
                         tickLine={false}
+                        tickMargin={8}
                         interval={timePeriod === "monthly" ? Math.floor((chartData?.length ?? 1) / 5) : "preserveStartEnd"}
                       />
                       <YAxis
                         tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
                         axisLine={false}
                         tickLine={false}
-                        width={36}
+                        width={48}
+                        domain={[0, 100]}
+                        ticks={[0, 25, 50, 75, 100]}
+                        allowDataOverflow
                         tickFormatter={(value) => `${value}%`}
                       />
                       <Tooltip
@@ -1246,16 +1250,16 @@ export default function ProgressPage() {
                         labelStyle={{ color: "#fff", fontWeight: 600, marginBottom: 4 }}
                         formatter={(value: number) => [activeDef.formatTooltip(value), activeDef.label]}
                       />
-                      <Area
-                        type="monotone"
+                      <RechartsLine
+                        type="linear"
                         dataKey="value"
                         stroke={activeDef.color}
-                        strokeWidth={2.5}
-                        fill="url(#metricGrad)"
-                        dot={timePeriod === "monthly" ? false : { r: 3, fill: activeDef.color, strokeWidth: 0 }}
-                        activeDot={{ r: 5, fill: activeDef.color, strokeWidth: 2, stroke: "rgba(255,255,255,0.3)" }}
+                        strokeWidth={3}
+                        strokeLinecap="round"
+                        dot={{ r: 3, fill: activeDef.color, stroke: "#080808", strokeWidth: 1.5 }}
+                        activeDot={{ r: 5, fill: activeDef.color, strokeWidth: 2, stroke: "#fff" }}
                       />
-                    </AreaChart>
+                    </RechartsLineChart>
                   ) : (
                     <BarChart data={chartData} margin={{ left: 0, right: 8, top: 8, bottom: 0 }} barCategoryGap="8%">
                       <defs>

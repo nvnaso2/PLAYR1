@@ -177,7 +177,7 @@ export function BottomTabBar({ previewMode = false }: { previewMode?: boolean })
               <span
                 className={cn(
                   "text-[10px] font-medium mt-1 transition-colors",
-                  active ? "text-orange-500" : "text-zinc-500"
+                  active ? "text-orange-500 drop-shadow-[0_0_4px_rgba(249,115,22,0.32)]" : "text-zinc-500"
                 )}
               >
                 {tab.label}
@@ -199,7 +199,7 @@ export function BottomTabBar({ previewMode = false }: { previewMode?: boolean })
               <Icon
                 className={cn(
                   "w-[22px] h-[22px] transition-colors",
-                  active ? "text-orange-500" : "text-zinc-500"
+                  active ? "text-orange-500 drop-shadow-[0_0_5px_rgba(249,115,22,0.32)]" : "text-zinc-500"
                 )}
               />
               {showUnread && (
@@ -212,13 +212,13 @@ export function BottomTabBar({ previewMode = false }: { previewMode?: boolean })
                 </span>
               )}
               {active && (
-                <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-orange-500" />
+                <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-orange-500 shadow-[0_0_5px_rgba(249,115,22,0.48)]" />
               )}
             </div>
             <span
               className={cn(
                 "text-[10px] font-medium transition-colors",
-                active ? "text-orange-500" : "text-zinc-500"
+                active ? "text-orange-500 drop-shadow-[0_0_4px_rgba(249,115,22,0.32)]" : "text-zinc-500"
               )}
             >
               {tab.label}
