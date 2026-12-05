@@ -3,29 +3,29 @@ import { Activity, Clock, PlayCircle, Zap } from "lucide-react";
 import { RetainedDashboardStatIcon } from "./_shared/RetainedDashboardStatIcon";
 import { StatsCardPreview, type DashboardStat } from "./_shared/StatsCardPreview";
 import netIcon from "../../../assets/stat-icons/net.svg";
-import fieldGoalIcon from "../../../assets/stat-icons/field-goal.svg";
+import fieldGoalLaserIcon from "../../../assets/stat-icons/field-goal-laser.svg";
 import layupIcon from "../../../assets/stat-icons/layup.svg";
 import whistleIcon from "../../../assets/stat-icons/refined-whistle.svg";
 import shotArcIcon from "../../../assets/stat-icons/refined-shot-arc.svg";
 import dribbleBounceIcon from "../../../assets/stat-icons/refined-dribble-bounce.svg";
-import threePointerGestureIcon from "../../../assets/stat-icons/refined-ok-hand.svg";
+import threeFingersIcon from "../../../assets/stat-icons/three-fingers.svg";
 
-const webIcon = (src: string, size = "h-5 w-5") => <img src={src} alt="" className={`${size} brightness-0 invert`} />;
+const webIcon = (src: string) => <img src={src} alt="" className="h-5 w-5 brightness-0 invert" />;
 
 const trainingStats: DashboardStat[] = [
-  { title: "Drills Completed", value: "8", icon: webIcon(whistleIcon, "h-6 w-6") },
+  { title: "Drills Completed", value: "8", icon: webIcon(whistleIcon) },
   { title: "Hours Trained", value: "3.5", icon: <Clock className="h-5 w-5 text-white" /> },
   { title: "Workouts", value: "2", icon: <PlayCircle className="h-5 w-5 text-white" /> },
   { title: "Shots Taken", value: "146", icon: webIcon(shotArcIcon) },
-  { title: "Dribble Taken", value: "420", icon: webIcon(dribbleBounceIcon, "h-6 w-6") },
+  { title: "Dribble Taken", value: "420", icon: webIcon(dribbleBounceIcon) },
   { title: "Day Streak", value: "4", icon: <Zap className="h-5 w-5 text-white" /> },
 ];
 
 const shootingStats: DashboardStat[] = [
   { title: "Total Shots Made", value: "128", icon: webIcon(netIcon) },
-  { title: "3-Pointers Made", value: "46", icon: webIcon(threePointerGestureIcon, "h-6 w-6") },
+  { title: "3-Pointers Made", value: "46", icon: webIcon(threeFingersIcon) },
   { title: "Free Throws Made", value: "18", icon: <Activity className="h-5 w-5 text-white" /> },
-  { title: "Field Goal %", value: "52%", icon: webIcon(fieldGoalIcon) },
+  { title: "Field Goal %", value: "52%", icon: webIcon(fieldGoalLaserIcon) },
   { title: "Mid-Range Shots", value: "32", icon: <RetainedDashboardStatIcon name="mid-range" className="h-5 w-5" /> },
   { title: "Layups Made", value: "22", icon: webIcon(layupIcon) },
 ];
