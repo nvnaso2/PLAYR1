@@ -1086,7 +1086,7 @@ export default function ProgressPage() {
         </div>
       ) : activeDashboardPage === "shooting" ? (
         <div
-          className="flex min-h-0 flex-1 flex-col touch-pan-y select-none overflow-y-auto"
+          className="flex min-h-0 flex-1 flex-col touch-pan-y select-none overflow-hidden"
           data-testid="shooting-chart-carousel"
           onPointerDown={handleChartPointerDown}
           onPointerUp={handleChartPointerUp}
@@ -1099,29 +1099,30 @@ export default function ProgressPage() {
                 <ShootingHeatmap
                     shotData={shotHeatmapData}
                     title="Shooting Heatmap"
-                    className="shrink-0"
+                    className="min-h-0 flex-1"
+                    compact
+                    frameless
+                    glassCourt
                     personalizedScale
                     personalBaselines={shotHeatmapBaselines?.sections ?? EMPTY_SHOT_HEATMAP_BASELINES}
                     baselineLoading={shotHeatmapBaselinesLoading}
                     baselineError={shotHeatmapBaselinesError}
                   />
               ) : (
-                <Card className="border-zinc-800 bg-zinc-950/70 shadow-none">
-                  <CardHeader>
-                    <CardTitle className="text-base sm:text-lg flex items-center gap-2">
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <div className="shrink-0 pb-2">
+                    <h2 className="flex items-center gap-2 text-base font-semibold sm:text-lg">
                       <Crosshair className="w-5 h-5 text-primary" />
                       Shooting Heatmap
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="h-[200px] flex items-center justify-center text-muted-foreground">
+                    </h2>
+                  </div>
+                  <div className="flex min-h-0 flex-1 items-center justify-center text-muted-foreground">
                       <div className="text-center">
                         <Crosshair className="w-12 h-12 text-muted-foreground/30 mx-auto mb-2" />
                         <p className="text-sm">Log shooting drills with shot locations to see your heatmap</p>
                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
+                  </div>
+                </div>
               )
             )}
           </div>

@@ -24,6 +24,8 @@ type ShootingHeatmapProps = {
   title?: string;
   className?: string;
   compact?: boolean;
+  frameless?: boolean;
+  glassCourt?: boolean;
   personalizedScale?: boolean;
   personalBaselines?: ShotHeatmapBaselines;
   baselineLoading?: boolean;
@@ -460,11 +462,13 @@ function HeatmapCourtSVG({
   zoneData,
   showLogo = true,
   blendIntoBackground = false,
+  glassCourt = false,
   personalizedScale = false,
 }: {
   zoneData: Record<string, HeatmapZoneData>;
   showLogo?: boolean;
   blendIntoBackground?: boolean;
+  glassCourt?: boolean;
   personalizedScale?: boolean;
 }) {
   const maxTotal = useMemo(
@@ -478,6 +482,15 @@ function HeatmapCourtSVG({
       className="w-full h-full"
       preserveAspectRatio="xMidYMid meet"
     >
+      {glassCourt && (
+        <defs>
+          <linearGradient id="dashboard-heatmap-glass" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#242424" />
+            <stop offset="38%" stopColor="#101010" />
+            <stop offset="100%" stopColor="#030303" />
+          </linearGradient>
+        </defs>
+      )}
       {/* Keep the workout map on the story surface; the dashboard retains its black court. */}
       {!blendIntoBackground && <rect x="0" y="0" width="500" height="435" fill="#000000" />}
 
@@ -506,8 +519,8 @@ function HeatmapCourtSVG({
         <polygon
           key={`base-${zoneName}`}
           points={toSvgPoints(zone.points)}
-          fill="#1a1a2e"
-          opacity={blendIntoBackground ? 0.32 : 0.85}
+          fill={glassCourt ? "url(#dashboard-heatmap-glass)" : "#1a1a2e"}
+          opacity={glassCourt ? 1 : blendIntoBackground ? 0.32 : 0.85}
           stroke={zone.noStroke ? "none" : "white"}
           strokeWidth={zone.noStroke ? "0" : "0.8"}
           strokeOpacity={zone.noStroke ? "0" : blendIntoBackground ? "0.12" : "0.25"}
@@ -689,6 +702,8 @@ export function ShootingHeatmap({
   title = "Shooting Heatmap",
   className = "",
   compact = false,
+  frameless = false,
+  glassCourt = false,
   personalizedScale = false,
   personalBaselines,
   baselineLoading = false,
@@ -738,8 +753,11 @@ export function ShootingHeatmap({
     : pct >= 65 ? "text-green-400" : pct >= 50 ? "text-yellow-400" : pct >= 40 ? "text-orange-400" : "text-red-400";
 
   return (
-    <Card className={`bg-black border-zinc-800 ${className}`} data-testid="shooting-heatmap">
-      <CardHeader className={compact ? "py-2 pb-1" : "pb-2"}>
+    <Card
+      className={`${frameless ? "flex min-h-0 flex-1 flex-col border-0 bg-transparent shadow-none" : "bg-black border-zinc-800"} ${className}`}
+      data-testid="shooting-heatmap"
+    >
+      <CardHeader className={frameless ? "shrink-0 px-0 pt-0 pb-2" : compact ? "py-2 pb-1" : "pb-2"}>
         <div className="flex items-center justify-between gap-2 flex-wrap">
           {title && <CardTitle className="text-lg text-white" data-testid="heatmap-title">{title}</CardTitle>}
           <div className="flex items-center gap-2 text-sm" data-testid="heatmap-overall-stats">
@@ -750,10 +768,10 @@ export function ShootingHeatmap({
         </div>
       </CardHeader>
 
-      <CardContent className={compact ? "p-2 pt-0" : "p-3 pt-0"}>
+      <CardContent className={frameless ? "min-h-0 flex-1 overflow-y-auto p-0" : compact ? "p-2 pt-0" : "p-3 pt-0"}>
         {/* Court */}
         <div className={`relative w-full ${compact ? "mx-auto h-[min(35dvh,300px)] max-w-[360px]" : "aspect-[500/470]"} rounded-lg overflow-hidden`}>
-          <HeatmapCourtSVG zoneData={zoneData} personalizedScale={personalizedScale} />
+          <HeatmapCourtSVG zoneData={zoneData} personalizedScale={personalizedScale} glassCourt={glassCourt} />
         </div>
 
         {personalizedScale ? (
