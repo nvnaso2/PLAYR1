@@ -1128,10 +1128,7 @@ export default function HubPage() {
     </section>
   );
 
-  const improvementFocus = typeof setupData?.answers?.skillRankings?.improveMost === "string"
-    ? setupData.answers.skillRankings.improveMost
-    : null;
-  const coachPrompt = getDailyCoachPrompt(improvementFocus, recommendationDay);
+  const coachPrompt = getDailyCoachPrompt(recommendationDay);
   const hubTodaySlides = useMemo<HubTodaySlide[]>(() => {
     const status = shootingCohortQuery.data?.application?.status;
     const statusLabel = status === "active"

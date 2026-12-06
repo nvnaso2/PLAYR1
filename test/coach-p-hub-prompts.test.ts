@@ -1,55 +1,40 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PLAYER_SETUP_SKILLS } from "../client/src/lib/player-setup-answers";
 import {
-  COACH_P_HUB_FALLBACK_PROMPTS,
-  COACH_P_HUB_PROMPT_BANK,
+  COACH_P_QUESTION_BANK,
   getCoachPromptForVisit,
   getDailyCoachPrompt,
 } from "../client/src/lib/coach-p-hub-prompts";
 
-const FIVE_DAYS = [
-  "2026-10-04",
-  "2026-10-05",
-  "2026-10-06",
-  "2026-10-07",
-  "2026-10-08",
-];
-
-test("every player skill has five distinct Coach P prompts", () => {
-  assert.equal(Object.keys(COACH_P_HUB_PROMPT_BANK).length, PLAYER_SETUP_SKILLS.length);
-
-  for (const skill of PLAYER_SETUP_SKILLS) {
-    const prompts = COACH_P_HUB_PROMPT_BANK[skill];
-    assert.equal(prompts.length, 5, `${skill} should have five prompts`);
-    assert.equal(new Set(prompts).size, 5, `${skill} prompts should be distinct`);
-  }
+const FIRST_DAY = "2026-10-04";
+const THIRTY_DAYS = Array.from({ length: 30 }, (_, index) => {
+  const date = new Date(`${FIRST_DAY}T12:00:00`);
+  date.setDate(date.getDate() + index);
+  return date.toISOString().slice(0, 10);
 });
 
-test("a focus prompt stays stable within a day and rotates through its bank daily", () => {
-  const dailyPrompts = FIVE_DAYS.map((dateKey) => getDailyCoachPrompt("Shooting", dateKey));
-
-  assert.equal(getDailyCoachPrompt("Shooting", FIVE_DAYS[0]), dailyPrompts[0]);
-  assert.equal(new Set(dailyPrompts).size, 5);
-  assert.equal(getDailyCoachPrompt("Shooting", "2026-10-09"), dailyPrompts[0]);
+test("Coach P uses one shared bank of 30 distinct general questions", () => {
+  assert.equal(COACH_P_QUESTION_BANK.length, 30);
+  assert.equal(new Set(COACH_P_QUESTION_BANK).size, 30);
 });
 
-test("missing or unsupported focus rotates through five general prompts", () => {
-  const prompts = FIVE_DAYS.map((dateKey) => getDailyCoachPrompt(undefined, dateKey));
+test("Coach P page advances one shared-bank question on each visit", () => {
+  const questions = Array.from({ length: 30 }, (_, visit) => getCoachPromptForVisit(visit));
 
-  assert.equal(COACH_P_HUB_FALLBACK_PROMPTS.length, 5);
-  assert.equal(new Set(prompts).size, 5);
-  assert.equal(getDailyCoachPrompt("Other", "2026-10-04"), prompts[0]);
+  assert.deepEqual(questions, [...COACH_P_QUESTION_BANK]);
+  assert.equal(getCoachPromptForVisit(30), questions[0]);
+  assert.throws(() => getCoachPromptForVisit(-1), /non-negative whole-number/);
+  assert.throws(() => getCoachPromptForVisit(1.5), /non-negative whole-number/);
 });
 
-test("Coach P page questions cycle through the general bank by visit", () => {
-  const questions = Array.from({ length: 5 }, (_, visit) => getCoachPromptForVisit(visit));
+test("Hub chooses one shared-bank question per local day", () => {
+  const questions = THIRTY_DAYS.map((dateKey) => getDailyCoachPrompt(dateKey));
 
-  assert.deepEqual(questions, [...COACH_P_HUB_FALLBACK_PROMPTS]);
-  assert.equal(getCoachPromptForVisit(5), questions[0]);
-  assert.throws(() => getCoachPromptForVisit(1.5), /whole-number visit index/);
+  assert.equal(getDailyCoachPrompt(THIRTY_DAYS[0]), questions[0]);
+  assert.deepEqual(questions, [...COACH_P_QUESTION_BANK]);
+  assert.equal(getDailyCoachPrompt("2026-11-03"), questions[0]);
 });
 
-test("invalid date keys fail explicitly", () => {
-  assert.throws(() => getDailyCoachPrompt("Shooting", "not-a-day"), /valid YYYY-MM-DD/);
+test("invalid Hub date keys fail explicitly", () => {
+  assert.throws(() => getDailyCoachPrompt("not-a-day"), /valid YYYY-MM-DD/);
 });

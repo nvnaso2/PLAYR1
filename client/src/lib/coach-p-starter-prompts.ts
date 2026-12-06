@@ -14,8 +14,8 @@ export const STARTER_PROMPTS = [
     icon: Target,
   },
   {
-    label: "Get me more playing time",
-    prompt: "Get me more playing time",
+    label: "Help Me Get More Playing Time",
+    prompt: "Help Me Get More Playing Time",
     icon: UserRound,
   },
   {

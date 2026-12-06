@@ -28,3 +28,11 @@ test("Coach P shows two adjacent starter prompts and changes the pair daily", ()
 test("starter prompt rotation rejects invalid date keys", () => {
   assert.throws(() => getDailyStarterPrompts("not-a-day"), /valid YYYY-MM-DD/);
 });
+
+test("playing-time starter uses the requested wording without changing its routing", () => {
+  const prompt = STARTER_PROMPTS.find((starter) => starter.label === "Help Me Get More Playing Time");
+
+  assert.ok(prompt);
+  assert.equal(prompt.prompt, "Help Me Get More Playing Time");
+  assert.equal(prompt.workoutBuilder, undefined);
+});
