@@ -13,6 +13,7 @@ import {
 } from "react";
 import {
   ArrowRight,
+  BarChart3,
   CalendarDays,
   Check,
   Clock3,
@@ -22,7 +23,6 @@ import {
   Goal,
   MessageSquare,
   Send,
-  Target,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -395,7 +395,7 @@ function slideLabel(slide: HubTodaySlide) {
 
 function Eyebrow({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
-    <div className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.17em] text-orange-300">
+    <div className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.17em] text-zinc-200">
       <Icon className="h-3.5 w-3.5" aria-hidden="true" />
       {children}
     </div>
@@ -543,7 +543,7 @@ function GameInsightsSlide({
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden" aria-label="Game Insights quiz">
       <div className="relative flex shrink-0 items-center justify-between gap-3">
-        <Eyebrow icon={Target}>Game Insights</Eyebrow>
+        <Eyebrow icon={BarChart3}>Game Insights</Eyebrow>
       </div>
       <div className="mt-2 flex min-h-0 flex-1 flex-col">
         <p className="line-clamp-3 text-pretty text-sm font-semibold leading-snug text-white sm:text-base">
@@ -684,53 +684,55 @@ function ShootingCohortSlide({
       </div>
       {hasUpdates ? (
         <div className="mt-1.5 flex shrink-0 flex-col gap-1 overflow-hidden">
-          <div className="grid shrink-0 grid-cols-2 gap-1.5">
+          <div className="grid shrink-0 grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => onNavigate(cohort.route)}
-              className="flex min-h-[48px] min-w-0 items-center gap-1.5 overflow-hidden rounded-lg border border-white/15 bg-white/[0.055] px-2 text-left transition hover:border-orange-300/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
+              title={cohort.latestMessage
+                ? typeof cohort.latestMessage === "string" ? cohort.latestMessage : cohort.latestMessage.content
+                : "Open your cohort messages"}
+              className="group relative flex h-24 min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
               aria-label={`Open cohort${cohort.unreadMessageCount > 0 ? `, ${cohort.unreadMessageCount} unread messages` : ""}`}
             >
-              <MessageSquare className="h-3.5 w-3.5 shrink-0 text-orange-300" aria-hidden="true" />
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1">
-                  <span className="truncate text-[7px] font-black uppercase tracking-wide text-orange-200">{cohort.status || "Cohort messages"}</span>
-                  {cohort.unreadMessageCount > 0 && (
-                    <span className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-600 px-1 text-[8px] font-black tabular-nums text-white" aria-label={`${cohort.unreadMessageCount} unread messages`}>
-                      {cohort.unreadMessageCount}
-                    </span>
-                  )}
-                </span>
-                <span className="mt-0.5 block truncate text-[8px] leading-tight text-zinc-200">
-                  {cohort.latestMessage
-                    ? typeof cohort.latestMessage === "string" ? cohort.latestMessage : cohort.latestMessage.content
-                    : "Open your cohort"}
-                </span>
+              <span className="relative flex h-[58px] w-[58px] items-center justify-center rounded-full border border-orange-200/90 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 text-zinc-950 shadow-[0_0_17px_rgba(249,115,22,0.42),inset_0_2px_5px_rgba(255,255,255,0.45)] transition group-hover:scale-[1.04]">
+                <MessageSquare className="h-7 w-7" strokeWidth={2.2} aria-hidden="true" />
+                {cohort.unreadMessageCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-zinc-950 bg-red-600 px-1 text-[9px] font-black tabular-nums text-white shadow" aria-label={`${cohort.unreadMessageCount} unread messages`}>
+                    {cohort.unreadMessageCount}
+                  </span>
+                )}
               </span>
+              <span className="text-[10px] font-bold leading-tight text-zinc-200">Messages</span>
             </button>
             {film ? (
               <button
                 type="button"
                 onClick={() => setFilmOpen(true)}
-                className="flex min-h-[48px] min-w-0 items-center gap-1.5 overflow-hidden rounded-lg border border-white/15 bg-white/[0.055] px-2 text-left text-white transition hover:border-orange-300/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
+                className="group relative h-24 min-w-0 overflow-hidden rounded-xl border border-white/20 bg-zinc-900 text-left text-white transition hover:border-white/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
                 aria-label={`Play coach film: ${film.title}`}
               >
-                <span className="relative flex h-7 w-10 shrink-0 items-center justify-center overflow-hidden rounded border border-white/60 bg-black">
-                  {film.youtubeId ? (
-                    <img src={`https://i.ytimg.com/vi/${encodeURIComponent(film.youtubeId)}/hqdefault.jpg`} alt="" className="absolute inset-0 h-full w-full object-cover" />
-                  ) : film.mediaUrl ? (
-                    <video src={film.mediaUrl} muted preload="metadata" playsInline className="absolute inset-0 h-full w-full object-cover" />
-                  ) : <Film className="h-3 w-3 text-orange-300" aria-hidden="true" />}
+                {film.youtubeId ? (
+                  <img src={`https://i.ytimg.com/vi/${encodeURIComponent(film.youtubeId)}/hqdefault.jpg`} alt="" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]" />
+                ) : film.mediaUrl ? (
+                  <video src={film.mediaUrl} muted preload="metadata" playsInline className="absolute inset-0 h-full w-full object-cover" />
+                ) : (
+                  <span className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_at_75%_10%,rgba(255,255,255,.2),transparent_45%),linear-gradient(145deg,#292929,#090909)]">
+                    <Film className="h-7 w-7 text-white/75" aria-hidden="true" />
+                  </span>
+                )}
+                <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-black/25" />
+                <span className="absolute left-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm">
+                  <Film className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[7px] font-black uppercase tracking-wide text-orange-200">Coach film</span>
-                  <span className="mt-0.5 block truncate text-[8px] text-zinc-200">{film.title}</span>
+                <span className="absolute inset-x-2 bottom-2 min-w-0">
+                  <span className="block text-[7px] font-black uppercase tracking-[0.16em] text-white/75">Coach film</span>
+                  <span className="mt-0.5 block truncate text-[10px] font-bold leading-tight text-white">{film.title}</span>
                 </span>
               </button>
             ) : (
-              <div className="flex min-h-[48px] min-w-0 items-center gap-1.5 overflow-hidden rounded-lg border border-white/10 bg-white/[0.025] px-2 text-zinc-500" aria-hidden="true">
-                <Film className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="text-[8px] font-bold uppercase tracking-wide">Coach film</span>
+              <div className="relative flex h-24 min-w-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-white/[0.025] text-zinc-500" aria-hidden="true">
+                <Film className="h-5 w-5" aria-hidden="true" />
+                <span className="absolute inset-x-2 bottom-2 text-center text-[8px] font-bold uppercase tracking-wide">Coach film</span>
               </div>
             )}
           </div>
