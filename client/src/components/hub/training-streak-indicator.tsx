@@ -176,7 +176,7 @@ export function TrainingStreakIndicator({
               <span className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-zinc-500">Flame appearance</span>
               <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-300">{currentFlameStage.name}</span>
             </div>
-            <div className="grid grid-cols-5 items-end gap-1" role="list" aria-label="Flame color stages by workout count">
+            <div className="grid grid-cols-5 items-end gap-1" role="list" aria-label="Flame appearance stages by workout count">
               {FLAME_STAGES.map((stage) => {
                 const isCurrent = stage.tier === tier;
                 return (
@@ -186,10 +186,16 @@ export function TrainingStreakIndicator({
                     role="listitem"
                     aria-label={`${stage.name}: ${stage.range} workouts${isCurrent ? ", current stage" : ""}`}
                   >
-                    <span
-                      className="training-streak__swatch"
-                      style={{ backgroundColor: stage.color }}
+                    <Flame
+                      className="training-streak__stage-flame"
                       aria-hidden="true"
+                      strokeWidth={2}
+                      style={{
+                        width: stage.size,
+                        height: stage.size,
+                        color: stage.color,
+                        fill: `color-mix(in srgb, ${stage.color} 24%, transparent)`,
+                      }}
                     />
                     <span className="training-streak__stage-range">{stage.range}</span>
                   </div>
@@ -366,13 +372,13 @@ export function TrainingStreakIndicator({
           gap: 4px;
           padding: 2px 0;
         }
-        .training-streak__swatch {
+        .training-streak__stage-flame {
           display: block;
-          width: 24px;
-          height: 5px;
-          border-radius: 999px;
           opacity: .78;
-          transition: width 180ms ease, opacity 180ms ease;
+          transition: opacity 180ms ease, transform 180ms ease;
+        }
+        .training-streak__stage[aria-label*="current stage"] .training-streak__stage-flame {
+          opacity: 1;
         }
         .training-streak__stage-range {
           color: #77716f;
