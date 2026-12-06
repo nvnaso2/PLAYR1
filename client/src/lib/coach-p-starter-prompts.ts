@@ -1,4 +1,4 @@
-import { CalendarDays, Dumbbell, History, Target } from "lucide-react";
+import { CalendarDays, Dumbbell, History, Target, UserRound } from "lucide-react";
 
 export const STARTER_PROMPTS = [
   {
@@ -8,9 +8,14 @@ export const STARTER_PROMPTS = [
     workoutBuilder: true,
   },
   {
-    label: "Find my biggest opportunity",
-    prompt: "Find my biggest opportunity",
+    label: "Add 5ppg to my next game",
+    prompt: "Add 5ppg to my next game",
     icon: Target,
+  },
+  {
+    label: "Get me more playing time",
+    prompt: "Get me more playing time",
+    icon: UserRound,
   },
   {
     label: "Review my last training session",

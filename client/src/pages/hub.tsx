@@ -56,6 +56,7 @@ import {
   selectDailyProWorkout,
 } from "@shared/daily-pro-workout";
 import { getDailyCoachPrompt } from "@/lib/coach-p-hub-prompts";
+import { localDateKey } from "@/lib/local-date-key";
 import { selectHubGameInsightQuiz } from "@/lib/hub-game-insight";
 import { writeLeadMagnetDraft } from "@/lib/lead-magnet-drafts";
 import type { LeadMagnetAnswers, LeadMagnetId } from "@shared/lead-magnet-submissions";
@@ -207,13 +208,6 @@ function greeting(firstName?: string | null) {
 
 function formatDate() {
   return new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-}
-
-function localDateKey(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
 }
 
 function toLocalDateTime(date: Date) {
@@ -1137,7 +1131,7 @@ export default function HubPage() {
   const improvementFocus = typeof setupData?.answers?.skillRankings?.improveMost === "string"
     ? setupData.answers.skillRankings.improveMost
     : null;
-  const coachPrompt = getDailyCoachPrompt(improvementFocus, localDateKey(new Date()));
+  const coachPrompt = getDailyCoachPrompt(improvementFocus, recommendationDay);
   const hubTodaySlides = useMemo<HubTodaySlide[]>(() => {
     const status = shootingCohortQuery.data?.application?.status;
     const statusLabel = status === "active"

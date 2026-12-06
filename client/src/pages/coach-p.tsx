@@ -9,6 +9,8 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { countSavedWorkouts, getSavedWorkoutLimit, isAtSavedWorkoutLimit } from "@shared/workout-limits";
 import { CoachPIcon } from "@/components/coach-p-icon";
 import { STARTER_PROMPTS } from "@/lib/coach-p-starter-prompts";
+import { getDailyCoachPrompt } from "@/lib/coach-p-hub-prompts";
+import { localDateKey } from "@/lib/local-date-key";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -639,6 +641,10 @@ export default function CoachPPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [composerFocused, setComposerFocused] = useState(false);
+  const [starterPromptsHovered, setStarterPromptsHovered] = useState(false);
+  const [starterPromptsFocused, setStarterPromptsFocused] = useState(false);
+  const [starterPromptPage, setStarterPromptPage] = useState(0);
+  const [questionDayKey, setQuestionDayKey] = useState(() => localDateKey(new Date()));
   const [usage, setUsage] = useState<CoachPUsage | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [limitReached, setLimitReached] = useState(false);
@@ -663,6 +669,17 @@ export default function CoachPPage() {
   const pendingAssistantTextRef = useRef("");
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const assistantStreamStartedRef = useRef(false);
+
+  useEffect(() => {
+    const now = new Date();
+    const nextLocalDay = new Date(now);
+    nextLocalDay.setHours(24, 0, 0, 0);
+    const timeout = window.setTimeout(
+      () => setQuestionDayKey(localDateKey(new Date())),
+      Math.max(1, nextLocalDay.getTime() - now.getTime() + 100),
+    );
+    return () => window.clearTimeout(timeout);
+  }, [questionDayKey]);
 
   useEffect(() => {
     if (!isIosNative) return;
@@ -737,6 +754,12 @@ export default function CoachPPage() {
   const { data: subscription, isLoading: subscriptionLoading } = useQuery<SubscriptionState>({
     queryKey: ["/api/billing/subscription"],
   });
+  const { data: playerSetup } = useQuery<{
+    answers?: { skillRankings?: { improveMost?: unknown } };
+  }>({
+    queryKey: ["/api/player-setup"],
+    staleTime: 60_000,
+  });
   const { data: savedWorkouts, isLoading: savedWorkoutsLoading } = useQuery<Array<{ id: string; isAssigned?: boolean }>>({
     queryKey: ["/api/workouts/personal"],
   });
@@ -749,6 +772,25 @@ export default function CoachPPage() {
   const currentUsage = usage ?? subscription?.coachP ?? null;
   const isUnlimited = subscription?.plan === "pro" || (subscription?.plan as string | undefined) === "pro-infinity" || currentUsage?.limit === null;
   const canSend = projectBuilderMode || isUnlimited || currentUsage?.remaining == null || currentUsage.remaining > 0;
+  const improvementFocus = typeof playerSetup?.answers?.skillRankings?.improveMost === "string"
+    ? playerSetup.answers.skillRankings.improveMost
+    : null;
+  const dailyCoachQuestion = getDailyCoachPrompt(improvementFocus, questionDayKey);
+  const pauseStarterRotation = starterPromptsHovered
+    || starterPromptsFocused
+    || composerFocused
+    || Boolean(draft.trim())
+    || messages.length > 0;
+  useEffect(() => {
+    if (pauseStarterRotation) return;
+    const timer = window.setInterval(() => {
+      setStarterPromptPage((current) => (current + 1) % STARTER_PROMPTS.length);
+    }, 8_000);
+    return () => window.clearInterval(timer);
+  }, [pauseStarterRotation]);
+  const visibleStarterPrompts = [0, 1].map((offset) =>
+    STARTER_PROMPTS[(starterPromptPage + offset) % STARTER_PROMPTS.length],
+  );
 
   const chatMutation = useMutation({
     mutationFn: async (request: {
@@ -1412,10 +1454,10 @@ export default function CoachPPage() {
           <div className="min-w-0 w-full">
             {messages.length === 0 ? (
               <div className="w-full max-w-2xl mx-auto">
-                <div className={`flex w-full items-center justify-center gap-3 transition-[height,margin] duration-300 ease-out motion-reduce:transition-none ${composerFocused ? "mb-5 h-20" : "mb-8 h-14"}`}>
+                <div className={`flex w-full items-center justify-center gap-3 py-2 transition-[min-height,margin] duration-300 ease-out motion-reduce:transition-none ${composerFocused ? "mb-5 min-h-20" : "mb-8 min-h-14"}`}>
                   <CoachPIcon size="lg" />
-                  <h1 className={`whitespace-nowrap font-semibold tracking-tight transition-[font-size] duration-300 ease-out motion-reduce:transition-none ${composerFocused ? "text-2xl sm:text-3xl" : "text-2xl"}`}>
-                    What are you working on?
+                  <h1 className={`min-w-0 flex-1 break-words text-balance font-semibold leading-tight tracking-tight transition-[font-size] duration-300 ease-out motion-reduce:transition-none ${composerFocused ? "text-2xl sm:text-3xl" : "text-2xl"}`}>
+                    {dailyCoachQuestion}
                   </h1>
                 </div>
                 <div
@@ -1425,12 +1467,21 @@ export default function CoachPPage() {
                       : "pointer-events-none grid-rows-[0fr] -translate-y-1 opacity-0"
                   }`}
                   aria-hidden={composerFocused || Boolean(draft.trim())}
+                  onMouseEnter={() => setStarterPromptsHovered(true)}
+                  onMouseLeave={() => setStarterPromptsHovered(false)}
+                  onFocusCapture={() => setStarterPromptsFocused(true)}
+                  onBlurCapture={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                      setStarterPromptsFocused(false);
+                    }
+                  }}
                 >
                   <div className="min-h-0 overflow-hidden">
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                      {STARTER_PROMPTS.map(({ label, prompt, icon: Icon, workoutBuilder }) => (
+                    <div className="grid grid-cols-2 gap-2">
+                      {visibleStarterPrompts.map(({ label, prompt, icon: Icon, workoutBuilder }) => (
                         <button
                           key={label}
+                          type="button"
                           tabIndex={!composerFocused && !draft.trim() ? 0 : -1}
                           onClick={() => {
                             if (workoutBuilder) {
@@ -1441,14 +1492,16 @@ export default function CoachPPage() {
                             }
                           }}
                           disabled={chatMutation.isPending || (!workoutBuilder && !canSend)}
-                          className={`min-h-[58px] rounded-xl border bg-zinc-950 px-4 py-3 flex items-center gap-3 text-left transition-[background-color,border-color] duration-200 hover:bg-zinc-900 disabled:opacity-50 ${
-                            workoutBuilder ? "border-orange-500/35 hover:border-orange-500/60" : "border-zinc-800 hover:border-zinc-700"
+                          className={`flex min-h-[58px] min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-[background-color,border-color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/80 disabled:opacity-50 ${
+                            workoutBuilder
+                              ? "border-orange-500/50 bg-[#10100f] hover:border-orange-400/80 hover:bg-orange-500/[0.08]"
+                              : "border-white/10 bg-[#10100f] hover:border-[#ba622b]/70 hover:bg-white/[0.04]"
                           }`}
                           data-testid={`button-coach-p-starter-${label.toLowerCase().replace(/\s+/g, "-")}`}
                         >
-                          <Icon className={`w-4 h-4 shrink-0 ${workoutBuilder ? "text-orange-400" : "text-zinc-500"}`} />
-                          <span className="text-sm text-zinc-200">{label}</span>
-                          <ArrowUp className="w-3.5 h-3.5 text-zinc-600 rotate-45 ml-auto shrink-0" />
+                          <Icon className={`h-3.5 w-3.5 shrink-0 ${workoutBuilder ? "text-orange-400" : "text-zinc-500"}`} aria-hidden="true" />
+                          <span className="min-w-0 flex-1 break-words text-[11px] font-medium leading-tight text-zinc-200 sm:text-xs">{label}</span>
+                          <ArrowUp className="ml-auto h-3 w-3 shrink-0 rotate-45 text-zinc-600" aria-hidden="true" />
                         </button>
                       ))}
                     </div>
@@ -1538,7 +1591,7 @@ export default function CoachPPage() {
         )}
 
         <div className="z-30 shrink-0 bg-[#080808] pb-9 pt-2">
-          <div className="relative flex min-h-[48px] items-center gap-2 rounded-[24px] border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 shadow-[0_8px_28px_rgba(0,0,0,0.32)] transition-colors focus-within:border-orange-400/45">
+          <div className="relative flex min-h-[48px] items-center gap-2 rounded-[24px] border border-[#BA622B]/80 bg-zinc-950/65 px-2.5 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_8px_28px_rgba(0,0,0,.32)] backdrop-blur-xl transition-[border-color,box-shadow] focus-within:border-[#E9823A] focus-within:ring-2 focus-within:ring-[#BA622B]/35">
             <div className="flex min-w-0 flex-1 items-center">
               <Textarea
                 value={draft}
@@ -1561,7 +1614,11 @@ export default function CoachPPage() {
                 size="icon"
                 onClick={() => sendMessage(draft)}
                 disabled={!draft.trim() || (!canSend && !profileInsightMode) || chatMutation.isPending}
-                className="h-9 w-9 shrink-0 rounded-full bg-orange-500 text-black shadow-[0_0_16px_rgba(249,115,22,0.18)] hover:bg-orange-400"
+                 className={`h-9 w-9 shrink-0 rounded-full border transition-all ${
+                   draft.trim() && (canSend || profileInsightMode) && !chatMutation.isPending
+                     ? "border-orange-200/70 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 text-white shadow-[inset_0_1px_2px_rgba(255,255,255,.55),0_3px_10px_rgba(249,115,22,.25)] hover:brightness-105"
+                     : "cursor-not-allowed border-white/70 bg-gradient-to-br from-white via-zinc-200 to-zinc-500 text-zinc-950 shadow-[inset_0_1px_2px_rgba(255,255,255,.9)]"
+                 }`}
                 data-testid="button-send-coach-p"
               >
                 {chatMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUp className="w-4 h-4" />}

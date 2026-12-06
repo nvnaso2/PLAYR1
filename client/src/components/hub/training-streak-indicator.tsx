@@ -54,8 +54,6 @@ export function TrainingStreakIndicator({
   const goalMet = goalMetThisWeek || completed >= target;
   const tier = getFlameTier(workoutStreak);
   const currentFlameStage = FLAME_STAGES.find((stage) => stage.tier === tier) ?? FLAME_STAGES[0];
-  const [previewTier, setPreviewTier] = useState<FlameTier | null>(null);
-  const previewFlameStage = FLAME_STAGES.find((stage) => stage.tier === previewTier) ?? currentFlameStage;
   const [celebrating, setCelebrating] = useState(false);
   const hasLoadedOnce = useRef(false);
   const previousGoalMet = useRef(false);
@@ -176,71 +174,28 @@ export function TrainingStreakIndicator({
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-3">
               <span className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-zinc-500">Flame appearance</span>
-              <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-300">
-                Preview · {previewFlameStage.name}
-              </span>
+              <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-300">{currentFlameStage.name}</span>
             </div>
-            <div className="grid grid-cols-5 items-end gap-1" role="group" aria-label="Preview flame appearance stages">
+            <div className="grid grid-cols-5 items-end gap-1" role="list" aria-label="Flame color stages by workout count">
               {FLAME_STAGES.map((stage) => {
-                const isPreview = stage.tier === previewFlameStage.tier;
                 const isCurrent = stage.tier === tier;
                 return (
-                  <button
+                  <div
                     key={stage.tier}
-                    type="button"
-                    className={`training-streak__stage${isPreview ? " training-streak__stage--preview" : ""}`}
-                    aria-label={`Preview ${stage.name} flame, ${stage.range} workouts${isCurrent ? "; your current stage" : ""}`}
-                    aria-pressed={isPreview}
-                    onClick={() => setPreviewTier(stage.tier)}
+                    className="training-streak__stage"
+                    role="listitem"
+                    aria-label={`${stage.name}: ${stage.range} workouts${isCurrent ? ", current stage" : ""}`}
                   >
                     <span
-                      className={`training-streak__swatch${isPreview ? " training-streak__swatch--preview" : ""}`}
+                      className="training-streak__swatch"
                       style={{ backgroundColor: stage.color }}
                       aria-hidden="true"
                     />
-                    <span className={`training-streak__stage-range${isPreview ? " training-streak__stage-range--preview" : ""}`}>
-                      {stage.range}
-                    </span>
-                  </button>
+                    <span className="training-streak__stage-range">{stage.range}</span>
+                  </div>
                 );
               })}
             </div>
-            <div
-              className="training-streak__preview"
-              role="status"
-              aria-live="polite"
-              aria-atomic="true"
-              aria-label={`${previewFlameStage.name} flame preview, ${previewFlameStage.range} workouts`}
-            >
-              <span
-                className={`training-streak__preview-art training-streak__preview-art--${previewFlameStage.tier}`}
-                key={previewFlameStage.tier}
-                style={{
-                  width: previewFlameStage.size + 20,
-                  height: previewFlameStage.size + 18,
-                  color: previewFlameStage.color,
-                }}
-                aria-hidden="true"
-              >
-                <Flame
-                  className="training-streak__preview-icon"
-                  style={{ width: previewFlameStage.size, height: previewFlameStage.size + 4 }}
-                  strokeWidth={2.2}
-                />
-                <span className="training-streak__rise-streak training-streak__rise-streak--one" />
-                <span className="training-streak__rise-streak training-streak__rise-streak--two" />
-                <span className="training-streak__rise-streak training-streak__rise-streak--three" />
-              </span>
-              <span className="training-streak__preview-copy">
-                <span className="training-streak__preview-kicker">Stage preview</span>
-                <span className="training-streak__preview-name">{previewFlameStage.name}</span>
-                <span className="training-streak__preview-range">{previewFlameStage.range} workouts</span>
-              </span>
-            </div>
-            <p className="text-[9px] font-semibold text-zinc-500">
-              Actual streak: <span className="text-zinc-300">{currentFlameStage.name}</span>
-              <span className="text-zinc-600"> · Preview only</span>
-            </p>
           </div>
           <p className="border-l-2 border-[#ff5b21]/70 pl-3 text-xs leading-relaxed text-zinc-300">
             Each completed workout adds one to your streak until you reach your goal for the week. Your streak is only reset if you finish the week below your weekly target.
@@ -404,25 +359,12 @@ export function TrainingStreakIndicator({
         .training-streak__stage {
           display: flex;
           min-width: 0;
-          min-height: 36px;
+          min-height: 30px;
           flex-direction: column;
           align-items: center;
-          justify-content: flex-end;
-          gap: 2px;
-          padding: 3px 0 2px;
-          border: 1px solid transparent;
-          border-radius: 9px;
-          background: transparent;
-          color: inherit;
-          cursor: pointer;
-          -webkit-tap-highlight-color: transparent;
-        }
-        .training-streak__stage:hover,
-        .training-streak__stage--preview { background: rgba(255,255,255,.055); }
-        .training-streak__stage--preview { border-color: rgba(255,255,255,.18); }
-        .training-streak__stage:focus-visible {
-          outline: 2px solid rgba(255,177,92,.9);
-          outline-offset: 2px;
+          justify-content: center;
+          gap: 4px;
+          padding: 2px 0;
         }
         .training-streak__swatch {
           display: block;
@@ -432,83 +374,12 @@ export function TrainingStreakIndicator({
           opacity: .78;
           transition: width 180ms ease, opacity 180ms ease;
         }
-        .training-streak__swatch--preview {
-          width: 34px;
-          opacity: 1;
-        }
         .training-streak__stage-range {
           color: #77716f;
           font-size: 8px;
           font-weight: 700;
           line-height: 1.2;
           font-variant-numeric: tabular-nums;
-        }
-        .training-streak__stage-range--preview { color: #f4eee8; }
-        .training-streak__preview {
-          display: flex;
-          min-height: 72px;
-          align-items: center;
-          justify-content: center;
-          gap: 12px;
-          padding: 2px 0;
-        }
-        .training-streak__preview-art {
-          position: relative;
-          display: flex;
-          flex: 0 0 auto;
-          align-items: flex-end;
-          justify-content: center;
-          transform-origin: bottom center;
-          animation: flame-rise var(--rise-duration) cubic-bezier(.38,0,.22,1) infinite;
-        }
-        .training-streak__preview-art--ember {
-          --rise-height: -3px; --rise-lean: -1.2deg;
-          --rise-stretch: 1.025; --rise-duration: 6.6s;
-        }
-        .training-streak__preview-art--flare {
-          --rise-height: -3.4px; --rise-lean: -1.5deg;
-          --rise-stretch: 1.03; --rise-duration: 6.6s;
-        }
-        .training-streak__preview-art--blaze {
-          --rise-height: -3.8px; --rise-lean: -1.8deg;
-          --rise-stretch: 1.035; --rise-duration: 6.6s;
-        }
-        .training-streak__preview-art--inferno {
-          --rise-height: -4.3px; --rise-lean: -2.1deg;
-          --rise-stretch: 1.04; --rise-duration: 6.6s;
-        }
-        .training-streak__preview-art--burst {
-          --rise-height: -4.8px; --rise-lean: -2.4deg;
-          --rise-stretch: 1.045; --rise-duration: 6.6s;
-        }
-        .training-streak__preview-icon {
-          color: currentColor;
-          fill: color-mix(in srgb, currentColor 24%, transparent);
-        }
-        .training-streak__preview-copy {
-          display: flex;
-          flex-direction: column;
-          align-items: flex-start;
-          gap: 2px;
-        }
-        .training-streak__preview-kicker {
-          color: #8e8580;
-          font-size: 8px;
-          font-weight: 800;
-          letter-spacing: .16em;
-          line-height: 1.2;
-          text-transform: uppercase;
-        }
-        .training-streak__preview-name {
-          color: #f4eee8;
-          font-size: 16px;
-          font-weight: 900;
-          line-height: 1.05;
-        }
-        .training-streak__preview-range {
-          color: #a39b96;
-          font-size: 10px;
-          font-weight: 600;
         }
         @keyframes flame-rise {
           0%, 70%, 100% { transform: translateY(0) scale(1); }
@@ -524,7 +395,7 @@ export function TrainingStreakIndicator({
           91% { opacity: 0; transform: rotate(22deg) translateY(-1px); }
         }
         @media (prefers-reduced-motion: reduce) {
-          .training-streak__flame, .training-streak__preview-art, .training-streak__rise-streak {
+          .training-streak__flame, .training-streak__rise-streak {
             animation: none;
           }
         }
