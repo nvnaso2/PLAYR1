@@ -52,6 +52,7 @@ function startDrillPath(drill: Drill): string {
 
 export function HubTodayCarousel({ userId, slides, defaultSlideId, loading, onNavigate, onRetry }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
+  const initializedScrollRef = useRef(false);
   const storageKey = `playr1-hub-today-slide:${userId}`;
   const [activeSlideId, setActiveSlideId] = useState(() => {
     try {
@@ -61,36 +62,50 @@ export function HubTodayCarousel({ userId, slides, defaultSlideId, loading, onNa
     }
   });
   const slideIdsKey = useMemo(() => slides.map((slide) => slide.id).join("|"), [slides]);
-  const activeIndex = Math.max(0, slides.findIndex((slide) => slide.id === activeSlideId));
+  const selectedSlideIndex = slides.findIndex((slide) => slide.id === activeSlideId);
+  const activeIndex = Math.max(0, selectedSlideIndex);
 
   useEffect(() => {
-    if (!slides.length) return;
-    const validId = slides.some((slide) => slide.id === activeSlideId);
-    if (!validId) setActiveSlideId(slides.find((slide) => slide.id === defaultSlideId)?.id ?? slides[0].id);
-  }, [activeSlideId, defaultSlideId, slideIdsKey, slides]);
-
-  useEffect(() => {
-    if (!slides.length) return;
     try {
-      localStorage.setItem(storageKey, slides.some((slide) => slide.id === activeSlideId) ? activeSlideId : defaultSlideId);
+      setActiveSlideId(localStorage.getItem(storageKey) ?? defaultSlideId);
     } catch {
-      // Keep the carousel usable when browser storage is unavailable.
+      setActiveSlideId(defaultSlideId);
     }
-  }, [activeSlideId, defaultSlideId, slideIdsKey, slides, storageKey]);
+    initializedScrollRef.current = false;
+  }, [storageKey]);
 
   useEffect(() => {
+    if (!slides.length) return;
     const viewport = viewportRef.current;
-    if (!viewport || !slides.length) return;
-    const selected = viewport.children[activeIndex] as HTMLElement | undefined;
-    if (selected) viewport.scrollTo({ left: selected.offsetLeft, behavior: "smooth" });
-  }, [activeIndex, slideIdsKey, slides.length]);
+    if (!viewport || !viewport.clientWidth) return;
+
+    const targetIndex = selectedSlideIndex >= 0
+      ? selectedSlideIndex
+      : Math.max(0, slides.findIndex((slide) => slide.id === defaultSlideId));
+    if (selectedSlideIndex < 0) setActiveSlideId(slides[targetIndex].id);
+    if (!initializedScrollRef.current || selectedSlideIndex < 0) {
+      viewport.scrollTo({
+        left: targetIndex * viewport.clientWidth,
+        behavior: initializedScrollRef.current ? "smooth" : "auto",
+      });
+      initializedScrollRef.current = true;
+    }
+  }, [activeSlideId, defaultSlideId, selectedSlideIndex, slideIdsKey, slides]);
 
   const selectIndexFromScroll = () => {
     const viewport = viewportRef.current;
-    if (!viewport || !slides.length) return;
+    if (!viewport || !slides.length || !viewport.clientWidth) return;
     const index = Math.min(slides.length - 1, Math.max(0, Math.round(viewport.scrollLeft / viewport.clientWidth)));
     const nextId = slides[index]?.id;
     if (nextId && nextId !== activeSlideId) setActiveSlideId(nextId);
+  };
+
+  const goToSlide = (slideId: string) => {
+    const index = slides.findIndex((slide) => slide.id === slideId);
+    const viewport = viewportRef.current;
+    if (index < 0) return;
+    setActiveSlideId(slideId);
+    if (viewport) viewport.scrollTo({ left: index * viewport.clientWidth, behavior: "smooth" });
   };
 
   const openRecommendation = (recommendation: HubRecommendation) => onNavigate(recommendation.route);
@@ -113,7 +128,7 @@ export function HubTodayCarousel({ userId, slides, defaultSlideId, loading, onNa
         <>
           <div
             ref={viewportRef}
-            className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain"
+            className="flex min-h-0 flex-1 touch-pan-x snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain"
             onScroll={selectIndexFromScroll}
             aria-label="Swipe through today's training choices"
             style={{ scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}
@@ -155,7 +170,7 @@ export function HubTodayCarousel({ userId, slides, defaultSlideId, loading, onNa
                 role="tab"
                 aria-label={`Show choice ${index + 1} of ${slides.length}`}
                 aria-selected={index === activeIndex}
-                onClick={() => setActiveSlideId(slide.id)}
+                onClick={() => goToSlide(slide.id)}
                 className={`h-1.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 ${
                   index === activeIndex ? "w-5 bg-orange-400 shadow-[0_0_9px_rgba(251,146,60,0.38)]" : "w-1.5 bg-white/30 hover:bg-white/60"
                 }`}
