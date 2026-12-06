@@ -4,13 +4,12 @@ import { Keyboard } from "@capacitor/keyboard";
 import { useProUpgrade } from "@/components/pro-upgrade-dialog";
 import { useLocation, useSearch } from "wouter";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Loader2, Menu, MessageSquarePlus, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
+import { ArrowUp, Check, ChevronLeft, ChevronRight, Loader2, Menu, MessageSquarePlus, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { countSavedWorkouts, getSavedWorkoutLimit, isAtSavedWorkoutLimit } from "@shared/workout-limits";
 import { CoachPIcon } from "@/components/coach-p-icon";
 import { getDailyStarterPrompts, STARTER_PROMPTS } from "@/lib/coach-p-starter-prompts";
 import { getCoachPromptForVisit } from "@/lib/coach-p-hub-prompts";
-import { isAtCoachPLatest } from "@/lib/coach-p-scroll";
 import { localDateKey } from "@/lib/local-date-key";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -684,8 +683,6 @@ export default function CoachPPage() {
   const [workoutPreview, setWorkoutPreview] = useState<CoachPWorkoutPreview | null>(null);
   const [savedWorkoutId, setSavedWorkoutId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const nearBottomRef = useRef(true);
-  const [showLatestReply, setShowLatestReply] = useState(false);
   const hasAssignedOpeningQuestion = useRef(false);
   const pendingAssistantTextRef = useRef("");
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -727,20 +724,6 @@ export default function CoachPPage() {
     const element = scrollRef.current;
     if (!element) return;
     element.scrollTo({ top: element.scrollHeight, behavior });
-    nearBottomRef.current = true;
-    setShowLatestReply(false);
-  };
-
-  const handleConversationScroll = () => {
-    const element = scrollRef.current;
-    if (!element) return;
-    const atBottom = isAtCoachPLatest({
-      scrollHeight: element.scrollHeight,
-      scrollTop: element.scrollTop,
-      clientHeight: element.clientHeight,
-    });
-    nearBottomRef.current = atBottom;
-    setShowLatestReply(!atBottom);
   };
 
   const stopTyping = () => {
@@ -766,7 +749,7 @@ export default function CoachPPage() {
         if (last?.role !== "assistant") return [...previous, { role: "assistant", content: visibleText }];
         return [...previous.slice(0, -1), { ...last, content: last.content + visibleText }];
       });
-      if (nearBottomRef.current) requestAnimationFrame(() => scrollToBottom());
+      requestAnimationFrame(() => scrollToBottom());
       typingTimerRef.current = setTimeout(tick, 30);
     };
     typingTimerRef.current = setTimeout(tick, 0);
@@ -925,7 +908,7 @@ export default function CoachPPage() {
       setThinkingStage(null);
       queryClient.invalidateQueries({ queryKey: ["/api/coach-p/conversations"] });
       assistantStreamStartedRef.current = false;
-      if (nearBottomRef.current) requestAnimationFrame(() => scrollToBottom("smooth"));
+      requestAnimationFrame(() => scrollToBottom("smooth"));
     },
     onError: (error: Error) => {
       stopTyping();
@@ -1260,24 +1243,7 @@ export default function CoachPPage() {
   };
 
   return (
-    <div className="coach-p-page flex h-full min-h-0 flex-col overflow-hidden bg-[#090909] text-white" style={{ height: "100%", boxSizing: "border-box" }}>
-      <style>{`
-        .coach-p-page { position: relative; isolation: isolate; }
-        .coach-p-page::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .2; background: radial-gradient(ellipse at 50% -12%, rgba(226,105,39,.15), transparent 48%), radial-gradient(ellipse at 0% 70%, rgba(255,255,255,.018), transparent 34%); }
-        .coach-p-page button:focus-visible, .coach-p-page textarea:focus-visible { outline: 2px solid rgba(255,156,91,.9); outline-offset: 3px; }
-        .coach-p-page .coach-header { border-bottom: 1px solid rgba(255,255,255,.055); background: rgba(9,9,9,.88); backdrop-filter: blur(18px); }
-        .coach-p-page .coach-composer-shell { border-color: rgba(199,105,56,.66); background: rgba(17,16,15,.94); box-shadow: 0 12px 38px rgba(0,0,0,.32), inset 0 1px rgba(255,255,255,.055); }
-        .coach-p-page .coach-composer-shell:focus-within { border-color: rgba(246,143,85,.95); box-shadow: 0 0 0 3px rgba(226,105,39,.13), 0 16px 44px rgba(0,0,0,.4); }
-        @media (hover: none) {
-          .coach-p-page .coach-history-row > button:first-child { padding-right: 7rem; }
-          .coach-p-page .coach-history-row button[data-testid*="drawer-rename"],
-          .coach-p-page .coach-history-row button[data-testid*="drawer-delete"] { opacity: 1; }
-        }
-        @media (max-width: 640px) {
-          .coach-p-page .coach-composer-footer { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
-          .coach-p-page .coach-chat-scroll { scroll-padding-bottom: 1.5rem; }
-        }
-      `}</style>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[#080808] text-white" style={{ height: "100%", boxSizing: "border-box" }}>
       <AlertDialog
         open={Boolean(conversationToDelete)}
         onOpenChange={(open) => !open && setConversationToDelete(null)}
@@ -1358,7 +1324,7 @@ export default function CoachPPage() {
           </form>
         </DialogContent>
       </Dialog>
-      <header className="coach-header relative z-40 flex h-[62px] shrink-0 items-center justify-between px-3 sm:px-6">
+      <header className="relative z-40 h-14 shrink-0 bg-[#080808] px-3 flex items-center justify-start sm:px-6">
         <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
           <SheetTrigger asChild>
             <Button
@@ -1409,7 +1375,7 @@ export default function CoachPPage() {
                   return (
                     <div
                       key={conversation.id}
-                      className={`coach-history-row group relative flex items-center rounded-2xl transition-colors ${
+                      className={`group relative flex items-center rounded-2xl transition-colors ${
                         isActive
                           ? "bg-[#d5c3a3]/[0.08] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.045)]"
                           : "hover:bg-white/[0.035]"
@@ -1472,35 +1438,12 @@ export default function CoachPPage() {
             </div>
           </SheetContent>
         </Sheet>
-        <div className="pointer-events-none absolute left-1/2 flex -translate-x-1/2 items-center gap-2.5">
-          <span className="hidden text-[10px] font-bold uppercase tracking-[.24em] text-zinc-600 sm:block">PLAYR1</span>
-          <span className="hidden h-4 w-px bg-white/10 sm:block" />
-          <div className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-orange-400 shadow-[0_0_12px_rgba(255,130,64,.7)]" />
-            <span className="text-sm font-semibold tracking-tight text-zinc-100">Coach P</span>
-          </div>
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={startNewConversation}
-          disabled={chatMutation.isPending}
-          className="ml-auto h-9 gap-2 rounded-full border border-white/80 bg-gradient-to-br from-white via-zinc-200 to-zinc-500 px-3 text-zinc-950 shadow-[inset_0_1px_2px_rgba(255,255,255,.9),0_0_12px_rgba(255,255,255,.24)] transition-all hover:brightness-105"
-          aria-label="Start a new Coach P conversation"
-          data-testid="button-coach-p-header-new"
-        >
-          <MessageSquarePlus className="h-4 w-4" />
-          <span className="hidden sm:inline">New chat</span>
-        </Button>
       </header>
 
-      <main className="relative mx-auto flex min-h-0 min-w-0 flex-1 w-full max-w-4xl flex-col px-3 sm:px-7">
+      <main className="mx-auto flex min-h-0 min-w-0 flex-1 w-full max-w-3xl flex-col px-3 sm:px-6">
         <section
           ref={scrollRef}
-          onScroll={handleConversationScroll}
-          aria-label="Conversation with Coach P"
-          className={`coach-chat-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-smooth transition-[padding] duration-300 ease-out motion-reduce:transition-none ${
+          className={`min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-smooth transition-[padding] duration-300 ease-out motion-reduce:transition-none ${
             messages.length === 0
               ? composerFocused
                 ? "flex flex-col justify-center py-0"
@@ -1508,18 +1451,14 @@ export default function CoachPPage() {
               : "pt-4 pb-5 sm:pt-7"
           } overflow-x-hidden [scrollbar-color:rgb(63_63_70)_transparent]`}
         >
-          <div className="mx-auto min-w-0 w-full max-w-[740px]">
+          <div className="min-w-0 w-full">
             {messages.length === 0 ? (
               <div className="w-full max-w-2xl mx-auto">
                 <div className={`flex w-full flex-col items-center justify-center gap-3 py-2 text-center transition-[min-height,margin] duration-300 ease-out motion-reduce:transition-none ${composerFocused ? "mb-5 min-h-20" : "mb-7 min-h-14"}`}>
-                  <div className="mb-2 flex items-center gap-2 rounded-full border border-orange-300/15 bg-orange-400/[.055] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.2em] text-orange-200/90">
-                    <CoachPIcon />
-                    Player development, one conversation at a time
-                  </div>
-                  <h1 className={`w-full max-w-xl break-words text-balance text-center font-semibold leading-tight tracking-[-.035em] transition-[font-size] duration-300 ease-out motion-reduce:transition-none ${composerFocused ? "text-[26px] sm:text-4xl" : "text-[28px] sm:text-4xl"}`}>
+                  <CoachPIcon size="lg" />
+                  <h1 className={`w-full max-w-xl break-words text-balance text-center font-semibold leading-tight tracking-tight transition-[font-size] duration-300 ease-out motion-reduce:transition-none ${composerFocused ? "text-2xl sm:text-3xl" : "text-2xl"}`}>
                     {openingQuestion ?? " "}
                   </h1>
-                  <p className="max-w-md text-sm leading-6 text-zinc-500">Bring a question about your game, your progress, or what to work on next.</p>
                 </div>
                 <div
                   className={`grid transition-[grid-template-rows,opacity,transform] duration-300 ease-out motion-reduce:transition-none ${
@@ -1530,7 +1469,6 @@ export default function CoachPPage() {
                   aria-hidden={composerFocused || Boolean(draft.trim())}
                 >
                   <div className="min-h-0 overflow-hidden">
-                    <div className="mb-3 text-center text-[10px] font-semibold uppercase tracking-[.2em] text-zinc-600">A few places to start</div>
                     <div className="grid grid-cols-2 gap-2.5">
                       {visibleStarterPrompts.map(({ label, prompt, icon: Icon, workoutBuilder }) => (
                         <button
@@ -1546,16 +1484,16 @@ export default function CoachPPage() {
                             }
                           }}
                           disabled={chatMutation.isPending || (!workoutBuilder && !canSend)}
-                          className={`flex min-h-[68px] min-w-0 items-center gap-2 rounded-[18px] border px-2.5 py-2.5 text-left transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-100/90 disabled:opacity-50 sm:gap-3 sm:px-4 ${
+                          className={`flex min-h-[62px] min-w-0 items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,.2),0_10px_26px_rgba(0,0,0,.22)] backdrop-blur-2xl transition-[background-color,border-color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-100/90 disabled:opacity-50 ${
                             workoutBuilder
-                               ? "border-orange-300/30 bg-[linear-gradient(110deg,rgba(216,99,42,.19),rgba(255,255,255,.025))] hover:border-orange-200/55 hover:bg-orange-500/[.11]"
-                               : "border-white/[.1] bg-white/[.025] hover:border-white/25 hover:bg-white/[.055]"
+                              ? "border-orange-100 bg-gradient-to-br from-[#F77818]/75 via-[#DA6A25]/55 to-[#BA622B]/35 shadow-[inset_0_1px_0_rgba(255,244,235,.38),0_10px_28px_rgba(255,106,0,.2)] hover:border-white hover:from-[#FF8A2A]/85 hover:via-[#E8782B]/65 hover:shadow-[inset_0_1px_0_rgba(255,255,255,.45),0_12px_32px_rgba(255,106,0,.28)]"
+                              : "border-white/70 bg-gradient-to-br from-white/[0.17] via-white/[0.10] to-zinc-950/45 shadow-[inset_0_1px_0_rgba(255,255,255,.3),0_10px_28px_rgba(255,255,255,.055)] hover:border-white hover:from-white/[0.22] hover:shadow-[inset_0_1px_0_rgba(255,255,255,.36),0_12px_32px_rgba(255,255,255,.08)]"
                           }`}
                           data-testid={`button-coach-p-starter-${label.toLowerCase().replace(/\s+/g, "-")}`}
                         >
-                          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl sm:h-9 sm:w-9 ${workoutBuilder ? "bg-orange-400/15 text-orange-200" : "bg-white/[.06] text-zinc-200"}`}><Icon className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" /></span>
-                          <span className="min-w-0 flex-1 break-words text-[11px] font-semibold leading-tight text-zinc-100 sm:text-[13px]">{label}</span>
-                          <ArrowUp className="ml-auto h-3.5 w-3.5 shrink-0 rotate-45 text-zinc-500 sm:h-4 sm:w-4" strokeWidth={2} aria-hidden="true" />
+                          <Icon className={`h-4 w-4 shrink-0 drop-shadow-[0_1px_4px_rgba(255,255,255,.28)] ${workoutBuilder ? "text-orange-50" : "text-white"}`} strokeWidth={2.6} aria-hidden="true" />
+                          <span className="min-w-0 flex-1 break-words text-xs font-semibold leading-tight text-white sm:text-[13px]">{label}</span>
+                          <ArrowUp className="ml-auto h-3.5 w-3.5 shrink-0 rotate-45 text-white" strokeWidth={2.5} aria-hidden="true" />
                         </button>
                       ))}
                     </div>
@@ -1633,22 +1571,8 @@ export default function CoachPPage() {
           </div>
         </section>
 
-        {showLatestReply && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => scrollToBottom("smooth")}
-            className="absolute bottom-28 right-4 z-20 gap-2 rounded-full border-orange-300/25 bg-[#171311] px-3 text-xs text-orange-100 shadow-[0_8px_28px_rgba(0,0,0,.45)] hover:bg-[#241912] sm:right-8"
-            aria-label="Return to the latest Coach P reply"
-            data-testid="button-coach-p-latest-reply"
-          >
-            <ArrowDown className="h-3.5 w-3.5" /> Latest reply
-          </Button>
-        )}
-
         {errorMessage && (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-red-400/15 bg-red-400/[.055] px-3 py-2.5 text-xs text-red-200" role="alert">
+          <div className="flex items-center justify-between gap-3 text-xs text-red-300 py-3">
             <span>{errorMessage}</span>
             {limitReached && (
               <Button size="sm" variant="outline" className="border-zinc-700 text-zinc-200" onClick={() => openProOffer("unlimited Coach P")}>
@@ -1658,9 +1582,8 @@ export default function CoachPPage() {
           </div>
         )}
 
-        <div className="coach-composer-footer z-30 shrink-0 bg-gradient-to-t from-[#090909] via-[#090909] to-transparent pb-7 pt-3 sm:pb-8 sm:pt-4">
-          <div className="mx-auto max-w-[740px]">
-          <div className="coach-composer-shell relative flex min-h-[54px] items-end gap-2 rounded-[22px] border px-2.5 py-2 transition-[border-color,box-shadow]">
+        <div className="z-30 shrink-0 bg-[#080808] pb-9 pt-2">
+          <div className="relative flex min-h-[48px] items-center gap-2 rounded-[24px] border border-[#BA622B] bg-[#080808] px-2.5 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,.07),inset_0_0_0_1px_rgba(186,98,43,.12),0_0_18px_rgba(186,98,43,.2),0_8px_28px_rgba(0,0,0,.36)] backdrop-blur-2xl transition-[border-color,box-shadow] focus-within:border-[#D47A3C] focus-within:ring-2 focus-within:ring-[#BA622B]/45">
             <div className="flex min-w-0 flex-1 items-center">
               <Textarea
                 value={draft}
@@ -1675,8 +1598,7 @@ export default function CoachPPage() {
                 }}
                 placeholder={projectBuilderMode ? "Or type your own answer..." : profileInsightMode ? "Answer Coach P’s question..." : canSend ? "Ask Coach P anything about your game..." : "Monthly limit reached — type here after upgrading"}
                 disabled={chatMutation.isPending}
-                aria-label="Message Coach P"
-                className="min-h-[38px] max-h-36 resize-none rounded-none border-0 bg-transparent px-2.5 py-2 text-[15px] leading-6 text-zinc-100 placeholder:text-zinc-500 focus-visible:ring-0"
+                className="min-h-[34px] max-h-28 resize-none rounded-none border-0 bg-transparent px-2 py-1.5 text-[15px] text-zinc-100 placeholder:text-zinc-500 focus-visible:ring-0"
                 data-testid="textarea-coach-p"
               />
             </div>
@@ -1684,22 +1606,17 @@ export default function CoachPPage() {
                 size="icon"
                 onClick={() => sendMessage(draft)}
                 disabled={!draft.trim() || (!canSend && !profileInsightMode) || chatMutation.isPending}
-                  aria-label={chatMutation.isPending ? "Coach P is responding" : "Send message"}
-                  className={`mb-0.5 h-10 w-10 shrink-0 rounded-full border transition-all ${
+                 className={`h-9 w-9 shrink-0 rounded-full border transition-all ${
                    draft.trim() && (canSend || profileInsightMode) && !chatMutation.isPending
                       ? "border-orange-100 bg-gradient-to-br from-orange-200 via-orange-400 to-orange-600 text-white shadow-[inset_0_1px_2px_rgba(255,255,255,.72),0_3px_12px_rgba(249,115,22,.32)] hover:brightness-110"
                        : "cursor-not-allowed border-white/80 bg-gradient-to-br from-white via-zinc-200 to-zinc-500 text-zinc-950 shadow-[inset_0_1px_2px_rgba(255,255,255,.9),0_0_12px_rgba(255,255,255,.38)]"
                   } disabled:!opacity-100`}
                 data-testid="button-send-coach-p"
               >
-                 {chatMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUp className="w-4 h-4" />}
+                {chatMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUp className="w-4 h-4" />}
               </Button>
           </div>
-          <div className="mt-2 flex items-center justify-between px-2 text-[10px] text-zinc-600">
-            <span>Coach P is here for your game.</span>
-            <span className="hidden sm:inline">Enter to send · Shift + Enter for a new line</span>
-          </div>
-          </div>
+          <p className="mt-1 hidden text-center text-[10px] tracking-wide text-zinc-700 sm:block">Shift + Enter for a new line</p>
         </div>
       </main>
     </div>
