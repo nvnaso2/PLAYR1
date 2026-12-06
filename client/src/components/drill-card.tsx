@@ -55,10 +55,12 @@ export function DrillCard({
       <Card
         className={cn(
           "group cursor-pointer overflow-hidden border-white/10 bg-black text-white shadow-[0_8px_24px_rgba(0,0,0,0.25)] transition-all duration-200",
-          viewMode === "grid" && !hubFeatured && !fitContent && "flex h-[220px] flex-col",
-          (hubFeatured || fitContent) && "flex flex-col",
-          hubFeatured && !fitContent && "h-full min-h-[128px]",
-          viewMode === "list" && "flex min-h-[88px] flex-row",
+          viewMode === "list"
+            ? "flex min-h-[88px] flex-row"
+            : hubFeatured || fitContent
+              ? "flex flex-col"
+              : "flex h-[220px] flex-col",
+          viewMode === "grid" && hubFeatured && !fitContent && "h-full min-h-[128px]",
           selectable
             ? "relative hover:border-white/70"
             : "hover:border-white/70 hover:shadow-[0_12px_30px_rgba(255,255,255,0.05)]",
@@ -130,7 +132,7 @@ export function DrillCard({
         <CardContent className={cn(
           "min-w-0 bg-black",
           viewMode === "list"
-            ? "flex flex-1 items-center gap-3 p-2.5 sm:p-3"
+            ? "flex min-w-0 flex-1 flex-col items-start justify-center gap-1 p-2.5 sm:p-3"
             : fitContent
               ? "flex flex-col gap-2 p-3"
               : hubFeatured
@@ -150,6 +152,11 @@ export function DrillCard({
             )} data-testid={`text-drill-title-${drill.id}`}>
               {drill.title}
             </h3>
+            {viewMode === "list" && drill.description && (
+              <p className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-zinc-400 sm:text-[11px]">
+                {drill.description}
+              </p>
+            )}
             {drill.variationOfDrillId && (
               <Badge variant="outline" className="mt-1 border-orange-500/30 px-1.5 py-0 text-[9px] uppercase tracking-wide text-orange-300">
                 Variation

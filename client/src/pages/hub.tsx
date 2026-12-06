@@ -48,11 +48,18 @@ import {
   BarChart3,
   Layers3,
 } from "lucide-react";
-import type { Drill, Workout, WorkoutDrill } from "@shared/schema";
+import type { Drill, Program, ProgramEnrollment, ProgramItem, Workout, WorkoutDrill } from "@shared/schema";
 import { selectDailyDrillSuggestions } from "@shared/daily-drill-recommendations";
 import { getDailyProWorkoutDuration, selectDailyProWorkout } from "@shared/daily-pro-workout";
-import type { HubRecommendationResponse } from "@shared/hub-recommendations";
 import { getDailyCoachPrompt } from "@/lib/coach-p-hub-prompts";
+import { selectHubGameInsightQuiz } from "@/lib/hub-game-insight";
+import { writeLeadMagnetDraft } from "@/lib/lead-magnet-drafts";
+import type { LeadMagnetAnswers, LeadMagnetId } from "@shared/lead-magnet-submissions";
+import {
+  useShootingCohortFounderVideosQuery,
+  useShootingCohortMessagesQuery,
+  useShootingCohortQuery,
+} from "@/lib/shooting-cohort-api";
 import { OnboardingPreviewMenu } from "@/components/onboarding-preview-menu";
 import { BottomTabBar } from "@/components/bottom-tab-bar";
 import { Day4HubActionSurface } from "@/components/onboarding-day4/day4-components";
@@ -83,6 +90,28 @@ type WeeklyTrendPoint = {
 };
 type CategoryStatPoint = { category: string; minutes: number; sessions: number };
 type PreviewShotKey = "threes" | "midrange" | "freeThrows";
+type HubCourseEnrollment = ProgramEnrollment & {
+  program: Program;
+  completedItemCount?: number;
+  totalItemCount?: number;
+};
+type HubCourseDetail = {
+  program: Program;
+  items: ProgramItem[];
+  enrollment: ProgramEnrollment | null;
+  completions: Array<{ programItemId: string }>;
+};
+type HubCohortAssignment = {
+  id: string;
+  workoutId: string;
+  cohortWeek?: number | null;
+  cohortDay?: string | null;
+  status: string;
+  createdAt: string;
+  workout?: {
+    workout?: { id: string; name: string; estimatedDuration?: number | null };
+  } | null;
+};
 
 function readPlayerSkillRankings(value?: Partial<PlayerSetupSkillRankings> | null): PlayerSetupSkillRankings {
   const defaults = makeUniqueRankings();
@@ -468,20 +497,6 @@ export default function HubPage() {
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
   });
-  const {
-    data: hubRecommendation,
-    isLoading: hubRecommendationLoading,
-    refetch: refetchHubRecommendation,
-  } = useQuery<HubRecommendationResponse>({
-    queryKey: ["/api/hub/recommendation", user?.id],
-    queryFn: async () => {
-      const response = await nativeFetch("/api/hub/recommendation", { cache: "no-store" });
-      if (!response.ok) throw new Error("Could not load your personalized plan.");
-      return response.json();
-    },
-    enabled: !!user && isEverydayHub,
-    staleTime: 30_000,
-  });
   const { data: subscription } = useQuery<{ plan: "free" | "pro" | "pro-infinity" }>({
     queryKey: ["/api/billing/subscription"],
     enabled: !!user,
@@ -492,15 +507,6 @@ export default function HubPage() {
     refetch: refetchPersonalWorkouts,
   } = useQuery<Array<Workout & { isAssigned?: boolean }>>({
     queryKey: ["/api/workouts/personal"],
-    enabled: !!user && isEverydayHub,
-    staleTime: 30_000,
-  });
-  const {
-    data: favoriteDrillIds = [],
-    isLoading: favoriteDrillIdsLoading,
-    refetch: refetchFavoriteDrills,
-  } = useQuery<string[]>({
-    queryKey: ["/api/user/favorite-drills"],
     enabled: !!user && isEverydayHub,
     staleTime: 30_000,
   });
@@ -558,12 +564,134 @@ export default function HubPage() {
     },
     recommendationDay,
   ), [drillLibrary, user?.id, careerData?.positions, setupData, recommendationDay]);
-  const favoriteDrills = useMemo(() => {
+  const { data: hubCoursePrograms = [], isLoading: hubCourseProgramsLoading } = useQuery<Program[]>({
+    queryKey: ["/api/programs?contentType=course"],
+    queryFn: async () => {
+      const response = await nativeFetch("/api/programs?contentType=course", { cache: "no-store" });
+      if (!response.ok) throw new Error("Could not load courses.");
+      return response.json();
+    },
+    enabled: !!user && isEverydayHub,
+    staleTime: 5 * 60_000,
+  });
+  const { data: hubCourseEnrollments = [], isLoading: hubCourseEnrollmentsLoading } = useQuery<HubCourseEnrollment[]>({
+    queryKey: ["/api/programs/me"],
+    enabled: !!user && isEverydayHub,
+    staleTime: 60_000,
+  });
+  const activeCourseEnrollment = useMemo(() => hubCourseEnrollments
+    .filter((enrollment) => enrollment.status === "active" && enrollment.program?.contentType === "course")
+    .sort((a, b) => new Date(b.startedAt ?? 0).getTime() - new Date(a.startedAt ?? 0).getTime())[0] ?? null,
+  [hubCourseEnrollments]);
+  const preferredCourseProgram = useMemo(() => {
+    if (activeCourseEnrollment?.program) return activeCourseEnrollment.program;
+    const profileContext = [
+      setupData?.answers?.skillRankings?.improveMost,
+      setupData?.answers?.primaryGoal,
+      setupData?.answers?.currentSituation,
+    ].filter((value): value is string => typeof value === "string").join(" ").toLowerCase();
+    const matchingCourse = hubCoursePrograms.find((program) =>
+      (program.categoryTags ?? []).some((tag) => profileContext.includes(tag.replace(/-/g, " "))),
+    );
+    return matchingCourse ?? hubCoursePrograms.find((program) => program.isFeatured) ?? hubCoursePrograms[0] ?? null;
+  }, [activeCourseEnrollment, hubCoursePrograms, setupData]);
+  const selectedCourseSlug = preferredCourseProgram?.slug ?? null;
+  const { data: hubCourseDetail, isLoading: hubCourseDetailLoading, refetch: refetchHubCourseDetail } = useQuery<HubCourseDetail>({
+    queryKey: ["/api/programs", selectedCourseSlug],
+    queryFn: async () => {
+      if (!selectedCourseSlug) throw new Error("No course selected.");
+      const response = await nativeFetch(`/api/programs/${encodeURIComponent(selectedCourseSlug)}`, { cache: "no-store" });
+      if (!response.ok) throw new Error("Could not load course details.");
+      return response.json();
+    },
+    enabled: !!user && isEverydayHub && !!selectedCourseSlug,
+    staleTime: 60_000,
+  });
+  const shootingCohortQuery = useShootingCohortQuery(!!user && isEverydayHub);
+  const isShootingCohortMember = shootingCohortQuery.data?.application?.status === "active";
+  const cohortMessagesQuery = useShootingCohortMessagesQuery(isShootingCohortMember);
+  const cohortFounderVideosQuery = useShootingCohortFounderVideosQuery(isShootingCohortMember);
+  const { data: cohortAssignmentsData } = useQuery<{ assignments?: HubCohortAssignment[] }>({
+    queryKey: ["/api/custom-workout-requests"],
+    enabled: isShootingCohortMember,
+    staleTime: 30_000,
+    refetchInterval: 30_000,
+  });
+  const { data: cohortSupportUnread } = useQuery<{ unreadCount: number }>({
+    queryKey: ["/api/support/unread", "hub-shooting-cohort"],
+    queryFn: async () => {
+      const response = await nativeFetch("/api/support/unread", { cache: "no-store" });
+      if (!response.ok) throw new Error("Could not load unread messages.");
+      return response.json();
+    },
+    enabled: isShootingCohortMember,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+  });
+  const recentSavedWorkout = useMemo(() => personalWorkouts
+    .filter((workout) => !workout.isAssigned)
+    .slice()
+    .sort((a, b) => new Date(b.updatedAt ?? b.createdAt ?? 0).getTime() - new Date(a.updatedAt ?? a.createdAt ?? 0).getTime())[0] ?? null,
+  [personalWorkouts]);
+  const hubGameInsightQuiz = useMemo(() => selectHubGameInsightQuiz({
+    primaryGoal: typeof setupData?.answers?.primaryGoal === "string" ? setupData.answers.primaryGoal : null,
+    currentSituation: typeof setupData?.answers?.currentSituation === "string" ? setupData.answers.currentSituation : null,
+    skillRankings: setupData?.answers?.skillRankings,
+  }), [setupData]);
+  const coursePreview = useMemo(() => {
+    const detail = hubCourseDetail;
+    if (!detail || !selectedCourseSlug) return null;
+    const courseEnrollment = detail.enrollment ?? activeCourseEnrollment;
+    const currentDay = courseEnrollment?.currentDay ?? 1;
+    const workoutItems = detail.items
+      .filter((item) => item.itemType === "workout")
+      .sort((a, b) => a.dayNumber - b.dayNumber || a.orderInDay - b.orderInDay);
+    const workout = workoutItems.find((item) => item.dayNumber >= currentDay) ?? workoutItems[0];
+    if (!workout) return null;
     const drillsById = new Map(drillLibrary.map((drill) => [drill.id, drill]));
-    return favoriteDrillIds
-      .map((drillId) => drillsById.get(drillId))
-      .filter((drill): drill is Drill => Boolean(drill));
-  }, [favoriteDrillIds, drillLibrary]);
+    const workoutSpec = workout.workoutSpec ?? [];
+    const seconds = workoutSpec.reduce((total, entry) => {
+      const drill = entry.drillId ? drillsById.get(entry.drillId) : undefined;
+      return total + (entry.durationSec ?? drill?.duration ?? 0);
+    }, 0);
+    const durationMinutes = seconds > 0
+      ? Math.ceil(seconds / 60)
+      : workout.estimatedMinutes ?? detail.program.estimatedMinutesPerDay ?? null;
+    return {
+      title: workout.title || detail.program.title,
+      dayNumber: workout.dayNumber,
+      durationMinutes,
+      imageUrl: detail.program.coverImageUrl,
+      route: courseEnrollment
+        ? `/courses/${encodeURIComponent(selectedCourseSlug)}/today`
+        : `/courses/${encodeURIComponent(selectedCourseSlug)}`,
+    };
+  }, [activeCourseEnrollment, drillLibrary, hubCourseDetail, selectedCourseSlug]);
+  const cohortNextWorkout = useMemo(() => {
+    const assignments = (cohortAssignmentsData?.assignments ?? [])
+      .filter((assignment) => assignment.status === "assigned" && assignment.workout?.workout)
+      .slice()
+      .sort((a, b) => {
+        const weekDifference = (a.cohortWeek ?? Number.MAX_SAFE_INTEGER) - (b.cohortWeek ?? Number.MAX_SAFE_INTEGER);
+        return weekDifference || new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      });
+    const assignment = assignments[0];
+    const workout = assignment?.workout?.workout;
+    if (!assignment || !workout) return null;
+    return {
+      title: workout.name,
+      dayLabel: assignment.cohortDay || (assignment.cohortWeek ? `Week ${assignment.cohortWeek}` : "Next workout"),
+      route: `/log?workoutId=${encodeURIComponent(workout.id || assignment.workoutId)}`,
+    };
+  }, [cohortAssignmentsData?.assignments]);
+  const latestCohortMessage = useMemo(() => (cohortMessagesQuery.data ?? [])
+    .slice()
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]?.content ?? null,
+  [cohortMessagesQuery.data]);
+  const latestCohortFilm = useMemo(() => (cohortFounderVideosQuery.data ?? [])
+    .slice()
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0] ?? null,
+  [cohortFounderVideosQuery.data]);
   const dailyProWorkoutProfile = useMemo(() => {
     const answers = setupData?.answers;
     const sessionLength = Number(answers?.sessionLengthMinutes);
@@ -941,21 +1069,77 @@ export default function HubPage() {
     : null;
   const coachPrompt = getDailyCoachPrompt(improvementFocus, localDateKey(new Date()));
   const hubTodaySlides = useMemo<HubTodaySlide[]>(() => {
-    const recommendations = hubRecommendation
-      ? [hubRecommendation.recommendation, ...hubRecommendation.supporting]
-      : [];
-    const courseRecommendation = recommendations.find((recommendation) => recommendation.source === "active_program") ?? null;
-    const savedWorkouts = personalWorkouts.filter((workout) => workout.isFavorite && !workout.isAssigned);
+    const status = shootingCohortQuery.data?.application?.status;
+    const statusLabel = status === "active"
+      ? "Active member"
+      : status === "needs_review"
+        ? "Application under review"
+        : status === "invited"
+          ? "Invitation ready"
+          : status === "waitlisted"
+            ? "On the waitlist"
+            : status
+              ? "Explore the cohort"
+              : null;
     return [
-      { id: "game-insights", type: "game-insights" },
-      { id: "courses", type: "courses", recommendation: courseRecommendation },
-      ...(savedWorkouts.length ? [{ id: "favorite-workouts", type: "favorite-workouts" as const, workouts: savedWorkouts }] : []),
-      ...(favoriteDrills.length ? [{ id: "favorite-drills", type: "favorite-drills" as const, drills: favoriteDrills }] : []),
-      { id: "shooting-cohort", type: "shooting-cohort" },
       { id: "coach-p-prompt", type: "coach-prompt", prompt: coachPrompt },
+      {
+        id: "quick-start",
+        type: "quick-start",
+        recentWorkout: recentSavedWorkout
+          ? {
+              id: recentSavedWorkout.id,
+              name: recentSavedWorkout.name,
+              estimatedDuration: recentSavedWorkout.estimatedDuration,
+            }
+          : null,
+      },
+      { id: "game-insights", type: "game-insights", quiz: hubGameInsightQuiz },
+      { id: "courses", type: "courses", course: coursePreview },
+      {
+        id: "shooting-cohort",
+        type: "shooting-cohort",
+        cohort: {
+          status: statusLabel,
+          nextWorkout: cohortNextWorkout,
+          unreadMessageCount: cohortSupportUnread?.unreadCount ?? 0,
+          latestMessage: latestCohortMessage,
+          latestFilm: latestCohortFilm ? { title: latestCohortFilm.title, hasFeedback: false } : null,
+          route: "/shooting-cohort",
+        },
+      },
     ];
-  }, [hubRecommendation, personalWorkouts, favoriteDrills, coachPrompt]);
-  const defaultHubTodaySlideId = hubTodaySlides[0]?.id ?? "game-insights";
+  }, [
+    coachPrompt,
+    cohortNextWorkout,
+    cohortSupportUnread?.unreadCount,
+    coursePreview,
+    hubGameInsightQuiz,
+    latestCohortFilm,
+    latestCohortMessage,
+    recentSavedWorkout,
+    shootingCohortQuery.data?.application?.status,
+  ]);
+  const defaultHubTodaySlideId = "quick-start";
+  const sendHubCoachReply = (message: string) => {
+    const trimmed = message.trim();
+    if (!trimmed) return;
+    try {
+      sessionStorage.setItem("playr1-onboarding-coach-message", trimmed);
+      navigate("/coach-p?onboardingMessage=1");
+    } catch {
+      navigate(`/coach-p?onboardingMessage=1&message=${encodeURIComponent(trimmed)}`);
+    }
+  };
+  const openHubGameInsight = (quizId: string, answerId: string) => {
+    try {
+      const firstAnswer: LeadMagnetAnswers = quizId === "footwork-open-shots" ? { q2: answerId } : { q1: answerId };
+      writeLeadMagnetDraft(quizId as LeadMagnetId, firstAnswer, "hub-start");
+    } catch {
+      // Continue to the quiz even if local draft storage is unavailable.
+    }
+    navigate(`/lead-magnets/${encodeURIComponent(quizId)}`);
+  };
   const startPlayerBlueprint = () => {
     const profileAnswers = {
       currentSituation: dayTwoAnswers.currentSituation || "Not provided",
@@ -2266,13 +2450,22 @@ export default function HubPage() {
                 userId={user?.id ?? "unknown"}
                 slides={hubTodaySlides}
                 defaultSlideId={defaultHubTodaySlideId}
-                loading={hubRecommendationLoading || personalWorkoutsLoading || favoriteDrillIdsLoading || drillLibraryLoading}
+                loading={
+                  personalWorkoutsLoading ||
+                  hubCourseProgramsLoading ||
+                  hubCourseEnrollmentsLoading ||
+                  hubCourseDetailLoading ||
+                  shootingCohortQuery.isLoading ||
+                  drillLibraryLoading
+                }
                 onNavigate={navigate}
+                onCoachSend={sendHubCoachReply}
+                onSelectQuiz={openHubGameInsight}
                 onRetry={() => {
-                  void refetchHubRecommendation();
                   void refetchDrillLibrary();
-                  void refetchFavoriteDrills();
                   void refetchPersonalWorkouts();
+                  void refetchHubCourseDetail();
+                  void shootingCohortQuery.refetch();
                 }}
               />
             </div>

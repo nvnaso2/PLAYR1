@@ -129,9 +129,10 @@ async function requestJson<T>(method: string, path: string, body?: unknown): Pro
   return response.json() as Promise<T>;
 }
 
-export function useShootingCohortQuery() {
+export function useShootingCohortQuery(enabled = true) {
   return useQuery<ShootingCohortPlayerData>({
     queryKey: ["/api/shooting-cohort"],
+    enabled,
     refetchInterval: 15000,
     refetchOnWindowFocus: true,
   });

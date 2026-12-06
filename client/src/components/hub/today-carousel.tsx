@@ -1,24 +1,56 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import {
   ArrowRight,
+  ArrowUp,
   CalendarDays,
+  Check,
   Clock3,
   Dumbbell,
+  Film,
   Flame,
   MessageCircle,
-  Radar,
+  Play,
+  Send,
   Target,
+  Users,
+  type LucideIcon,
 } from "lucide-react";
-import type { Drill, Workout } from "@shared/schema";
-import type { HubRecommendation } from "@shared/hub-recommendations";
 
 export type HubTodaySlide =
-  | { id: string; type: "game-insights" }
-  | { id: string; type: "courses"; recommendation: HubRecommendation | null }
-  | { id: string; type: "favorite-workouts"; workouts: Workout[] }
-  | { id: string; type: "favorite-drills"; drills: Drill[] }
-  | { id: string; type: "shooting-cohort" }
-  | { id: string; type: "coach-prompt"; prompt: string };
+  | { id: string; type: "coach-prompt"; prompt: string }
+  | {
+      id: string;
+      type: "quick-start";
+      recentWorkout: { id: string; name: string; estimatedDuration?: number | null } | null;
+    }
+  | {
+      id: string;
+      type: "game-insights";
+      quiz: { id: string; title: string; question: string; answers: Array<{ id: string; label: string }> };
+    }
+  | {
+      id: string;
+      type: "courses";
+      course: {
+        title: string;
+        dayNumber: number;
+        durationMinutes: number | null;
+        imageUrl?: string | null;
+        route: string;
+      } | null;
+    }
+  | {
+      id: string;
+      type: "shooting-cohort";
+      cohort: {
+        status: string | null;
+        nextWorkout: { title: string; dayLabel: string; route: string } | null;
+        unreadMessageCount: number;
+        latestMessage: string | null;
+        latestFilm: { title: string; hasFeedback: boolean } | null;
+        route: string;
+      };
+    };
 
 type Props = {
   userId: string;
@@ -27,12 +59,24 @@ type Props = {
   loading: boolean;
   onNavigate: (path: string) => void;
   onRetry: () => void;
+  onCoachSend: (message: string) => void;
+  onSelectQuiz: (quizId: string, answerId: string) => void;
 };
 
-export function HubTodayCarousel({ userId, slides, defaultSlideId, loading, onNavigate, onRetry }: Props) {
+export function HubTodayCarousel({
+  userId,
+  slides,
+  defaultSlideId,
+  loading,
+  onNavigate,
+  onRetry,
+  onCoachSend,
+  onSelectQuiz,
+}: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const initializedScrollRef = useRef(false);
   const storageKey = `playr1-hub-today-slide:${userId}`;
+  const storageOwnerRef = useRef(storageKey);
   const [activeSlideId, setActiveSlideId] = useState(() => {
     try {
       return localStorage.getItem(storageKey) ?? defaultSlideId;
@@ -45,22 +89,22 @@ export function HubTodayCarousel({ userId, slides, defaultSlideId, loading, onNa
   const activeIndex = Math.max(0, selectedSlideIndex);
 
   useEffect(() => {
+    storageOwnerRef.current = storageKey;
     try {
       setActiveSlideId(localStorage.getItem(storageKey) ?? defaultSlideId);
     } catch {
       setActiveSlideId(defaultSlideId);
     }
     initializedScrollRef.current = false;
-  }, [storageKey]);
+  }, [defaultSlideId, storageKey]);
 
   useEffect(() => {
-    if (!slides.length) return;
+    if (!slides.length || loading) return;
     const viewport = viewportRef.current;
     if (!viewport || !viewport.clientWidth) return;
 
-    const targetIndex = selectedSlideIndex >= 0
-      ? selectedSlideIndex
-      : Math.max(0, slides.findIndex((slide) => slide.id === defaultSlideId));
+    const defaultIndex = slides.findIndex((slide) => slide.id === defaultSlideId);
+    const targetIndex = selectedSlideIndex >= 0 ? selectedSlideIndex : Math.max(0, defaultIndex);
     if (selectedSlideIndex < 0) setActiveSlideId(slides[targetIndex].id);
     if (!initializedScrollRef.current || selectedSlideIndex < 0) {
       viewport.scrollTo({
@@ -69,7 +113,16 @@ export function HubTodayCarousel({ userId, slides, defaultSlideId, loading, onNa
       });
       initializedScrollRef.current = true;
     }
-  }, [activeSlideId, defaultSlideId, selectedSlideIndex, slideIdsKey, slides]);
+  }, [activeSlideId, defaultSlideId, loading, selectedSlideIndex, slideIdsKey, slides]);
+
+  useEffect(() => {
+    if (storageOwnerRef.current !== storageKey || !slides.some((slide) => slide.id === activeSlideId)) return;
+    try {
+      localStorage.setItem(storageKey, activeSlideId);
+    } catch {
+      // Storage may be unavailable; carousel navigation still works for this session.
+    }
+  }, [activeSlideId, slideIdsKey, slides, storageKey]);
 
   const selectIndexFromScroll = () => {
     const viewport = viewportRef.current;
@@ -87,73 +140,88 @@ export function HubTodayCarousel({ userId, slides, defaultSlideId, loading, onNa
     if (viewport) viewport.scrollTo({ left: index * viewport.clientWidth, behavior: "smooth" });
   };
 
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.target instanceof HTMLElement && event.target.closest("button, input, textarea, select")) return;
+    if (event.key === "ArrowRight" && activeIndex < slides.length - 1) {
+      event.preventDefault();
+      goToSlide(slides[activeIndex + 1].id);
+    } else if (event.key === "ArrowLeft" && activeIndex > 0) {
+      event.preventDefault();
+      goToSlide(slides[activeIndex - 1].id);
+    } else if (event.key === "Home" && slides.length) {
+      event.preventDefault();
+      goToSlide(slides[0].id);
+    } else if (event.key === "End" && slides.length) {
+      event.preventDefault();
+      goToSlide(slides[slides.length - 1].id);
+    }
+  };
+
   return (
     <section className="flex min-h-0 flex-1 flex-col" aria-label="Personalized Hub carousel" data-testid="hub-today-carousel">
       {loading ? (
-        <div className="min-h-0 flex-1 animate-pulse rounded-[22px] border border-white/10 bg-white/[0.035]" role="status" aria-label="Loading Hub options" />
+        <div className="flex min-h-0 flex-1 flex-col justify-center gap-3 px-1" role="status" aria-label="Loading Hub options">
+          <span className="h-2 w-24 animate-pulse rounded-full bg-white/10" />
+          <span className="h-5 w-3/4 animate-pulse rounded bg-white/10" />
+          <span className="h-3 w-1/2 animate-pulse rounded bg-white/[0.07]" />
+          <span className="mt-2 h-10 w-full animate-pulse rounded-lg bg-white/[0.06]" />
+        </div>
       ) : slides.length ? (
         <>
           <div
             ref={viewportRef}
-            className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain"
+            className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
             onScroll={selectIndexFromScroll}
+            onKeyDown={handleKeyDown}
+            tabIndex={0}
+            role="region"
             aria-label="Swipe through Hub options"
+            aria-roledescription="carousel"
             style={{ scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}
             data-testid="hub-today-slides"
           >
-            {slides.map((slide) => (
+            {slides.map((slide, index) => (
               <article
                 key={slide.id}
-                className="flex h-full w-full shrink-0 snap-center flex-col overflow-hidden rounded-[22px] border border-white/15 bg-gradient-to-br from-white/[0.09] via-zinc-950/90 to-black p-3 shadow-[0_14px_36px_rgba(0,0,0,0.32)]"
-                aria-label={slide.id}
+                id={`hub-slide-${slide.id}`}
+                className="flex h-full w-full shrink-0 snap-center flex-col overflow-hidden px-1"
+                aria-label={`${slideLabel(slide)} ${index + 1} of ${slides.length}`}
+                aria-roledescription="slide"
+                aria-hidden={index !== activeIndex}
               >
+                {slide.type === "coach-prompt" && (
+                  <CoachPromptSlide prompt={slide.prompt} onCoachSend={onCoachSend} />
+                )}
+                {slide.type === "quick-start" && (
+                  <QuickStartSlide recentWorkout={slide.recentWorkout} onNavigate={onNavigate} />
+                )}
                 {slide.type === "game-insights" && (
-                  <ActionSlide
-                    icon={Radar}
-                    label="Game Insights"
-                    title="Know your next edge"
-                    detail="Open your skill diagnostics and find a focused next step."
-                    action="Open Game Insights"
-                    onOpen={() => onNavigate("/lead-magnets")}
-                  />
+                  <GameInsightsSlide quiz={slide.quiz} onSelectQuiz={onSelectQuiz} />
                 )}
                 {slide.type === "courses" && (
-                  <CoursesSlide recommendation={slide.recommendation} onNavigate={onNavigate} />
-                )}
-                {slide.type === "favorite-workouts" && (
-                  <FavoriteWorkoutsSlide workouts={slide.workouts} onNavigate={onNavigate} />
-                )}
-                {slide.type === "favorite-drills" && (
-                  <FavoriteDrillsSlide drills={slide.drills} onNavigate={onNavigate} />
+                  <CoursesSlide course={slide.course} onNavigate={onNavigate} />
                 )}
                 {slide.type === "shooting-cohort" && (
-                  <ActionSlide
-                    icon={Target}
-                    label="Shooting Cohort"
-                    title="Train with the cohort"
-                    detail="Continue your focused shooting work and stay connected with your cohort."
-                    action="Open Shooting Cohort"
-                    onOpen={() => onNavigate("/shooting-cohort")}
-                  />
-                )}
-                {slide.type === "coach-prompt" && (
-                  <CoachPromptSlide prompt={slide.prompt} onOpen={() => onNavigate(`/coach-p?prompt=${encodeURIComponent(slide.prompt)}`)} />
+                  <ShootingCohortSlide cohort={slide.cohort} onNavigate={onNavigate} />
                 )}
               </article>
             ))}
           </div>
 
-          <div className="flex h-3 shrink-0 items-center justify-center gap-1.5 pt-1" role="tablist" aria-label="Personalized Hub pages">
+          <div className="flex h-4 shrink-0 items-center justify-center gap-1.5 pt-1" role="tablist" aria-label="Personalized Hub pages">
             {slides.map((slide, index) => (
               <button
                 key={slide.id}
                 type="button"
                 role="tab"
-                aria-label={`Show page ${index + 1} of ${slides.length}`}
+                aria-label={`Show ${slideLabel(slide)}, page ${index + 1} of ${slides.length}`}
                 aria-selected={index === activeIndex}
+                aria-controls={`hub-slide-${slide.id}`}
                 onClick={() => goToSlide(slide.id)}
-                className={`h-1.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 ${
-                  index === activeIndex ? "w-5 bg-orange-400 shadow-[0_0_9px_rgba(251,146,60,0.38)]" : "w-1.5 bg-white/30 hover:bg-white/60"
+                className={`h-1.5 rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 ${
+                  index === activeIndex
+                    ? "w-5 bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.55)]"
+                    : "w-1.5 bg-orange-500/30 hover:bg-orange-500/60"
                 }`}
                 data-testid={`hub-today-indicator-${index}`}
               />
@@ -161,176 +229,268 @@ export function HubTodayCarousel({ userId, slides, defaultSlideId, loading, onNa
           </div>
         </>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 rounded-[22px] border border-white/10 bg-white/[0.035] p-5 text-center">
-          <p className="text-sm text-zinc-400">We couldn’t load your personalized plan.</p>
-          <div className="w-full max-w-xs"><PrimaryButton onClick={onRetry}>Retry</PrimaryButton></div>
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-2 text-center">
+          <p className="font-heading text-sm font-bold uppercase tracking-wide text-white">Today’s plan is taking a breather</p>
+          <p className="text-xs leading-relaxed text-zinc-400">We couldn’t load your personalized options.</p>
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-1 inline-flex min-h-10 items-center gap-2 rounded-lg bg-orange-500 px-4 text-xs font-black uppercase tracking-wide text-zinc-950 transition hover:bg-orange-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200"
+          >
+            Try again <ArrowRight className="h-4 w-4" />
+          </button>
         </div>
       )}
     </section>
   );
 }
 
-function SlideHeader({
-  icon: Icon,
-  label,
-  title,
-  detail,
-}: {
-  icon: typeof Dumbbell;
-  label: string;
-  title: string;
-  detail: string;
-}) {
+function slideLabel(slide: HubTodaySlide) {
+  switch (slide.type) {
+    case "coach-prompt": return "Coach P";
+    case "quick-start": return "Quick start";
+    case "game-insights": return "Game Insights";
+    case "courses": return "Courses";
+    case "shooting-cohort": return "Shooting Cohort";
+  }
+}
+
+function Eyebrow({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
-    <div className="flex min-h-0 flex-col">
-      <div className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.17em] text-orange-300">
-        <Icon className="h-3.5 w-3.5" />
-        {label}
-      </div>
-      <h3 className="mt-2 line-clamp-2 font-heading text-xl font-black uppercase leading-tight tracking-wide text-white">{title}</h3>
-      <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-zinc-300">{detail}</p>
+    <div className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.17em] text-orange-300">
+      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+      {children}
     </div>
   );
 }
 
-function PrimaryButton({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+function PrimaryButton({ children, onClick, className = "" }: { children: ReactNode; onClick: () => void; className?: string }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-300 via-orange-500 to-orange-600 px-4 text-xs font-black uppercase tracking-wide text-black shadow-[0_4px_18px_rgba(249,115,22,0.24)] transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200 active:scale-[0.99]"
+      className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-orange-500 px-3.5 text-[11px] font-black uppercase tracking-wide text-zinc-950 transition hover:bg-orange-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200 active:scale-[0.99] ${className}`}
     >
       {children}
-      <ArrowRight className="h-4 w-4" />
+      <ArrowRight className="h-4 w-4" aria-hidden="true" />
     </button>
   );
 }
 
-function ActionSlide({
-  icon,
-  label,
-  title,
-  detail,
-  action,
-  onOpen,
-}: {
-  icon: typeof Dumbbell;
-  label: string;
-  title: string;
-  detail: string;
-  action: string;
-  onOpen: () => void;
-}) {
+function CoachPromptSlide({ prompt, onCoachSend }: { prompt: string; onCoachSend: Props["onCoachSend"] }) {
+  const [message, setMessage] = useState("");
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmed = message.trim();
+    if (!trimmed) return;
+    onCoachSend(trimmed);
+    setMessage("");
+  };
+
   return (
-    <>
-      <SlideHeader icon={icon} label={label} title={title} detail={detail} />
-      <div className="mt-auto pt-4"><PrimaryButton onClick={onOpen}>{action}</PrimaryButton></div>
-    </>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <Eyebrow icon={MessageCircle}>Coach P</Eyebrow>
+      <p className="mt-2 line-clamp-2 font-heading text-lg font-black leading-tight text-white">
+        {prompt}
+      </p>
+      <form onSubmit={submit} className="mt-auto flex min-h-10 items-center gap-2 rounded-full border border-orange-400/20 bg-zinc-950/80 py-1 pl-3 pr-1.5 shadow-[0_0_18px_rgba(249,115,22,0.07)]">
+        <label className="sr-only" htmlFor="hub-coach-reply">Reply to Coach P</label>
+        <input
+          id="hub-coach-reply"
+          value={message}
+          onChange={(event) => setMessage(event.target.value)}
+          placeholder="Ask Coach P..."
+          className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-zinc-500"
+          maxLength={500}
+        />
+        <button
+          type="submit"
+          disabled={!message.trim()}
+          aria-label="Send message to Coach P"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-500 text-zinc-950 transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200"
+        >
+          <Send className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </form>
+    </div>
   );
 }
 
-function CoursesSlide({ recommendation, onNavigate }: {
-  recommendation: HubRecommendation | null;
+function QuickStartSlide({
+  recentWorkout,
+  onNavigate,
+}: {
+  recentWorkout: Extract<HubTodaySlide, { type: "quick-start" }>["recentWorkout"];
   onNavigate: Props["onNavigate"];
 }) {
-  if (!recommendation) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <Eyebrow icon={Flame}>Get a session in</Eyebrow>
+      <h3 className="mt-2 font-heading text-lg font-black uppercase leading-tight text-white">Make today count.</h3>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <PrimaryButton onClick={() => onNavigate("/log")} className="w-full">
+          <Dumbbell className="h-3.5 w-3.5" aria-hidden="true" /> Start workout
+        </PrimaryButton>
+        <button
+          type="button"
+          onClick={() => onNavigate("/log?freeShoot=1")}
+          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/[0.06] px-2.5 text-[10px] font-black uppercase tracking-wide text-white transition hover:border-orange-400/50 hover:bg-orange-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
+        >
+          <Target className="h-3.5 w-3.5 text-orange-300" aria-hidden="true" /> Free Shoot
+        </button>
+      </div>
+      {recentWorkout ? (
+        <button
+          type="button"
+          onClick={() => onNavigate(`/log?workoutId=${encodeURIComponent(recentWorkout.id)}`)}
+          className="mt-auto flex min-h-10 w-full items-center gap-2.5 border-t border-white/10 pt-2 text-left transition hover:text-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
+        >
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-orange-500/10 text-orange-300">
+            <Play className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[9px] font-bold uppercase tracking-wider text-zinc-500">Pick up a saved workout</span>
+            <span className="block truncate text-xs font-semibold text-white">{recentWorkout.name}</span>
+          </span>
+          {recentWorkout.estimatedDuration != null && (
+            <span className="flex shrink-0 items-center gap-1 text-[10px] text-zinc-400">
+              <Clock3 className="h-3 w-3" aria-hidden="true" /> {recentWorkout.estimatedDuration} min
+            </span>
+          )}
+          <ArrowRight className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />
+        </button>
+      ) : (
+        <p className="mt-auto pt-2 text-[10px] text-zinc-500">Your saved workouts will show up here.</p>
+      )}
+    </div>
+  );
+}
+
+function GameInsightsSlide({
+  quiz,
+  onSelectQuiz,
+}: {
+  quiz: Extract<HubTodaySlide, { type: "game-insights" }>["quiz"];
+  onSelectQuiz: Props["onSelectQuiz"];
+}) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <Eyebrow icon={Target}>Game Insights</Eyebrow>
+      <h3 className="mt-1.5 truncate font-heading text-sm font-black uppercase tracking-wide text-white">{quiz.title}</h3>
+      <p className="mt-1 line-clamp-2 text-xs leading-snug text-zinc-300">{quiz.question}</p>
+      <div className="mt-auto grid grid-cols-2 gap-1.5 pt-2">
+        {quiz.answers.map((answer) => (
+          <button
+            key={answer.id}
+            type="button"
+            onClick={() => onSelectQuiz(quiz.id, answer.id)}
+            className="min-h-9 truncate rounded-md border border-white/15 bg-white/[0.045] px-2 text-left text-[10px] font-semibold text-zinc-100 transition hover:border-orange-400/60 hover:bg-orange-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
+          >
+            {answer.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CoursesSlide({
+  course,
+  onNavigate,
+}: {
+  course: Extract<HubTodaySlide, { type: "courses" }>["course"];
+  onNavigate: Props["onNavigate"];
+}) {
+  if (!course) {
     return (
-      <ActionSlide
-        icon={CalendarDays}
-        label="Courses"
-        title="Explore training programs"
-        detail="Choose a structured plan and continue at your own pace."
-        action="Browse Courses"
-        onOpen={() => onNavigate("/programs")}
-      />
+      <div className="flex min-h-0 flex-1 flex-col">
+        <Eyebrow icon={CalendarDays}>Courses</Eyebrow>
+        <h3 className="mt-2 font-heading text-lg font-black uppercase leading-tight text-white">Build your next phase.</h3>
+        <p className="mt-1 text-xs leading-relaxed text-zinc-400">Browse structured training and find a plan that fits your game.</p>
+        <PrimaryButton onClick={() => onNavigate("/courses")} className="mt-auto w-full">Browse courses</PrimaryButton>
+      </div>
     );
   }
 
   return (
-    <>
-      <SlideHeader icon={CalendarDays} label="Courses" title={recommendation.title} detail={recommendation.reason} />
-      <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-zinc-300">{recommendation.description}</p>
-      <div className="mt-auto pt-3">
-        <PrimaryButton onClick={() => onNavigate(recommendation.route)}>Continue Course</PrimaryButton>
-      </div>
-    </>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <Eyebrow icon={CalendarDays}>Today in your course</Eyebrow>
+      <button
+        type="button"
+        onClick={() => onNavigate(course.route)}
+        aria-label={`Preview Day ${course.dayNumber} workout: ${course.title}`}
+        className="mt-2 flex min-h-[88px] w-full shrink-0 items-center gap-3 overflow-hidden rounded-xl border border-zinc-300 bg-[#f6f6f4] p-2 text-left text-zinc-950 shadow-[0_8px_24px_rgba(0,0,0,.2)] transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
+      >
+        <span className="flex min-w-0 flex-1 flex-col items-start justify-center pl-1">
+          <span className="font-heading text-lg font-black uppercase leading-tight">{course.title}</span>
+          <span className="mt-1 text-[11px] font-semibold text-zinc-600">
+            Day {course.dayNumber} workout{course.durationMinutes != null ? ` · ${course.durationMinutes} min` : ""}
+          </span>
+          <span className="mt-2 inline-flex min-h-7 items-center gap-2 rounded-md bg-zinc-950 px-3 text-[9px] font-black uppercase text-white">
+            <Dumbbell className="h-3.5 w-3.5" aria-hidden="true" /> Preview workout
+          </span>
+        </span>
+        {course.imageUrl && <img src={course.imageUrl} alt="" className="h-[72px] w-[30%] shrink-0 rounded-lg object-cover" />}
+      </button>
+    </div>
   );
 }
 
-function FavoriteWorkoutsSlide({ workouts, onNavigate }: {
-  workouts: Workout[];
+function ShootingCohortSlide({
+  cohort,
+  onNavigate,
+}: {
+  cohort: Extract<HubTodaySlide, { type: "shooting-cohort" }>["cohort"];
   onNavigate: Props["onNavigate"];
 }) {
+  const hasUpdates = Boolean(cohort.nextWorkout || cohort.latestMessage || cohort.latestFilm || cohort.status);
   return (
-    <>
-      <SlideHeader
-        icon={Flame}
-        label="Favorite Workouts"
-        title="Pick up where you left off"
-        detail="Your saved sessions are ready to start again."
-      />
-      <div className="mt-2 min-h-0 flex-1 divide-y divide-white/10 overflow-hidden">
-        {workouts.slice(0, 2).map((workout) => (
-          <button
-            key={workout.id}
-            type="button"
-            onClick={() => onNavigate(`/log?workoutId=${encodeURIComponent(workout.id)}`)}
-            className="flex min-h-12 w-full items-center gap-3 py-2.5 text-left transition hover:text-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
-          >
-            <Dumbbell className="h-4 w-4 shrink-0 text-orange-300" />
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{workout.name}</span>
-            {workout.estimatedDuration != null && (
-              <span className="shrink-0 text-[10px] text-zinc-500">{workout.estimatedDuration} min</span>
-            )}
-            <ArrowRight className="h-4 w-4 shrink-0 text-zinc-500" />
-          </button>
-        ))}
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <Eyebrow icon={Users}>Shooting Cohort</Eyebrow>
+          <h3 className="mt-1 font-heading text-base font-black uppercase leading-tight text-white">
+            {cohort.status || "Your cohort space"}
+          </h3>
+        </div>
+        {cohort.unreadMessageCount > 0 && (
+          <span className="shrink-0 rounded-full bg-orange-500/15 px-2 py-1 text-[9px] font-black uppercase tracking-wide text-orange-300">
+            {cohort.unreadMessageCount} unread
+          </span>
+        )}
       </div>
-    </>
-  );
-}
-
-function FavoriteDrillsSlide({ drills, onNavigate }: {
-  drills: Drill[];
-  onNavigate: Props["onNavigate"];
-}) {
-  return (
-    <>
-      <SlideHeader
-        icon={Target}
-        label="Favorite Drills"
-        title="Get back to a saved drill"
-        detail="Choose one of your favorites to start a session."
-      />
-      <div className="mt-2 min-h-0 flex-1 divide-y divide-white/10 overflow-hidden">
-        {drills.slice(0, 2).map((drill) => (
-          <button
-            key={drill.id}
-            type="button"
-            onClick={() => onNavigate(`/log?startDrills=${encodeURIComponent(drill.id)}`)}
-            className="flex min-h-12 w-full items-center gap-3 py-2.5 text-left transition hover:text-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
-          >
-            <Target className="h-4 w-4 shrink-0 text-orange-300" />
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{drill.title}</span>
-            {drill.duration != null && (
-              <span className="shrink-0 text-[10px] text-zinc-500">{Math.max(1, Math.ceil(drill.duration / 60))} min</span>
-            )}
-            <ArrowRight className="h-4 w-4 shrink-0 text-zinc-500" />
-          </button>
-        ))}
-      </div>
-    </>
-  );
-}
-
-function CoachPromptSlide({ prompt, onOpen }: { prompt: string; onOpen: () => void }) {
-  return (
-    <>
-      <SlideHeader icon={MessageCircle} label="Coach P" title="Start a conversation" detail="A prompt shaped by your current improvement focus." />
-      <blockquote className="mt-3 flex-1 border-l-2 border-orange-400/70 pl-4 font-heading text-lg font-bold leading-snug text-white">
-        “{prompt}”
-      </blockquote>
-      <div className="mt-auto pt-3"><PrimaryButton onClick={onOpen}>Ask Coach P</PrimaryButton></div>
-    </>
+      {hasUpdates ? (
+        <div className="mt-2 min-h-0 space-y-1.5 overflow-hidden">
+          {cohort.nextWorkout && (
+            <button
+              type="button"
+              onClick={() => onNavigate(cohort.nextWorkout!.route)}
+              className="flex w-full items-center gap-2 text-left text-[11px] text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
+            >
+              <Dumbbell className="h-3.5 w-3.5 shrink-0 text-orange-300" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate"><span className="text-zinc-500">{cohort.nextWorkout.dayLabel} · </span>{cohort.nextWorkout.title}</span>
+            </button>
+          )}
+          {cohort.latestMessage && (
+            <p className="flex items-center gap-2 truncate text-[10px] text-zinc-400">
+              <MessageCircle className="h-3.5 w-3.5 shrink-0 text-orange-300" aria-hidden="true" />
+              <span className="truncate">{cohort.latestMessage}</span>
+            </p>
+          )}
+          {cohort.latestFilm && (
+            <p className="flex items-center gap-2 truncate text-[10px] text-zinc-400">
+              <Film className="h-3.5 w-3.5 shrink-0 text-orange-300" aria-hidden="true" />
+              <span className="truncate">{cohort.latestFilm.title}</span>
+              {cohort.latestFilm.hasFeedback && <Check className="h-3 w-3 shrink-0 text-orange-300" aria-label="Feedback available" />}
+            </p>
+          )}
+        </div>
+      ) : (
+        <p className="mt-2 text-[11px] leading-relaxed text-zinc-400">Your cohort is ready when you are. Open the group to see workouts, film, and team updates.</p>
+      )}
+      <PrimaryButton onClick={() => onNavigate(cohort.route)} className="mt-auto w-full">
+        Open cohort
+      </PrimaryButton>
+    </div>
   );
 }
