@@ -474,6 +474,11 @@ export default function HubPage() {
     refetch: refetchHubRecommendation,
   } = useQuery<HubRecommendationResponse>({
     queryKey: ["/api/hub/recommendation", user?.id],
+    queryFn: async () => {
+      const response = await nativeFetch("/api/hub/recommendation", { cache: "no-store" });
+      if (!response.ok) throw new Error("Could not load your personalized plan.");
+      return response.json();
+    },
     enabled: !!user && isEverydayHub,
     staleTime: 30_000,
   });
