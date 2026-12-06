@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   clearWorkoutDraft,
   getWorkoutDraftSummary,
+  normalizeWorkoutReturnTo,
   parseWorkoutDraft,
   readWorkoutDraft,
   saveWorkoutDraft,
@@ -37,6 +38,7 @@ test("paused workout drafts restore tracking, mode, and elapsed progress", () =>
   assert.deepEqual(draft.metricInputDrafts, { "1-makes": "7" });
   assert.deepEqual(draft.pendingProgramCompletion, { enrollmentId: "enrollment", programItemId: "item" });
   assert.equal(draft.pendingCohortCheckIn, 4);
+  assert.equal(draft.returnTo, null);
   assert.deepEqual(getWorkoutDraftSummary(draft), {
     workoutName: "Shooting workout",
     mode: "track",
@@ -44,6 +46,18 @@ test("paused workout drafts restore tracking, mode, and elapsed progress", () =>
     totalCount: 2,
     elapsedMs: 95_000,
   });
+});
+
+test("paused workout drafts preserve only safe in-app return routes", () => {
+  const draft = parseWorkoutDraft(JSON.stringify({
+    paused: true,
+    workoutEntries: [{ drillId: "drill-a" }],
+    returnTo: "/hub?view=everyday",
+  }));
+  assert.equal(draft?.returnTo, "/hub?view=everyday");
+  assert.equal(normalizeWorkoutReturnTo("//example.com/path"), null);
+  assert.equal(normalizeWorkoutReturnTo("https://example.com/path"), null);
+  assert.equal(normalizeWorkoutReturnTo("/courses/my-course/today"), "/courses/my-course/today");
 });
 
 test("completed-drill progress is restored for Quick Complete workouts", () => {

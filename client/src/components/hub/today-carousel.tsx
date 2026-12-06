@@ -1,27 +1,40 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import {
   ArrowRight,
-  ArrowUp,
   CalendarDays,
   Check,
+  CheckCircle2,
   Clock3,
   Dumbbell,
   Film,
   Flame,
+  Goal,
   MessageCircle,
-  Play,
+  PlayCircle,
   Send,
   Target,
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { CoachPIcon } from "@/components/coach-p-icon";
+import { WorkoutStartChoice } from "@/components/workout-start-choice";
+import { WorkoutPreviewCard } from "@/components/workout-preview-card";
+import type { WorkoutCoverDrill } from "@/components/workout-cover";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 export type HubTodaySlide =
   | { id: string; type: "coach-prompt"; prompt: string }
   | {
       id: string;
       type: "quick-start";
-      recentWorkout: { id: string; name: string; estimatedDuration?: number | null } | null;
+      recentWorkout: {
+        id: string;
+        name: string;
+        description?: string | null;
+        estimatedDuration?: number | null;
+        number?: string;
+        coverDrills?: WorkoutCoverDrill[];
+      } | null;
     }
   | {
       id: string;
@@ -34,6 +47,8 @@ export type HubTodaySlide =
       course: {
         title: string;
         dayNumber: number;
+        totalDays?: number;
+        completedDays?: number;
         durationMinutes: number | null;
         imageUrl?: string | null;
         route: string;
@@ -44,10 +59,26 @@ export type HubTodaySlide =
       type: "shooting-cohort";
       cohort: {
         status: string | null;
-        nextWorkout: { title: string; dayLabel: string; route: string } | null;
+        nextWorkout?: {
+          title: string;
+          dayLabel: string;
+          route: string;
+          name?: string;
+          description?: string | null;
+          number?: string;
+          estimatedDuration?: number | null;
+          drills?: WorkoutCoverDrill[];
+        } | null;
         unreadMessageCount: number;
-        latestMessage: string | null;
-        latestFilm: { title: string; hasFeedback: boolean } | null;
+        latestMessage: { content: string; displayName: string; createdAt: string } | string | null;
+        latestFilm: {
+          title: string;
+          message?: string | null;
+          mediaUrl?: string | null;
+          youtubeId?: string | null;
+          createdAt?: string;
+          hasFeedback: boolean;
+        } | null;
         route: string;
       };
     };
@@ -61,6 +92,8 @@ type Props = {
   onRetry: () => void;
   onCoachSend: (message: string) => void;
   onSelectQuiz: (quizId: string, answerId: string) => void;
+  onStartWorkoutRegular?: () => void;
+  onStartWorkoutPro?: () => void;
 };
 
 export function HubTodayCarousel({
@@ -72,6 +105,8 @@ export function HubTodayCarousel({
   onRetry,
   onCoachSend,
   onSelectQuiz,
+  onStartWorkoutRegular,
+  onStartWorkoutPro,
 }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const initializedScrollRef = useRef(false);
@@ -193,7 +228,12 @@ export function HubTodayCarousel({
                   <CoachPromptSlide prompt={slide.prompt} onCoachSend={onCoachSend} />
                 )}
                 {slide.type === "quick-start" && (
-                  <QuickStartSlide recentWorkout={slide.recentWorkout} onNavigate={onNavigate} />
+                  <QuickStartSlide
+                    recentWorkout={slide.recentWorkout}
+                    onNavigate={onNavigate}
+                    onStartWorkoutRegular={onStartWorkoutRegular}
+                    onStartWorkoutPro={onStartWorkoutPro}
+                  />
                 )}
                 {slide.type === "game-insights" && (
                   <GameInsightsSlide quiz={slide.quiz} onSelectQuiz={onSelectQuiz} />
@@ -288,26 +328,34 @@ function CoachPromptSlide({ prompt, onCoachSend }: { prompt: string; onCoachSend
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <Eyebrow icon={MessageCircle}>Coach P</Eyebrow>
-      <p className="mt-2 line-clamp-2 font-heading text-lg font-black leading-tight text-white">
-        {prompt}
-      </p>
-      <form onSubmit={submit} className="mt-auto flex min-h-10 items-center gap-2 rounded-full border border-orange-400/20 bg-zinc-950/80 py-1 pl-3 pr-1.5 shadow-[0_0_18px_rgba(249,115,22,0.07)]">
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="pointer-events-none absolute -right-6 -top-7 h-32 w-32 rounded-full bg-orange-500/[0.08] blur-2xl" />
+      <div className="relative flex min-h-0 flex-1 flex-row items-center justify-center gap-4 pb-3 text-left sm:gap-5">
+        <CoachPIcon size="lg" />
+        <div className="min-w-0 max-w-[34rem]">
+          <p className="text-balance font-heading text-lg font-black uppercase leading-[0.98] tracking-[-0.035em] text-white sm:text-2xl">
+            {prompt}
+          </p>
+          <span className="mt-2 block h-[2px] w-10 rounded-full bg-orange-500/80 shadow-[0_0_12px_rgba(249,115,22,.45)]" />
+        </div>
+      </div>
+      <form
+        onSubmit={submit}
+        className="relative flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-orange-300/35 bg-white/[0.075] py-1 pl-4 pr-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,.12),0_0_24px_rgba(249,115,22,.15)] backdrop-blur-xl transition focus-within:border-orange-300/75 focus-within:bg-white/[0.1] focus-within:shadow-[inset_0_1px_0_rgba(255,255,255,.15),0_0_28px_rgba(249,115,22,.24)]">
         <label className="sr-only" htmlFor="hub-coach-reply">Reply to Coach P</label>
         <input
           id="hub-coach-reply"
           value={message}
           onChange={(event) => setMessage(event.target.value)}
           placeholder="Ask Coach P..."
-          className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-zinc-500"
+          className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-zinc-400"
           maxLength={500}
         />
         <button
           type="submit"
           disabled={!message.trim()}
           aria-label="Send message to Coach P"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-500 text-zinc-950 transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-orange-200/50 bg-orange-400 text-zinc-950 shadow-[0_0_14px_rgba(249,115,22,.3)] transition hover:bg-orange-300 disabled:cursor-not-allowed disabled:border-white/10 disabled:bg-white/[0.07] disabled:text-zinc-600 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200"
         >
           <Send className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
@@ -319,48 +367,73 @@ function CoachPromptSlide({ prompt, onCoachSend }: { prompt: string; onCoachSend
 function QuickStartSlide({
   recentWorkout,
   onNavigate,
+  onStartWorkoutRegular,
+  onStartWorkoutPro,
 }: {
   recentWorkout: Extract<HubTodaySlide, { type: "quick-start" }>["recentWorkout"];
   onNavigate: Props["onNavigate"];
+  onStartWorkoutRegular?: Props["onStartWorkoutRegular"];
+  onStartWorkoutPro?: Props["onStartWorkoutPro"];
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <Eyebrow icon={Flame}>Get a session in</Eyebrow>
-      <h3 className="mt-2 font-heading text-lg font-black uppercase leading-tight text-white">Make today count.</h3>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <PrimaryButton onClick={() => onNavigate("/log")} className="w-full">
-          <Dumbbell className="h-3.5 w-3.5" aria-hidden="true" /> Start workout
-        </PrimaryButton>
+      <h3 className="mt-1.5 font-heading text-lg font-black uppercase leading-tight text-white">Make today count.</h3>
+      <div className="mt-2 grid grid-cols-2 items-stretch gap-2">
+        <WorkoutStartChoice
+          onRegular={onStartWorkoutRegular ?? (() => onNavigate("/drills?build=1&fromStartChoice=1"))}
+          onPro={onStartWorkoutPro ?? (() => onNavigate("/drills?build=pro&fromStartChoice=1"))}
+        />
         <button
           type="button"
           onClick={() => onNavigate("/log?freeShoot=1")}
-          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/[0.06] px-2.5 text-[10px] font-black uppercase tracking-wide text-white transition hover:border-orange-400/50 hover:bg-orange-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
+          data-testid="action-free-shoot"
+          aria-label="Start free shoot"
+          className="group flex min-h-[94px] min-w-0 cursor-pointer flex-row items-center gap-2.5 rounded-xl border border-zinc-700/70 bg-zinc-900 p-3 text-left text-zinc-100 transition hover:border-zinc-500 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] sm:min-h-[132px] sm:flex-col sm:items-start sm:gap-3 sm:p-4"
         >
-          <Target className="h-3.5 w-3.5 text-orange-300" aria-hidden="true" /> Free Shoot
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-gradient-to-br from-white/[0.08] via-zinc-900 to-black text-white shadow-[0_4px_14px_rgba(255,255,255,.06)] transition duration-300 group-hover:scale-105 group-hover:border-white/35 sm:h-12 sm:w-12">
+            <Goal className="h-4 w-4 transition-transform duration-300 group-hover:-rotate-3 sm:h-6 sm:w-6" strokeWidth={1.8} aria-hidden="true" />
+          </span>
+          <span>
+            <span className="block font-heading text-[11px] uppercase leading-tight tracking-wide sm:text-sm">Free Shoot</span>
+            <span className="mt-0.5 hidden text-[11px] text-zinc-500 sm:block">Tap zones to log shots live</span>
+          </span>
         </button>
       </div>
       {recentWorkout ? (
-        <button
-          type="button"
-          onClick={() => onNavigate(`/log?workoutId=${encodeURIComponent(recentWorkout.id)}`)}
-          className="mt-auto flex min-h-10 w-full items-center gap-2.5 border-t border-white/10 pt-2 text-left transition hover:text-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
-        >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-orange-500/10 text-orange-300">
-            <Play className="h-3.5 w-3.5" aria-hidden="true" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[9px] font-bold uppercase tracking-wider text-zinc-500">Pick up a saved workout</span>
-            <span className="block truncate text-xs font-semibold text-white">{recentWorkout.name}</span>
-          </span>
-          {recentWorkout.estimatedDuration != null && (
-            <span className="flex shrink-0 items-center gap-1 text-[10px] text-zinc-400">
-              <Clock3 className="h-3 w-3" aria-hidden="true" /> {recentWorkout.estimatedDuration} min
-            </span>
+        <div className="mt-auto flex min-h-0 items-center gap-2.5 overflow-hidden border-t border-white/10 pt-2">
+          {recentWorkout.number && recentWorkout.coverDrills && (
+            <WorkoutPreviewCard
+              className="w-[68px] shrink-0"
+              name={recentWorkout.name}
+              description={recentWorkout.description}
+              number={recentWorkout.number}
+              estimatedDuration={recentWorkout.estimatedDuration}
+              drills={recentWorkout.coverDrills}
+              startLabel="Resume"
+              startAriaLabel={`Resume ${recentWorkout.name}`}
+              onStart={() => onNavigate(`/log?workoutId=${encodeURIComponent(recentWorkout.id)}`)}
+            />
           )}
-          <ArrowRight className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />
-        </button>
+          <div className="min-w-0 flex-1">
+            <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">Saved workout</p>
+            <p className="mt-1 line-clamp-2 font-heading text-sm font-black uppercase leading-tight text-white">{recentWorkout.name}</p>
+            {recentWorkout.estimatedDuration != null && (
+              <p className="mt-1 flex items-center gap-1 text-[10px] text-zinc-400">
+                <Clock3 className="h-3 w-3" aria-hidden="true" /> {recentWorkout.estimatedDuration} min
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => onNavigate(`/log?workoutId=${encodeURIComponent(recentWorkout.id)}`)}
+              className="mt-2 inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wide text-orange-300 hover:text-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
+            >
+              Resume session <ArrowRight className="h-3 w-3" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
       ) : (
-        <p className="mt-auto pt-2 text-[10px] text-zinc-500">Your saved workouts will show up here.</p>
+        <p className="mt-auto border-t border-white/10 pt-3 text-[10px] text-zinc-500">Saved workouts will appear here when you have one ready.</p>
       )}
     </div>
   );
@@ -373,22 +446,53 @@ function GameInsightsSlide({
   quiz: Extract<HubTodaySlide, { type: "game-insights" }>["quiz"];
   onSelectQuiz: Props["onSelectQuiz"];
 }) {
+  const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
+  useEffect(() => setSelectedAnswer(null), [quiz.id]);
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <Eyebrow icon={Target}>Game Insights</Eyebrow>
-      <h3 className="mt-1.5 truncate font-heading text-sm font-black uppercase tracking-wide text-white">{quiz.title}</h3>
-      <p className="mt-1 line-clamp-2 text-xs leading-snug text-zinc-300">{quiz.question}</p>
-      <div className="mt-auto grid grid-cols-2 gap-1.5 pt-2">
-        {quiz.answers.map((answer) => (
-          <button
-            key={answer.id}
-            type="button"
-            onClick={() => onSelectQuiz(quiz.id, answer.id)}
-            className="min-h-9 truncate rounded-md border border-white/15 bg-white/[0.045] px-2 text-left text-[10px] font-semibold text-zinc-100 transition hover:border-orange-400/60 hover:bg-orange-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
-          >
-            {answer.label}
-          </button>
-        ))}
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden" aria-label="Game Insights quiz">
+      <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-orange-500/[0.08] blur-3xl" />
+      <div className="relative flex shrink-0 items-center justify-between gap-3">
+        <Eyebrow icon={Target}>Game Insights</Eyebrow>
+        <span className="inline-flex items-center gap-1.5 text-[8px] font-bold uppercase tracking-[0.16em] text-zinc-500">
+          <span className="h-1.5 w-1.5 rounded-full bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,.7)]" />
+          On-court IQ
+        </span>
+      </div>
+      <div className="relative mt-2 flex min-h-0 flex-1 flex-col border-l-2 border-orange-500/75 pl-3 sm:pl-4">
+        <h3 className="shrink-0 font-heading text-[10px] font-black uppercase tracking-[0.18em] text-orange-200">{quiz.title}</h3>
+        <p className="mt-1.5 line-clamp-3 text-pretty font-heading text-base font-bold leading-[1.16] text-white sm:text-lg">
+          {quiz.question}
+        </p>
+        <div className="mt-auto grid min-h-0 grid-cols-2 gap-1.5 pt-3">
+          {quiz.answers.map((answer, index) => {
+            const active = selectedAnswer === answer.id;
+            return (
+              <button
+                key={answer.id}
+                type="button"
+                onClick={() => {
+                  setSelectedAnswer(answer.id);
+                  onSelectQuiz(quiz.id, answer.id);
+                }}
+                aria-pressed={active}
+                className={`group flex min-h-9 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 ${
+                  active
+                    ? "border-orange-300/70 bg-orange-500/15 text-white shadow-[inset_0_0_0_1px_rgba(251,146,60,.12)]"
+                    : "border-white/10 bg-white/[0.035] text-zinc-200 hover:border-orange-400/50 hover:bg-orange-500/[0.08]"
+                }`}
+              >
+                <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border font-mono text-[9px] font-bold transition ${
+                  active ? "border-orange-300 bg-orange-400 text-zinc-950" : "border-white/20 text-zinc-500 group-hover:border-orange-300/70 group-hover:text-orange-200"
+                }`}>
+                  {active ? <Check className="h-3 w-3" aria-hidden="true" /> : String.fromCharCode(65 + index)}
+                </span>
+                <span className="min-w-0 flex-1 text-[10px] font-semibold leading-snug sm:text-[11px]">{answer.label}</span>
+                <ArrowRight className={`h-3 w-3 shrink-0 transition ${active ? "text-orange-200" : "text-zinc-600 group-hover:translate-x-0.5 group-hover:text-orange-200"}`} aria-hidden="true" />
+              </button>
+            );
+          })}
+          {!quiz.answers.length && <p className="col-span-full py-2 text-[10px] text-zinc-500">No answers are available for this question yet.</p>}
+        </div>
       </div>
     </div>
   );
@@ -412,28 +516,74 @@ function CoursesSlide({
     );
   }
 
+  const totalDays = Math.max(0, course.totalDays ?? 0);
+  const completedDays = Math.min(totalDays, Math.max(0, course.completedDays ?? 0));
+  const progress = totalDays ? Math.round((completedDays / totalDays) * 100) : null;
+  const visibleDayCount = Math.min(totalDays || 1, 9);
+  const firstVisibleDay = totalDays > visibleDayCount
+    ? Math.min(Math.max(1, course.dayNumber - Math.floor(visibleDayCount / 2)), totalDays - visibleDayCount + 1)
+    : 1;
+  const visibleDays = Array.from({ length: visibleDayCount }, (_, index) => firstVisibleDay + index);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <Eyebrow icon={CalendarDays}>Today in your course</Eyebrow>
+      <div className="mt-2 flex shrink-0 items-center gap-2.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden" role="group" aria-label={`Course progress: ${completedDays} of ${totalDays} days complete`}>
+          {visibleDays.map((day) => {
+            const isCurrent = day === course.dayNumber;
+            const done = day <= completedDays;
+            return (
+              <span key={day} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+                <span className={`flex h-5 w-5 items-center justify-center rounded-full border text-[8px] font-black ${
+                  isCurrent ? "border-orange-300 bg-orange-400 text-zinc-950 shadow-[0_0_12px_rgba(249,115,22,.25)]" :
+                  done ? "border-orange-500/60 bg-orange-500/20 text-orange-200" : "border-white/15 bg-white/[0.03] text-zinc-600"
+                }`}>
+                  {done && !isCurrent ? <Check className="h-3 w-3" aria-hidden="true" /> : day}
+                </span>
+                <span className={`h-0.5 w-full rounded-full ${done ? "bg-orange-500/70" : "bg-white/10"}`} />
+              </span>
+            );
+          })}
+        </div>
+        <span className="shrink-0 text-right">
+          <span className="block font-mono text-[10px] font-bold tabular-nums text-white">{progress == null ? "—" : `${progress}%`}</span>
+          <span className="block text-[8px] uppercase tracking-wide text-zinc-500">{totalDays ? `${completedDays}/${totalDays} days` : "Progress"}</span>
+        </span>
+      </div>
       <button
         type="button"
         onClick={() => onNavigate(course.route)}
         aria-label={`Preview Day ${course.dayNumber} workout: ${course.title}`}
-        className="mt-2 flex min-h-[88px] w-full shrink-0 items-center gap-3 overflow-hidden rounded-xl border border-zinc-300 bg-[#f6f6f4] p-2 text-left text-zinc-950 shadow-[0_8px_24px_rgba(0,0,0,.2)] transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
+        className="group mt-2 flex min-h-0 flex-1 items-stretch overflow-hidden rounded-xl border border-white/20 bg-[#f5f3ee] text-left text-zinc-950 shadow-[0_8px_24px_rgba(0,0,0,.2)] transition hover:border-orange-300/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
       >
-        <span className="flex min-w-0 flex-1 flex-col items-start justify-center pl-1">
-          <span className="font-heading text-lg font-black uppercase leading-tight">{course.title}</span>
-          <span className="mt-1 text-[11px] font-semibold text-zinc-600">
-            Day {course.dayNumber} workout{course.durationMinutes != null ? ` · ${course.durationMinutes} min` : ""}
+        <span className="flex min-w-0 flex-1 flex-col items-start justify-center p-3">
+          <span className="text-[8px] font-black uppercase tracking-[0.16em] text-orange-700">Day {course.dayNumber}{course.totalDays ? ` / ${course.totalDays}` : ""}</span>
+          <span className="mt-1 line-clamp-2 font-heading text-base font-black uppercase leading-[0.98] sm:text-lg">{course.title}</span>
+          <span className="mt-1 text-[10px] font-semibold text-zinc-600">
+            {course.durationMinutes != null ? `${course.durationMinutes} min session` : "Today’s workout"}
           </span>
-          <span className="mt-2 inline-flex min-h-7 items-center gap-2 rounded-md bg-zinc-950 px-3 text-[9px] font-black uppercase text-white">
-            <Dumbbell className="h-3.5 w-3.5" aria-hidden="true" /> Preview workout
+          <span className="mt-2 inline-flex min-h-7 items-center gap-2 rounded-md bg-zinc-950 px-2.5 text-[9px] font-black uppercase text-white transition group-hover:bg-orange-600">
+            <Dumbbell className="h-3.5 w-3.5" aria-hidden="true" /> Preview workout <ArrowRight className="h-3 w-3" aria-hidden="true" />
           </span>
         </span>
-        {course.imageUrl && <img src={course.imageUrl} alt="" className="h-[72px] w-[30%] shrink-0 rounded-lg object-cover" />}
+        <span className="relative my-2 mr-2 flex w-[30%] shrink-0 items-center justify-center overflow-hidden rounded-lg bg-zinc-900">
+          {course.imageUrl ? (
+            <img src={course.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]" />
+          ) : (
+            <span className="absolute inset-0 bg-[radial-gradient(ellipse_at_80%_15%,rgba(249,115,22,.38),transparent_42%),linear-gradient(145deg,#292621,#111)]" />
+          )}
+          <span className="relative font-heading text-3xl font-black italic tracking-tighter text-white/90">0{course.dayNumber}</span>
+        </span>
       </button>
     </div>
   );
+}
+
+function formatCompactTime(value: string | null | undefined) {
+  if (!value) return "Recently";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Recently";
+  return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
 function ShootingCohortSlide({
@@ -443,54 +593,117 @@ function ShootingCohortSlide({
   cohort: Extract<HubTodaySlide, { type: "shooting-cohort" }>["cohort"];
   onNavigate: Props["onNavigate"];
 }) {
-  const hasUpdates = Boolean(cohort.nextWorkout || cohort.latestMessage || cohort.latestFilm || cohort.status);
+  const [filmOpen, setFilmOpen] = useState(false);
+  const film = cohort.latestFilm;
+  const youtubeEmbed = film?.youtubeId ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(film.youtubeId)}` : null;
+  const hasUpdates = Boolean(cohort.nextWorkout || cohort.latestMessage || film || cohort.status);
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-start justify-between gap-2">
-        <div>
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="flex shrink-0 items-center justify-between gap-2">
+        <div className="min-w-0">
           <Eyebrow icon={Users}>Shooting Cohort</Eyebrow>
-          <h3 className="mt-1 font-heading text-base font-black uppercase leading-tight text-white">
+          <h3 className="mt-0.5 truncate font-heading text-sm font-black uppercase leading-tight text-white">
             {cohort.status || "Your cohort space"}
           </h3>
         </div>
         {cohort.unreadMessageCount > 0 && (
-          <span className="shrink-0 rounded-full bg-orange-500/15 px-2 py-1 text-[9px] font-black uppercase tracking-wide text-orange-300">
+          <span className="shrink-0 rounded-full border border-orange-300/20 bg-orange-500/10 px-2 py-1 text-[9px] font-black uppercase tracking-wide text-orange-200">
             {cohort.unreadMessageCount} unread
           </span>
         )}
       </div>
       {hasUpdates ? (
-        <div className="mt-2 min-h-0 space-y-1.5 overflow-hidden">
+        <div className="mt-1.5 flex min-h-0 flex-1 flex-col justify-center gap-1.5 overflow-hidden">
           {cohort.nextWorkout && (
             <button
               type="button"
               onClick={() => onNavigate(cohort.nextWorkout!.route)}
-              className="flex w-full items-center gap-2 text-left text-[11px] text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
+              aria-label={`Start ${cohort.nextWorkout.title}`}
+              className="group flex min-h-[54px] w-full shrink-0 items-center gap-2 overflow-hidden rounded-lg border border-zinc-300 bg-[#f5f3ee] px-2 text-left text-zinc-950 transition hover:border-orange-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
             >
-              <Dumbbell className="h-3.5 w-3.5 shrink-0 text-orange-300" aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate"><span className="text-zinc-500">{cohort.nextWorkout.dayLabel} · </span>{cohort.nextWorkout.title}</span>
+              <span className="flex min-w-0 flex-1 flex-col justify-center">
+                <span className="text-[8px] font-black uppercase tracking-[0.12em] text-orange-700">Assigned · {cohort.nextWorkout.dayLabel}</span>
+                <span className="mt-0.5 truncate font-heading text-xs font-black uppercase leading-tight">{cohort.nextWorkout.title}</span>
+                <span className="mt-0.5 text-[8px] font-semibold text-zinc-600">
+                  {cohort.nextWorkout.estimatedDuration != null ? `${cohort.nextWorkout.estimatedDuration} min` : ""}
+                  {cohort.nextWorkout.drills?.length ? ` · ${cohort.nextWorkout.drills.length} drills` : ""}
+                </span>
+              </span>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-zinc-950 text-white transition group-hover:bg-orange-600">
+                <Dumbbell className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-zinc-500" aria-hidden="true" />
             </button>
           )}
           {cohort.latestMessage && (
-            <p className="flex items-center gap-2 truncate text-[10px] text-zinc-400">
-              <MessageCircle className="h-3.5 w-3.5 shrink-0 text-orange-300" aria-hidden="true" />
-              <span className="truncate">{cohort.latestMessage}</span>
-            </p>
+            <section className="shrink-0 rounded-lg border border-white/10 bg-white/[0.055] px-2.5 py-1.5" aria-label="Latest cohort message">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-1 truncate text-[8px] font-bold text-zinc-200">
+                  <MessageCircle className="h-3 w-3 shrink-0 text-orange-300" aria-hidden="true" />
+                  {typeof cohort.latestMessage === "string" ? "Cohort message" : cohort.latestMessage.displayName}
+                </span>
+                {typeof cohort.latestMessage !== "string" && cohort.latestMessage.createdAt && (
+                  <time className="shrink-0 font-mono text-[7px] text-zinc-500" dateTime={cohort.latestMessage.createdAt}>{formatCompactTime(cohort.latestMessage.createdAt)}</time>
+                )}
+              </div>
+              <p className="mt-0.5 line-clamp-1 text-[9px] leading-snug text-zinc-300">{typeof cohort.latestMessage === "string" ? cohort.latestMessage : cohort.latestMessage.content}</p>
+            </section>
           )}
-          {cohort.latestFilm && (
-            <p className="flex items-center gap-2 truncate text-[10px] text-zinc-400">
-              <Film className="h-3.5 w-3.5 shrink-0 text-orange-300" aria-hidden="true" />
-              <span className="truncate">{cohort.latestFilm.title}</span>
-              {cohort.latestFilm.hasFeedback && <Check className="h-3 w-3 shrink-0 text-orange-300" aria-label="Feedback available" />}
-            </p>
+          {film && (
+            <button
+              type="button"
+              onClick={() => setFilmOpen(true)}
+              className="group flex min-h-[42px] shrink-0 items-center gap-2 overflow-hidden rounded-lg border border-white/10 bg-white/[0.045] px-2 text-left transition hover:border-orange-300/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
+              aria-label={`Play coach film: ${film.title}`}
+            >
+              <span className="relative flex h-8 w-12 shrink-0 items-center justify-center overflow-hidden rounded bg-black">
+                {film.youtubeId ? (
+                  <img src={`https://i.ytimg.com/vi/${encodeURIComponent(film.youtubeId)}/hqdefault.jpg`} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                ) : film.mediaUrl ? (
+                  <video src={film.mediaUrl} muted preload="metadata" playsInline className="absolute inset-0 h-full w-full object-cover" />
+                ) : null}
+                <PlayCircle className="relative h-4 w-4 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,.9)]" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1 text-[7px] font-black uppercase tracking-[0.12em] text-orange-200"><Film className="h-2.5 w-2.5" /> Coach film</span>
+                <span className="mt-0.5 block truncate text-[9px] font-semibold text-zinc-100">{film.title}</span>
+              </span>
+              {film.hasFeedback && <CheckCircle2 className="h-3 w-3 shrink-0 text-orange-300" aria-label="Feedback available" />}
+              <ArrowRight className="h-3 w-3 shrink-0 text-zinc-500" aria-hidden="true" />
+            </button>
           )}
         </div>
       ) : (
-        <p className="mt-2 text-[11px] leading-relaxed text-zinc-400">Your cohort is ready when you are. Open the group to see workouts, film, and team updates.</p>
+        <div className="my-auto flex flex-col items-center px-5 py-4 text-center">
+          <Users className="h-5 w-5 text-zinc-600" aria-hidden="true" />
+          <p className="mt-2 text-[11px] leading-relaxed text-zinc-400">Your cohort is ready when you are. New workouts, messages, and coach film will appear here.</p>
+        </div>
       )}
-      <PrimaryButton onClick={() => onNavigate(cohort.route)} className="mt-auto w-full">
+      <PrimaryButton onClick={() => onNavigate(cohort.route)} className="mt-1.5 w-full shrink-0">
         Open cohort
       </PrimaryButton>
+      <Dialog open={filmOpen} onOpenChange={setFilmOpen}>
+        <DialogContent className="w-[calc(100%-1.5rem)] max-w-2xl overflow-hidden border border-white/15 bg-black p-3 text-white sm:p-5">
+          <DialogTitle className="pr-8 font-heading text-base font-black uppercase">{film?.title ?? "Coach film"}</DialogTitle>
+          {youtubeEmbed ? (
+            <div className="relative aspect-video w-full bg-black">
+              <iframe
+                src={youtubeEmbed}
+                title={film?.title ?? "Coach film"}
+                className="absolute inset-0 h-full w-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+              />
+            </div>
+          ) : film?.mediaUrl ? (
+            <video src={film.mediaUrl} controls autoPlay playsInline preload="metadata" className="max-h-[65dvh] w-full bg-black object-contain" aria-label={film.title} />
+          ) : (
+            <p className="text-sm text-zinc-400">This coach film is not available yet.</p>
+          )}
+          {film?.message && <p className="text-sm leading-relaxed text-zinc-300">{film.message}</p>}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

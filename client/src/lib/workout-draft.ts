@@ -1,5 +1,6 @@
 export const WORKOUT_DRAFT_KEY = "playr1_workout_draft";
 export const WORKOUT_DRAFT_CHANGE_EVENT = "playr1:workout-draft-changed";
+export const WORKOUT_RETURN_TO_KEY = "playr1_workout_return_to";
 
 export type WorkoutDraftMode = "complete" | "track";
 
@@ -19,6 +20,7 @@ export type WorkoutDraft = {
   activeWorkoutName: string;
   pendingProgramCompletion: { enrollmentId: string; programItemId: string } | null;
   pendingCohortCheckIn: number | null;
+  returnTo: string | null;
 };
 
 export type WorkoutDraftSummary = {
@@ -47,6 +49,13 @@ function stringRecord(value: unknown): Record<string, string> {
     if (typeof item === "string") record[key] = item;
     return record;
   }, {});
+}
+
+export function normalizeWorkoutReturnTo(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const path = value.trim();
+  if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\")) return null;
+  return path;
 }
 
 function notifyDraftChanged() {
@@ -106,6 +115,7 @@ export function parseWorkoutDraft(raw: string, now = Date.now()): WorkoutDraft |
       pendingCohortCheckIn: typeof value.pendingCohortCheckIn === "number" && Number.isFinite(value.pendingCohortCheckIn)
         ? value.pendingCohortCheckIn
         : null,
+      returnTo: normalizeWorkoutReturnTo(value.returnTo),
     };
   } catch {
     return null;

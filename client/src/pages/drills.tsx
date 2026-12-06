@@ -35,6 +35,7 @@ import {
 import { DrillCard } from "@/components/drill-card";
 import { DrillLibraryCard } from "@/components/drill-library-card";
 import { ProWorkoutBuilder } from "@/components/pro-workout-builder";
+import { normalizeWorkoutReturnTo } from "@/lib/workout-draft";
 import { Playr1Logo } from "@/components/playr1-logo";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -354,6 +355,7 @@ export default function Drills() {
   const saveTemplateMode = launchedFromTrain && params.get("intent") === "save";
   const proBuildRequested = params.get("build") === "pro";
   const fromStartChoice = params.get("fromStartChoice") === "1";
+  const workoutReturnTo = normalizeWorkoutReturnTo(params.get("returnTo"));
   const cohortAssignmentMode = params.get("cohortAssign") === "1";
   const cohortEditAssignmentId = params.get("cohortEditAssignmentId") || "";
   const cohortEditMode = Boolean(cohortEditAssignmentId);
@@ -862,11 +864,11 @@ export default function Drills() {
       return;
     }
     if (fromStartChoice) {
-      setLocation("/log?workoutChoice=1", { replace: true });
+      setLocation(workoutReturnTo && workoutReturnTo !== "/log" ? workoutReturnTo : "/log?workoutChoice=1", { replace: true });
       return;
     }
     if (launchedFromTrain) {
-      setLocation("/log", { replace: true });
+      setLocation(workoutReturnTo ?? "/log", { replace: true });
       return;
     }
     setSelectionMode(false);
@@ -877,7 +879,9 @@ export default function Drills() {
     if (selectedDrillIds.size === 0) return;
     const ids = Array.from(selectedDrillIds).join(",");
     track("drill_library_workout_started", { mode, drillCount: selectedDrillIds.size });
-    setLocation(`/log?startDrills=${encodeURIComponent(ids)}&mode=${mode}`);
+    const startParams = new URLSearchParams({ startDrills: ids, mode });
+    if (workoutReturnTo) startParams.set("returnTo", workoutReturnTo);
+    setLocation(`/log?${startParams.toString()}`);
   };
 
   useEffect(() => {
@@ -1167,7 +1171,9 @@ export default function Drills() {
       drills={adminDrills}
       onUseWorkout={(ids) => {
         track("drill_library_workout_started", { mode: "track", drillCount: ids.length, source: "workout_builder" });
-        setLocation(`/log?startDrills=${encodeURIComponent(ids.join(","))}&mode=track`);
+        const startParams = new URLSearchParams({ startDrills: ids.join(","), mode: "track" });
+        if (workoutReturnTo) startParams.set("returnTo", workoutReturnTo);
+        setLocation(`/log?${startParams.toString()}`);
       }}
     />;
   }

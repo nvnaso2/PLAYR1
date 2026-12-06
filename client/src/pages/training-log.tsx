@@ -124,6 +124,8 @@ import {
   readWorkoutDraft,
   saveWorkoutDraft,
   WORKOUT_DRAFT_CHANGE_EVENT,
+  WORKOUT_RETURN_TO_KEY,
+  normalizeWorkoutReturnTo,
 } from "@/lib/workout-draft";
 import { DrillDetailScreen } from "@/pages/drill";
 import { WorkoutPreviewCard } from "@/components/workout-preview-card";
@@ -205,6 +207,20 @@ export default function TrainingLogPage() {
   const searchParams = useSearch();
   const showWorkoutChoiceOnReturn = new URLSearchParams(searchParams).get("workoutChoice") === "1";
   const [location, setLocation] = useLocation();
+  const [workoutReturnTo, setWorkoutReturnTo] = useState(() => {
+    const params = new URLSearchParams(searchParams);
+    const requestedReturnTo = normalizeWorkoutReturnTo(params.get("returnTo"));
+    if (requestedReturnTo) return requestedReturnTo;
+    const startsFromDeepLink = params.has("workoutId") || params.has("startDrills") || params.has("courseWorkout");
+    if (startsFromDeepLink) {
+      try {
+        return normalizeWorkoutReturnTo(window.sessionStorage.getItem(WORKOUT_RETURN_TO_KEY)) ?? "/hub";
+      } catch {
+        return "/hub";
+      }
+    }
+    return "/log";
+  });
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
   const [selectedDrillIds, setSelectedDrillIds] = useState<Set<string>>(new Set());
   const [workoutInProgress, setWorkoutInProgress] = useState(false);
@@ -322,6 +338,7 @@ export default function TrainingLogPage() {
     setActiveWorkoutName(draft.activeWorkoutName);
     setPendingProgramCompletion(draft.pendingProgramCompletion);
     setPendingCohortCheckIn(draft.pendingCohortCheckIn);
+    setWorkoutReturnTo(draft.returnTo ?? workoutReturnTo);
     setActiveView(draft.paused ? "library" : "workout");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -342,6 +359,7 @@ export default function TrainingLogPage() {
       setActiveWorkoutName(draft.activeWorkoutName);
       setPendingProgramCompletion(draft.pendingProgramCompletion);
       setPendingCohortCheckIn(draft.pendingCohortCheckIn);
+      setWorkoutReturnTo(draft.returnTo ?? workoutReturnTo);
       setWorkoutElapsedOffsetMs(draft.elapsedOffsetMs);
       setWorkoutStartTime(Date.now());
       setWorkoutInProgress(true);
@@ -370,6 +388,7 @@ export default function TrainingLogPage() {
         activeWorkoutName,
         pendingProgramCompletion,
         pendingCohortCheckIn,
+        returnTo: workoutReturnTo,
       });
     }
   }, [
@@ -388,6 +407,7 @@ export default function TrainingLogPage() {
     activeWorkoutName,
     pendingProgramCompletion,
     pendingCohortCheckIn,
+    workoutReturnTo,
   ]);
 
   // Auto-start the timer the moment a workout begins — no manual button needed
@@ -2183,6 +2203,7 @@ export default function TrainingLogPage() {
       activeWorkoutName,
       pendingProgramCompletion,
       pendingCohortCheckIn,
+      returnTo: workoutReturnTo,
     });
     if (!saved) {
       toast({
@@ -2198,6 +2219,7 @@ export default function TrainingLogPage() {
     setWorkoutPaused(true);
     setWorkoutInProgress(false);
     setActiveView("library");
+    setLocation(normalizeWorkoutReturnTo(workoutReturnTo) ?? "/hub");
   };
 
   // Explicitly discard a workout and its saved progress.
@@ -2959,8 +2981,8 @@ export default function TrainingLogPage() {
               <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3" aria-label="Training actions">
                 <WorkoutStartChoice
                   initiallyOpen={showWorkoutChoiceOnReturn}
-                  onRegular={() => setLocation("/drills?build=1&fromStartChoice=1")}
-                  onPro={() => setLocation("/drills?build=pro&fromStartChoice=1")}
+                  onRegular={() => setLocation("/drills?build=1&fromStartChoice=1&returnTo=%2Flog")}
+                  onPro={() => setLocation("/drills?build=pro&fromStartChoice=1&returnTo=%2Flog")}
                 />
 
                 <Link

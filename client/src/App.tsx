@@ -20,6 +20,7 @@ import { pageLoaders, preloadCommonPages } from "@/lib/pageLoaders";
 import { usePageViewTracking } from "@/lib/track";
 import { MessageSquarePlus } from "lucide-react";
 import { PausedWorkoutDock } from "@/components/paused-workout-dock";
+import { normalizeWorkoutReturnTo, WORKOUT_RETURN_TO_KEY } from "@/lib/workout-draft";
 
 // Critical path — load immediately
 import Landing from "@/pages/landing";
@@ -183,6 +184,25 @@ function SplashScreen({ isAuthLoading, onComplete }: {
 function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
   const isNative = Capacitor.isNativePlatform();
   const [location, setLocation] = useLocation();
+  // Store the origin before the lazy /log page initializes its workout draft.
+  const previousLocationRef = useRef(location);
+  const previousHrefRef = useRef(`${window.location.pathname}${window.location.search}`);
+  if (previousLocationRef.current !== location) {
+    const previousPath = previousLocationRef.current.split("?")[0];
+    const currentPath = location.split("?")[0];
+    try {
+      if (currentPath === "/log" && previousPath !== "/log") {
+        const returnTo = normalizeWorkoutReturnTo(previousHrefRef.current);
+        if (returnTo) window.sessionStorage.setItem(WORKOUT_RETURN_TO_KEY, returnTo);
+      } else if (previousPath === "/log" && currentPath !== "/log") {
+        window.sessionStorage.removeItem(WORKOUT_RETURN_TO_KEY);
+      }
+    } catch {
+      // The workout remains usable if session storage is unavailable.
+    }
+    previousLocationRef.current = location;
+    previousHrefRef.current = `${window.location.pathname}${window.location.search}`;
+  }
   usePageViewTracking();
 
   useEffect(() => {

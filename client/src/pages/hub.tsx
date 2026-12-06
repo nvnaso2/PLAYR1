@@ -14,6 +14,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { DrillCard } from "@/components/drill-card";
 import { WorkoutPreviewCard } from "@/components/workout-preview-card";
+import type { WorkoutCoverDrill } from "@/components/workout-cover";
 import { HubTodayCarousel, type HubTodaySlide } from "@/components/hub/today-carousel";
 import { CoachPIcon } from "@/components/coach-p-icon";
 import { apiRequest, getObjectUrl, nativeFetch, queryClient, statsUrl } from "@/lib/queryClient";
@@ -101,6 +102,10 @@ type HubCourseDetail = {
   enrollment: ProgramEnrollment | null;
   completions: Array<{ programItemId: string }>;
 };
+type HubWorkoutDetail = {
+  workout: Workout;
+  drills: Array<WorkoutDrill & { drill: Drill }>;
+};
 type HubCohortAssignment = {
   id: string;
   workoutId: string;
@@ -109,7 +114,8 @@ type HubCohortAssignment = {
   status: string;
   createdAt: string;
   workout?: {
-    workout?: { id: string; name: string; estimatedDuration?: number | null };
+    workout?: { id: string; name: string; description?: string | null; estimatedDuration?: number | null };
+    drills?: Array<WorkoutDrill & { drill: Drill }>;
   } | null;
 };
 
@@ -633,6 +639,17 @@ export default function HubPage() {
     .slice()
     .sort((a, b) => new Date(b.updatedAt ?? b.createdAt ?? 0).getTime() - new Date(a.updatedAt ?? a.createdAt ?? 0).getTime())[0] ?? null,
   [personalWorkouts]);
+  const recentSavedWorkoutDetailQuery = useQuery<HubWorkoutDetail>({
+    queryKey: ["/api/workouts", recentSavedWorkout?.id, "hub-preview"],
+    queryFn: async () => {
+      if (!recentSavedWorkout) throw new Error("No saved workout selected.");
+      const response = await nativeFetch(`/api/workouts/${encodeURIComponent(recentSavedWorkout.id)}`, { cache: "no-store" });
+      if (!response.ok) throw new Error("Could not load the saved workout preview.");
+      return response.json();
+    },
+    enabled: !!user && isEverydayHub && !!recentSavedWorkout,
+    staleTime: 60_000,
+  });
   const hubGameInsightQuiz = useMemo(() => selectHubGameInsightQuiz({
     primaryGoal: typeof setupData?.answers?.primaryGoal === "string" ? setupData.answers.primaryGoal : null,
     currentSituation: typeof setupData?.answers?.currentSituation === "string" ? setupData.answers.currentSituation : null,
@@ -648,6 +665,13 @@ export default function HubPage() {
       .sort((a, b) => a.dayNumber - b.dayNumber || a.orderInDay - b.orderInDay);
     const workout = workoutItems.find((item) => item.dayNumber >= currentDay) ?? workoutItems[0];
     if (!workout) return null;
+    const completions = new Set(detail.completions.map((completion) => completion.programItemId));
+    const itemsByDay = new Map<number, ProgramItem[]>();
+    detail.items.forEach((item) => itemsByDay.set(item.dayNumber, [...(itemsByDay.get(item.dayNumber) ?? []), item]));
+    const completedDays = [...itemsByDay.entries()]
+      .filter(([, dayItems]) => dayItems.length > 0 && dayItems.every((item) => completions.has(item.id)))
+      .length;
+    const totalDays = Math.max(1, ...itemsByDay.keys());
     const drillsById = new Map(drillLibrary.map((drill) => [drill.id, drill]));
     const workoutSpec = workout.workoutSpec ?? [];
     const seconds = workoutSpec.reduce((total, entry) => {
@@ -660,6 +684,8 @@ export default function HubPage() {
     return {
       title: workout.title || detail.program.title,
       dayNumber: workout.dayNumber,
+      totalDays,
+      completedDays,
       durationMinutes,
       imageUrl: detail.program.coverImageUrl,
       route: courseEnrollment
@@ -682,11 +708,22 @@ export default function HubPage() {
       title: workout.name,
       dayLabel: assignment.cohortDay || (assignment.cohortWeek ? `Week ${assignment.cohortWeek}` : "Next workout"),
       route: `/log?workoutId=${encodeURIComponent(workout.id || assignment.workoutId)}`,
+      name: workout.name,
+      description: workout.description,
+      number: String(assignment.cohortWeek ?? 1),
+      estimatedDuration: workout.estimatedDuration,
+      drills: assignment.workout?.drills?.map((entry): WorkoutCoverDrill => ({
+        defaultDuration: entry.defaultDuration,
+        defaultSets: entry.defaultSets,
+        defaultReps: entry.defaultReps,
+        coachingNotes: entry.coachingNotes,
+        drill: entry.drill,
+      })) ?? [],
     };
   }, [cohortAssignmentsData?.assignments]);
   const latestCohortMessage = useMemo(() => (cohortMessagesQuery.data ?? [])
     .slice()
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]?.content ?? null,
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0] ?? null,
   [cohortMessagesQuery.data]);
   const latestCohortFilm = useMemo(() => (cohortFounderVideosQuery.data ?? [])
     .slice()
@@ -1090,7 +1127,16 @@ export default function HubPage() {
           ? {
               id: recentSavedWorkout.id,
               name: recentSavedWorkout.name,
+              description: recentSavedWorkout.description,
               estimatedDuration: recentSavedWorkout.estimatedDuration,
+              number: "1",
+              coverDrills: recentSavedWorkoutDetailQuery.data?.drills?.map((entry): WorkoutCoverDrill => ({
+                defaultDuration: entry.defaultDuration,
+                defaultSets: entry.defaultSets,
+                defaultReps: entry.defaultReps,
+                coachingNotes: entry.coachingNotes,
+                drill: entry.drill,
+              })) ?? [],
             }
           : null,
       },
@@ -1103,8 +1149,19 @@ export default function HubPage() {
           status: statusLabel,
           nextWorkout: cohortNextWorkout,
           unreadMessageCount: cohortSupportUnread?.unreadCount ?? 0,
-          latestMessage: latestCohortMessage,
-          latestFilm: latestCohortFilm ? { title: latestCohortFilm.title, hasFeedback: false } : null,
+          latestMessage: latestCohortMessage ? {
+            content: latestCohortMessage.content,
+            displayName: latestCohortMessage.displayName,
+            createdAt: latestCohortMessage.createdAt,
+          } : null,
+          latestFilm: latestCohortFilm ? {
+            title: latestCohortFilm.title,
+            message: latestCohortFilm.message,
+            mediaUrl: latestCohortFilm.mediaUrl,
+            youtubeId: latestCohortFilm.youtubeId,
+            createdAt: latestCohortFilm.createdAt,
+            hasFeedback: false,
+          } : null,
           route: "/shooting-cohort",
         },
       },
@@ -1118,6 +1175,7 @@ export default function HubPage() {
     latestCohortFilm,
     latestCohortMessage,
     recentSavedWorkout,
+    recentSavedWorkoutDetailQuery.data,
     shootingCohortQuery.data?.application?.status,
   ]);
   const defaultHubTodaySlideId = "quick-start";
@@ -2452,6 +2510,7 @@ export default function HubPage() {
                 defaultSlideId={defaultHubTodaySlideId}
                 loading={
                   personalWorkoutsLoading ||
+                  recentSavedWorkoutDetailQuery.isLoading ||
                   hubCourseProgramsLoading ||
                   hubCourseEnrollmentsLoading ||
                   hubCourseDetailLoading ||
@@ -2461,6 +2520,8 @@ export default function HubPage() {
                 onNavigate={navigate}
                 onCoachSend={sendHubCoachReply}
                 onSelectQuiz={openHubGameInsight}
+                onStartWorkoutRegular={() => navigate("/drills?build=1&fromStartChoice=1&returnTo=%2Fhub")}
+                onStartWorkoutPro={() => navigate("/drills?build=pro&fromStartChoice=1&returnTo=%2Fhub")}
                 onRetry={() => {
                   void refetchDrillLibrary();
                   void refetchPersonalWorkouts();
