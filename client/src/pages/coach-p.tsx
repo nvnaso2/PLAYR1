@@ -1467,16 +1467,16 @@ export default function CoachPPage() {
                             }
                           }}
                           disabled={chatMutation.isPending || (!workoutBuilder && !canSend)}
-                          className={`flex min-h-[62px] min-w-0 items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,.16),0_10px_26px_rgba(0,0,0,.22)] backdrop-blur-2xl transition-[background-color,border-color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200/80 disabled:opacity-50 ${
+                          className={`flex min-h-[62px] min-w-0 items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,.2),0_10px_26px_rgba(0,0,0,.22)] backdrop-blur-2xl transition-[background-color,border-color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-100/90 disabled:opacity-50 ${
                             workoutBuilder
-                              ? "border-orange-200/65 bg-gradient-to-br from-orange-400/[0.14] via-white/[0.055] to-zinc-950/45 hover:border-orange-100/90 hover:from-orange-300/[0.22] hover:shadow-[inset_0_1px_0_rgba(255,255,255,.22),0_12px_30px_rgba(0,0,0,.3)]"
-                              : "border-white/30 bg-gradient-to-br from-white/[0.09] via-white/[0.045] to-zinc-950/50 hover:border-white/55 hover:from-white/[0.13] hover:shadow-[inset_0_1px_0_rgba(255,255,255,.2),0_12px_30px_rgba(0,0,0,.3)]"
+                              ? "border-orange-100/90 bg-gradient-to-br from-orange-400/[0.28] via-orange-300/[0.12] to-zinc-950/45 shadow-[inset_0_1px_0_rgba(255,244,235,.3),0_10px_28px_rgba(255,106,0,.12)] hover:border-white hover:from-orange-300/[0.34] hover:shadow-[inset_0_1px_0_rgba(255,255,255,.35),0_12px_32px_rgba(255,106,0,.18)]"
+                              : "border-white/70 bg-gradient-to-br from-white/[0.17] via-white/[0.10] to-zinc-950/45 shadow-[inset_0_1px_0_rgba(255,255,255,.3),0_10px_28px_rgba(255,255,255,.055)] hover:border-white hover:from-white/[0.22] hover:shadow-[inset_0_1px_0_rgba(255,255,255,.36),0_12px_32px_rgba(255,255,255,.08)]"
                           }`}
                           data-testid={`button-coach-p-starter-${label.toLowerCase().replace(/\s+/g, "-")}`}
                         >
-                          <Icon className={`h-4 w-4 shrink-0 drop-shadow-[0_1px_3px_rgba(255,255,255,.12)] ${workoutBuilder ? "text-orange-200" : "text-white"}`} strokeWidth={2.4} aria-hidden="true" />
-                          <span className="min-w-0 flex-1 break-words text-xs font-semibold leading-tight text-zinc-100 sm:text-[13px]">{label}</span>
-                          <ArrowUp className="ml-auto h-3.5 w-3.5 shrink-0 rotate-45 text-white/75" strokeWidth={2.4} aria-hidden="true" />
+                          <Icon className={`h-4 w-4 shrink-0 drop-shadow-[0_1px_4px_rgba(255,255,255,.28)] ${workoutBuilder ? "text-orange-50" : "text-white"}`} strokeWidth={2.6} aria-hidden="true" />
+                          <span className="min-w-0 flex-1 break-words text-xs font-semibold leading-tight text-white sm:text-[13px]">{label}</span>
+                          <ArrowUp className="ml-auto h-3.5 w-3.5 shrink-0 rotate-45 text-white" strokeWidth={2.5} aria-hidden="true" />
                         </button>
                       ))}
                     </div>
@@ -1566,7 +1566,7 @@ export default function CoachPPage() {
         )}
 
         <div className="z-30 shrink-0 bg-[#080808] pb-9 pt-2">
-          <div className="relative flex min-h-[48px] items-center gap-2 rounded-[24px] border border-[#E9823A]/75 bg-white/[0.045] px-2.5 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_8px_28px_rgba(0,0,0,.32)] backdrop-blur-2xl transition-[border-color,box-shadow] focus-within:border-orange-200 focus-within:ring-2 focus-within:ring-[#BA622B]/40">
+          <div className="relative flex min-h-[48px] items-center gap-2 rounded-[24px] border border-orange-200/90 bg-gradient-to-br from-orange-400/[0.15] via-orange-500/[0.075] to-white/[0.035] px-2.5 py-1.5 shadow-[inset_0_1px_0_rgba(255,236,220,.26),0_8px_28px_rgba(255,106,0,.12)] backdrop-blur-2xl transition-[border-color,box-shadow] focus-within:border-orange-100 focus-within:ring-2 focus-within:ring-orange-400/45">
             <div className="flex min-w-0 flex-1 items-center">
               <Textarea
                 value={draft}
@@ -1591,8 +1591,8 @@ export default function CoachPPage() {
                 disabled={!draft.trim() || (!canSend && !profileInsightMode) || chatMutation.isPending}
                  className={`h-9 w-9 shrink-0 rounded-full border transition-all ${
                    draft.trim() && (canSend || profileInsightMode) && !chatMutation.isPending
-                     ? "border-orange-200/70 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 text-white shadow-[inset_0_1px_2px_rgba(255,255,255,.55),0_3px_10px_rgba(249,115,22,.25)] hover:brightness-105"
-                     : "cursor-not-allowed border-white/70 bg-gradient-to-br from-white via-zinc-200 to-zinc-500 text-zinc-950 shadow-[inset_0_1px_2px_rgba(255,255,255,.9)]"
+                      ? "border-orange-100 bg-gradient-to-br from-orange-200 via-orange-400 to-orange-600 text-white shadow-[inset_0_1px_2px_rgba(255,255,255,.72),0_3px_12px_rgba(249,115,22,.32)] hover:brightness-110"
+                      : "cursor-not-allowed border-white bg-gradient-to-br from-white via-white to-zinc-100 text-zinc-950 shadow-[inset_0_1px_2px_rgba(255,255,255,1),0_2px_8px_rgba(255,255,255,.18)]"
                  }`}
                 data-testid="button-send-coach-p"
               >
