@@ -1566,7 +1566,7 @@ export default function CoachPPage() {
         )}
 
         <div className="z-30 shrink-0 bg-[#080808] pb-9 pt-2">
-          <div className="relative flex min-h-[48px] items-center gap-2 rounded-[24px] border border-orange-200/90 bg-gradient-to-br from-orange-400/[0.15] via-orange-500/[0.075] to-white/[0.035] px-2.5 py-1.5 shadow-[inset_0_1px_0_rgba(255,236,220,.26),0_8px_28px_rgba(255,106,0,.12)] backdrop-blur-2xl transition-[border-color,box-shadow] focus-within:border-orange-100 focus-within:ring-2 focus-within:ring-orange-400/45">
+          <div className="relative flex min-h-[48px] items-center gap-2 rounded-[24px] border border-[#BA622B] bg-[#080808] px-2.5 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,.07),inset_0_0_0_1px_rgba(186,98,43,.12),0_0_18px_rgba(186,98,43,.2),0_8px_28px_rgba(0,0,0,.36)] backdrop-blur-2xl transition-[border-color,box-shadow] focus-within:border-[#D47A3C] focus-within:ring-2 focus-within:ring-[#BA622B]/45">
             <div className="flex min-w-0 flex-1 items-center">
               <Textarea
                 value={draft}
@@ -1592,8 +1592,8 @@ export default function CoachPPage() {
                  className={`h-9 w-9 shrink-0 rounded-full border transition-all ${
                    draft.trim() && (canSend || profileInsightMode) && !chatMutation.isPending
                       ? "border-orange-100 bg-gradient-to-br from-orange-200 via-orange-400 to-orange-600 text-white shadow-[inset_0_1px_2px_rgba(255,255,255,.72),0_3px_12px_rgba(249,115,22,.32)] hover:brightness-110"
-                      : "cursor-not-allowed border-white bg-gradient-to-br from-white via-white to-zinc-100 text-zinc-950 shadow-[inset_0_1px_2px_rgba(255,255,255,1),0_2px_8px_rgba(255,255,255,.18)]"
-                 }`}
+                      : "cursor-not-allowed border-white bg-white text-zinc-950 shadow-[inset_0_1px_2px_rgba(255,255,255,1),0_2px_10px_rgba(255,255,255,.24)]"
+                  } disabled:opacity-100`}
                 data-testid="button-send-coach-p"
               >
                 {chatMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUp className="w-4 h-4" />}

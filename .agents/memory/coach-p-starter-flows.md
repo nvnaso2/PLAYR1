@@ -7,7 +7,7 @@ Coach P's five starter prompts are: Build my next workout, Add 5ppg to my next g
 
 **Why:** The user specified the five visible actions, the daily two-at-a-time prompt change with one orange and one white card, and a real profile-based daily question consistent with the Hub. Both rotations should be predictable without relying on AI.
 
-**How to apply:** Keep the regular preference-based builder distinct from the welcome-specific snapshot-and-workout flow. Give the welcome snapshot all saved lead-magnet attempts, but limit drill choices to evidence relevant to the workout focus. Keep the workout chat open after generation and preserve catalog validation and explicit save/start behavior. Use the same local date key for the two daily rotations, but keep their content-selection rules separate.
+**How to apply:** Keep the regular preference-based builder distinct from the welcome-specific snapshot-and-workout flow. Give the welcome snapshot all saved lead-magnet attempts, but limit drill choices to evidence relevant to the workout focus. Keep the workout chat open after generation and preserve catalog validation and explicit save/start behavior. Use the same local date key for the two daily rotations, but keep their content-selection rules separate. Keep the composer center black with a darker PLAYR1-orange glass edge, and do not dim the empty white send button.
 
 ## Guided profile insights
 
