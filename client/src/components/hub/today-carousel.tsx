@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type TouchEvent } from "react";
 import {
   ArrowRight,
   CalendarDays,
@@ -10,6 +10,7 @@ import {
   Flame,
   Goal,
   MessageCircle,
+  MessageSquare,
   PlayCircle,
   Send,
   Target,
@@ -18,7 +19,6 @@ import {
 } from "lucide-react";
 import { CoachPIcon } from "@/components/coach-p-icon";
 import { WorkoutStartChoice } from "@/components/workout-start-choice";
-import { WorkoutPreviewCard } from "@/components/workout-preview-card";
 import type { WorkoutCoverDrill } from "@/components/workout-cover";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
@@ -109,6 +109,7 @@ export function HubTodayCarousel({
   onStartWorkoutPro,
 }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
+  const touchStartXRef = useRef<number | null>(null);
   const initializedScrollRef = useRef(false);
   const storageKey = `playr1-hub-today-slide:${userId}`;
   const storageOwnerRef = useRef(storageKey);
@@ -159,20 +160,26 @@ export function HubTodayCarousel({
     }
   }, [activeSlideId, slideIdsKey, slides, storageKey]);
 
-  const selectIndexFromScroll = () => {
-    const viewport = viewportRef.current;
-    if (!viewport || !slides.length || !viewport.clientWidth) return;
-    const index = Math.min(slides.length - 1, Math.max(0, Math.round(viewport.scrollLeft / viewport.clientWidth)));
-    const nextId = slides[index]?.id;
-    if (nextId && nextId !== activeSlideId) setActiveSlideId(nextId);
-  };
-
   const goToSlide = (slideId: string) => {
     const index = slides.findIndex((slide) => slide.id === slideId);
     const viewport = viewportRef.current;
     if (index < 0) return;
     setActiveSlideId(slideId);
     if (viewport) viewport.scrollTo({ left: index * viewport.clientWidth, behavior: "smooth" });
+  };
+
+  const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    touchStartXRef.current = event.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
+    const startX = touchStartXRef.current;
+    const endX = event.changedTouches[0]?.clientX;
+    touchStartXRef.current = null;
+    if (startX == null || endX == null || Math.abs(endX - startX) < 44) return;
+    const nextIndex = Math.min(slides.length - 1, Math.max(0, activeIndex + (endX < startX ? 1 : -1)));
+    if (nextIndex !== activeIndex) goToSlide(slides[nextIndex].id);
+    else if (viewportRef.current) viewportRef.current.scrollTo({ left: activeIndex * viewportRef.current.clientWidth, behavior: "smooth" });
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -205,14 +212,15 @@ export function HubTodayCarousel({
         <>
           <div
             ref={viewportRef}
-            className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
-            onScroll={selectIndexFromScroll}
+            className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-hidden overscroll-x-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
             onKeyDown={handleKeyDown}
             tabIndex={0}
             role="region"
             aria-label="Swipe through Hub options"
             aria-roledescription="carousel"
-            style={{ scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}
+            style={{ scrollbarWidth: "none", touchAction: "pan-y" }}
             data-testid="hub-today-slides"
           >
             {slides.map((slide, index) => (
@@ -341,21 +349,21 @@ function CoachPromptSlide({ prompt, onCoachSend }: { prompt: string; onCoachSend
       </div>
       <form
         onSubmit={submit}
-        className="relative flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-orange-300/35 bg-white/[0.075] py-1 pl-4 pr-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,.12),0_0_24px_rgba(249,115,22,.15)] backdrop-blur-xl transition focus-within:border-orange-300/75 focus-within:bg-white/[0.1] focus-within:shadow-[inset_0_1px_0_rgba(255,255,255,.15),0_0_28px_rgba(249,115,22,.24)]">
+        className="relative flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-orange-200/75 bg-[linear-gradient(110deg,rgba(249,115,22,.86),rgba(249,115,22,.72))] py-1 pl-4 pr-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,.32),0_3px_0_#9e3512,0_0_20px_rgba(249,115,22,.22)] backdrop-blur-xl transition focus-within:border-orange-100 focus-within:bg-[linear-gradient(110deg,rgba(249,115,22,.94),rgba(249,115,22,.82))]">
         <label className="sr-only" htmlFor="hub-coach-reply">Reply to Coach P</label>
         <input
           id="hub-coach-reply"
           value={message}
           onChange={(event) => setMessage(event.target.value)}
           placeholder="Ask Coach P..."
-          className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-zinc-400"
+          className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-zinc-950 outline-none placeholder:text-zinc-950/65"
           maxLength={500}
         />
         <button
           type="submit"
           disabled={!message.trim()}
           aria-label="Send message to Coach P"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-orange-200/50 bg-orange-400 text-zinc-950 shadow-[0_0_14px_rgba(249,115,22,.3)] transition hover:bg-orange-300 disabled:cursor-not-allowed disabled:border-white/10 disabled:bg-white/[0.07] disabled:text-zinc-600 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-black/20 bg-zinc-950 text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:border-black/10 disabled:bg-black/15 disabled:text-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           <Send className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
@@ -401,36 +409,26 @@ function QuickStartSlide({
         </button>
       </div>
       {recentWorkout ? (
-        <div className="mt-auto flex min-h-0 items-center gap-2.5 overflow-hidden border-t border-white/10 pt-2">
-          {recentWorkout.number && recentWorkout.coverDrills && (
-            <WorkoutPreviewCard
-              className="w-[68px] shrink-0"
-              name={recentWorkout.name}
-              description={recentWorkout.description}
-              number={recentWorkout.number}
-              estimatedDuration={recentWorkout.estimatedDuration}
-              drills={recentWorkout.coverDrills}
-              startLabel="Resume"
-              startAriaLabel={`Resume ${recentWorkout.name}`}
-              onStart={() => onNavigate(`/log?workoutId=${encodeURIComponent(recentWorkout.id)}`)}
-            />
-          )}
+        <div className="mt-auto flex min-h-[58px] shrink-0 items-center gap-2.5 overflow-hidden rounded-xl border border-[#dedbd4] bg-[#fbfaf7] px-2.5 py-2 text-[#25231f] shadow-[0_5px_16px_rgba(0,0,0,.14)]">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#111111] text-white" aria-hidden="true">
+            <Dumbbell className="h-4 w-4" />
+          </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">Saved workout</p>
-            <p className="mt-1 line-clamp-2 font-heading text-sm font-black uppercase leading-tight text-white">{recentWorkout.name}</p>
-            {recentWorkout.estimatedDuration != null && (
-              <p className="mt-1 flex items-center gap-1 text-[10px] text-zinc-400">
-                <Clock3 className="h-3 w-3" aria-hidden="true" /> {recentWorkout.estimatedDuration} min
-              </p>
-            )}
-            <button
-              type="button"
-              onClick={() => onNavigate(`/log?workoutId=${encodeURIComponent(recentWorkout.id)}`)}
-              className="mt-2 inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wide text-orange-300 hover:text-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
-            >
-              Resume session <ArrowRight className="h-3 w-3" aria-hidden="true" />
-            </button>
+            <p className="text-[8px] font-bold uppercase tracking-[.16em] text-[#c2410c]">Saved workout</p>
+            <p className="truncate text-xs font-semibold" title={recentWorkout.name}>{recentWorkout.name}</p>
+            <p className="flex items-center gap-1 text-[9px] text-[#514d45]">
+              <Clock3 className="h-2.5 w-2.5" aria-hidden="true" />
+              {recentWorkout.estimatedDuration != null ? `${recentWorkout.estimatedDuration} min` : "Ready to play"}
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={() => onNavigate(`/log?workoutId=${encodeURIComponent(recentWorkout.id)}`)}
+            aria-label={`Resume ${recentWorkout.name}`}
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-gradient-to-r from-[#ff7a1a] via-[#ff5b1f] to-[#ed4718] px-2.5 text-[9px] font-extrabold uppercase tracking-wide text-black shadow-[0_2px_0_#9e3512] transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
+          >
+            Resume <ArrowRight className="h-3 w-3" aria-hidden="true" />
+          </button>
         </div>
       ) : (
         <p className="mt-auto border-t border-white/10 pt-3 text-[10px] text-zinc-500">Saved workouts will appear here when you have one ready.</p>
@@ -449,18 +447,13 @@ function GameInsightsSlide({
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
   useEffect(() => setSelectedAnswer(null), [quiz.id]);
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden" aria-label="Game Insights quiz">
-      <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-orange-500/[0.08] blur-3xl" />
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden" aria-label="Game Insights quiz">
       <div className="relative flex shrink-0 items-center justify-between gap-3">
         <Eyebrow icon={Target}>Game Insights</Eyebrow>
-        <span className="inline-flex items-center gap-1.5 text-[8px] font-bold uppercase tracking-[0.16em] text-zinc-500">
-          <span className="h-1.5 w-1.5 rounded-full bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,.7)]" />
-          On-court IQ
-        </span>
       </div>
-      <div className="relative mt-2 flex min-h-0 flex-1 flex-col border-l-2 border-orange-500/75 pl-3 sm:pl-4">
-        <h3 className="shrink-0 font-heading text-[10px] font-black uppercase tracking-[0.18em] text-orange-200">{quiz.title}</h3>
-        <p className="mt-1.5 line-clamp-3 text-pretty font-heading text-base font-bold leading-[1.16] text-white sm:text-lg">
+      <div className="mt-2 flex min-h-0 flex-1 flex-col">
+        <h3 className="shrink-0 font-heading text-[9px] font-bold uppercase tracking-[0.12em] text-zinc-400">{quiz.title}</h3>
+        <p className="mt-1 line-clamp-3 text-pretty text-sm font-semibold leading-snug text-white sm:text-base">
           {quiz.question}
         </p>
         <div className="mt-auto grid min-h-0 grid-cols-2 gap-1.5 pt-3">
@@ -475,19 +468,18 @@ function GameInsightsSlide({
                   onSelectQuiz(quiz.id, answer.id);
                 }}
                 aria-pressed={active}
-                className={`group flex min-h-9 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 ${
+                className={`group flex min-h-9 items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 ${
                   active
-                    ? "border-orange-300/70 bg-orange-500/15 text-white shadow-[inset_0_0_0_1px_rgba(251,146,60,.12)]"
-                    : "border-white/10 bg-white/[0.035] text-zinc-200 hover:border-orange-400/50 hover:bg-orange-500/[0.08]"
+                    ? "border-[#ff5b1f] bg-[#ff5b1f]/15 text-white"
+                    : "border-white/10 bg-white/[0.025] text-zinc-200 hover:border-white/25 hover:bg-white/[0.06]"
                 }`}
               >
                 <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border font-mono text-[9px] font-bold transition ${
-                  active ? "border-orange-300 bg-orange-400 text-zinc-950" : "border-white/20 text-zinc-500 group-hover:border-orange-300/70 group-hover:text-orange-200"
+                  active ? "border-[#ff5b1f] bg-[#ff5b1f] text-zinc-950" : "border-white/15 text-zinc-500"
                 }`}>
                   {active ? <Check className="h-3 w-3" aria-hidden="true" /> : String.fromCharCode(65 + index)}
                 </span>
-                <span className="min-w-0 flex-1 text-[10px] font-semibold leading-snug sm:text-[11px]">{answer.label}</span>
-                <ArrowRight className={`h-3 w-3 shrink-0 transition ${active ? "text-orange-200" : "text-zinc-600 group-hover:translate-x-0.5 group-hover:text-orange-200"}`} aria-hidden="true" />
+                <span className="line-clamp-2 min-w-0 flex-1 break-words text-[9px] font-medium leading-snug sm:text-[10px]">{answer.label}</span>
               </button>
             );
           })}
@@ -535,12 +527,12 @@ function CoursesSlide({
             return (
               <span key={day} className="flex min-w-0 flex-1 flex-col items-center gap-1">
                 <span className={`flex h-5 w-5 items-center justify-center rounded-full border text-[8px] font-black ${
-                  isCurrent ? "border-orange-300 bg-orange-400 text-zinc-950 shadow-[0_0_12px_rgba(249,115,22,.25)]" :
-                  done ? "border-orange-500/60 bg-orange-500/20 text-orange-200" : "border-white/15 bg-white/[0.03] text-zinc-600"
+                  isCurrent ? "border-[#d94212] bg-[#d94212] text-white" :
+                  done ? "border-[#d94212]/70 bg-[#d94212]/20 text-orange-100" : "border-white/15 bg-white/[0.03] text-zinc-600"
                 }`}>
                   {done && !isCurrent ? <Check className="h-3 w-3" aria-hidden="true" /> : day}
                 </span>
-                <span className={`h-0.5 w-full rounded-full ${done ? "bg-orange-500/70" : "bg-white/10"}`} />
+                <span className={`h-0.5 w-full rounded-full ${done ? "bg-[#d94212]" : "bg-white/10"}`} />
               </span>
             );
           })}
@@ -602,13 +594,14 @@ function ShootingCohortSlide({
       <div className="flex shrink-0 items-center justify-between gap-2">
         <div className="min-w-0">
           <Eyebrow icon={Users}>Shooting Cohort</Eyebrow>
-          <h3 className="mt-0.5 truncate font-heading text-sm font-black uppercase leading-tight text-white">
+          <h3 className="mt-0.5 flex min-w-0 items-center gap-1.5 truncate font-heading text-sm font-black uppercase leading-tight text-white">
+            <MessageSquare className="h-3 w-3 shrink-0 text-orange-300" aria-hidden="true" />
             {cohort.status || "Your cohort space"}
           </h3>
         </div>
         {cohort.unreadMessageCount > 0 && (
-          <span className="shrink-0 rounded-full border border-orange-300/20 bg-orange-500/10 px-2 py-1 text-[9px] font-black uppercase tracking-wide text-orange-200">
-            {cohort.unreadMessageCount} unread
+          <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-black tabular-nums text-white" aria-label={`${cohort.unreadMessageCount} unread messages`}>
+            {cohort.unreadMessageCount}
           </span>
         )}
       </div>
@@ -653,23 +646,23 @@ function ShootingCohortSlide({
             <button
               type="button"
               onClick={() => setFilmOpen(true)}
-              className="group flex min-h-[42px] shrink-0 items-center gap-2 overflow-hidden rounded-lg border border-white/10 bg-white/[0.045] px-2 text-left transition hover:border-orange-300/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
+              className="group flex min-h-[42px] shrink-0 items-center gap-2 overflow-hidden rounded-lg border border-white/80 bg-[#111111] px-2 text-left text-white transition hover:border-[#ff5b1f] hover:bg-[#1b1715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff5b1f]"
               aria-label={`Play coach film: ${film.title}`}
             >
-              <span className="relative flex h-8 w-12 shrink-0 items-center justify-center overflow-hidden rounded bg-black">
+              <span className="relative flex h-8 w-12 shrink-0 items-center justify-center overflow-hidden rounded border border-white/80 bg-black">
                 {film.youtubeId ? (
                   <img src={`https://i.ytimg.com/vi/${encodeURIComponent(film.youtubeId)}/hqdefault.jpg`} alt="" className="absolute inset-0 h-full w-full object-cover" />
                 ) : film.mediaUrl ? (
                   <video src={film.mediaUrl} muted preload="metadata" playsInline className="absolute inset-0 h-full w-full object-cover" />
                 ) : null}
-                <PlayCircle className="relative h-4 w-4 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,.9)]" aria-hidden="true" />
+                <PlayCircle className="relative h-4 w-4 text-[#f97316] drop-shadow-[0_1px_3px_rgba(0,0,0,.9)]" aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1 text-[7px] font-black uppercase tracking-[0.12em] text-orange-200"><Film className="h-2.5 w-2.5" /> Coach film</span>
-                <span className="mt-0.5 block truncate text-[9px] font-semibold text-zinc-100">{film.title}</span>
+                <span className="flex items-center gap-1 text-[7px] font-black uppercase tracking-[0.12em] text-[#ff6a28]"><Film className="h-2.5 w-2.5" /> Coach film</span>
+                <span className="mt-0.5 block truncate text-[9px] font-semibold text-white">{film.title}</span>
               </span>
-              {film.hasFeedback && <CheckCircle2 className="h-3 w-3 shrink-0 text-orange-300" aria-label="Feedback available" />}
-              <ArrowRight className="h-3 w-3 shrink-0 text-zinc-500" aria-hidden="true" />
+              {film.hasFeedback && <CheckCircle2 className="h-3 w-3 shrink-0 text-[#ff6a28]" aria-label="Feedback available" />}
+              <ArrowRight className="h-3 w-3 shrink-0 text-white/70" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -679,9 +672,13 @@ function ShootingCohortSlide({
           <p className="mt-2 text-[11px] leading-relaxed text-zinc-400">Your cohort is ready when you are. New workouts, messages, and coach film will appear here.</p>
         </div>
       )}
-      <PrimaryButton onClick={() => onNavigate(cohort.route)} className="mt-1.5 w-full shrink-0">
-        Open cohort
-      </PrimaryButton>
+      <button
+        type="button"
+        onClick={() => onNavigate(cohort.route)}
+        className="mt-1.5 inline-flex min-h-10 w-full shrink-0 items-center justify-center gap-2 rounded-full border border-orange-200/70 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-4 text-[11px] font-black uppercase tracking-wide text-zinc-950 shadow-[0_0_18px_rgba(249,115,22,0.28)] transition hover:brightness-110 hover:shadow-[0_0_22px_rgba(249,115,22,0.38)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200"
+      >
+        Open Cohort <ArrowRight className="h-4 w-4" aria-hidden="true" />
+      </button>
       <Dialog open={filmOpen} onOpenChange={setFilmOpen}>
         <DialogContent className="w-[calc(100%-1.5rem)] max-w-2xl overflow-hidden border border-white/15 bg-black p-3 text-white sm:p-5">
           <DialogTitle className="pr-8 font-heading text-base font-black uppercase">{film?.title ?? "Coach film"}</DialogTitle>
