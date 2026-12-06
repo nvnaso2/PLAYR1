@@ -125,6 +125,50 @@ function estimatedDrillSeconds(drill: DailyProWorkoutDrill): number {
   return Math.max(5 * 60, drill.duration ?? 8 * 60);
 }
 
+export function allocateWeightedMinutes(
+  requestedMinutes: number,
+  rawWeights: readonly number[],
+): number[] {
+  if (!rawWeights.length) return [];
+
+  const targetMinutes = Number.isFinite(requestedMinutes)
+    ? Math.max(rawWeights.length, Math.round(requestedMinutes))
+    : rawWeights.length;
+  const weights = rawWeights.map((weight) => Number.isFinite(weight) && weight > 0 ? weight : 1);
+  const totalWeight = weights.reduce((total, weight) => total + weight, 0);
+  const exactMinutes = weights.map((weight) => (targetMinutes * weight) / totalWeight);
+  const assignedMinutes = exactMinutes.map(Math.floor);
+  let remainder = targetMinutes - assignedMinutes.reduce((total, minutes) => total + minutes, 0);
+  const remainderOrder = exactMinutes
+    .map((minutes, index) => ({ index, fraction: minutes - Math.floor(minutes) }))
+    .sort((left, right) => right.fraction - left.fraction || left.index - right.index);
+
+  for (let index = 0; remainder > 0; index = (index + 1) % remainderOrder.length) {
+    assignedMinutes[remainderOrder[index].index] += 1;
+    remainder -= 1;
+  }
+
+  for (let index = 0; index < assignedMinutes.length; index += 1) {
+    if (assignedMinutes[index] > 0) continue;
+    assignedMinutes[index] = 1;
+    const donorIndex = assignedMinutes
+      .map((minutes, candidateIndex) => ({ minutes, candidateIndex }))
+      .filter(({ minutes }) => minutes > 1)
+      .sort((left, right) => right.minutes - left.minutes || left.candidateIndex - right.candidateIndex)[0]
+      ?.candidateIndex;
+    if (donorIndex !== undefined) assignedMinutes[donorIndex] -= 1;
+  }
+
+  return assignedMinutes;
+}
+
+export function allocateDailyProWorkoutMinutes(
+  drills: readonly DailyProWorkoutDrill[],
+  requestedMinutes: number,
+): number[] {
+  return allocateWeightedMinutes(requestedMinutes, drills.map(estimatedDrillSeconds));
+}
+
 function weightedOrder<T extends DailyProWorkoutDrill>(
   drills: T[],
   level: DifficultyLevel,

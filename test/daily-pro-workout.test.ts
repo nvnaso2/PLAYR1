@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DRILL_TAG_CATALOG_IDS } from "../shared/drill-tag-catalog";
 import {
+  allocateDailyProWorkoutMinutes,
   selectDailyProWorkout,
   type DailyProWorkoutDrill,
   type DailyProWorkoutProfile,
@@ -55,6 +56,16 @@ test("daily Pro workouts follow the Pro catalog, profile focus, level, and durat
   assert.equal(workout.length, 4);
   assert.ok(workout.every((item) => item.category === "shooting" && item.difficulty === "intermediate"));
   assert.ok(workout.every((item) => catalogIds.includes(item.id)));
+});
+
+test("daily Pro workout durations match the requested session total", () => {
+  const shortDrills = Array.from({ length: 6 }, (_, index) =>
+    drill(catalogIds[index], "ball-handling", "intermediate", { duration: 60 }),
+  );
+  const durations = allocateDailyProWorkoutMinutes(shortDrills, 30);
+
+  assert.deepEqual(durations, [5, 5, 5, 5, 5, 5]);
+  assert.equal(durations.reduce((total, minutes) => total + minutes, 0), 30);
 });
 
 test("daily Pro workouts stay stable for the day and rotate on a new day", () => {

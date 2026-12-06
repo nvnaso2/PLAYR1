@@ -16,6 +16,7 @@ import { DrillCard } from "@/components/drill-card";
 import { WorkoutPreviewCard } from "@/components/workout-preview-card";
 import type { WorkoutCoverDrill } from "@/components/workout-cover";
 import { HubTodayCarousel, type HubTodaySlide } from "@/components/hub/today-carousel";
+import { TrainingStreakIndicator } from "@/components/hub/training-streak-indicator";
 import { CoachPIcon } from "@/components/coach-p-icon";
 import { apiRequest, getObjectUrl, nativeFetch, queryClient, statsUrl } from "@/lib/queryClient";
 import {
@@ -51,7 +52,11 @@ import {
 } from "lucide-react";
 import type { Drill, Program, ProgramEnrollment, ProgramItem, Workout, WorkoutDrill } from "@shared/schema";
 import { selectDailyDrillSuggestions } from "@shared/daily-drill-recommendations";
-import { getDailyProWorkoutDuration, selectDailyProWorkout } from "@shared/daily-pro-workout";
+import {
+  allocateDailyProWorkoutMinutes,
+  getDailyProWorkoutDuration,
+  selectDailyProWorkout,
+} from "@shared/daily-pro-workout";
 import { getDailyCoachPrompt } from "@/lib/coach-p-hub-prompts";
 import { selectHubGameInsightQuiz } from "@/lib/hub-game-insight";
 import { writeLeadMagnetDraft } from "@/lib/lead-magnet-drafts";
@@ -748,12 +753,17 @@ export default function HubPage() {
     dailyProWorkoutProfile,
     recommendationDay,
   ), [isProUser, drillLibrary, dailyProWorkoutProfile, recommendationDay]);
-  const dailyProWorkoutCardDrills = useMemo(() => dailyProWorkout.map((drill) => ({
+  const dailyProWorkoutDurationMinutes = getDailyProWorkoutDuration(dailyProWorkoutProfile);
+  const dailyProWorkoutDurations = useMemo(
+    () => allocateDailyProWorkoutMinutes(dailyProWorkout, dailyProWorkoutDurationMinutes),
+    [dailyProWorkout, dailyProWorkoutDurationMinutes],
+  );
+  const dailyProWorkoutCardDrills = useMemo(() => dailyProWorkout.map((drill, index) => ({
     drill,
-    defaultDuration: Math.max(1, Math.ceil((drill.duration ?? 8 * 60) / 60)),
+    defaultDuration: dailyProWorkoutDurations[index] ?? 1,
     defaultSets: null,
     defaultReps: null,
-  })), [dailyProWorkout]);
+  })), [dailyProWorkout, dailyProWorkoutDurations]);
 
   const saveDayTwoProfile = async () => {
     setDayTwoSaving(true);
@@ -1321,12 +1331,18 @@ export default function HubPage() {
                 name="Custom Workout"
                 description="A profile-based session built from the Pro workout catalog."
                 number="01"
-                estimatedDuration={getDailyProWorkoutDuration(dailyProWorkoutProfile)}
+                estimatedDuration={dailyProWorkoutDurations.reduce((total, minutes) => total + minutes, 0)}
                 drills={dailyProWorkoutCardDrills}
                 articleTestId="card-hub-daily-custom-workout"
                 startTestId="button-hub-start-daily-custom-workout"
                 startAriaLabel="Start custom workout"
-                onStart={() => navigate(`/log?startDrills=${encodeURIComponent(dailyProWorkout.map((drill) => drill.id).join(","))}`)}
+                onStart={() => {
+                  const params = new URLSearchParams({
+                    startDrills: dailyProWorkout.map((drill) => drill.id).join(","),
+                    drillDurations: dailyProWorkoutDurations.join(","),
+                  });
+                  navigate(`/log?${params.toString()}`);
+                }}
               />
             ) : (
               <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-white/[0.025] p-3 text-center">
@@ -1412,33 +1428,9 @@ export default function HubPage() {
               </h1>
             </div>
           </div>
-          {!onboardingPreview && !showProfileSetup && streak >= 0 && (() => {
-              const sa = streak >= 30
-                ? { bg: "bg-red-500/20", border: "border-red-400/50", color: "text-red-200", flames: 3, pulse: true, scale: "scale-125", glow: "shadow-[0_0_24px_rgba(248,113,113,0.55)]" }
-                : streak >= 14
-                  ? { bg: "bg-orange-500/20", border: "border-orange-400/50", color: "text-orange-200", flames: 3, pulse: true, scale: "scale-115", glow: "shadow-[0_0_20px_rgba(251,146,60,0.45)]" }
-                  : streak >= 7
-                    ? { bg: "bg-orange-500/15", border: "border-orange-400/40", color: "text-orange-300", flames: 2, pulse: false, scale: "scale-110", glow: "shadow-[0_0_15px_rgba(251,146,60,0.32)]" }
-                    : streak >= 3
-                      ? { bg: "bg-orange-500/10", border: "border-orange-500/30", color: "text-orange-400", flames: 1, pulse: false, scale: "scale-105", glow: "" }
-                      : { bg: "bg-orange-500/10", border: "border-orange-500/20", color: "text-orange-400", flames: 1, pulse: false, scale: "scale-100", glow: "" };
-              return (
-                 <div
-                  data-testid="button-streak"
-                   role="img"
-                   aria-label={`${streak} day training streak`}
-                   title={`${streak} day training streak`}
-                   className={`group flex cursor-default items-center gap-1.5 rounded-2xl border px-3 py-2 mt-1 transition-all hover:scale-105 ${sa.bg} ${sa.border} ${sa.glow}`}
-                >
-                   <span className={`relative flex items-center transition-transform duration-300 ${sa.scale} group-hover:scale-110`}>
-                     <Flame className={`h-4 w-4 ${sa.color} ${sa.pulse ? "animate-pulse" : ""}`} />
-                     {sa.flames >= 2 && <Flame className={`-ml-2.5 h-3 w-3 ${sa.color} opacity-75`} />}
-                     {sa.flames >= 3 && <Flame className={`-ml-2.5 h-3 w-3 ${sa.color} opacity-55`} />}
-                   </span>
-                  <span className={`${sa.color} font-bold text-sm`}>{streak}</span>
-                 </div>
-              );
-            })()}
+          {!onboardingPreview && !showProfileSetup && streak >= 0 && (
+            <TrainingStreakIndicator streak={streak} />
+          )}
         </div>
         {onboardingPreview && (
           <div className="mt-2" data-testid="onboarding-day-progress">

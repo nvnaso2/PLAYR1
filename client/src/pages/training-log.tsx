@@ -114,6 +114,7 @@ import {
 import { format } from "date-fns";
 import type { Drill, DrillDiagramData, TrainingLog, DrillMetric, MetricTemplate, Workout, WorkoutDrill, ShotLocationDB, Challenge, UserChallenge } from "@shared/schema";
 import { DRILL_CATEGORIES, DIFFICULTY_LEVELS, insertDrillSchema, insertWorkoutSchema } from "@shared/schema";
+import { allocateWeightedMinutes } from "@shared/daily-pro-workout";
 import { HalfCourtMap, ShotChartButton, type ShotData } from "@/components/half-court-map";
 import { FreeShotMode, LiveShotCounter } from "@/components/free-shoot-mode";
 import { WorkoutShareDialog } from "@/components/workout-share-dialog";
@@ -1500,6 +1501,11 @@ export default function TrainingLogPage() {
     const params = new URLSearchParams(searchParams);
     const list = params.get("startDrills");
     const courseWorkoutParam = params.get("courseWorkout");
+    const drillDurationsParam = params.get("drillDurations");
+    const drillDurations = drillDurationsParam
+      ?.split(",")
+      .map((value) => Number(value))
+      .map((minutes) => Number.isInteger(minutes) && minutes >= 1 && minutes <= 240 ? minutes : null) ?? [];
     const cohortBaseline = params.get("cohortBaseline") === "1";
     const cohortWeek = Number(params.get("cohortWeek"));
     const validCohortWeek = [0, 4, 8].includes(cohortWeek) ? cohortWeek : null;
@@ -1510,7 +1516,7 @@ export default function TrainingLogPage() {
     const mode: WorkoutMode = cohortBaseline
       ? "track"
       : params.get("mode") === "complete" ? "complete" : params.get("mode") === "track" ? "track" : preferredWorkoutMode;
-    const dedupKey = [courseWorkoutParam ?? list, programItemId, enrollmentId, mode, saveTemplate ? "save" : "", cohortBaseline ? String(validCohortWeek) : ""].filter(Boolean).join("|");
+    const dedupKey = [courseWorkoutParam ?? list, drillDurationsParam, programItemId, enrollmentId, mode, saveTemplate ? "save" : "", cohortBaseline ? String(validCohortWeek) : ""].filter(Boolean).join("|");
     if (dedupKey === lastAutoStartKey) return;
     if (refuseToReplacePausedWorkout()) {
       setLastAutoStartKey(dedupKey);
@@ -1642,7 +1648,7 @@ export default function TrainingLogPage() {
           });
         }
       } else {
-        const entriesArrays = await Promise.all(ids.map(async (id) => {
+        const entriesArrays = await Promise.all(ids.map(async (id, index) => {
           let drill: Drill | undefined = allDrills.find((candidate) => candidate.id === id);
           if (!drill) {
             try {
@@ -1650,7 +1656,18 @@ export default function TrainingLogPage() {
               if (response.ok) drill = await response.json();
             } catch {}
           }
-          return drill ? buildDrillEntries(id, drill) : [];
+          if (!drill) return [];
+          const entriesForDrill = await buildDrillEntries(id, drill);
+          const plannedMinutes = drillDurations[index];
+          if (plannedMinutes == null || entriesForDrill.length === 0) return entriesForDrill;
+          const roundDurations = allocateWeightedMinutes(
+            plannedMinutes,
+            entriesForDrill.map((entry) => Math.max(1, entry.duration)),
+          );
+          return entriesForDrill.map((entry, entryIndex) => ({
+            ...entry,
+            duration: roundDurations[entryIndex],
+          }));
         }));
         entries.push(...entriesArrays.flat());
       }
