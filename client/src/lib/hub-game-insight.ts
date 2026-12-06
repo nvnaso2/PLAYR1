@@ -36,8 +36,12 @@ export function selectHubGameInsightQuiz(profile: HubGameInsightProfile): HubGam
     ? "confidence-reality-check"
     : /\b(footwork|separation|off.ball|movement|catch.and.shoot)\b/.test(context)
       ? "footwork-open-shots"
+      : /\b(game.speed|in.game|live.game|game.like|contested|defender|quick.release|shot.clock)\b/.test(context)
+        ? "game-speed-shooting"
       : /\b(mechanics|form|release|balance|follow.through)\b/.test(context)
         ? "shooting-mechanics"
+        : /\b(shooting|shooter|shoot|shot|scoring)\b/.test(context)
+          ? "game-speed-shooting"
         : "shooting-mechanics";
 
   const definition = leadMagnetAnalyticsCatalog.find((quiz) => quiz.id === quizId);

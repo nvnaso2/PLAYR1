@@ -1299,9 +1299,9 @@ export default function HubPage() {
               </button>
             </div>
           ) : dailyDrillSuggestions.length > 0 ? (
-            <div className={isProUser ? "flex flex-col gap-2" : "grid grid-cols-2 items-start gap-2"} data-testid="everyday-suggested-drills">
+            <div className={isProUser ? "grid aspect-[0.65/1] grid-rows-2 gap-2" : "grid grid-cols-2 items-start gap-2"} data-testid="everyday-suggested-drills">
               {dailyDrillSuggestions.slice(0, 2).map((drill) => (
-                <DrillCard key={drill.id} drill={drill} viewMode="grid" hubFeatured />
+                <DrillCard key={drill.id} drill={drill} viewMode="grid" hubFeatured={isProUser ? false : true} hubCompact={isProUser} />
               ))}
             </div>
           ) : (
@@ -1312,7 +1312,7 @@ export default function HubPage() {
         </section>
 
         {isProUser && (
-          <section className="min-w-0 space-y-2" data-testid="section-everyday-custom-workout">
+          <section className="flex min-w-0 flex-col space-y-2" data-testid="section-everyday-custom-workout">
             <h2 className="font-heading text-[11px] font-black uppercase tracking-[0.16em] text-zinc-400">Custom Workout</h2>
             {drillLibraryLoading || playerSetupLoading ? (
               <Skeleton className="aspect-[3/4] w-full rounded-xl" aria-label="Building custom workout" />

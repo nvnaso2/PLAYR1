@@ -16,6 +16,7 @@ interface DrillCardProps {
   onSelect?: (drillId: string) => void;
   viewMode?: "grid" | "list";
   hubFeatured?: boolean;
+  hubCompact?: boolean;
   fitContent?: boolean;
   showDescription?: boolean;
   link?: boolean;
@@ -41,6 +42,7 @@ export function DrillCard({
   onSelect,
   viewMode = "grid",
   hubFeatured = false,
+  hubCompact = false,
   fitContent = false,
   showDescription = false,
   link = true,
@@ -59,7 +61,9 @@ export function DrillCard({
           "group cursor-pointer overflow-hidden border-white/10 bg-black text-white shadow-[0_8px_24px_rgba(0,0,0,0.25)] transition-all duration-200",
           viewMode === "list"
             ? "flex min-h-[88px] flex-row"
-            : hubFeatured || fitContent
+            : hubCompact
+              ? "flex h-full min-h-0 flex-col"
+              : hubFeatured || fitContent
               ? "flex flex-col"
               : "flex h-[220px] flex-col",
           viewMode === "grid" && hubFeatured && !fitContent && "h-full min-h-[128px]",
@@ -85,6 +89,8 @@ export function DrillCard({
           "relative shrink-0 overflow-hidden bg-white",
           viewMode === "list"
             ? "h-[88px] w-28 sm:h-24 sm:w-36"
+            : hubCompact
+              ? "min-h-0 flex-1"
             : showDescription
               ? "aspect-[1.8/1] w-full"
               : hubFeatured || fitContent
@@ -141,6 +147,8 @@ export function DrillCard({
           "min-w-0 bg-black",
           viewMode === "list"
             ? "flex min-w-0 flex-1 flex-col items-start justify-center gap-1 p-2.5 sm:p-3"
+            : hubCompact
+              ? "flex shrink-0 flex-col gap-1 p-1.5"
             : fitContent
               ? "flex flex-col gap-2 p-3"
               : hubFeatured
@@ -152,6 +160,8 @@ export function DrillCard({
               "font-semibold leading-snug transition-colors group-hover:text-primary",
               viewMode === "list"
                 ? "line-clamp-2 text-sm"
+                : hubCompact
+                  ? "line-clamp-2 text-[10px] leading-tight"
                 : fitContent
                   ? "line-clamp-2 text-sm leading-tight"
                   : hubFeatured
@@ -175,6 +185,7 @@ export function DrillCard({
             )}
             <div className={cn(
               "flex min-w-0 items-center gap-3 text-[10px] text-zinc-400",
+              hubCompact && "gap-1.5 text-[8px]",
               hubFeatured && !fitContent && "gap-1.5 text-[8px]",
               fitContent && "gap-2 text-[11px]"
             )}>
@@ -196,5 +207,5 @@ export function DrillCard({
 
   if (selectable) return card;
   if (!link) return card;
-  return <Link href={href ?? `/drill/${drill.id}`} className={hubFeatured && !fitContent ? "block h-full" : undefined}>{card}</Link>;
+  return <Link href={href ?? `/drill/${drill.id}`} className={(hubFeatured && !fitContent) || hubCompact ? "block h-full" : undefined}>{card}</Link>;
 }
