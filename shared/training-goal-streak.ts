@@ -87,19 +87,24 @@ export function calculateWeeklyTrainingGoalStreak(
   const earliestWeek = [...workoutsByWeek.keys()].sort()[0] ?? currentWeekStart;
   const goalMet = (start: string) => (workoutsByWeek.get(start)?.size ?? 0) >= target;
 
-  let currentStreak = 0;
-  for (let start = addDays(currentWeekStart, -7); start >= earliestWeek; start = addDays(start, -7)) {
-    if (!goalMet(start)) break;
-    currentStreak += 1;
+  let currentStreak = workoutsThisWeek;
+  let precedingWeek = addDays(currentWeekStart, -7);
+  while (precedingWeek >= earliestWeek && goalMet(precedingWeek)) {
+    currentStreak += workoutsByWeek.get(precedingWeek)?.size ?? 0;
+    precedingWeek = addDays(precedingWeek, -7);
   }
-  if (goalMet(currentWeekStart)) currentStreak += 1;
 
   let longestStreak = 0;
-  let runningStreak = 0;
-  for (let start = earliestWeek; start <= currentWeekStart; start = addDays(start, 7)) {
-    runningStreak = goalMet(start) ? runningStreak + 1 : 0;
-    longestStreak = Math.max(longestStreak, runningStreak);
+  let runningWorkoutStreak = 0;
+  for (let start = earliestWeek; start < currentWeekStart; start = addDays(start, 7)) {
+    if (goalMet(start)) {
+      runningWorkoutStreak += workoutsByWeek.get(start)?.size ?? 0;
+      longestStreak = Math.max(longestStreak, runningWorkoutStreak);
+    } else {
+      runningWorkoutStreak = 0;
+    }
   }
+  if (goalMet(currentWeekStart)) longestStreak = Math.max(longestStreak, currentStreak);
 
   return {
     currentStreak,

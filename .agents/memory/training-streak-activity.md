@@ -9,8 +9,8 @@ Any successfully saved workout counts toward the player's training streak once p
 
 **How to apply:** Keep streak updates idempotent and monotonic, derive the streak date on the server, and do not make metric entry a prerequisite for streak credit.
 
-The Hub header is a separate streak: it counts consecutive weeks in which the player meets the training frequency saved in their setup. Weekly progress increments once per completed workout session, not once per drill log; a week still in progress does not break the previous completed-week streak. Keep the existing daily streak semantics for Daily Challenge and other systems unless the user explicitly asks to change them too.
+The Hub header streak increments once for every completed workout session. The streak carries across weeks only when each finished week meets the training frequency saved in setup; a missed completed week resets the count. Current-week workouts appear in the streak immediately, without waiting for the week to end. Keep the existing daily streak semantics for Daily Challenge and other systems unless the user explicitly asks to change them too.
 
-**Why:** The Hub should encourage consistent practice while allowing planned rest days and matching each player's stated cadence. Counting sessions avoids treating every drill in one workout as a separate workout.
+**Why:** The user wants immediate motivation from each workout while keeping the weekly target as the condition for preserving the streak. Counting sessions avoids treating every drill in one workout as a separate workout.
 
-**How to apply:** Restrict weekly-goal streak changes to the Hub indicator; do not reinterpret the shared daily streak or challenge records as weekly history. Use a workout session's shared ID to count it once, and deduplicate older ungrouped logs by local training day.
+**How to apply:** Keep the compact Hub trigger to the flame and numbers; open a detail popover for weekly progress and streak rules. Restrict this logic to the Hub indicator; do not reinterpret the shared daily streak or challenge records. Use a workout session's shared ID to count it once, and deduplicate older ungrouped logs by local training day.

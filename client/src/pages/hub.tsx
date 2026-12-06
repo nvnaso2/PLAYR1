@@ -1456,6 +1456,7 @@ export default function HubPage() {
           {!onboardingPreview && !showProfileSetup && streak >= 0 && (
             <TrainingStreakIndicator
               streak={streak}
+              longestStreak={weeklyGoalStreak?.longestStreak ?? 0}
               workoutsThisWeek={weeklyGoalStreak?.workoutsThisWeek ?? 0}
               weeklyTarget={weeklyGoalStreak?.weeklyTarget ?? 1}
               goalMetThisWeek={weeklyGoalStreak?.goalMetThisWeek ?? false}
