@@ -41,6 +41,17 @@ test("multiple drill logs from one workout count once, but separate workouts cou
   assert.equal(result.longestStreak, 2);
 });
 
+test("current streak cannot be lower than this week's workout progress", () => {
+  const result = calculateWeeklyTrainingGoalStreak([
+    { completedAt: "2026-12-01T12:00:00.000Z", workoutSessionId: "week-workout-a" },
+    { completedAt: "2026-12-02T12:00:00.000Z", workoutSessionId: "week-workout-b" },
+  ], 3, new Date("2026-12-03T12:00:00.000Z"), "UTC");
+
+  assert.equal(result.workoutsThisWeek, 2);
+  assert.equal(result.currentStreak, 2);
+  assert.equal(result.goalMetThisWeek, false);
+});
+
 test("an unfinished current week preserves a streak but a missed prior week breaks it", () => {
   const continuing = calculateWeeklyTrainingGoalStreak([
     "2026-11-24T12:00:00.000Z",

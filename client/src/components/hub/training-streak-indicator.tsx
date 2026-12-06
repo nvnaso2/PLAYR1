@@ -29,11 +29,14 @@ export function TrainingStreakIndicator({
   goalMetThisWeek,
   isLoaded,
 }: TrainingStreakIndicatorProps) {
-  const workoutStreak = Number.isFinite(streak) ? Math.max(0, Math.floor(streak)) : 0;
-  const bestStreak = Number.isFinite(longestStreak) ? Math.max(0, Math.floor(longestStreak)) : 0;
+  const reportedStreak = Number.isFinite(streak) ? Math.max(0, Math.floor(streak)) : 0;
   const target = Number.isFinite(weeklyTarget) ? Math.max(1, Math.floor(weeklyTarget)) : 1;
   const completed = Number.isFinite(workoutsThisWeek) ? Math.max(0, Math.floor(workoutsThisWeek)) : 0;
+  const workoutStreak = Math.max(reportedStreak, completed);
+  const reportedBest = Number.isFinite(longestStreak) ? Math.max(0, Math.floor(longestStreak)) : 0;
+  const bestStreak = Math.max(reportedBest, workoutStreak);
   const visibleProgress = Math.min(completed, target);
+  const progressPercent = Math.round((visibleProgress / target) * 100);
   const goalMet = goalMetThisWeek || completed >= target;
   const tier = getFlameTier(workoutStreak);
   const [celebrating, setCelebrating] = useState(false);
@@ -68,39 +71,47 @@ export function TrainingStreakIndicator({
           aria-label={`${workoutStreak} workout streak; ${completed} of ${target} workouts this week`}
           data-testid="button-streak"
         >
-          <span className="training-streak__flame" aria-hidden="true">
-            <Flame className="training-streak__icon" strokeWidth={2.2} />
-            {workoutStreak >= 14 && <span className="training-streak__spark" />}
+          <span className="training-streak__main">
+            <span className="training-streak__flame" aria-hidden="true">
+              <Flame className="training-streak__icon" strokeWidth={2.2} />
+              {workoutStreak >= 14 && <span className="training-streak__spark" />}
+            </span>
+            <span className="training-streak__count">{workoutStreak}</span>
           </span>
-          <span className="training-streak__count">{workoutStreak}</span>
-          <span className="training-streak__separator" aria-hidden="true">·</span>
-          <span className="training-streak__progress">{visibleProgress}/{target}</span>
+          <span className="training-streak__week" aria-hidden="true">
+            <span className="training-streak__mini-track">
+              <span className="training-streak__mini-fill" style={{ width: `${progressPercent}%` }} />
+            </span>
+            <span className="training-streak__progress">{visibleProgress}/{target}</span>
+          </span>
         </button>
       </PopoverTrigger>
       <PopoverContent
         side="bottom"
         align="end"
         sideOffset={8}
-        className="w-72 border-zinc-700 bg-zinc-950 text-white shadow-2xl"
+        className="w-[min(20rem,calc(100vw-2rem))] rounded-2xl border-white/10 bg-[#0b0b0c]/95 p-5 text-white shadow-[0_18px_60px_rgba(0,0,0,.65)] backdrop-blur-xl"
         data-testid="popover-training-streak"
       >
         <div className="space-y-4">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full border border-orange-400/40 bg-orange-500/10 text-orange-300">
-              <Flame className="h-6 w-6" />
+            <span className="text-[#ff5b21] drop-shadow-[0_0_12px_rgba(255,91,33,.55)]">
+              <Flame className="h-7 w-7" strokeWidth={2} />
             </span>
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-zinc-400">Training streak</p>
-              <p className="text-xl font-black tabular-nums">{workoutStreak} workouts</p>
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-zinc-500">Training streak</p>
+              <p className="text-2xl font-black leading-tight tabular-nums text-white">{workoutStreak} <span className="text-sm font-semibold text-zinc-400">workouts</span></p>
             </div>
           </div>
-          <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
-            <div className="mb-2 flex items-center justify-between text-sm">
-              <span className="font-semibold text-zinc-300">This week</span>
-              <span className="font-black tabular-nums text-white">{completed}/{target}</span>
+          <div className="space-y-2">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-zinc-500">This week</span>
+              <span className="text-xs font-bold tabular-nums text-zinc-200">
+                {completed} {completed === 1 ? "workout" : "workouts"} / {target} goal
+              </span>
             </div>
             <div
-              className="h-1.5 overflow-hidden rounded-full bg-white/10"
+              className="h-[3px] overflow-hidden rounded-full bg-white/10"
               role="progressbar"
               aria-label="Workouts completed toward this week’s goal"
               aria-valuemin={0}
@@ -108,40 +119,46 @@ export function TrainingStreakIndicator({
               aria-valuenow={visibleProgress}
             >
               <span
-                className={`block h-full rounded-full transition-[width] duration-500 ${goalMet ? "bg-emerald-400" : "bg-orange-400"}`}
-                style={{ width: `${Math.round((visibleProgress / target) * 100)}%` }}
+                className="block h-full rounded-full transition-[width] duration-500"
+                aria-hidden="true"
+                style={{
+                  width: `${Math.round((visibleProgress / target) * 100)}%`,
+                  background: "linear-gradient(90deg, #ff5b21 0%, #ffb84d 100%)",
+                }}
               />
             </div>
-            <p className="mt-2 text-xs text-zinc-400">{goalMet ? "Weekly goal complete." : `${target - completed} more to reach your weekly goal.`}</p>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-xl bg-white/[0.04] p-3">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Current streak</p>
-              <p className="mt-1 text-lg font-black tabular-nums">{workoutStreak}</p>
-              <p className="text-[10px] text-zinc-500">workouts</p>
+          <div className="grid grid-cols-2 gap-4 border-y border-white/10 py-3">
+            <div className="space-y-1">
+              <p className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-zinc-500">Current streak</p>
+              <p className="text-2xl font-black leading-none tabular-nums text-white">{workoutStreak}</p>
+              <p className="text-[10px] font-medium text-zinc-500">workouts</p>
             </div>
-            <div className="rounded-xl bg-white/[0.04] p-3">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Best streak</p>
-              <p className="mt-1 text-lg font-black tabular-nums">{bestStreak}</p>
-              <p className="text-[10px] text-zinc-500">workouts</p>
+            <div className="space-y-1 border-l border-white/10 pl-4">
+              <p className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-zinc-500">Best streak</p>
+              <p className="text-2xl font-black leading-none tabular-nums text-white">{bestStreak}</p>
+              <p className="text-[10px] font-medium text-zinc-500">workouts</p>
             </div>
           </div>
-          <p className="text-xs leading-relaxed text-zinc-400">
-            Each completed workout adds one. Your streak carries forward when you meet your weekly goal and resets after a completed week below your target.
+          <p className="border-l-2 border-[#ff5b21]/70 pl-3 text-xs leading-relaxed text-zinc-300">
+            Each completed workout adds one to your streak until you reach your goal for the week. Your streak is only reset if you finish the week below your weekly target.
           </p>
         </div>
       </PopoverContent>
 
       <style>{`
         .training-streak {
-          --streak-color: #ff9855;
-          --streak-core: #ffe3a1;
-          --streak-glow: rgba(255, 126, 55, .24);
-          display: inline-flex;
+          --streak-color: #ff5b21;
+          --streak-core: #fff0d8;
+          --streak-glow: rgba(255, 91, 33, .48);
+          display: flex;
+          flex-direction: column;
           align-items: center;
-          gap: 4px;
-          min-height: 36px;
-          padding: 0 1px;
+          justify-content: center;
+          gap: 0;
+          min-width: 48px;
+          min-height: 40px;
+          padding: 0;
           border: 0;
           background: transparent;
           white-space: nowrap;
@@ -153,21 +170,24 @@ export function TrainingStreakIndicator({
         }
         .training-streak:focus-visible {
           border-radius: 8px;
-          outline: 2px solid rgba(255, 152, 85, .8);
-          outline-offset: 4px;
+          outline: 2px solid rgba(255, 91, 33, .8);
+          outline-offset: 3px;
         }
-        .training-streak__separator {
-          color: rgba(255,255,255,.36);
-          font-size: 13px;
+        .training-streak__main {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 2px;
+          min-height: 25px;
         }
         .training-streak__flame {
           position: relative;
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          width: 23px;
-          height: 28px;
-          flex: 0 0 23px;
+          width: 22px;
+          height: 25px;
+          flex: 0 0 22px;
           color: var(--streak-color);
           filter: drop-shadow(0 0 5px var(--streak-glow));
           transform-origin: 50% 85%;
@@ -176,27 +196,50 @@ export function TrainingStreakIndicator({
         .training-streak__icon {
           width: 19px;
           height: 22px;
-          fill: color-mix(in srgb, var(--streak-color) 22%, transparent);
+          fill: color-mix(in srgb, var(--streak-color) 35%, transparent);
           transition: width 300ms ease, height 300ms ease, color 300ms ease;
         }
         .training-streak__count {
-          min-width: 15px;
+          min-width: 14px;
           font-size: 19px;
           font-weight: 800;
           letter-spacing: -.055em;
           color: #fffaf3;
         }
+        .training-streak__week {
+          display: flex;
+          align-items: center;
+          gap: 4px;
+          width: 43px;
+          height: 8px;
+        }
+        .training-streak__mini-track {
+          display: block;
+          width: 27px;
+          height: 2px;
+          overflow: hidden;
+          border-radius: 999px;
+          background: rgba(255,255,255,.2);
+        }
+        .training-streak__mini-fill {
+          display: block;
+          height: 100%;
+          border-radius: inherit;
+          background: linear-gradient(90deg, var(--streak-color), #ffbd57);
+          transition: width 450ms cubic-bezier(.2,.8,.2,1);
+        }
         .training-streak__progress {
-          min-width: 22px;
-          color: #aaa8ad;
-          font-size: 11px;
-          font-weight: 750;
+          color: #c9c7c5;
+          font-size: 8px;
+          font-weight: 800;
+          line-height: 1;
+          font-variant-numeric: tabular-nums;
         }
         .training-streak--ember .training-streak__icon { width: 16px; height: 19px; }
         .training-streak--rising {
-          --streak-color: #ff8a3d;
-          --streak-core: #fff0bc;
-          --streak-glow: rgba(255, 111, 35, .36);
+          --streak-color: #ff7b2b;
+          --streak-core: #fff3d2;
+          --streak-glow: rgba(255, 111, 35, .55);
         }
         .training-streak--rising .training-streak__icon { width: 21px; height: 25px; }
         .training-streak--gold {
