@@ -1299,9 +1299,9 @@ export default function HubPage() {
               </button>
             </div>
           ) : dailyDrillSuggestions.length > 0 ? (
-            <div className="flex flex-col gap-2" data-testid="everyday-suggested-drills">
+            <div className={isProUser ? "flex flex-col gap-2" : "grid grid-cols-2 items-start gap-2"} data-testid="everyday-suggested-drills">
               {dailyDrillSuggestions.slice(0, 2).map((drill) => (
-                <DrillCard key={drill.id} drill={drill} viewMode="list" fitContent />
+                <DrillCard key={drill.id} drill={drill} viewMode="grid" hubFeatured showDescription />
               ))}
             </div>
           ) : (

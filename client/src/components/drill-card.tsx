@@ -17,6 +17,7 @@ interface DrillCardProps {
   viewMode?: "grid" | "list";
   hubFeatured?: boolean;
   fitContent?: boolean;
+  showDescription?: boolean;
   link?: boolean;
   href?: string;
 }
@@ -41,6 +42,7 @@ export function DrillCard({
   viewMode = "grid",
   hubFeatured = false,
   fitContent = false,
+  showDescription = false,
   link = true,
   href,
 }: DrillCardProps) {
@@ -81,7 +83,13 @@ export function DrillCard({
       >
         <div className={cn(
           "relative shrink-0 overflow-hidden bg-white",
-          viewMode === "list" ? "h-[88px] w-28 sm:h-24 sm:w-36" : hubFeatured || fitContent ? "aspect-[1.35/1] w-full" : "aspect-[11/5] w-full"
+          viewMode === "list"
+            ? "h-[88px] w-28 sm:h-24 sm:w-36"
+            : showDescription
+              ? "aspect-[1.8/1] w-full"
+              : hubFeatured || fitContent
+                ? "aspect-[1.35/1] w-full"
+                : "aspect-[11/5] w-full"
         )}>
           {drill.diagramData ? (
             <DrillDiagramPreview diagramData={drill.diagramData} className="h-full w-full object-cover" />
@@ -152,8 +160,11 @@ export function DrillCard({
             )} data-testid={`text-drill-title-${drill.id}`}>
               {drill.title}
             </h3>
-            {viewMode === "list" && drill.description && (
-              <p className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-zinc-400 sm:text-[11px]">
+            {(viewMode === "list" || showDescription) && drill.description && (
+                <p className={cn(
+                  "mt-0.5 line-clamp-2 leading-snug text-zinc-400",
+                  showDescription ? "text-[9px]" : "text-[10px] sm:text-[11px]"
+                )}>
                 {drill.description}
               </p>
             )}

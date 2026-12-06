@@ -23,7 +23,6 @@ import {
   Goal,
   MessageCircle,
   MessageSquare,
-  PlayCircle,
   Send,
   Target,
   Users,
@@ -442,21 +441,21 @@ function CoachPromptSlide({ prompt, onCoachSend }: { prompt: string; onCoachSend
       </div>
       <form
         onSubmit={submit}
-        className="relative flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-orange-200/75 bg-[linear-gradient(110deg,rgba(249,115,22,.86),rgba(249,115,22,.72))] py-1 pl-4 pr-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,.32),0_3px_0_#9e3512,0_0_20px_rgba(249,115,22,.22)] backdrop-blur-xl transition focus-within:border-orange-100 focus-within:bg-[linear-gradient(110deg,rgba(249,115,22,.94),rgba(249,115,22,.82))]">
+        className="relative flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-[#BA622B]/90 bg-zinc-950/55 py-1 pl-4 pr-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_3px_0_rgba(0,0,0,.45)] backdrop-blur-xl transition focus-within:border-[#BA622B]">
         <label className="sr-only" htmlFor="hub-coach-reply">Reply to Coach P</label>
         <input
           id="hub-coach-reply"
           value={message}
           onChange={(event) => setMessage(event.target.value)}
           placeholder="Ask Coach P..."
-          className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-zinc-950 outline-none placeholder:text-zinc-950/65"
+          className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-white outline-none placeholder:text-zinc-400"
           maxLength={500}
         />
         <button
           type="submit"
           disabled={!message.trim()}
           aria-label="Send message to Coach P"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-black/20 bg-zinc-950 text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:border-black/10 disabled:bg-black/15 disabled:text-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#BA622B] bg-[#BA622B] text-white transition hover:bg-[#a95425] disabled:cursor-not-allowed disabled:border-[#BA622B]/40 disabled:bg-[#BA622B]/35 disabled:text-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA622B] focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
         >
           <Send className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
@@ -507,7 +506,7 @@ function QuickStartSlide({
             <Dumbbell className="h-4 w-4" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[8px] font-bold uppercase tracking-[.16em] text-[#c2410c]">Saved workout</p>
+            <p className="text-[8px] font-bold uppercase tracking-[.16em] text-[#c2410c]">Favorite workout</p>
             <p className="truncate text-xs font-semibold" title={recentWorkout.name}>{recentWorkout.name}</p>
             <p className="flex items-center gap-1 text-[9px] text-[#514d45]">
               <Clock3 className="h-2.5 w-2.5" aria-hidden="true" />
@@ -517,14 +516,14 @@ function QuickStartSlide({
           <button
             type="button"
             onClick={() => onNavigate(`/log?workoutId=${encodeURIComponent(recentWorkout.id)}`)}
-            aria-label={`Resume ${recentWorkout.name}`}
+            aria-label={`Start ${recentWorkout.name}`}
             className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-gradient-to-r from-[#ff7a1a] via-[#ff5b1f] to-[#ed4718] px-2.5 text-[9px] font-extrabold uppercase tracking-wide text-black shadow-[0_2px_0_#9e3512] transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
           >
-            Resume <ArrowRight className="h-3 w-3" aria-hidden="true" />
+            Start <ArrowRight className="h-3 w-3" aria-hidden="true" />
           </button>
         </div>
       ) : (
-        <p className="mt-auto border-t border-white/10 pt-3 text-[10px] text-zinc-500">Saved workouts will appear here when you have one ready.</p>
+        <p className="mt-auto border-t border-white/10 pt-3 text-[10px] text-zinc-500">Favorite workouts will appear here when you have one ready.</p>
       )}
     </div>
   );
@@ -549,7 +548,7 @@ function GameInsightsSlide({
         <p className="mt-1 line-clamp-3 text-pretty text-sm font-semibold leading-snug text-white sm:text-base">
           {quiz.question}
         </p>
-        <div className="mt-auto grid min-h-0 grid-cols-2 gap-1.5 pt-3">
+        <div className="mt-auto flex min-h-0 flex-col gap-1.5 pt-2">
           {quiz.answers.map((answer, index) => {
             const active = selectedAnswer === answer.id;
             return (
@@ -561,22 +560,22 @@ function GameInsightsSlide({
                   onSelectQuiz(quiz.id, answer.id);
                 }}
                 aria-pressed={active}
-                className={`group flex min-h-9 items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 ${
+                className={`group flex min-h-9 w-full shrink-0 items-center gap-2.5 rounded-lg border px-3 py-1.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 ${
                   active
-                    ? "border-[#ff5b1f] bg-[#ff5b1f]/15 text-white"
-                    : "border-white/10 bg-white/[0.025] text-zinc-200 hover:border-white/25 hover:bg-white/[0.06]"
+                    ? "border-orange-400 bg-orange-500/[0.12] text-white"
+                    : "border-orange-500/45 bg-[#111110] text-zinc-300 hover:border-orange-400/75 hover:text-white"
                 }`}
               >
                 <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border font-mono text-[9px] font-bold transition ${
-                  active ? "border-[#ff5b1f] bg-[#ff5b1f] text-zinc-950" : "border-white/15 text-zinc-500"
+                  active ? "border-orange-400 bg-orange-400 text-zinc-950" : "border-orange-500/50 text-orange-300"
                 }`}>
                   {active ? <Check className="h-3 w-3" aria-hidden="true" /> : String.fromCharCode(65 + index)}
                 </span>
-                <span className="line-clamp-2 min-w-0 flex-1 break-words text-[9px] font-medium leading-snug sm:text-[10px]">{answer.label}</span>
+                <span className="line-clamp-2 min-w-0 flex-1 break-words text-[10px] font-medium leading-snug sm:text-[11px]" title={answer.label}>{answer.label}</span>
               </button>
             );
           })}
-          {!quiz.answers.length && <p className="col-span-full py-2 text-[10px] text-zinc-500">No answers are available for this question yet.</p>}
+          {!quiz.answers.length && <p className="py-2 text-[10px] text-zinc-500">No answers are available for this question yet.</p>}
         </div>
       </div>
     </div>
@@ -620,12 +619,12 @@ function CoursesSlide({
             return (
               <span key={day} className="flex min-w-0 flex-1 flex-col items-center gap-1">
                 <span className={`flex h-5 w-5 items-center justify-center rounded-full border text-[8px] font-black ${
-                  isCurrent ? "border-[#d94212] bg-[#d94212] text-white" :
-                  done ? "border-[#d94212]/70 bg-[#d94212]/20 text-orange-100" : "border-white/15 bg-white/[0.03] text-zinc-600"
+                  isCurrent ? "border-[#E87B35] bg-gradient-to-r from-[#E87B35] to-[#F4CD61] text-zinc-950" :
+                  done ? "border-[#F4CD61]/75 bg-[#F4CD61]/15 text-[#F4CD61]" : "border-white/15 bg-white/[0.03] text-zinc-600"
                 }`}>
                   {done && !isCurrent ? <Check className="h-3 w-3" aria-hidden="true" /> : day}
                 </span>
-                <span className={`h-0.5 w-full rounded-full ${done ? "bg-[#d94212]" : "bg-white/10"}`} />
+                <span className={`h-0.5 w-full rounded-full ${done ? "bg-[#F4CD61]" : "bg-white/10"}`} />
               </span>
             );
           })}
@@ -639,7 +638,7 @@ function CoursesSlide({
         type="button"
         onClick={() => onNavigate(course.route)}
         aria-label={`Preview Day ${course.dayNumber} workout: ${course.title}`}
-        className="group mt-2 flex min-h-0 flex-1 items-stretch overflow-hidden rounded-xl border border-white/20 bg-[#f5f3ee] text-left text-zinc-950 shadow-[0_8px_24px_rgba(0,0,0,.2)] transition hover:border-orange-300/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
+        className="group mt-2 flex min-h-0 flex-1 items-stretch overflow-hidden rounded-xl border border-white/20 bg-[#f5f3ee] text-left text-zinc-950 shadow-[0_8px_24px_rgba(0,0,0,.2)] transition hover:border-[#E87B35] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E87B35]"
       >
         <span className="flex min-w-0 flex-1 flex-col items-start justify-center p-3">
           <span className="text-[8px] font-black uppercase tracking-[0.16em] text-orange-700">Day {course.dayNumber}{course.totalDays ? ` / ${course.totalDays}` : ""}</span>
@@ -647,7 +646,7 @@ function CoursesSlide({
           <span className="mt-1 text-[10px] font-semibold text-zinc-600">
             {course.durationMinutes != null ? `${course.durationMinutes} min session` : "Today’s workout"}
           </span>
-          <span className="mt-2 inline-flex min-h-7 items-center gap-2 rounded-md bg-zinc-950 px-2.5 text-[9px] font-black uppercase text-white transition group-hover:bg-orange-600">
+          <span className="mt-2 inline-flex min-h-7 items-center gap-2 rounded-md bg-[#D9622B] px-2.5 text-[9px] font-black uppercase text-zinc-950">
             <Dumbbell className="h-3.5 w-3.5" aria-hidden="true" /> Preview workout <ArrowRight className="h-3 w-3" aria-hidden="true" />
           </span>
         </span>
@@ -684,28 +683,30 @@ function ShootingCohortSlide({
   const hasUpdates = Boolean(cohort.nextWorkout || cohort.latestMessage || film || cohort.status);
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="flex shrink-0 items-center justify-between gap-2">
-        <div className="min-w-0">
-          <Eyebrow icon={Users}>Shooting Cohort</Eyebrow>
-          <h3 className="mt-0.5 flex min-w-0 items-center gap-1.5 truncate font-heading text-sm font-black uppercase leading-tight text-white">
-            <MessageSquare className="h-3 w-3 shrink-0 text-orange-300" aria-hidden="true" />
-            {cohort.status || "Your cohort space"}
-          </h3>
-        </div>
-        {cohort.unreadMessageCount > 0 && (
-          <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-black tabular-nums text-white" aria-label={`${cohort.unreadMessageCount} unread messages`}>
-            {cohort.unreadMessageCount}
-          </span>
-        )}
+      <div className="shrink-0">
+        <Eyebrow icon={Users}>Shooting Cohort</Eyebrow>
       </div>
       {hasUpdates ? (
         <div className="mt-1.5 flex min-h-0 flex-1 flex-col justify-center gap-1.5 overflow-hidden">
+          {(cohort.status || cohort.unreadMessageCount > 0) && (
+            <div className="order-1 flex shrink-0 items-center justify-center gap-2 text-center">
+              <MessageSquare className="h-3 w-3 shrink-0 text-orange-300" aria-hidden="true" />
+              <span className="max-w-[75%] truncate font-heading text-[10px] font-black uppercase leading-tight text-white">
+                {cohort.status || "Your cohort space"}
+              </span>
+              {cohort.unreadMessageCount > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[9px] font-black tabular-nums text-white" aria-label={`${cohort.unreadMessageCount} unread messages`}>
+                  {cohort.unreadMessageCount}
+                </span>
+              )}
+            </div>
+          )}
           {cohort.nextWorkout && (
             <button
               type="button"
               onClick={() => onNavigate(cohort.nextWorkout!.route)}
               aria-label={`Start ${cohort.nextWorkout.title}`}
-              className="group flex min-h-[54px] w-full shrink-0 items-center gap-2 overflow-hidden rounded-lg border border-zinc-300 bg-[#f5f3ee] px-2 text-left text-zinc-950 transition hover:border-orange-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
+              className="group order-2 flex min-h-[54px] w-full shrink-0 items-center gap-2 overflow-hidden rounded-lg border border-zinc-300 bg-[#f5f3ee] px-2 text-left text-zinc-950 transition hover:border-orange-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
             >
               <span className="flex min-w-0 flex-1 flex-col justify-center">
                 <span className="text-[8px] font-black uppercase tracking-[0.12em] text-orange-700">Assigned · {cohort.nextWorkout.dayLabel}</span>
@@ -722,9 +723,9 @@ function ShootingCohortSlide({
             </button>
           )}
           {cohort.latestMessage && (
-            <section className="shrink-0 rounded-lg border border-white/10 bg-white/[0.055] px-2.5 py-1.5" aria-label="Latest cohort message">
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex min-w-0 items-center gap-1 truncate text-[8px] font-bold text-zinc-200">
+            <section className="order-3 shrink-0 rounded-lg border border-white/10 bg-white/[0.055] px-2.5 py-1.5 text-center" aria-label="Latest cohort message">
+              <div className="flex items-center justify-center gap-2">
+                <span className="flex min-w-0 items-center justify-center gap-1 truncate text-[8px] font-bold text-zinc-200">
                   <MessageCircle className="h-3 w-3 shrink-0 text-orange-300" aria-hidden="true" />
                   {typeof cohort.latestMessage === "string" ? "Cohort message" : cohort.latestMessage.displayName}
                 </span>
@@ -739,7 +740,7 @@ function ShootingCohortSlide({
             <button
               type="button"
               onClick={() => setFilmOpen(true)}
-              className="group flex min-h-[42px] shrink-0 items-center gap-2 overflow-hidden rounded-lg border border-white/80 bg-[#111111] px-2 text-left text-white transition hover:border-[#ff5b1f] hover:bg-[#1b1715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff5b1f]"
+              className="group order-4 flex min-h-[42px] shrink-0 items-center gap-2 overflow-hidden rounded-lg border border-white/80 bg-[#111111] px-2 text-left text-white transition hover:border-[#ff5b1f] hover:bg-[#1b1715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff5b1f]"
               aria-label={`Play coach film: ${film.title}`}
             >
               <span className="relative flex h-8 w-12 shrink-0 items-center justify-center overflow-hidden rounded border border-white/80 bg-black">
@@ -748,7 +749,6 @@ function ShootingCohortSlide({
                 ) : film.mediaUrl ? (
                   <video src={film.mediaUrl} muted preload="metadata" playsInline className="absolute inset-0 h-full w-full object-cover" />
                 ) : null}
-                <PlayCircle className="relative h-4 w-4 text-[#f97316] drop-shadow-[0_1px_3px_rgba(0,0,0,.9)]" aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1 text-[7px] font-black uppercase tracking-[0.12em] text-[#ff6a28]"><Film className="h-2.5 w-2.5" /> Coach film</span>
