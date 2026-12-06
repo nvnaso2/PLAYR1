@@ -9,7 +9,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { countSavedWorkouts, getSavedWorkoutLimit, isAtSavedWorkoutLimit } from "@shared/workout-limits";
 import { CoachPIcon } from "@/components/coach-p-icon";
 import { getDailyStarterPrompts, STARTER_PROMPTS } from "@/lib/coach-p-starter-prompts";
-import { getDailyCoachPrompt } from "@/lib/coach-p-hub-prompts";
+import { getCoachPromptForVisit } from "@/lib/coach-p-hub-prompts";
 import { localDateKey } from "@/lib/local-date-key";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -632,6 +632,25 @@ function MessageBubble({ message }: { message: ChatMessage }) {
   );
 }
 
+const COACH_P_QUESTION_VISIT_KEY = "playr1-coach-p-question-visit";
+let fallbackCoachQuestionVisit = 0;
+
+function getNextCoachQuestionForVisit(): string {
+  let visitIndex = fallbackCoachQuestionVisit;
+  try {
+    const storedVisit = window.sessionStorage.getItem(COACH_P_QUESTION_VISIT_KEY);
+    if (storedVisit !== null) {
+      const parsedVisit = Number(storedVisit);
+      if (Number.isSafeInteger(parsedVisit) && parsedVisit >= 0) visitIndex = parsedVisit;
+    }
+    window.sessionStorage.setItem(COACH_P_QUESTION_VISIT_KEY, String(visitIndex + 1));
+  } catch {
+    // Keep a module-local sequence when browser storage is unavailable.
+  }
+  fallbackCoachQuestionVisit = visitIndex + 1;
+  return getCoachPromptForVisit(visitIndex);
+}
+
 export default function CoachPPage() {
   const isIosNative = Capacitor.getPlatform() === "ios";
   const search = useSearch();
@@ -657,12 +676,14 @@ export default function CoachPPage() {
   const [workoutBuilderMode, setWorkoutBuilderMode] = useState(false);
   const [profileInsightMode, setProfileInsightMode] = useState(false);
   const [activeProfileInsightContext, setActiveProfileInsightContext] = useState<CoachPProfileInsightContext | null>(null);
+  const [openingQuestion, setOpeningQuestion] = useState<string | null>(null);
   const [welcomeWorkoutMode, setWelcomeWorkoutMode] = useState(false);
   const [workoutIntake, setWorkoutIntake] = useState<CoachPWorkoutIntake | null>(null);
   const [workoutAnswers, setWorkoutAnswers] = useState<CoachPWorkoutAnswers | null>(null);
   const [workoutPreview, setWorkoutPreview] = useState<CoachPWorkoutPreview | null>(null);
   const [savedWorkoutId, setSavedWorkoutId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const hasAssignedOpeningQuestion = useRef(false);
   const pendingAssistantTextRef = useRef("");
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const assistantStreamStartedRef = useRef(false);
@@ -677,6 +698,12 @@ export default function CoachPPage() {
     );
     return () => window.clearTimeout(timeout);
   }, [questionDayKey]);
+
+  useEffect(() => {
+    if (hasAssignedOpeningQuestion.current) return;
+    hasAssignedOpeningQuestion.current = true;
+    setOpeningQuestion(getNextCoachQuestionForVisit());
+  }, []);
 
   useEffect(() => {
     if (!isIosNative) return;
@@ -751,12 +778,6 @@ export default function CoachPPage() {
   const { data: subscription, isLoading: subscriptionLoading } = useQuery<SubscriptionState>({
     queryKey: ["/api/billing/subscription"],
   });
-  const { data: playerSetup } = useQuery<{
-    answers?: { skillRankings?: { improveMost?: unknown } };
-  }>({
-    queryKey: ["/api/player-setup"],
-    staleTime: 60_000,
-  });
   const { data: savedWorkouts, isLoading: savedWorkoutsLoading } = useQuery<Array<{ id: string; isAssigned?: boolean }>>({
     queryKey: ["/api/workouts/personal"],
   });
@@ -769,10 +790,6 @@ export default function CoachPPage() {
   const currentUsage = usage ?? subscription?.coachP ?? null;
   const isUnlimited = subscription?.plan === "pro" || (subscription?.plan as string | undefined) === "pro-infinity" || currentUsage?.limit === null;
   const canSend = projectBuilderMode || isUnlimited || currentUsage?.remaining == null || currentUsage.remaining > 0;
-  const improvementFocus = typeof playerSetup?.answers?.skillRankings?.improveMost === "string"
-    ? playerSetup.answers.skillRankings.improveMost
-    : null;
-  const dailyCoachQuestion = getDailyCoachPrompt(improvementFocus, questionDayKey);
   const visibleStarterPrompts = getDailyStarterPrompts(questionDayKey);
 
   const chatMutation = useMutation({
@@ -1332,13 +1349,13 @@ export default function CoachPPage() {
             <SheetTitle className="sr-only">Saved Coach P conversations</SheetTitle>
             <div className="mb-7 flex shrink-0 items-center">
               <Button
-                className="h-11 w-fit justify-start gap-3 rounded-full border border-orange-200/70 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-3.5 text-white shadow-[inset_0_1px_2px_rgba(255,255,255,0.7),0_5px_18px_rgba(249,115,22,0.35)] transition-all hover:brightness-105 focus-visible:ring-2 focus-visible:ring-orange-200/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0b0c]"
+                className="h-11 w-fit justify-start gap-3 rounded-full border border-white/80 bg-gradient-to-br from-white via-zinc-200 to-zinc-500 px-3.5 text-zinc-950 shadow-[inset_0_1px_2px_rgba(255,255,255,0.9),0_0_12px_rgba(255,255,255,0.38)] transition-all hover:brightness-105 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0b0c] disabled:opacity-100"
                 onClick={startNewConversation}
                 disabled={chatMutation.isPending}
                 data-testid="button-coach-p-drawer-new"
               >
-                <MessageSquarePlus className="h-4 w-4 text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)]" strokeWidth={2.4} />
-                <span className="pr-1">New chat</span>
+                <MessageSquarePlus className="h-4 w-4 text-zinc-950" strokeWidth={2.4} />
+                <span className="pr-1 font-semibold">New chat</span>
               </Button>
             </div>
             <div className="mb-3 shrink-0 px-2">
@@ -1440,7 +1457,7 @@ export default function CoachPPage() {
                 <div className={`flex w-full flex-col items-center justify-center gap-3 py-2 text-center transition-[min-height,margin] duration-300 ease-out motion-reduce:transition-none ${composerFocused ? "mb-5 min-h-20" : "mb-7 min-h-14"}`}>
                   <CoachPIcon size="lg" />
                   <h1 className={`w-full max-w-xl break-words text-balance text-center font-semibold leading-tight tracking-tight transition-[font-size] duration-300 ease-out motion-reduce:transition-none ${composerFocused ? "text-2xl sm:text-3xl" : "text-2xl"}`}>
-                    {dailyCoachQuestion}
+                    {openingQuestion ?? " "}
                   </h1>
                 </div>
                 <div

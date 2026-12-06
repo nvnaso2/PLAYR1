@@ -4,6 +4,7 @@ import { PLAYER_SETUP_SKILLS } from "../client/src/lib/player-setup-answers";
 import {
   COACH_P_HUB_FALLBACK_PROMPTS,
   COACH_P_HUB_PROMPT_BANK,
+  getCoachPromptForVisit,
   getDailyCoachPrompt,
 } from "../client/src/lib/coach-p-hub-prompts";
 
@@ -39,6 +40,14 @@ test("missing or unsupported focus rotates through five general prompts", () => 
   assert.equal(COACH_P_HUB_FALLBACK_PROMPTS.length, 5);
   assert.equal(new Set(prompts).size, 5);
   assert.equal(getDailyCoachPrompt("Other", "2026-10-04"), prompts[0]);
+});
+
+test("Coach P page questions cycle through the general bank by visit", () => {
+  const questions = Array.from({ length: 5 }, (_, visit) => getCoachPromptForVisit(visit));
+
+  assert.deepEqual(questions, [...COACH_P_HUB_FALLBACK_PROMPTS]);
+  assert.equal(getCoachPromptForVisit(5), questions[0]);
+  assert.throws(() => getCoachPromptForVisit(1.5), /whole-number visit index/);
 });
 
 test("invalid date keys fail explicitly", () => {

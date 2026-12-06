@@ -75,6 +75,15 @@ function positiveModulo(value: number, divisor: number): number {
   return ((value % divisor) + divisor) % divisor;
 }
 
+export function getCoachPromptForVisit(visitIndex: number): string {
+  if (!Number.isSafeInteger(visitIndex)) {
+    throw new Error("Coach P prompt visits require a whole-number visit index.");
+  }
+  return COACH_P_HUB_FALLBACK_PROMPTS[
+    positiveModulo(visitIndex, COACH_P_HUB_FALLBACK_PROMPTS.length)
+  ];
+}
+
 export function getDailyCoachPrompt(
   focus: string | null | undefined,
   dateKey: string,
