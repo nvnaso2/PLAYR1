@@ -1301,7 +1301,7 @@ export default function HubPage() {
           ) : dailyDrillSuggestions.length > 0 ? (
             <div className={isProUser ? "flex flex-col gap-2" : "grid grid-cols-2 items-start gap-2"} data-testid="everyday-suggested-drills">
               {dailyDrillSuggestions.slice(0, 2).map((drill) => (
-                <DrillCard key={drill.id} drill={drill} viewMode="grid" hubFeatured showDescription />
+                <DrillCard key={drill.id} drill={drill} viewMode="grid" hubFeatured />
               ))}
             </div>
           ) : (
@@ -2500,7 +2500,7 @@ export default function HubPage() {
 
         {isEverydayHub ? (
           <div
-            className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden pb-1"
+            className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden pb-1"
             data-testid="hub-everyday-content"
           >
             <div className="flex h-[min(29dvh,245px)] min-h-[175px] shrink-0 flex-col" data-testid="hub-personalized-section">

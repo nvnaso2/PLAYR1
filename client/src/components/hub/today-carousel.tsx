@@ -455,7 +455,7 @@ function CoachPromptSlide({ prompt, onCoachSend }: { prompt: string; onCoachSend
           type="submit"
           disabled={!message.trim()}
           aria-label="Send message to Coach P"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#BA622B] bg-[#BA622B] text-white transition hover:bg-[#a95425] disabled:cursor-not-allowed disabled:border-[#BA622B]/40 disabled:bg-[#BA622B]/35 disabled:text-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA622B] focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-orange-200/70 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 text-white shadow-[inset_0_1px_2px_rgba(255,255,255,0.55),0_3px_10px_rgba(249,115,22,0.25)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:border-orange-200/40 disabled:from-orange-300/40 disabled:via-orange-500/40 disabled:to-orange-700/40 disabled:text-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
         >
           <Send className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
@@ -560,14 +560,14 @@ function GameInsightsSlide({
                   onSelectQuiz(quiz.id, answer.id);
                 }}
                 aria-pressed={active}
-                className={`group flex min-h-9 w-full shrink-0 items-center gap-2.5 rounded-lg border px-3 py-1.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 ${
+                className={`group flex min-h-9 w-full shrink-0 items-center gap-2.5 rounded-lg border px-3 py-1.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 ${
                   active
-                    ? "border-orange-400 bg-orange-500/[0.12] text-white"
-                    : "border-orange-500/45 bg-[#111110] text-zinc-300 hover:border-orange-400/75 hover:text-white"
+                    ? "border-white bg-zinc-900 text-white shadow-[0_0_0_1px_rgba(255,255,255,.22),0_0_16px_rgba(255,255,255,.16),inset_0_0_18px_rgba(255,255,255,.06)]"
+                    : "border-white/35 bg-[#111110] text-zinc-300 shadow-[0_0_10px_rgba(255,255,255,.055)] hover:border-white/75 hover:text-white hover:shadow-[0_0_14px_rgba(255,255,255,.12)]"
                 }`}
               >
                 <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border font-mono text-[9px] font-bold transition ${
-                  active ? "border-orange-400 bg-orange-400 text-zinc-950" : "border-orange-500/50 text-orange-300"
+                  active ? "border-white bg-white text-zinc-950" : "border-white/45 text-zinc-300"
                 }`}>
                   {active ? <Check className="h-3 w-3" aria-hidden="true" /> : String.fromCharCode(65 + index)}
                 </span>
@@ -619,7 +619,7 @@ function CoursesSlide({
             return (
               <span key={day} className="flex min-w-0 flex-1 flex-col items-center gap-1">
                 <span className={`flex h-5 w-5 items-center justify-center rounded-full border text-[8px] font-black ${
-                  isCurrent ? "border-[#E87B35] bg-gradient-to-r from-[#E87B35] to-[#F4CD61] text-zinc-950" :
+                  isCurrent ? "border-white bg-white text-zinc-950 shadow-[0_0_8px_rgba(255,255,255,.18)]" :
                   done ? "border-[#F4CD61]/75 bg-[#F4CD61]/15 text-[#F4CD61]" : "border-white/15 bg-white/[0.03] text-zinc-600"
                 }`}>
                   {done && !isCurrent ? <Check className="h-3 w-3" aria-hidden="true" /> : day}
@@ -638,7 +638,7 @@ function CoursesSlide({
         type="button"
         onClick={() => onNavigate(course.route)}
         aria-label={`Preview Day ${course.dayNumber} workout: ${course.title}`}
-        className="group mt-2 flex min-h-0 flex-1 items-stretch overflow-hidden rounded-xl border border-white/20 bg-[#f5f3ee] text-left text-zinc-950 shadow-[0_8px_24px_rgba(0,0,0,.2)] transition hover:border-[#E87B35] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E87B35]"
+        className="group mt-2 flex min-h-0 flex-1 items-stretch overflow-hidden rounded-xl border border-white/20 bg-white text-left text-zinc-950 shadow-[0_8px_24px_rgba(0,0,0,.2)] transition hover:border-[#E87B35] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E87B35]"
       >
         <span className="flex min-w-0 flex-1 flex-col items-start justify-center p-3">
           <span className="text-[8px] font-black uppercase tracking-[0.16em] text-orange-700">Day {course.dayNumber}{course.totalDays ? ` / ${course.totalDays}` : ""}</span>
@@ -646,7 +646,7 @@ function CoursesSlide({
           <span className="mt-1 text-[10px] font-semibold text-zinc-600">
             {course.durationMinutes != null ? `${course.durationMinutes} min session` : "Today’s workout"}
           </span>
-          <span className="mt-2 inline-flex min-h-7 items-center gap-2 rounded-md bg-[#D9622B] px-2.5 text-[9px] font-black uppercase text-zinc-950">
+          <span className="mt-2 inline-flex min-h-7 items-center gap-2 rounded-md bg-zinc-950 px-2.5 text-[9px] font-black uppercase text-white">
             <Dumbbell className="h-3.5 w-3.5" aria-hidden="true" /> Preview workout <ArrowRight className="h-3 w-3" aria-hidden="true" />
           </span>
         </span>
@@ -689,9 +689,9 @@ function ShootingCohortSlide({
       {hasUpdates ? (
         <div className="mt-1.5 flex min-h-0 flex-1 flex-col justify-center gap-1.5 overflow-hidden">
           {(cohort.status || cohort.unreadMessageCount > 0) && (
-            <div className="order-1 flex shrink-0 items-center justify-center gap-2 text-center">
-              <MessageSquare className="h-3 w-3 shrink-0 text-orange-300" aria-hidden="true" />
-              <span className="max-w-[75%] truncate font-heading text-[10px] font-black uppercase leading-tight text-white">
+            <div className="order-1 flex shrink-0 items-center justify-center gap-2.5 py-0.5 text-center">
+              <MessageSquare className="h-4 w-4 shrink-0 text-orange-300" aria-hidden="true" />
+              <span className="max-w-[75%] truncate font-heading text-[12px] font-black uppercase leading-tight text-white">
                 {cohort.status || "Your cohort space"}
               </span>
               {cohort.unreadMessageCount > 0 && (
@@ -706,7 +706,7 @@ function ShootingCohortSlide({
               type="button"
               onClick={() => onNavigate(cohort.nextWorkout!.route)}
               aria-label={`Start ${cohort.nextWorkout.title}`}
-              className="group order-2 flex min-h-[54px] w-full shrink-0 items-center gap-2 overflow-hidden rounded-lg border border-zinc-300 bg-[#f5f3ee] px-2 text-left text-zinc-950 transition hover:border-orange-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
+              className="group order-2 flex min-h-[54px] w-full shrink-0 items-center gap-2 overflow-hidden rounded-lg border border-zinc-300 bg-white px-2 text-left text-zinc-950 transition hover:border-orange-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
             >
               <span className="flex min-w-0 flex-1 flex-col justify-center">
                 <span className="text-[8px] font-black uppercase tracking-[0.12em] text-orange-700">Assigned · {cohort.nextWorkout.dayLabel}</span>
@@ -716,7 +716,7 @@ function ShootingCohortSlide({
                   {cohort.nextWorkout.drills?.length ? ` · ${cohort.nextWorkout.drills.length} drills` : ""}
                 </span>
               </span>
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-zinc-950 text-white transition group-hover:bg-orange-600">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-zinc-950 text-white">
                 <Dumbbell className="h-4 w-4" aria-hidden="true" />
               </span>
               <ArrowRight className="h-3.5 w-3.5 shrink-0 text-zinc-500" aria-hidden="true" />
@@ -740,7 +740,7 @@ function ShootingCohortSlide({
             <button
               type="button"
               onClick={() => setFilmOpen(true)}
-              className="group order-4 flex min-h-[42px] shrink-0 items-center gap-2 overflow-hidden rounded-lg border border-white/80 bg-[#111111] px-2 text-left text-white transition hover:border-[#ff5b1f] hover:bg-[#1b1715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff5b1f]"
+              className="group order-4 flex min-h-[42px] shrink-0 items-center gap-2 overflow-hidden rounded-lg border border-white/80 bg-[#111111] px-2 text-left text-white transition hover:border-[#ff9b62] hover:bg-[#1b1715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff9b62]"
               aria-label={`Play coach film: ${film.title}`}
             >
               <span className="relative flex h-8 w-12 shrink-0 items-center justify-center overflow-hidden rounded border border-white/80 bg-black">
@@ -751,10 +751,10 @@ function ShootingCohortSlide({
                 ) : null}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1 text-[7px] font-black uppercase tracking-[0.12em] text-[#ff6a28]"><Film className="h-2.5 w-2.5" /> Coach film</span>
+                <span className="flex items-center gap-1 text-[7px] font-black uppercase tracking-[0.12em] text-[#ff9b62]"><Film className="h-2.5 w-2.5" /> Coach film</span>
                 <span className="mt-0.5 block truncate text-[9px] font-semibold text-white">{film.title}</span>
               </span>
-              {film.hasFeedback && <CheckCircle2 className="h-3 w-3 shrink-0 text-[#ff6a28]" aria-label="Feedback available" />}
+              {film.hasFeedback && <CheckCircle2 className="h-3 w-3 shrink-0 text-[#ff9b62]" aria-label="Feedback available" />}
               <ArrowRight className="h-3 w-3 shrink-0 text-white/70" aria-hidden="true" />
             </button>
           )}
@@ -768,7 +768,7 @@ function ShootingCohortSlide({
       <button
         type="button"
         onClick={() => onNavigate(cohort.route)}
-        className="mt-1.5 inline-flex min-h-10 w-full shrink-0 items-center justify-center gap-2 rounded-full border border-orange-200/70 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-4 text-[11px] font-black uppercase tracking-wide text-zinc-950 shadow-[0_0_18px_rgba(249,115,22,0.28)] transition hover:brightness-110 hover:shadow-[0_0_22px_rgba(249,115,22,0.38)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200"
+        className="mt-1 inline-flex min-h-8 w-1/2 shrink-0 self-center items-center justify-center gap-1.5 rounded-full border border-orange-200/70 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-3 text-[10px] font-black uppercase tracking-wide text-zinc-950 shadow-[0_0_14px_rgba(249,115,22,0.24)] transition hover:brightness-110 hover:shadow-[0_0_16px_rgba(249,115,22,0.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200"
       >
         Open Cohort <ArrowRight className="h-4 w-4" aria-hidden="true" />
       </button>

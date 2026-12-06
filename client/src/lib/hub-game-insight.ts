@@ -38,9 +38,7 @@ export function selectHubGameInsightQuiz(profile: HubGameInsightProfile): HubGam
       ? "footwork-open-shots"
       : /\b(mechanics|form|release|balance|follow.through)\b/.test(context)
         ? "shooting-mechanics"
-        : /\b(shoot(?:ing)?|shot|three|3.pointer|scoring|game.speed)\b/.test(context)
-          ? "game-speed-shooting"
-          : "shooting-mechanics";
+        : "shooting-mechanics";
 
   const definition = leadMagnetAnalyticsCatalog.find((quiz) => quiz.id === quizId);
   const firstQuestion = definition?.questions[0];
