@@ -1469,7 +1469,7 @@ export default function CoachPPage() {
                           disabled={chatMutation.isPending || (!workoutBuilder && !canSend)}
                           className={`flex min-h-[62px] min-w-0 items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,.2),0_10px_26px_rgba(0,0,0,.22)] backdrop-blur-2xl transition-[background-color,border-color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-100/90 disabled:opacity-50 ${
                             workoutBuilder
-                              ? "border-orange-100/90 bg-gradient-to-br from-orange-400/[0.28] via-orange-300/[0.12] to-zinc-950/45 shadow-[inset_0_1px_0_rgba(255,244,235,.3),0_10px_28px_rgba(255,106,0,.12)] hover:border-white hover:from-orange-300/[0.34] hover:shadow-[inset_0_1px_0_rgba(255,255,255,.35),0_12px_32px_rgba(255,106,0,.18)]"
+                              ? "border-orange-100 bg-gradient-to-br from-[#F77818]/75 via-[#DA6A25]/55 to-[#BA622B]/35 shadow-[inset_0_1px_0_rgba(255,244,235,.38),0_10px_28px_rgba(255,106,0,.2)] hover:border-white hover:from-[#FF8A2A]/85 hover:via-[#E8782B]/65 hover:shadow-[inset_0_1px_0_rgba(255,255,255,.45),0_12px_32px_rgba(255,106,0,.28)]"
                               : "border-white/70 bg-gradient-to-br from-white/[0.17] via-white/[0.10] to-zinc-950/45 shadow-[inset_0_1px_0_rgba(255,255,255,.3),0_10px_28px_rgba(255,255,255,.055)] hover:border-white hover:from-white/[0.22] hover:shadow-[inset_0_1px_0_rgba(255,255,255,.36),0_12px_32px_rgba(255,255,255,.08)]"
                           }`}
                           data-testid={`button-coach-p-starter-${label.toLowerCase().replace(/\s+/g, "-")}`}
@@ -1592,8 +1592,8 @@ export default function CoachPPage() {
                  className={`h-9 w-9 shrink-0 rounded-full border transition-all ${
                    draft.trim() && (canSend || profileInsightMode) && !chatMutation.isPending
                       ? "border-orange-100 bg-gradient-to-br from-orange-200 via-orange-400 to-orange-600 text-white shadow-[inset_0_1px_2px_rgba(255,255,255,.72),0_3px_12px_rgba(249,115,22,.32)] hover:brightness-110"
-                      : "cursor-not-allowed border-white bg-white text-zinc-950 shadow-[inset_0_1px_2px_rgba(255,255,255,1),0_2px_10px_rgba(255,255,255,.24)]"
-                  } disabled:opacity-100`}
+                       : "cursor-not-allowed border-white/80 bg-gradient-to-br from-white via-zinc-200 to-zinc-500 text-zinc-950 shadow-[inset_0_1px_2px_rgba(255,255,255,.9),0_0_12px_rgba(255,255,255,.38)]"
+                  } disabled:!opacity-100`}
                 data-testid="button-send-coach-p"
               >
                 {chatMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUp className="w-4 h-4" />}

@@ -12,6 +12,7 @@ import {
   type WheelEvent as ReactWheelEvent,
 } from "react";
 import {
+  ArrowUp,
   ArrowRight,
   BarChart3,
   CalendarDays,
@@ -22,7 +23,6 @@ import {
   Flame,
   Goal,
   MessageSquare,
-  Send,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -459,7 +459,7 @@ function CoachPromptSlide({ prompt, onCoachSend }: { prompt: string; onCoachSend
               : "cursor-not-allowed border-white/80 bg-gradient-to-br from-white via-zinc-200 to-zinc-500 text-zinc-950 shadow-[inset_0_1px_2px_rgba(255,255,255,0.9),0_0_12px_rgba(255,255,255,0.38)]"
           }`}
         >
-          <Send className="h-3.5 w-3.5" aria-hidden="true" />
+          <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </form>
     </div>
