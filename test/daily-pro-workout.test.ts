@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DRILL_TAG_CATALOG_IDS } from "../shared/drill-tag-catalog";
 import {
-  allocateDailyProWorkoutMinutes,
   selectDailyProWorkout,
   type DailyProWorkoutDrill,
   type DailyProWorkoutProfile,
@@ -23,9 +22,16 @@ const drill = (
   userId: null,
   title: `${category} drill ${id}`,
   description: "Focused basketball repetitions.",
-  duration: 8 * 60,
+  duration: 60,
   skillTags: [category],
-  workoutTags: category === "shooting" ? ["form"] : ["touch"],
+  workoutTags: category === "shooting"
+    ? ["form"]
+    : category === "finishing"
+      ? ["touch"]
+      : category === "ball-handling"
+        ? ["basics"]
+        : ["touch"],
+  presetRounds: null,
   ...extra,
 });
 
@@ -43,39 +49,53 @@ const profile: DailyProWorkoutProfile = {
   },
 };
 
-test("daily Pro workouts follow the Pro catalog, profile focus, level, and duration", () => {
+test("daily Pro workouts include all core skills and respect profile level", () => {
   const drills = [
-    ...catalogIds.slice(0, 12).map((id) => drill(id)),
-    drill(catalogIds[12], "finishing", "intermediate"),
-    drill(catalogIds[13], "shooting", "advanced"),
+    ...catalogIds.slice(0, 30).map((id, index) =>
+      drill(
+        id,
+        index < 10 ? "shooting" : index < 20 ? "finishing" : "ball-handling",
+      ),
+    ),
+    drill(catalogIds[30], "shooting", "advanced"),
     drill("private-shooting", "shooting", "intermediate", { userId: "player-1" }),
     drill("generated-shooting", "shooting", "intermediate", { isAiGenerated: true }),
   ];
 
   const workout = selectDailyProWorkout(drills, profile, "2026-10-04");
-  assert.equal(workout.length, 4);
-  assert.ok(workout.every((item) => item.category === "shooting" && item.difficulty === "intermediate"));
+  assert.equal(workout.length, 30);
+  assert.deepEqual(new Set(workout.map((item) => item.category)), new Set(["shooting", "finishing", "ball-handling"]));
+  assert.ok(workout.every((item) => item.difficulty === "intermediate"));
   assert.ok(workout.every((item) => catalogIds.includes(item.id)));
 });
 
-test("daily Pro workout durations match the requested session total", () => {
+test("short catalog drills keep their library duration instead of being stretched", () => {
   const shortDrills = Array.from({ length: 6 }, (_, index) =>
-    drill(catalogIds[index], "ball-handling", "intermediate", { duration: 60 }),
+    drill(
+      catalogIds[index],
+      index < 2 ? "shooting" : index < 4 ? "finishing" : "ball-handling",
+      "intermediate",
+      { duration: 60 },
+    ),
   );
-  const durations = allocateDailyProWorkoutMinutes(shortDrills, 30);
+  const workout = selectDailyProWorkout(shortDrills, profile, "2026-10-04");
 
-  assert.deepEqual(durations, [5, 5, 5, 5, 5, 5]);
-  assert.equal(durations.reduce((total, minutes) => total + minutes, 0), 30);
+  assert.equal(workout.length, 6);
+  assert.equal(workout.reduce((total, item) => total + (item.duration ?? 0), 0), 6 * 60);
+  assert.deepEqual(new Set(workout.map((item) => item.category)), new Set(["shooting", "finishing", "ball-handling"]));
 });
 
 test("daily Pro workouts stay stable for the day and rotate on a new day", () => {
-  const drills = catalogIds.slice(0, 16).map((id) => drill(id));
+  const drills = catalogIds.slice(0, 60).map((id, index) =>
+    drill(id, index < 20 ? "shooting" : index < 40 ? "finishing" : "ball-handling"),
+  );
   const firstDay = selectDailyProWorkout(drills, profile, "2026-10-04").map(({ id }) => id);
   const sameDay = selectDailyProWorkout(drills, profile, "2026-10-04").map(({ id }) => id);
   const nextDay = selectDailyProWorkout(drills, profile, "2026-10-05").map(({ id }) => id);
 
   assert.deepEqual(sameDay, firstDay);
   assert.notDeepEqual(nextDay, firstDay);
+  assert.equal(firstDay.length, 30);
 });
 
 test("daily Pro workouts reject invalid date keys instead of changing unexpectedly", () => {

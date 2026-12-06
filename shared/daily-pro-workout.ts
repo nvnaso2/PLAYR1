@@ -30,6 +30,7 @@ export type DailyProWorkoutDrill = Pick<
   | "duration"
   | "skillTags"
   | "workoutTags"
+  | "presetRounds"
 >;
 
 const BUILDER_DURATIONS = [15, 30, 45, 60, 75, 90, 120] as const;
@@ -121,54 +122,6 @@ function skillsFromPositions(positions: string[] | null | undefined): WorkoutBui
   return [...new Set(skills)];
 }
 
-function estimatedDrillSeconds(drill: DailyProWorkoutDrill): number {
-  return Math.max(5 * 60, drill.duration ?? 8 * 60);
-}
-
-export function allocateWeightedMinutes(
-  requestedMinutes: number,
-  rawWeights: readonly number[],
-): number[] {
-  if (!rawWeights.length) return [];
-
-  const targetMinutes = Number.isFinite(requestedMinutes)
-    ? Math.max(rawWeights.length, Math.round(requestedMinutes))
-    : rawWeights.length;
-  const weights = rawWeights.map((weight) => Number.isFinite(weight) && weight > 0 ? weight : 1);
-  const totalWeight = weights.reduce((total, weight) => total + weight, 0);
-  const exactMinutes = weights.map((weight) => (targetMinutes * weight) / totalWeight);
-  const assignedMinutes = exactMinutes.map(Math.floor);
-  let remainder = targetMinutes - assignedMinutes.reduce((total, minutes) => total + minutes, 0);
-  const remainderOrder = exactMinutes
-    .map((minutes, index) => ({ index, fraction: minutes - Math.floor(minutes) }))
-    .sort((left, right) => right.fraction - left.fraction || left.index - right.index);
-
-  for (let index = 0; remainder > 0; index = (index + 1) % remainderOrder.length) {
-    assignedMinutes[remainderOrder[index].index] += 1;
-    remainder -= 1;
-  }
-
-  for (let index = 0; index < assignedMinutes.length; index += 1) {
-    if (assignedMinutes[index] > 0) continue;
-    assignedMinutes[index] = 1;
-    const donorIndex = assignedMinutes
-      .map((minutes, candidateIndex) => ({ minutes, candidateIndex }))
-      .filter(({ minutes }) => minutes > 1)
-      .sort((left, right) => right.minutes - left.minutes || left.candidateIndex - right.candidateIndex)[0]
-      ?.candidateIndex;
-    if (donorIndex !== undefined) assignedMinutes[donorIndex] -= 1;
-  }
-
-  return assignedMinutes;
-}
-
-export function allocateDailyProWorkoutMinutes(
-  drills: readonly DailyProWorkoutDrill[],
-  requestedMinutes: number,
-): number[] {
-  return allocateWeightedMinutes(requestedMinutes, drills.map(estimatedDrillSeconds));
-}
-
 function weightedOrder<T extends DailyProWorkoutDrill>(
   drills: T[],
   level: DifficultyLevel,
@@ -193,6 +146,37 @@ function weightedOrder<T extends DailyProWorkoutDrill>(
   return ordered;
 }
 
+function drillDurationSeconds(drill: DailyProWorkoutDrill): number {
+  if (!Number.isFinite(drill.duration) || drill.duration == null || drill.duration <= 0) return 0;
+  const rounds = Math.max(1, drill.presetRounds?.length ?? 0);
+  return drill.duration * rounds;
+}
+
+function takeClosestDuration<T extends DailyProWorkoutDrill>(
+  pool: T[],
+  desiredSeconds: number,
+  selectedIds: Set<string>,
+  random: () => number,
+): T | null {
+  const candidates = pool
+    .map((drill, index) => ({ drill, index }))
+    .filter(({ drill }) => !selectedIds.has(drill.id) && drillDurationSeconds(drill) > 0)
+    .slice(0, 8);
+  if (!candidates.length) return null;
+
+  const minimumDifference = Math.min(
+    ...candidates.map(({ drill }) => Math.abs(drillDurationSeconds(drill) - desiredSeconds)),
+  );
+  const acceptableDifference = minimumDifference + Math.max(60, desiredSeconds * 0.12);
+  const nearMatches = candidates.filter(({ drill }) =>
+    Math.abs(drillDurationSeconds(drill) - desiredSeconds) <= acceptableDifference,
+  );
+  const chosen = nearMatches[Math.floor(random() * nearMatches.length)];
+  pool.splice(chosen.index, 1);
+  selectedIds.add(chosen.drill.id);
+  return chosen.drill;
+}
+
 export function selectDailyProWorkout<T extends DailyProWorkoutDrill>(
   drills: readonly T[],
   profile: DailyProWorkoutProfile,
@@ -203,8 +187,9 @@ export function selectDailyProWorkout<T extends DailyProWorkoutDrill>(
   const durationMinutes = selectedDuration(profile);
   const catalog = getConfirmedWorkoutBuilderDrills(drills);
   const allowedLevels = new Set(BUILDER_LEVELS.filter((candidate) => LEVEL_WEIGHT[candidate] <= LEVEL_WEIGHT[level]));
+  const skills = WORKOUT_BUILDER_SKILL_OPTIONS.map(({ value }) => value);
   const ranked = Object.fromEntries(
-    WORKOUT_BUILDER_SKILL_OPTIONS.map(({ value: skill }) => {
+    skills.map((skill) => {
       const formats = WORKOUT_BUILDER_FORMATS_BY_SKILL[skill].map(({ value }) => value);
       const eligible = catalog.filter((drill) =>
         allowedLevels.has(drill.difficulty as DifficultyLevel)
@@ -223,36 +208,86 @@ export function selectDailyProWorkout<T extends DailyProWorkoutDrill>(
   ].map((value) => builderSkillForProfileValue(value ?? undefined));
   const profileSkillOrder = [...new Set(rankedPreferences.filter((skill): skill is WorkoutBuilderSkillTag => Boolean(skill)))];
   const positionSkillOrder = skillsFromPositions(profile.positions);
-  const allSkills = WORKOUT_BUILDER_SKILL_OPTIONS.map(({ value }) => value);
+  const profileSkillWeights = Object.fromEntries(skills.map((skill) => [skill, 1])) as Record<WorkoutBuilderSkillTag, number>;
+  [
+    [profileRankings?.improveMost, 4],
+    [profileRankings?.worst, 3],
+    [profileRankings?.secondBest, 1.5],
+    [profileRankings?.best, 0.5],
+  ].forEach(([value, bonus]) => {
+    const skill = builderSkillForProfileValue(typeof value === "string" ? value : undefined);
+    if (skill) profileSkillWeights[skill] += Number(bonus);
+  });
+  positionSkillOrder.forEach((skill, index) => {
+    profileSkillWeights[skill] += index === 0 ? 1.5 : index === 1 ? 0.75 : 0.25;
+  });
   const profileKey = [
     profile.userId ?? "",
     profileRankings?.improveMost ?? "",
     profileRankings?.worst ?? "",
+    profileRankings?.secondBest ?? "",
+    profileRankings?.best ?? "",
     [...(profile.positions ?? [])].sort().join(","),
     level,
   ].join("|");
-  const fallbackOffset = (ordinal + hashString(profileKey)) % allSkills.length;
-  const rotatedFallback = [...allSkills.slice(fallbackOffset), ...allSkills.slice(0, fallbackOffset)];
+  const fallbackOffset = (ordinal + hashString(profileKey)) % skills.length;
+  const rotatedFallback = [...skills.slice(fallbackOffset), ...skills.slice(0, fallbackOffset)];
   const skillOrder = [...new Set([...profileSkillOrder, ...positionSkillOrder, ...rotatedFallback])];
-  const selectedSkill = skillOrder.find((skill) => ranked[skill].length);
-  if (!selectedSkill) return [];
+  const skillWeights = Object.fromEntries(
+    skills.map((skill) => [skill, profileSkillWeights[skill]]),
+  ) as Record<WorkoutBuilderSkillTag, number>;
+  const skillQueues = Object.fromEntries(skills.map((skill) => {
+    const eligible = ranked[skill].filter((drill) =>
+      drillDurationSeconds(drill) > 0
+      && getWorkoutSkillTags(drill).includes(skill)
+      && getWorkoutFormatTags(drill).length > 0,
+    );
+    const random = seededRandom(`${profileKey}|${dateKey}|${skill}`);
+    return [skill, weightedOrder(eligible, level, random)];
+  })) as Record<WorkoutBuilderSkillTag, T[]>;
+  if (skills.some((skill) => skillQueues[skill].length === 0)) return [];
 
-  const random = seededRandom(`${profileKey}|${dateKey}|${selectedSkill}`);
-  const eligible = ranked[selectedSkill].filter((drill) =>
-    getWorkoutSkillTags(drill).includes(selectedSkill) && getWorkoutFormatTags(drill).length > 0,
-  );
-  const ordered = weightedOrder(eligible, level, random);
+  const totalWeight = skills.reduce((total, skill) => total + skillWeights[skill], 0);
   const targetSeconds = durationMinutes * 60;
-  let usedSeconds = 0;
-  const workout: T[] = [];
+  const usedSeconds = Object.fromEntries(skills.map((skill) => [skill, 0])) as Record<WorkoutBuilderSkillTag, number>;
+  const workoutBySkill = Object.fromEntries(skills.map((skill) => [skill, [] as T[]])) as Record<WorkoutBuilderSkillTag, T[]>;
+  const randomBySkill = Object.fromEntries(skills.map((skill) => [
+    skill,
+    seededRandom(`${profileKey}|${dateKey}|${skill}|duration`),
+  ])) as Record<WorkoutBuilderSkillTag, () => number>;
+  const selectedIds = new Set<string>();
 
-  for (const drill of ordered) {
-    if (usedSeconds >= targetSeconds) break;
-    workout.push(drill);
-    usedSeconds += estimatedDrillSeconds(drill);
+  // Start with all three core skills, then add drills until the requested
+  // session is reached or the approved catalog has no more timed options.
+  for (const skill of skillOrder) {
+    const desiredSeconds = Math.max(60, targetSeconds * skillWeights[skill] / totalWeight);
+    const drill = takeClosestDuration(skillQueues[skill], desiredSeconds, selectedIds, randomBySkill[skill]);
+    if (!drill) return [];
+    workoutBySkill[skill].push(drill);
+    usedSeconds[skill] += drillDurationSeconds(drill);
   }
 
-  return workout;
+  let totalSeconds = skills.reduce((total, skill) => total + usedSeconds[skill], 0);
+  while (totalSeconds < targetSeconds) {
+    const availableSkills = skills
+      .filter((skill) => skillQueues[skill].some((drill) => !selectedIds.has(drill.id)))
+      .sort((left, right) =>
+        usedSeconds[left] / skillWeights[left] - usedSeconds[right] / skillWeights[right]
+        || skillOrder.indexOf(left) - skillOrder.indexOf(right),
+      );
+    const skill = availableSkills[0];
+    if (!skill) break;
+    const skillTarget = targetSeconds * skillWeights[skill] / totalWeight;
+    const desiredSeconds = Math.max(60, skillTarget - usedSeconds[skill]);
+    const drill = takeClosestDuration(skillQueues[skill], desiredSeconds, selectedIds, randomBySkill[skill]);
+    if (!drill) break;
+    workoutBySkill[skill].push(drill);
+    const duration = drillDurationSeconds(drill);
+    usedSeconds[skill] += duration;
+    totalSeconds += duration;
+  }
+
+  return skills.flatMap((skill) => workoutBySkill[skill]);
 }
 
 export { selectedDuration as getDailyProWorkoutDuration };

@@ -1,11 +1,14 @@
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 export type WeeklyTrainingGoalStreak = {
   currentStreak: number;
   longestStreak: number;
   weeklyTarget: number;
-  sessionsThisWeek: number;
+  workoutsThisWeek: number;
   goalMetThisWeek: boolean;
+};
+
+type TrainingActivity = Date | string | null | undefined | {
+  completedAt: Date | string | null | undefined;
+  workoutSessionId?: string | null;
 };
 
 function localDateKey(value: Date, timeZone: string): string | null {
@@ -53,7 +56,7 @@ export function getWeeklyTrainingTarget(answers?: Record<string, unknown> | null
 }
 
 export function calculateWeeklyTrainingGoalStreak(
-  completedAtValues: ReadonlyArray<Date | string | null | undefined>,
+  activities: ReadonlyArray<TrainingActivity>,
   weeklyTarget: number,
   now: Date = new Date(),
   timeZone = "UTC",
@@ -61,23 +64,28 @@ export function calculateWeeklyTrainingGoalStreak(
   const target = Math.min(7, Math.max(1, Math.floor(Number(weeklyTarget) || 1)));
   const todayKey = localDateKey(now, timeZone) ?? localDateKey(now, "UTC")!;
   const currentWeekStart = weekStart(todayKey);
-  const daysByWeek = new Map<string, Set<string>>();
+  const workoutsByWeek = new Map<string, Set<string>>();
 
-  for (const value of completedAtValues) {
-    if (value == null) continue;
-    const completedAt = value instanceof Date ? value : new Date(value);
+  for (const activity of activities) {
+    const record = activity && typeof activity === "object" && !(activity instanceof Date)
+      ? activity
+      : null;
+    const completedAtValue = record?.completedAt ?? activity as Date | string | null | undefined;
+    if (completedAtValue == null) continue;
+    const completedAt = completedAtValue instanceof Date ? completedAtValue : new Date(completedAtValue);
     if (!Number.isFinite(completedAt.getTime())) continue;
     const completedDay = localDateKey(completedAt, timeZone) ?? localDateKey(completedAt, "UTC");
     if (!completedDay || completedDay > todayKey) continue;
     const start = weekStart(completedDay);
-    const days = daysByWeek.get(start) ?? new Set<string>();
-    days.add(completedDay);
-    daysByWeek.set(start, days);
+    const workouts = workoutsByWeek.get(start) ?? new Set<string>();
+    const sessionId = record?.workoutSessionId?.trim();
+    workouts.add(sessionId ? `session:${sessionId}` : `day:${completedDay}`);
+    workoutsByWeek.set(start, workouts);
   }
 
-  const currentWeekDays = daysByWeek.get(currentWeekStart)?.size ?? 0;
-  const earliestWeek = [...daysByWeek.keys()].sort()[0] ?? currentWeekStart;
-  const goalMet = (start: string) => (daysByWeek.get(start)?.size ?? 0) >= target;
+  const workoutsThisWeek = workoutsByWeek.get(currentWeekStart)?.size ?? 0;
+  const earliestWeek = [...workoutsByWeek.keys()].sort()[0] ?? currentWeekStart;
+  const goalMet = (start: string) => (workoutsByWeek.get(start)?.size ?? 0) >= target;
 
   let currentStreak = 0;
   for (let start = addDays(currentWeekStart, -7); start >= earliestWeek; start = addDays(start, -7)) {
@@ -97,7 +105,7 @@ export function calculateWeeklyTrainingGoalStreak(
     currentStreak,
     longestStreak,
     weeklyTarget: target,
-    sessionsThisWeek: currentWeekDays,
-    goalMetThisWeek: currentWeekDays >= target,
+    workoutsThisWeek,
+    goalMetThisWeek: workoutsThisWeek >= target,
   };
 }

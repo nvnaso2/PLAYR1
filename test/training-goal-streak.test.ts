@@ -11,7 +11,7 @@ test("weekly goal target follows the saved training plan", () => {
   assert.equal(getWeeklyTrainingTarget({ trainingDaysPerUnit: 0, trainingPeriodUnit: "week" }), 1);
 });
 
-test("weekly streak counts unique training days and includes a completed current week", () => {
+test("weekly streak counts unique training sessions and includes a completed current week", () => {
   const result = calculateWeeklyTrainingGoalStreak([
     "2026-11-17T12:00:00.000Z",
     "2026-11-17T15:00:00.000Z",
@@ -24,8 +24,20 @@ test("weekly streak counts unique training days and includes a completed current
 
   assert.equal(result.currentStreak, 3);
   assert.equal(result.longestStreak, 3);
-  assert.equal(result.sessionsThisWeek, 2);
+  assert.equal(result.workoutsThisWeek, 2);
   assert.equal(result.goalMetThisWeek, true);
+});
+
+test("multiple drill logs from one workout count once, but separate workouts count separately", () => {
+  const result = calculateWeeklyTrainingGoalStreak([
+    { completedAt: "2026-12-01T12:00:00.000Z", workoutSessionId: "workout-a" },
+    { completedAt: "2026-12-01T12:01:00.000Z", workoutSessionId: "workout-a" },
+    { completedAt: "2026-12-01T18:00:00.000Z", workoutSessionId: "workout-b" },
+  ], 2, new Date("2026-12-02T12:00:00.000Z"), "UTC");
+
+  assert.equal(result.workoutsThisWeek, 2);
+  assert.equal(result.goalMetThisWeek, true);
+  assert.equal(result.currentStreak, 1);
 });
 
 test("an unfinished current week preserves a streak but a missed prior week breaks it", () => {
@@ -51,6 +63,6 @@ test("weeks are grouped in the player's local timezone", () => {
     "2026-12-07T07:30:00.000Z",
   ], 1, new Date("2026-12-07T07:45:00.000Z"), "America/Los_Angeles");
 
-  assert.equal(result.sessionsThisWeek, 2);
+  assert.equal(result.workoutsThisWeek, 2);
   assert.equal(result.currentStreak, 1);
 });

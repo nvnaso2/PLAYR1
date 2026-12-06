@@ -14075,13 +14075,19 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
           .from(playerSetupProfiles)
           .where(eq(playerSetupProfiles.userId, userId))
           .limit(1),
-        db.select({ completedAt: trainingLogs.completedAt })
+        db.select({
+          completedAt: trainingLogs.completedAt,
+          workoutSessionId: trainingLogs.workoutSessionId,
+        })
           .from(trainingLogs)
           .where(eq(trainingLogs.userId, userId)),
       ]);
       const answers = setup[0]?.answers ?? null;
       res.json(calculateWeeklyTrainingGoalStreak(
-        logs.map((log) => log.completedAt),
+        logs.map((log) => ({
+          completedAt: log.completedAt,
+          workoutSessionId: log.workoutSessionId,
+        })),
         getWeeklyTrainingTarget(answers),
         new Date(),
         timeZone,

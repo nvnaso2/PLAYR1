@@ -110,14 +110,21 @@ function hashString(value: string): number {
   return hash >>> 0;
 }
 
-function positiveModulo(value: number, divisor: number): number {
-  return ((value % divisor) + divisor) % divisor;
-}
-
 function dayOrdinal(dateKey: string): number {
   const timestamp = Date.parse(`${dateKey}T00:00:00.000Z`);
   if (!Number.isFinite(timestamp)) throw new Error("Daily drill recommendations require a YYYY-MM-DD date key.");
   return Math.floor(timestamp / 86_400_000);
+}
+
+function seededRandom(seed: string): () => number {
+  let state = hashString(seed) || 1;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4_294_967_296;
+  };
 }
 
 export function selectDailyDrillSuggestions<T extends DrillCandidate>(
@@ -141,32 +148,42 @@ export function selectDailyDrillSuggestions<T extends DrillCandidate>(
     profile.userId ?? "",
     normalizeSkill(profile.skillRankings?.improveMost),
     normalizeSkill(profile.skillRankings?.worst),
+    normalizeSkill(profile.skillRankings?.secondBest),
+    normalizeSkill(profile.skillRankings?.best),
     [...(profile.positions ?? [])].sort().join(","),
     target,
   ].join("|");
-  const rotationSeed = dayOrdinal(dateKey) + hashString(profileKey);
-  if (ranked.length <= 3) {
-    const offset = positiveModulo(rotationSeed, ranked.length);
-    const rotated = [...ranked.slice(offset), ...ranked.slice(0, offset)];
-    return rotated.map(({ drill }) => drill);
-  }
-
-  const scoreGroups = new Map<number, T[]>();
-  for (const item of ranked) {
-    const group = scoreGroups.get(item.score) ?? [];
-    group.push(item.drill);
-    scoreGroups.set(item.score, group);
-  }
-
+  const daySeed = dayOrdinal(dateKey);
+  const random = seededRandom(`${profileKey}|${dateKey}|${daySeed}`);
+  const remaining = [...ranked];
   const suggestions: T[] = [];
-  for (const score of [...scoreGroups.keys()].sort((left, right) => right - left)) {
-    const group = scoreGroups.get(score)!;
-    const offset = positiveModulo(rotationSeed + score, group.length);
-    const rotated = [...group.slice(offset), ...group.slice(0, offset)];
-    for (const drill of rotated) {
-      suggestions.push(drill);
-      if (suggestions.length === 3) return suggestions;
+
+  while (remaining.length && suggestions.length < 3) {
+    let pool = remaining;
+    if (suggestions.length === 0) {
+      const highestScore = Math.max(...remaining.map(({ score }) => score));
+      pool = remaining.filter(({ score }) => score === highestScore);
+    } else if (suggestions.length === 1) {
+      const firstCategory = suggestions[0].category;
+      const highestScore = Math.max(...remaining.map(({ score }) => score));
+      const diverseCandidates = remaining.filter(({ drill, score }) =>
+        drill.category !== firstCategory && score >= highestScore - 6,
+      );
+      if (diverseCandidates.length) pool = diverseCandidates;
     }
+
+    const minimumScore = Math.min(...remaining.map(({ score }) => score));
+    const weights = pool.map(({ score }) => Math.pow(1.65, Math.max(0, score - minimumScore)));
+    let pick = random() * weights.reduce((total, weight) => total + weight, 0);
+    let selectedIndex = weights.findIndex((weight) => {
+      pick -= weight;
+      return pick < 0;
+    });
+    if (selectedIndex < 0) selectedIndex = pool.length - 1;
+    const selected = pool[selectedIndex];
+    suggestions.push(selected.drill);
+    remaining.splice(remaining.findIndex(({ drill }) => drill.id === selected.drill.id), 1);
   }
+
   return suggestions;
 }

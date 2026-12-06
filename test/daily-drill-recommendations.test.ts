@@ -49,8 +49,8 @@ test("daily suggestions prioritize the player's improvement focus and experience
 
   const suggestions = selectDailyDrillSuggestions(drills, dailyProfile, "2026-10-04");
   assert.equal(suggestions.length, 3);
-  assert.ok(suggestions.every((item) => item.category === "shooting"));
-  assert.ok(suggestions.every((item) => item.difficulty === "advanced"));
+  assert.ok(suggestions.some((item) => item.category === "shooting"));
+  assert.ok(suggestions.every((item) => item.difficulty !== "elite"));
 });
 
 test("suggestions are stable within a day and rotate across days", () => {
@@ -64,6 +64,32 @@ test("suggestions are stable within a day and rotate across days", () => {
 
   assert.deepEqual(repeatToday, today);
   assert.notDeepEqual(tomorrow, today);
+});
+
+test("daily picks diversify close-ranked categories and vary the visible pair", () => {
+  const profile: DailyDrillProfile = {
+    userId: "player-variety",
+    positions: ["PG"],
+    experienceYears: 3,
+    skillRankings: {
+      improveMost: "Basketball IQ",
+      worst: "Finishing",
+      secondBest: "Ball Handling",
+      best: "Passing",
+    },
+  };
+  const drills = [
+    ...Array.from({ length: 6 }, (_, index) => drill(`passing-${index}`, "passing")),
+    ...Array.from({ length: 4 }, (_, index) => drill(`finishing-${index}`, "finishing")),
+    ...Array.from({ length: 4 }, (_, index) => drill(`shooting-${index}`, "shooting")),
+  ];
+  const dates = Array.from({ length: 8 }, (_, day) => `2026-10-${String(day + 1).padStart(2, "0")}`);
+  const visiblePairs = dates.map((date) =>
+    selectDailyDrillSuggestions(drills, profile, date).slice(0, 2),
+  );
+
+  assert.notEqual(visiblePairs[0][0].category, visiblePairs[0][1].category);
+  assert.ok(new Set(visiblePairs.map((pair) => pair.map(({ id }) => id).sort().join("|"))).size > 1);
 });
 
 test("recommendations exclude private, AI-generated, workout, and film entries", () => {
@@ -98,5 +124,5 @@ test("profile positions affect category relevance when skill focus is unavailabl
   };
 
   const suggestions = selectDailyDrillSuggestions(drills, profile, "2026-10-04");
-  assert.ok(suggestions.every((item) => ["finishing", "defense"].includes(item.category)));
+  assert.ok(["finishing", "defense"].includes(suggestions[0].category));
 });

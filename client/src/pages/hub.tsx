@@ -53,8 +53,6 @@ import {
 import type { Drill, Program, ProgramEnrollment, ProgramItem, Workout, WorkoutDrill } from "@shared/schema";
 import { selectDailyDrillSuggestions } from "@shared/daily-drill-recommendations";
 import {
-  allocateDailyProWorkoutMinutes,
-  getDailyProWorkoutDuration,
   selectDailyProWorkout,
 } from "@shared/daily-pro-workout";
 import { getDailyCoachPrompt } from "@/lib/coach-p-hub-prompts";
@@ -499,7 +497,7 @@ export default function HubPage() {
     currentStreak: number;
     longestStreak: number;
     weeklyTarget: number;
-    sessionsThisWeek: number;
+    workoutsThisWeek: number;
     goalMetThisWeek: boolean;
   }>({
     queryKey: ["/api/streak/weekly-goal", streakTimeZone],
@@ -775,17 +773,20 @@ export default function HubPage() {
     dailyProWorkoutProfile,
     recommendationDay,
   ), [isProUser, drillLibrary, dailyProWorkoutProfile, recommendationDay]);
-  const dailyProWorkoutDurationMinutes = getDailyProWorkoutDuration(dailyProWorkoutProfile);
-  const dailyProWorkoutDurations = useMemo(
-    () => allocateDailyProWorkoutMinutes(dailyProWorkout, dailyProWorkoutDurationMinutes),
-    [dailyProWorkout, dailyProWorkoutDurationMinutes],
+  const dailyProWorkoutDurationMinutes = dailyProWorkout.reduce(
+    (total, drill) => total + (
+      drill.duration && drill.duration > 0
+        ? drill.duration * Math.max(1, drill.presetRounds?.length ?? 0) / 60
+        : 0
+    ),
+    0,
   );
-  const dailyProWorkoutCardDrills = useMemo(() => dailyProWorkout.map((drill, index) => ({
+  const dailyProWorkoutCardDrills = useMemo(() => dailyProWorkout.map((drill) => ({
     drill,
-    defaultDuration: dailyProWorkoutDurations[index] ?? 1,
+    defaultDuration: drill.duration && drill.duration > 0 ? drill.duration / 60 : null,
     defaultSets: null,
     defaultReps: null,
-  })), [dailyProWorkout, dailyProWorkoutDurations]);
+  })), [dailyProWorkout]);
 
   const saveDayTwoProfile = async () => {
     setDayTwoSaving(true);
@@ -1314,7 +1315,10 @@ export default function HubPage() {
     <section className="min-h-0" data-testid="section-everyday-suggested-training">
       <div className={isProUser ? "grid grid-cols-2 items-start gap-3" : "grid grid-cols-1 gap-3"}>
         <section className="min-w-0 space-y-2" data-testid="section-everyday-custom-drills">
-          <h2 className="font-heading text-[11px] font-black uppercase tracking-[0.16em] text-zinc-400">Custom Drills</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-heading text-[11px] font-black uppercase tracking-[0.16em] text-zinc-400">Custom Drills</h2>
+            <span className="shrink-0 text-[8px] font-bold uppercase tracking-[0.14em] text-zinc-500">Daily rotation</span>
+          </div>
           {drillLibraryLoading ? (
             <div className="space-y-2" aria-label="Loading suggested drills">
               {[0, 1].map((item) => <Skeleton key={item} className="h-[88px] rounded-xl" />)}
@@ -1353,7 +1357,7 @@ export default function HubPage() {
                 name="Custom Workout"
                 description="A profile-based session built from the Pro workout catalog."
                 number="01"
-                estimatedDuration={dailyProWorkoutDurations.reduce((total, minutes) => total + minutes, 0)}
+                estimatedDuration={dailyProWorkoutDurationMinutes}
                 drills={dailyProWorkoutCardDrills}
                 articleTestId="card-hub-daily-custom-workout"
                 startTestId="button-hub-start-daily-custom-workout"
@@ -1361,7 +1365,6 @@ export default function HubPage() {
                 onStart={() => {
                   const params = new URLSearchParams({
                     startDrills: dailyProWorkout.map((drill) => drill.id).join(","),
-                    drillDurations: dailyProWorkoutDurations.join(","),
                   });
                   navigate(`/log?${params.toString()}`);
                 }}
@@ -1451,7 +1454,13 @@ export default function HubPage() {
             </div>
           </div>
           {!onboardingPreview && !showProfileSetup && streak >= 0 && (
-            <TrainingStreakIndicator streak={streak} />
+            <TrainingStreakIndicator
+              streak={streak}
+              workoutsThisWeek={weeklyGoalStreak?.workoutsThisWeek ?? 0}
+              weeklyTarget={weeklyGoalStreak?.weeklyTarget ?? 1}
+              goalMetThisWeek={weeklyGoalStreak?.goalMetThisWeek ?? false}
+              isLoaded={Boolean(weeklyGoalStreak)}
+            />
           )}
         </div>
         {onboardingPreview && (
