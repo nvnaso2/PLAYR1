@@ -494,6 +494,28 @@ export default function HubPage() {
     ? testHubView === "onboarding"
     : profileIncomplete);
   const isEverydayHub = !onboardingPreview && !showProfileSetup;
+  const streakTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const { data: weeklyGoalStreak } = useQuery<{
+    currentStreak: number;
+    longestStreak: number;
+    weeklyTarget: number;
+    sessionsThisWeek: number;
+    goalMetThisWeek: boolean;
+  }>({
+    queryKey: ["/api/streak/weekly-goal", streakTimeZone],
+    queryFn: async () => {
+      const response = await nativeFetch(
+        `/api/streak/weekly-goal?timeZone=${encodeURIComponent(streakTimeZone)}`,
+        { cache: "no-store" },
+      );
+      if (!response.ok) throw new Error("Failed to fetch weekly training streak");
+      return response.json();
+    },
+    enabled: !!user && isEverydayHub,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+  });
   const { data: supportUnread } = useQuery<{ available: boolean; unreadCount: number }>({
     queryKey: ["/api/support/unread", user?.id],
     queryFn: async () => {
@@ -815,7 +837,7 @@ export default function HubPage() {
   const firstName = user?.firstName;
   const profileAvatarUrl = getObjectUrl(user?.profileImageUrl);
   const greetText = greeting(firstName);
-  const streak = overview?.streak ?? 0;
+  const streak = weeklyGoalStreak?.currentStreak ?? 0;
   const totalSessions = overview?.totalSessions ?? 0;
   const totalMinutes = overview?.totalMinutes ?? 0;
   const activeDays = monthlyStats?.filter((day) => day.sessions > 0).length ?? 0;

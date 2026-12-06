@@ -6,32 +6,30 @@ type TrainingStreakIndicatorProps = {
 
 type FlameTier = "ember" | "rising" | "gold" | "blue" | "blue-30";
 
-function getFlameTier(days: number): FlameTier {
-  if (days >= 30) return "blue-30";
-  if (days >= 14) return "blue";
-  if (days >= 7) return "gold";
-  if (days >= 3) return "rising";
+function getFlameTier(weeks: number): FlameTier {
+  if (weeks >= 30) return "blue-30";
+  if (weeks >= 14) return "blue";
+  if (weeks >= 7) return "gold";
+  if (weeks >= 3) return "rising";
   return "ember";
 }
 
 export function TrainingStreakIndicator({ streak }: TrainingStreakIndicatorProps) {
-  const days = Number.isFinite(streak) ? Math.max(0, Math.floor(streak)) : 0;
-  const tier = getFlameTier(days);
+  const weeks = Number.isFinite(streak) ? Math.max(0, Math.floor(streak)) : 0;
+  const tier = getFlameTier(weeks);
 
   return (
     <div
       className={`training-streak training-streak--${tier}`}
       role="img"
-      aria-label={`${days} consecutive days with a saved workout`}
-      title={`${days} consecutive days with a saved workout`}
+      aria-label={`${weeks} consecutive week${weeks === 1 ? "" : "s"} meeting your training goal`}
       data-testid="button-streak"
     >
       <span className="training-streak__flame" aria-hidden="true">
         <Flame className="training-streak__icon" strokeWidth={2.2} />
-        {days >= 14 && <span className="training-streak__spark" />}
+        {weeks >= 14 && <span className="training-streak__spark" />}
       </span>
-      <span className="training-streak__count">{days}</span>
-      <span className="training-streak__unit">WORKOUT DAYS</span>
+      <span className="training-streak__count">{weeks}</span>
 
       <style>{`
         .training-streak {
@@ -70,14 +68,6 @@ export function TrainingStreakIndicator({ streak }: TrainingStreakIndicatorProps
           font-weight: 800;
           letter-spacing: -.055em;
           color: #fffaf3;
-        }
-        .training-streak__unit {
-          align-self: center;
-          margin-left: 1px;
-          color: #9c9ba0;
-          font-size: 8px;
-          font-weight: 750;
-          letter-spacing: .13em;
         }
         .training-streak--ember .training-streak__icon { width: 16px; height: 19px; }
         .training-streak--rising {

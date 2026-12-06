@@ -8,6 +8,7 @@ import { storage } from "./storage";
 import { DAY_TWO_RANGE_WORKOUT_ID, ensureDayTwoRangeWorkout, ensureDayFiveGameLikeWorkout } from "./seed";
 import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
 import { FREE_SAVED_WORKOUT_LIMIT } from "@shared/workout-limits";
+import { calculateWeeklyTrainingGoalStreak, getWeeklyTrainingTarget } from "@shared/training-goal-streak";
 import { DRILL_TAG_CATALOG_IDS } from "../shared/drill-tag-catalog";
 import {
   buildWorkoutShareDrills,
@@ -14053,6 +14054,41 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
     } catch (err) {
       console.error("Error getting user streak:", err);
       res.status(500).json({ message: "Failed to get streak" });
+    }
+  });
+
+  // Hub streak: consecutive weeks meeting the training frequency saved in player setup.
+  app.get("/api/streak/weekly-goal", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const requestedTimeZone = typeof req.query.timeZone === "string" ? req.query.timeZone : "UTC";
+      let timeZone = "UTC";
+      try {
+        new Intl.DateTimeFormat("en-US", { timeZone: requestedTimeZone }).format(new Date());
+        timeZone = requestedTimeZone;
+      } catch {
+        // Keep the endpoint usable for old clients or invalid browser timezone values.
+      }
+
+      const [setup, logs] = await Promise.all([
+        db.select({ answers: playerSetupProfiles.answers })
+          .from(playerSetupProfiles)
+          .where(eq(playerSetupProfiles.userId, userId))
+          .limit(1),
+        db.select({ completedAt: trainingLogs.completedAt })
+          .from(trainingLogs)
+          .where(eq(trainingLogs.userId, userId)),
+      ]);
+      const answers = setup[0]?.answers ?? null;
+      res.json(calculateWeeklyTrainingGoalStreak(
+        logs.map((log) => log.completedAt),
+        getWeeklyTrainingTarget(answers),
+        new Date(),
+        timeZone,
+      ));
+    } catch (err) {
+      console.error("Error getting weekly training goal streak:", err);
+      res.status(500).json({ message: "Failed to get weekly training goal streak" });
     }
   });
 
