@@ -8,16 +8,12 @@ import {
   Dumbbell,
   Flame,
   MessageCircle,
-  Play,
   Target,
   Trophy,
 } from "lucide-react";
-import type { Drill } from "@shared/schema";
 import type { HubRecommendation } from "@shared/hub-recommendations";
 
 export type HubTodaySlide =
-  | { id: string; type: "daily-workout"; drills: Drill[]; durationMinutes: number; loading?: boolean }
-  | { id: string; type: "daily-drills"; drills: Drill[]; loading?: boolean }
   | { id: string; type: "recommendation"; recommendation: HubRecommendation }
   | { id: string; type: "coach-prompt"; prompt: string }
   | { id: string; type: "free-shoot" }
@@ -41,14 +37,6 @@ const recommendationLabels: Record<HubRecommendation["source"], string> = {
   personalized_drill: "Your training focus",
   library_fallback: "Find your next drill",
 };
-
-function minutesForDrill(drill: Drill): number {
-  return Math.max(1, Math.ceil((drill.duration ?? 8 * 60) / 60));
-}
-
-function startDrillPath(drill: Drill): string {
-  return `/log?startDrills=${encodeURIComponent(drill.id)}`;
-}
 
 export function HubTodayCarousel({ userId, slides, defaultSlideId, loading, onNavigate, onRetry }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -128,7 +116,7 @@ export function HubTodayCarousel({ userId, slides, defaultSlideId, loading, onNa
         <>
           <div
             ref={viewportRef}
-            className="flex min-h-0 flex-1 touch-pan-x snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain"
+            className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain"
             onScroll={selectIndexFromScroll}
             aria-label="Swipe through today's training choices"
             style={{ scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}
@@ -140,12 +128,6 @@ export function HubTodayCarousel({ userId, slides, defaultSlideId, loading, onNa
                 className="flex h-full w-full shrink-0 snap-center flex-col overflow-hidden rounded-[22px] border border-white/15 bg-gradient-to-br from-white/[0.09] via-zinc-950/90 to-black p-4 shadow-[0_14px_36px_rgba(0,0,0,0.32)]"
                 aria-label={slide.type === "recommendation" ? recommendationLabels[slide.recommendation.source] : slide.id}
               >
-                {slide.type === "daily-workout" && (
-                  <DailyWorkoutSlide slide={slide} onNavigate={onNavigate} />
-                )}
-                {slide.type === "daily-drills" && (
-                  <DailyDrillsSlide slide={slide} onNavigate={onNavigate} />
-                )}
                 {slide.type === "recommendation" && (
                   <RecommendationSlide recommendation={slide.recommendation} onOpen={() => openRecommendation(slide.recommendation)} />
                 )}
@@ -222,99 +204,6 @@ function PrimaryButton({ children, onClick }: { children: ReactNode; onClick: ()
       {children}
       <ArrowRight className="h-4 w-4" />
     </button>
-  );
-}
-
-function DailyWorkoutSlide({ slide, onNavigate }: { slide: Extract<HubTodaySlide, { type: "daily-workout" }>; onNavigate: Props["onNavigate"] }) {
-  const startPath = `/log?startDrills=${encodeURIComponent(slide.drills.map((drill) => drill.id).join(","))}`;
-  return (
-    <>
-      <SlideHeader
-        icon={Dumbbell}
-        label="Built from your profile"
-        title="Today's Pro workout"
-        detail="A fresh, rules-based session matched to your goals and usual training time."
-      />
-      <div className="mt-4 min-h-0 flex-1">
-        {slide.loading ? (
-          <p className="flex h-full items-center justify-center text-sm text-zinc-400" role="status">Building today's workout…</p>
-        ) : slide.drills.length ? (
-          <ol className="space-y-2.5" aria-label="Today's workout drills">
-            {slide.drills.slice(0, 4).map((drill, index) => (
-              <li key={drill.id} className="flex items-center gap-3 border-b border-white/10 pb-2.5 last:border-0">
-                <span className="font-mono text-xs font-bold text-orange-300">{String(index + 1).padStart(2, "0")}</span>
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-zinc-100">{drill.title}</span>
-                <span className="shrink-0 text-[10px] text-zinc-500">{minutesForDrill(drill)} min</span>
-              </li>
-            ))}
-            {slide.drills.length > 4 && (
-              <li className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">+ {slide.drills.length - 4} more drills</li>
-            )}
-          </ol>
-        ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-            <p className="text-sm font-semibold text-zinc-200">Today's workout isn't available yet.</p>
-            <p className="text-xs text-zinc-500">Open the builder to choose from the current drill catalog.</p>
-          </div>
-        )}
-      </div>
-      <div className="mt-3 flex shrink-0 items-center gap-3">
-        <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-zinc-400">
-          <Clock3 className="h-3.5 w-3.5" /> {slide.drills.length ? `${slide.durationMinutes} min · ${slide.drills.length} drills` : `${slide.durationMinutes} min`}
-        </span>
-        <div className="min-w-0 flex-1">
-          <PrimaryButton onClick={() => onNavigate(slide.drills.length ? startPath : "/drills?build=pro")}>
-            {slide.drills.length ? "Start workout" : "Open builder"}
-          </PrimaryButton>
-        </div>
-      </div>
-    </>
-  );
-}
-
-function DailyDrillsSlide({ slide, onNavigate }: { slide: Extract<HubTodaySlide, { type: "daily-drills" }>; onNavigate: Props["onNavigate"] }) {
-  return (
-    <>
-      <SlideHeader
-        icon={Target}
-        label="Daily drill picks"
-        title="Two reps picked for you"
-        detail="Today's suggestions are selected from your assessment and player profile."
-      />
-      <div className="mt-4 min-h-0 flex-1">
-        {slide.loading ? (
-          <p className="flex h-full items-center justify-center text-sm text-zinc-400" role="status">Finding today's drills…</p>
-        ) : slide.drills.length ? (
-          <div className="divide-y divide-white/10">
-            {slide.drills.slice(0, 2).map((drill, index) => (
-              <button
-                key={drill.id}
-                type="button"
-                onClick={() => onNavigate(startDrillPath(drill))}
-                className="group flex min-h-[76px] w-full items-center gap-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
-                data-testid={`hub-daily-drill-${index + 1}`}
-              >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-orange-300/40 bg-orange-500/10 text-orange-200">
-                  <span className="font-mono text-xs font-bold">{index + 1}</span>
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-bold text-white">{drill.title}</span>
-                  <span className="mt-0.5 block text-[10px] capitalize text-zinc-500">{drill.category} · {minutesForDrill(drill)} min</span>
-                </span>
-                <Play className="h-4 w-4 shrink-0 text-orange-300 transition-transform group-hover:translate-x-0.5" />
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p className="flex h-full items-center justify-center text-center text-sm text-zinc-400">
-            No suggested drills are available right now.
-          </p>
-        )}
-      </div>
-      <div className="mt-3 shrink-0">
-        <PrimaryButton onClick={() => onNavigate("/drills")}>Browse drills</PrimaryButton>
-      </div>
-    </>
   );
 }
 

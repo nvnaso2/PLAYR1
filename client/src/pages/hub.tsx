@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Calendar } from "@/components/ui/calendar";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { DrillCard } from "@/components/drill-card";
+import { WorkoutPreviewCard } from "@/components/workout-preview-card";
 import { HubTodayCarousel, type HubTodaySlide } from "@/components/hub/today-carousel";
 import { CoachPIcon } from "@/components/coach-p-icon";
 import { apiRequest, getObjectUrl, nativeFetch, queryClient, statsUrl } from "@/lib/queryClient";
@@ -482,6 +483,11 @@ export default function HubPage() {
     enabled: !!user && isEverydayHub,
     staleTime: 30_000,
   });
+  const { data: subscription } = useQuery<{ plan: "free" | "pro" | "pro-infinity" }>({
+    queryKey: ["/api/billing/subscription"],
+    enabled: !!user,
+  });
+  const isProUser = subscription?.plan === "pro" || subscription?.plan === "pro-infinity";
   const { data: setupData, isLoading: playerSetupLoading } = useQuery<{ answers?: Record<string, any> }>({
     queryKey: ["/api/player-setup"],
     enabled: !!user,
@@ -550,10 +556,16 @@ export default function HubPage() {
     };
   }, [user?.id, careerData?.positions, setupData]);
   const dailyProWorkout = useMemo(() => selectDailyProWorkout(
-    drillLibrary,
+    isProUser ? drillLibrary : [],
     dailyProWorkoutProfile,
     recommendationDay,
-  ), [drillLibrary, dailyProWorkoutProfile, recommendationDay]);
+  ), [isProUser, drillLibrary, dailyProWorkoutProfile, recommendationDay]);
+  const dailyProWorkoutCardDrills = useMemo(() => dailyProWorkout.map((drill) => ({
+    drill,
+    defaultDuration: Math.max(1, Math.ceil((drill.duration ?? 8 * 60) / 60)),
+    defaultSets: null,
+    defaultReps: null,
+  })), [dailyProWorkout]);
 
   const saveDayTwoProfile = async () => {
     setDayTwoSaving(true);
@@ -905,7 +917,6 @@ export default function HubPage() {
     ? setupData.answers.skillRankings.improveMost
     : null;
   const coachPrompt = getDailyCoachPrompt(improvementFocus, localDateKey(new Date()));
-  const isProUser = hubRecommendation?.plan === "pro" || hubRecommendation?.plan === "pro-infinity";
   const hubTodaySlides = useMemo<HubTodaySlide[]>(() => {
     if (!hubRecommendation) return [];
     const recommendations = [hubRecommendation.recommendation, ...hubRecommendation.supporting]
@@ -921,23 +932,8 @@ export default function HubPage() {
       type: "recommendation",
       recommendation,
     });
-    const dailySlide: HubTodaySlide = isProUser
-      ? {
-          id: "daily-pro-workout",
-          type: "daily-workout",
-          drills: dailyProWorkout,
-          durationMinutes: getDailyProWorkoutDuration(dailyProWorkoutProfile),
-          loading: drillLibraryLoading || playerSetupLoading,
-        }
-      : {
-          id: "daily-free-drills",
-          type: "daily-drills",
-          drills: dailyDrillSuggestions.slice(0, 2),
-          loading: drillLibraryLoading || playerSetupLoading,
-        };
     const recommendationSlides: HubTodaySlide[] = [
       ...resumable.map(recommendationSlide),
-      dailySlide,
       ...otherRecommendations.map(recommendationSlide),
       { id: "coach-p-prompt", type: "coach-prompt", prompt: coachPrompt },
       ...(trendTotals.shotsAttempted > 0 ? [{ id: "free-shoot", type: "free-shoot" as const }] : []),
@@ -946,16 +942,10 @@ export default function HubPage() {
     return recommendationSlides;
   }, [
     hubRecommendation,
-    isProUser,
-    dailyProWorkout,
-    dailyProWorkoutProfile,
-    dailyDrillSuggestions,
-    drillLibraryLoading,
-    playerSetupLoading,
     coachPrompt,
     trendTotals.shotsAttempted,
   ]);
-  const defaultHubTodaySlideId = hubTodaySlides[0]?.id ?? (isProUser ? "daily-pro-workout" : "daily-free-drills");
+  const defaultHubTodaySlideId = hubTodaySlides[0]?.id ?? "coach-p-prompt";
   const startPlayerBlueprint = () => {
     const profileAnswers = {
       currentSituation: dayTwoAnswers.currentSituation || "Not provided",
@@ -1033,6 +1023,89 @@ export default function HubPage() {
           No drills are available to suggest yet.
         </p>
       )}
+    </section>
+  );
+
+  const everydaySuggestedTrainingSection = (
+    <section className="space-y-3" data-testid="section-everyday-suggested-training">
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-orange-300">Suggested for today</p>
+          <h2 className="mt-1 text-lg font-black text-white">Built around your game.</h2>
+        </div>
+        <span className="shrink-0 pb-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-500">Daily picks</span>
+      </div>
+
+      <div className={isProUser ? "grid grid-cols-2 items-start gap-3" : "grid grid-cols-1 gap-3"}>
+        <section className="space-y-2.5" data-testid="section-everyday-custom-drills">
+          <div>
+            <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-zinc-500">Custom Drills</p>
+            <h3 className="mt-0.5 text-sm font-bold text-white">Two picks for you</h3>
+          </div>
+          {drillLibraryLoading ? (
+            <div className="space-y-3" aria-label="Loading suggested drills">
+              {[0, 1].map((item) => <Skeleton key={item} className="h-[142px] rounded-xl" />)}
+            </div>
+          ) : drillLibraryError ? (
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-4 text-center">
+              <p className="text-xs text-zinc-400">Suggested drills are unavailable right now.</p>
+              <button
+                type="button"
+                onClick={() => void refetchDrillLibrary()}
+                className="mt-2 text-xs font-bold text-orange-300 hover:text-orange-200"
+              >
+                Try again
+              </button>
+            </div>
+          ) : dailyDrillSuggestions.length > 0 ? (
+            <div className="flex flex-col gap-3" data-testid="everyday-suggested-drills">
+              {dailyDrillSuggestions.slice(0, 2).map((drill) => (
+                <DrillCard key={drill.id} drill={drill} viewMode="grid" fitContent />
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-4 text-sm text-zinc-400" role="status">
+              No drills are available to suggest yet.
+            </p>
+          )}
+        </section>
+
+        {isProUser && (
+          <section className="space-y-2.5" data-testid="section-everyday-custom-workout">
+            <div>
+              <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-zinc-500">Custom Workout</p>
+              <h3 className="mt-0.5 text-sm font-bold text-white">Made for today</h3>
+            </div>
+            {drillLibraryLoading || playerSetupLoading ? (
+              <Skeleton className="aspect-[3/4] w-full rounded-xl" aria-label="Building today's workout" />
+            ) : dailyProWorkoutCardDrills.length ? (
+              <WorkoutPreviewCard
+                name="Today's Custom Workout"
+                description="A profile-based session built from the Pro workout catalog."
+                number="TODAY"
+                status="DAILY PICK"
+                estimatedDuration={getDailyProWorkoutDuration(dailyProWorkoutProfile)}
+                drills={dailyProWorkoutCardDrills}
+                articleTestId="card-hub-daily-custom-workout"
+                startTestId="button-hub-start-daily-custom-workout"
+                startAriaLabel="Start today's custom workout"
+                onStart={() => navigate(`/log?startDrills=${encodeURIComponent(dailyProWorkout.map((drill) => drill.id).join(","))}`)}
+              />
+            ) : (
+              <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-white/[0.025] p-3 text-center">
+                <p className="text-xs font-semibold text-zinc-300">Today's workout isn't available.</p>
+                <button
+                  type="button"
+                  onClick={() => navigate("/drills?build=pro")}
+                  className="text-xs font-bold text-orange-300 hover:text-orange-200"
+                >
+                  Open the workout builder
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+      </div>
     </section>
   );
 
@@ -2189,17 +2262,25 @@ export default function HubPage() {
         )}
 
         {isEverydayHub ? (
-          <HubTodayCarousel
-            userId={user?.id ?? "unknown"}
-            slides={hubTodaySlides}
-            defaultSlideId={defaultHubTodaySlideId}
-            loading={hubRecommendationLoading}
-            onNavigate={navigate}
-            onRetry={() => {
-              void refetchHubRecommendation();
-              void refetchDrillLibrary();
-            }}
-          />
+          <div
+            className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-y-contain pb-4"
+            data-testid="hub-everyday-scroll-content"
+          >
+            <div className="flex h-[min(44dvh,390px)] min-h-[320px] flex-col" data-testid="hub-personalized-section">
+              <HubTodayCarousel
+                userId={user?.id ?? "unknown"}
+                slides={hubTodaySlides}
+                defaultSlideId={defaultHubTodaySlideId}
+                loading={hubRecommendationLoading}
+                onNavigate={navigate}
+                onRetry={() => {
+                  void refetchHubRecommendation();
+                  void refetchDrillLibrary();
+                }}
+              />
+            </div>
+            {everydaySuggestedTrainingSection}
+          </div>
         ) : (
           <>
         {!showProfileSetup && weeklyRecapSection}
