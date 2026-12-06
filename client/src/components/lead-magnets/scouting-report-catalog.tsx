@@ -1,4 +1,4 @@
-import { Activity, ArrowUpRight, Brain, Footprints, Target } from "lucide-react";
+import { Activity, ArrowLeft, ArrowUpRight, Brain, Footprints, Target } from "lucide-react";
 
 type LeadMagnetId =
   | "shooting-mechanics"
@@ -18,7 +18,10 @@ const quizzes: {
   { id: "game-speed-shooting", title: "Game-Speed Shooting", category: "Pace / Pressure", Icon: Activity },
 ];
 
-export function LeadMagnetCatalog({ onSelect }: { onSelect: (id: LeadMagnetId) => void }) {
+export function LeadMagnetCatalog({ onSelect, onBack }: {
+  onSelect: (id: LeadMagnetId) => void;
+  onBack: () => void;
+}) {
   return (
     <main
       className="lm-page min-h-full px-4 py-7 text-white sm:px-8 sm:py-10"
@@ -39,6 +42,16 @@ export function LeadMagnetCatalog({ onSelect }: { onSelect: (id: LeadMagnetId) =
         }
       `}</style>
       <div className="mx-auto max-w-[940px]">
+        <button
+          type="button"
+          onClick={onBack}
+          className="mb-5 inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-zinc-400 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+          aria-label="Back to Hub"
+          data-testid="button-back-to-hub-from-game-insights"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to Hub
+        </button>
         <h1 className="game-insights-title mb-5 border-l-[3px] border-orange-500 pl-3 text-[2.35rem] font-extrabold leading-none tracking-[-.02em] text-white sm:mb-6 sm:text-[2.8rem]">
           Game Insights
         </h1>

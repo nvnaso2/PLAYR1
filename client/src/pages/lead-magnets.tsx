@@ -202,7 +202,7 @@ export default function LeadMagnetsPage({
   }
 
   if (!routeMagnetId && !onboardingPreview) {
-    return <LeadMagnetCatalog onSelect={selectLeadMagnet} />;
+    return <LeadMagnetCatalog onSelect={selectLeadMagnet} onBack={() => navigate("/hub")} />;
   }
 
   return (

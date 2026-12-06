@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowLeft, Fingerprint, Target, Trophy, Settings, Pencil, Crown } from "lucide-react";
 import { ProfileCardShareButton } from "@/components/profile-card-share-button";
+import { Playr1Tools } from "@/components/hub/playr1-tools";
+import { nativeFetch } from "@/lib/queryClient";
 import type { CareerProfile } from "@shared/schema";
 
 type CareerNumbers = {
@@ -86,6 +88,20 @@ export default function ProfileHubPage(props: any = {}) {
     enabled: !!user,
     staleTime: 30_000,
   });
+  const { data: supportUnread } = useQuery<{ available: boolean; unreadCount: number }>({
+    queryKey: ["/api/support/unread", user?.id],
+    queryFn: async () => {
+      const response = await nativeFetch("/api/support/unread", { cache: "no-store" });
+      if (!response.ok) throw new Error("Failed to load message notifications");
+      return response.json();
+    },
+    enabled: !!user && !dayFivePreview,
+    staleTime: 0,
+    refetchInterval: 3000,
+    refetchIntervalInBackground: true,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+  });
 
   const loadingCard = profileLoading || careerLoading || careerStatsLoading || playerProfileLoading;
   const displayName =
@@ -94,7 +110,7 @@ export default function ProfileHubPage(props: any = {}) {
     user?.email?.split("@")[0] ||
     "Player";
   return (
-    <main className="mx-auto flex h-full min-h-0 w-full max-w-2xl flex-col px-4 py-3 text-zinc-100">
+    <main className="mx-auto flex h-full min-h-0 w-full max-w-2xl flex-col overflow-y-auto px-4 py-3 text-zinc-100">
       <header className="flex shrink-0 items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-black tracking-tight text-zinc-50 sm:text-3xl" data-testid="text-page-title">My Profile</h1>
@@ -210,6 +226,7 @@ export default function ProfileHubPage(props: any = {}) {
         </Button>
       </section>}
       </div>
+      {!dayFivePreview && <Playr1Tools onNavigate={navigate} unreadCount={supportUnread?.unreadCount ?? 0} />}
       <section aria-labelledby="profile-development-heading" className="space-y-3" hidden>
         <div className="flex items-end justify-between gap-3">
           <div>

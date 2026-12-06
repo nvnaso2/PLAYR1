@@ -47,7 +47,6 @@ import {
   BookMarked,
   BarChart3,
   Layers3,
-  Radar,
 } from "lucide-react";
 import type { Drill, Workout, WorkoutDrill } from "@shared/schema";
 import { selectDailyDrillSuggestions } from "@shared/daily-drill-recommendations";
@@ -450,6 +449,11 @@ export default function HubPage() {
       return res.json();
     },
   });
+  const profileIncomplete = !user?.lastName || !careerData?.positions?.length;
+  const showProfileSetup = onboardingPreview || (import.meta.env.DEV && testHubView !== null
+    ? testHubView === "onboarding"
+    : profileIncomplete);
+  const isEverydayHub = !onboardingPreview && !showProfileSetup;
   const { data: supportUnread } = useQuery<{ available: boolean; unreadCount: number }>({
     queryKey: ["/api/support/unread", user?.id],
     queryFn: async () => {
@@ -457,18 +461,13 @@ export default function HubPage() {
       if (!response.ok) throw new Error("Failed to load message notifications");
       return response.json();
     },
-    enabled: !!user,
+    enabled: !!user && !isEverydayHub,
     staleTime: 0,
     refetchInterval: 3000,
     refetchIntervalInBackground: true,
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
   });
-  const profileIncomplete = !user?.lastName || !careerData?.positions?.length;
-  const showProfileSetup = onboardingPreview || (import.meta.env.DEV && testHubView !== null
-    ? testHubView === "onboarding"
-    : profileIncomplete);
-  const isEverydayHub = !onboardingPreview && !showProfileSetup;
   const {
     data: hubRecommendation,
     isLoading: hubRecommendationLoading,
@@ -486,6 +485,24 @@ export default function HubPage() {
   const { data: subscription } = useQuery<{ plan: "free" | "pro" | "pro-infinity" }>({
     queryKey: ["/api/billing/subscription"],
     enabled: !!user,
+  });
+  const {
+    data: personalWorkouts = [],
+    isLoading: personalWorkoutsLoading,
+    refetch: refetchPersonalWorkouts,
+  } = useQuery<Array<Workout & { isAssigned?: boolean }>>({
+    queryKey: ["/api/workouts/personal"],
+    enabled: !!user && isEverydayHub,
+    staleTime: 30_000,
+  });
+  const {
+    data: favoriteDrillIds = [],
+    isLoading: favoriteDrillIdsLoading,
+    refetch: refetchFavoriteDrills,
+  } = useQuery<string[]>({
+    queryKey: ["/api/user/favorite-drills"],
+    enabled: !!user && isEverydayHub,
+    staleTime: 30_000,
   });
   const isProUser = subscription?.plan === "pro" || subscription?.plan === "pro-infinity";
   const { data: setupData, isLoading: playerSetupLoading } = useQuery<{ answers?: Record<string, any> }>({
@@ -541,6 +558,12 @@ export default function HubPage() {
     },
     recommendationDay,
   ), [drillLibrary, user?.id, careerData?.positions, setupData, recommendationDay]);
+  const favoriteDrills = useMemo(() => {
+    const drillsById = new Map(drillLibrary.map((drill) => [drill.id, drill]));
+    return favoriteDrillIds
+      .map((drillId) => drillsById.get(drillId))
+      .filter((drill): drill is Drill => Boolean(drill));
+  }, [favoriteDrillIds, drillLibrary]);
   const dailyProWorkoutProfile = useMemo(() => {
     const answers = setupData?.answers;
     const sessionLength = Number(answers?.sessionLengthMinutes);
@@ -918,34 +941,21 @@ export default function HubPage() {
     : null;
   const coachPrompt = getDailyCoachPrompt(improvementFocus, localDateKey(new Date()));
   const hubTodaySlides = useMemo<HubTodaySlide[]>(() => {
-    if (!hubRecommendation) return [];
-    const recommendations = [hubRecommendation.recommendation, ...hubRecommendation.supporting]
-      .filter((recommendation, index, items) =>
-        recommendation.source !== "library_fallback" &&
-        items.findIndex((item) => item.id === recommendation.id) === index,
-      );
-    const resumableSources = new Set(["active_program", "human_assignment", "favorite_workout", "coach_p_workout"]);
-    const resumable = recommendations.filter((recommendation) => resumableSources.has(recommendation.source));
-    const otherRecommendations = recommendations.filter((recommendation) => !resumableSources.has(recommendation.source));
-    const recommendationSlide = (recommendation: HubRecommendationResponse["recommendation"]): HubTodaySlide => ({
-      id: `recommendation-${recommendation.id}`,
-      type: "recommendation",
-      recommendation,
-    });
-    const recommendationSlides: HubTodaySlide[] = [
-      ...resumable.map(recommendationSlide),
-      ...otherRecommendations.map(recommendationSlide),
+    const recommendations = hubRecommendation
+      ? [hubRecommendation.recommendation, ...hubRecommendation.supporting]
+      : [];
+    const courseRecommendation = recommendations.find((recommendation) => recommendation.source === "active_program") ?? null;
+    const savedWorkouts = personalWorkouts.filter((workout) => workout.isFavorite && !workout.isAssigned);
+    return [
+      { id: "game-insights", type: "game-insights" },
+      { id: "courses", type: "courses", recommendation: courseRecommendation },
+      ...(savedWorkouts.length ? [{ id: "favorite-workouts", type: "favorite-workouts" as const, workouts: savedWorkouts }] : []),
+      ...(favoriteDrills.length ? [{ id: "favorite-drills", type: "favorite-drills" as const, drills: favoriteDrills }] : []),
+      { id: "shooting-cohort", type: "shooting-cohort" },
       { id: "coach-p-prompt", type: "coach-prompt", prompt: coachPrompt },
-      ...(trendTotals.shotsAttempted > 0 ? [{ id: "free-shoot", type: "free-shoot" as const }] : []),
-      { id: "quick-start", type: "quick-start" },
     ];
-    return recommendationSlides;
-  }, [
-    hubRecommendation,
-    coachPrompt,
-    trendTotals.shotsAttempted,
-  ]);
-  const defaultHubTodaySlideId = hubTodaySlides[0]?.id ?? "coach-p-prompt";
+  }, [hubRecommendation, personalWorkouts, favoriteDrills, coachPrompt]);
+  const defaultHubTodaySlideId = hubTodaySlides[0]?.id ?? "game-insights";
   const startPlayerBlueprint = () => {
     const profileAnswers = {
       currentSituation: dayTwoAnswers.currentSituation || "Not provided",
@@ -1027,73 +1037,58 @@ export default function HubPage() {
   );
 
   const everydaySuggestedTrainingSection = (
-    <section className="space-y-3" data-testid="section-everyday-suggested-training">
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-orange-300">Suggested for today</p>
-          <h2 className="mt-1 text-lg font-black text-white">Built around your game.</h2>
-        </div>
-        <span className="shrink-0 pb-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-500">Daily picks</span>
-      </div>
-
+    <section className="min-h-0" data-testid="section-everyday-suggested-training">
       <div className={isProUser ? "grid grid-cols-2 items-start gap-3" : "grid grid-cols-1 gap-3"}>
-        <section className="space-y-2.5" data-testid="section-everyday-custom-drills">
-          <div>
-            <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-zinc-500">Custom Drills</p>
-            <h3 className="mt-0.5 text-sm font-bold text-white">Two picks for you</h3>
-          </div>
+        <section className="min-w-0 space-y-2" data-testid="section-everyday-custom-drills">
+          <h2 className="font-heading text-[11px] font-black uppercase tracking-[0.16em] text-zinc-400">Custom Drills</h2>
           {drillLibraryLoading ? (
-            <div className="space-y-3" aria-label="Loading suggested drills">
-              {[0, 1].map((item) => <Skeleton key={item} className="h-[142px] rounded-xl" />)}
+            <div className="space-y-2" aria-label="Loading suggested drills">
+              {[0, 1].map((item) => <Skeleton key={item} className="h-[88px] rounded-xl" />)}
             </div>
           ) : drillLibraryError ? (
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-4 text-center">
-              <p className="text-xs text-zinc-400">Suggested drills are unavailable right now.</p>
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-center">
+              <p className="text-xs text-zinc-400">Custom drills are unavailable.</p>
               <button
                 type="button"
                 onClick={() => void refetchDrillLibrary()}
-                className="mt-2 text-xs font-bold text-orange-300 hover:text-orange-200"
+                className="mt-1.5 text-xs font-bold text-orange-300 hover:text-orange-200"
               >
                 Try again
               </button>
             </div>
           ) : dailyDrillSuggestions.length > 0 ? (
-            <div className="flex flex-col gap-3" data-testid="everyday-suggested-drills">
+            <div className="flex flex-col gap-2" data-testid="everyday-suggested-drills">
               {dailyDrillSuggestions.slice(0, 2).map((drill) => (
-                <DrillCard key={drill.id} drill={drill} viewMode="grid" fitContent />
+                <DrillCard key={drill.id} drill={drill} viewMode="list" fitContent />
               ))}
             </div>
           ) : (
-            <p className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-4 text-sm text-zinc-400" role="status">
-              No drills are available to suggest yet.
+            <p className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-xs text-zinc-400" role="status">
+              No drills are available yet.
             </p>
           )}
         </section>
 
         {isProUser && (
-          <section className="space-y-2.5" data-testid="section-everyday-custom-workout">
-            <div>
-              <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-zinc-500">Custom Workout</p>
-              <h3 className="mt-0.5 text-sm font-bold text-white">Made for today</h3>
-            </div>
+          <section className="min-w-0 space-y-2" data-testid="section-everyday-custom-workout">
+            <h2 className="font-heading text-[11px] font-black uppercase tracking-[0.16em] text-zinc-400">Custom Workout</h2>
             {drillLibraryLoading || playerSetupLoading ? (
-              <Skeleton className="aspect-[3/4] w-full rounded-xl" aria-label="Building today's workout" />
+              <Skeleton className="aspect-[3/4] w-full rounded-xl" aria-label="Building custom workout" />
             ) : dailyProWorkoutCardDrills.length ? (
               <WorkoutPreviewCard
-                name="Today's Custom Workout"
+                name="Custom Workout"
                 description="A profile-based session built from the Pro workout catalog."
-                number="TODAY"
-                status="DAILY PICK"
+                number="01"
                 estimatedDuration={getDailyProWorkoutDuration(dailyProWorkoutProfile)}
                 drills={dailyProWorkoutCardDrills}
                 articleTestId="card-hub-daily-custom-workout"
                 startTestId="button-hub-start-daily-custom-workout"
-                startAriaLabel="Start today's custom workout"
+                startAriaLabel="Start custom workout"
                 onStart={() => navigate(`/log?startDrills=${encodeURIComponent(dailyProWorkout.map((drill) => drill.id).join(","))}`)}
               />
             ) : (
               <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-white/[0.025] p-3 text-center">
-                <p className="text-xs font-semibold text-zinc-300">Today's workout isn't available.</p>
+                <p className="text-xs font-semibold text-zinc-300">Custom workout unavailable.</p>
                 <button
                   type="button"
                   onClick={() => navigate("/drills?build=pro")}
@@ -2263,19 +2258,21 @@ export default function HubPage() {
 
         {isEverydayHub ? (
           <div
-            className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-y-contain pb-4"
-            data-testid="hub-everyday-scroll-content"
+            className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden pb-1"
+            data-testid="hub-everyday-content"
           >
-            <div className="flex h-[min(44dvh,390px)] min-h-[320px] flex-col" data-testid="hub-personalized-section">
+            <div className="flex h-[min(29dvh,245px)] min-h-[175px] shrink-0 flex-col" data-testid="hub-personalized-section">
               <HubTodayCarousel
                 userId={user?.id ?? "unknown"}
                 slides={hubTodaySlides}
                 defaultSlideId={defaultHubTodaySlideId}
-                loading={hubRecommendationLoading}
+                loading={hubRecommendationLoading || personalWorkoutsLoading || favoriteDrillIdsLoading || drillLibraryLoading}
                 onNavigate={navigate}
                 onRetry={() => {
                   void refetchHubRecommendation();
                   void refetchDrillLibrary();
+                  void refetchFavoriteDrills();
+                  void refetchPersonalWorkouts();
                 }}
               />
             </div>
@@ -2352,71 +2349,6 @@ export default function HubPage() {
           </div>
         </section>
           </>
-        )}
-
-        {!showProfileSetup && (
-        <section className={`shrink-0 space-y-3 ${isEverydayHub ? "mt-auto pt-1" : ""}`} aria-label="Player shortcuts" data-testid="section-hub-player-tools">
-          <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-zinc-500">PLAYR1 TOOLS</p>
-          <div className="grid grid-cols-4 gap-2.5 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => navigate("/streak-challenges/fifty-in-a-row?returnTo=%2Fhub")}
-              className="group flex min-w-0 flex-col items-center gap-1.5 rounded-2xl px-1 py-1 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
-              aria-label="3 Point Challenge"
-              data-testid="button-hub-3-point-challenge"
-            >
-              <span className="flex h-[68px] w-[68px] items-center justify-center rounded-[20px] border border-orange-300/70 bg-gradient-to-br from-orange-400 via-orange-500 to-orange-700 shadow-[0_7px_22px_rgba(249,115,22,0.24)] transition group-hover:scale-[1.03]">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-white/90 bg-zinc-950 shadow-[0_2px_6px_rgba(0,0,0,0.4)]">
-                  <Play className="h-5 w-5 fill-white text-white" />
-                </span>
-              </span>
-              <span className="text-[10px] font-bold leading-tight text-zinc-300">3 Point Challenge</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate("/journal")}
-              className="group flex min-w-0 flex-col items-center gap-1.5 rounded-2xl px-1 py-1 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
-              aria-label="Journal"
-              data-testid="button-hub-journal"
-            >
-              <span className="relative flex h-[68px] w-[68px] items-center justify-center rounded-[18px] border border-[#f2e6cc] bg-gradient-to-br from-[#eee1c4] to-[#c9b894] shadow-[0_5px_18px_rgba(0,0,0,0.28)] transition group-hover:-translate-y-0.5">
-                <span className="absolute inset-y-2 left-2 w-px bg-[#9c8765]/60" />
-                <BookMarked className="h-8 w-8 text-[#423727]" strokeWidth={1.8} />
-                <span className="absolute right-3 top-0 h-4 w-2 rounded-b-sm bg-orange-600" />
-              </span>
-              <span className="text-[10px] font-bold leading-tight text-zinc-300">Journal</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate("/lead-magnets")}
-              className="group flex min-w-0 flex-col items-center gap-1.5 rounded-2xl px-1 py-1 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
-              aria-label="Game Insights"
-              data-testid="button-hub-game-insights"
-            >
-              <span className="relative flex h-[68px] w-[68px] items-center justify-center rounded-[20px] border border-white/45 bg-[radial-gradient(circle_at_35%_25%,rgba(255,255,255,0.1),rgba(13,13,14,0.98)_72%)] shadow-[0_0_0_1px_rgba(255,255,255,0.12),0_0_20px_rgba(255,255,255,0.12)] transition group-hover:scale-[1.04] group-hover:border-white/65 group-hover:shadow-[0_0_0_1px_rgba(255,255,255,0.2),0_0_24px_rgba(255,255,255,0.18)]">
-                <Radar className="h-8 w-8 text-white" strokeWidth={1.8} />
-              </span>
-              <span className="text-[10px] font-bold leading-tight text-zinc-300">Game Insights</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate("/shooting-cohort")}
-              className="group relative flex min-w-0 flex-col items-center gap-1.5 rounded-2xl px-1 py-1 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
-              aria-label={(supportUnread?.unreadCount || 0) > 0 ? `Shooting Cohort, ${supportUnread?.unreadCount} unread messages` : "Shooting Cohort"}
-              data-testid="button-hub-shooting-cohort"
-            >
-              {(supportUnread?.unreadCount || 0) > 0 && (
-                <span className="absolute right-1 top-1 z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
-                  {supportUnread?.unreadCount}
-                </span>
-              )}
-              <span className="flex h-[68px] w-[68px] items-center justify-center rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 shadow-[0_0_16px_rgba(249,115,22,0.42),inset_0_2px_5px_rgba(255,255,255,0.4)] transition group-hover:scale-[1.04]">
-                <Target className="h-8 w-8 text-zinc-950" strokeWidth={2.6} />
-              </span>
-              <span className="max-w-[100px] text-[10px] font-bold leading-tight text-zinc-300">Shooting Cohort</span>
-            </button>
-          </div>
-        </section>
         )}
 
           </>
