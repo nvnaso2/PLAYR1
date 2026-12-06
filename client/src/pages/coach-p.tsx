@@ -8,7 +8,7 @@ import { ArrowUp, Check, ChevronLeft, ChevronRight, Loader2, Menu, MessageSquare
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { countSavedWorkouts, getSavedWorkoutLimit, isAtSavedWorkoutLimit } from "@shared/workout-limits";
 import { CoachPIcon } from "@/components/coach-p-icon";
-import { STARTER_PROMPTS } from "@/lib/coach-p-starter-prompts";
+import { getDailyStarterPrompts, STARTER_PROMPTS } from "@/lib/coach-p-starter-prompts";
 import { getDailyCoachPrompt } from "@/lib/coach-p-hub-prompts";
 import { localDateKey } from "@/lib/local-date-key";
 import { Button } from "@/components/ui/button";
@@ -641,9 +641,6 @@ export default function CoachPPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [composerFocused, setComposerFocused] = useState(false);
-  const [starterPromptsHovered, setStarterPromptsHovered] = useState(false);
-  const [starterPromptsFocused, setStarterPromptsFocused] = useState(false);
-  const [starterPromptPage, setStarterPromptPage] = useState(0);
   const [questionDayKey, setQuestionDayKey] = useState(() => localDateKey(new Date()));
   const [usage, setUsage] = useState<CoachPUsage | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -776,21 +773,7 @@ export default function CoachPPage() {
     ? playerSetup.answers.skillRankings.improveMost
     : null;
   const dailyCoachQuestion = getDailyCoachPrompt(improvementFocus, questionDayKey);
-  const pauseStarterRotation = starterPromptsHovered
-    || starterPromptsFocused
-    || composerFocused
-    || Boolean(draft.trim())
-    || messages.length > 0;
-  useEffect(() => {
-    if (pauseStarterRotation) return;
-    const timer = window.setInterval(() => {
-      setStarterPromptPage((current) => (current + 1) % STARTER_PROMPTS.length);
-    }, 8_000);
-    return () => window.clearInterval(timer);
-  }, [pauseStarterRotation]);
-  const visibleStarterPrompts = [0, 1].map((offset) =>
-    STARTER_PROMPTS[(starterPromptPage + offset) % STARTER_PROMPTS.length],
-  );
+  const visibleStarterPrompts = getDailyStarterPrompts(questionDayKey);
 
   const chatMutation = useMutation({
     mutationFn: async (request: {
@@ -1324,7 +1307,7 @@ export default function CoachPPage() {
           </form>
         </DialogContent>
       </Dialog>
-      <header className="relative z-40 h-14 shrink-0 border-b border-white/[0.06] bg-[#080808] px-3 flex items-center justify-start sm:px-6">
+      <header className="relative z-40 h-14 shrink-0 bg-[#080808] px-3 flex items-center justify-start sm:px-6">
         <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
           <SheetTrigger asChild>
             <Button
@@ -1454,9 +1437,9 @@ export default function CoachPPage() {
           <div className="min-w-0 w-full">
             {messages.length === 0 ? (
               <div className="w-full max-w-2xl mx-auto">
-                <div className={`flex w-full items-center justify-center gap-3 py-2 transition-[min-height,margin] duration-300 ease-out motion-reduce:transition-none ${composerFocused ? "mb-5 min-h-20" : "mb-8 min-h-14"}`}>
+                <div className={`flex w-full flex-col items-center justify-center gap-3 py-2 text-center transition-[min-height,margin] duration-300 ease-out motion-reduce:transition-none ${composerFocused ? "mb-5 min-h-20" : "mb-7 min-h-14"}`}>
                   <CoachPIcon size="lg" />
-                  <h1 className={`min-w-0 flex-1 break-words text-balance font-semibold leading-tight tracking-tight transition-[font-size] duration-300 ease-out motion-reduce:transition-none ${composerFocused ? "text-2xl sm:text-3xl" : "text-2xl"}`}>
+                  <h1 className={`w-full max-w-xl break-words text-balance text-center font-semibold leading-tight tracking-tight transition-[font-size] duration-300 ease-out motion-reduce:transition-none ${composerFocused ? "text-2xl sm:text-3xl" : "text-2xl"}`}>
                     {dailyCoachQuestion}
                   </h1>
                 </div>
@@ -1467,17 +1450,9 @@ export default function CoachPPage() {
                       : "pointer-events-none grid-rows-[0fr] -translate-y-1 opacity-0"
                   }`}
                   aria-hidden={composerFocused || Boolean(draft.trim())}
-                  onMouseEnter={() => setStarterPromptsHovered(true)}
-                  onMouseLeave={() => setStarterPromptsHovered(false)}
-                  onFocusCapture={() => setStarterPromptsFocused(true)}
-                  onBlurCapture={(event) => {
-                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                      setStarterPromptsFocused(false);
-                    }
-                  }}
                 >
                   <div className="min-h-0 overflow-hidden">
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-2.5">
                       {visibleStarterPrompts.map(({ label, prompt, icon: Icon, workoutBuilder }) => (
                         <button
                           key={label}
@@ -1492,16 +1467,16 @@ export default function CoachPPage() {
                             }
                           }}
                           disabled={chatMutation.isPending || (!workoutBuilder && !canSend)}
-                          className={`flex min-h-[58px] min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-[background-color,border-color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/80 disabled:opacity-50 ${
+                          className={`flex min-h-[62px] min-w-0 items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,.16),0_10px_26px_rgba(0,0,0,.22)] backdrop-blur-2xl transition-[background-color,border-color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200/80 disabled:opacity-50 ${
                             workoutBuilder
-                              ? "border-orange-500/50 bg-[#10100f] hover:border-orange-400/80 hover:bg-orange-500/[0.08]"
-                              : "border-white/10 bg-[#10100f] hover:border-[#ba622b]/70 hover:bg-white/[0.04]"
+                              ? "border-orange-200/65 bg-gradient-to-br from-orange-400/[0.14] via-white/[0.055] to-zinc-950/45 hover:border-orange-100/90 hover:from-orange-300/[0.22] hover:shadow-[inset_0_1px_0_rgba(255,255,255,.22),0_12px_30px_rgba(0,0,0,.3)]"
+                              : "border-white/30 bg-gradient-to-br from-white/[0.09] via-white/[0.045] to-zinc-950/50 hover:border-white/55 hover:from-white/[0.13] hover:shadow-[inset_0_1px_0_rgba(255,255,255,.2),0_12px_30px_rgba(0,0,0,.3)]"
                           }`}
                           data-testid={`button-coach-p-starter-${label.toLowerCase().replace(/\s+/g, "-")}`}
                         >
-                          <Icon className={`h-3.5 w-3.5 shrink-0 ${workoutBuilder ? "text-orange-400" : "text-zinc-500"}`} aria-hidden="true" />
-                          <span className="min-w-0 flex-1 break-words text-[11px] font-medium leading-tight text-zinc-200 sm:text-xs">{label}</span>
-                          <ArrowUp className="ml-auto h-3 w-3 shrink-0 rotate-45 text-zinc-600" aria-hidden="true" />
+                          <Icon className={`h-4 w-4 shrink-0 drop-shadow-[0_1px_3px_rgba(255,255,255,.12)] ${workoutBuilder ? "text-orange-200" : "text-white"}`} strokeWidth={2.4} aria-hidden="true" />
+                          <span className="min-w-0 flex-1 break-words text-xs font-semibold leading-tight text-zinc-100 sm:text-[13px]">{label}</span>
+                          <ArrowUp className="ml-auto h-3.5 w-3.5 shrink-0 rotate-45 text-white/75" strokeWidth={2.4} aria-hidden="true" />
                         </button>
                       ))}
                     </div>
@@ -1591,7 +1566,7 @@ export default function CoachPPage() {
         )}
 
         <div className="z-30 shrink-0 bg-[#080808] pb-9 pt-2">
-          <div className="relative flex min-h-[48px] items-center gap-2 rounded-[24px] border border-[#BA622B]/80 bg-zinc-950/65 px-2.5 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_8px_28px_rgba(0,0,0,.32)] backdrop-blur-xl transition-[border-color,box-shadow] focus-within:border-[#E9823A] focus-within:ring-2 focus-within:ring-[#BA622B]/35">
+          <div className="relative flex min-h-[48px] items-center gap-2 rounded-[24px] border border-[#E9823A]/75 bg-white/[0.045] px-2.5 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_8px_28px_rgba(0,0,0,.32)] backdrop-blur-2xl transition-[border-color,box-shadow] focus-within:border-orange-200 focus-within:ring-2 focus-within:ring-[#BA622B]/40">
             <div className="flex min-w-0 flex-1 items-center">
               <Textarea
                 value={draft}

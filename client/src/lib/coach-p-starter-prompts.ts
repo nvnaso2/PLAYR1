@@ -1,4 +1,5 @@
 import { CalendarDays, Dumbbell, History, Target, UserRound } from "lucide-react";
+import { dateKeyOrdinal } from "./local-date-key";
 
 export const STARTER_PROMPTS = [
   {
@@ -28,3 +29,13 @@ export const STARTER_PROMPTS = [
     icon: CalendarDays,
   },
 ];
+
+export function getDailyStarterPrompts(dateKey: string) {
+  const dailyWhitePromptCount = STARTER_PROMPTS.length - 1;
+  const dayIndex = dateKeyOrdinal(dateKey) % dailyWhitePromptCount;
+  const whitePromptIndex = 1 + ((dayIndex + dailyWhitePromptCount) % dailyWhitePromptCount);
+  return [
+    STARTER_PROMPTS[0],
+    STARTER_PROMPTS[whitePromptIndex],
+  ];
+}

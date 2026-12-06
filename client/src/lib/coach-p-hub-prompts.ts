@@ -1,4 +1,5 @@
 import { PLAYER_SETUP_SKILLS } from "./player-setup-answers";
+import { dateKeyOrdinal } from "./local-date-key";
 
 type SetupSkill = (typeof PLAYER_SETUP_SKILLS)[number];
 type FivePrompts = readonly [string, string, string, string, string];
@@ -70,20 +71,6 @@ export const COACH_P_HUB_FALLBACK_PROMPTS = [
   "What can I practice today that will carry over to game day?",
 ] as const satisfies FivePrompts;
 
-const DAY_IN_MILLISECONDS = 86_400_000;
-
-function dayOrdinal(dateKey: string): number {
-  const timestamp = Date.parse(`${dateKey}T00:00:00.000Z`);
-  if (
-    !/^\d{4}-\d{2}-\d{2}$/.test(dateKey) ||
-    !Number.isFinite(timestamp) ||
-    new Date(timestamp).toISOString().slice(0, 10) !== dateKey
-  ) {
-    throw new Error("Coach P Hub prompts require a valid YYYY-MM-DD date key.");
-  }
-  return Math.floor(timestamp / DAY_IN_MILLISECONDS);
-}
-
 function positiveModulo(value: number, divisor: number): number {
   return ((value % divisor) + divisor) % divisor;
 }
@@ -95,5 +82,5 @@ export function getDailyCoachPrompt(
   const prompts = focus && PLAYER_SETUP_SKILLS.includes(focus as SetupSkill)
     ? COACH_P_HUB_PROMPT_BANK[focus as SetupSkill]
     : COACH_P_HUB_FALLBACK_PROMPTS;
-  return prompts[positiveModulo(dayOrdinal(dateKey), prompts.length)];
+  return prompts[positiveModulo(dateKeyOrdinal(dateKey), prompts.length)];
 }
