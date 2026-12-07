@@ -1570,9 +1570,26 @@ export default function CoachPPage() {
               <div className="w-full max-w-2xl mx-auto">
                 <div className={`flex w-full flex-col items-center justify-center gap-3 py-2 text-center transition-[min-height,margin] duration-300 ease-out motion-reduce:transition-none ${composerFocused ? "mb-5 min-h-20" : "mb-7 min-h-14"}`}>
                   <CoachPIcon size="lg" />
-                  <h1 className={`w-full max-w-xl break-words text-balance text-center font-semibold leading-tight tracking-tight transition-[font-size] duration-300 ease-out motion-reduce:transition-none ${composerFocused ? "text-2xl sm:text-3xl" : "text-2xl"}`}>
-                    {openingQuestion ?? " "}
-                  </h1>
+                  <div className="w-full max-w-xl">
+                    <h1 className={`w-full break-words text-balance text-center font-semibold leading-tight tracking-tight transition-[font-size] duration-300 ease-out motion-reduce:transition-none ${composerFocused ? "text-2xl sm:text-3xl" : "text-2xl"}`}>
+                      {openingQuestion ?? " "}
+                    </h1>
+                    {openingQuestion && (
+                      <div className="-mt-1 flex h-4 justify-end">
+                        <button
+                          type="button"
+                          onClick={() => sendMessage(openingQuestion, { displayContent: openingQuestion })}
+                          disabled={chatMutation.isPending || !canSend}
+                          className="inline-flex h-4 w-5 items-center justify-center text-zinc-400 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:opacity-40"
+                          aria-label={`Ask Coach P: ${openingQuestion}`}
+                          title="Ask Coach P this question"
+                          data-testid="button-coach-p-ask-opening-question"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5 rotate-45" strokeWidth={2.4} aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
                 <div
                   className={`grid transition-[grid-template-rows,opacity,transform] duration-300 ease-out motion-reduce:transition-none ${

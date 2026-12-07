@@ -14,6 +14,8 @@ export type DailyProWorkoutProfile = {
   currentSituation?: string | null;
   experienceYears?: number | string | null;
   sessionLengthMinutes?: number | null;
+  maxDrillShare?: number | null;
+  prioritizeVariety?: boolean;
   primaryGoal?: string | null;
   skillRankings?: Partial<Record<"best" | "secondBest" | "worst" | "improveMost", string>>;
 };
@@ -154,6 +156,7 @@ function takeClosestDuration<T extends DailyProWorkoutDrill>(
   desiredSeconds: number,
   selectedIds: Set<string>,
   random: () => number,
+  prioritizeVariety = false,
 ): T | null {
   const candidates = pool
     .map((drill, index) => ({ drill, index }))
@@ -164,7 +167,11 @@ function takeClosestDuration<T extends DailyProWorkoutDrill>(
   const minimumDifference = Math.min(
     ...candidates.map(({ drill }) => Math.abs(drillDurationSeconds(drill) - desiredSeconds)),
   );
-  const acceptableDifference = minimumDifference + Math.max(60, desiredSeconds * 0.12);
+  const acceptableDifference = minimumDifference + (
+    prioritizeVariety
+      ? Math.max(4 * 60, desiredSeconds * 0.3)
+      : Math.max(60, desiredSeconds * 0.12)
+  );
   const nearMatches = candidates.filter(({ drill }) =>
     Math.abs(drillDurationSeconds(drill) - desiredSeconds) <= acceptableDifference,
   );
@@ -182,15 +189,21 @@ export function selectDailyProWorkout<T extends DailyProWorkoutDrill>(
   const ordinal = dayOrdinal(dateKey);
   const level = targetLevel(profile);
   const durationMinutes = selectedDuration(profile);
+  const requestedMaxDrillShare = profile.maxDrillShare;
+  const maxDrillSeconds = Number.isFinite(requestedMaxDrillShare) && requestedMaxDrillShare != null
+    ? durationMinutes * 60 * Math.max(0.1, Math.min(1, requestedMaxDrillShare))
+    : Number.POSITIVE_INFINITY;
   const catalog = getConfirmedWorkoutBuilderDrills(drills);
   const skills = WORKOUT_BUILDER_SKILL_OPTIONS.map(({ value }) => value);
   const skillCandidates = Object.fromEntries(
     skills.map((skill) => {
       const formats = WORKOUT_BUILDER_FORMATS_BY_SKILL[skill].map(({ value }) => value);
-      const eligible = catalog.filter((drill) =>
+      const timedMatches = catalog.filter((drill) =>
         matchesWorkoutBuilderDrillTags(drill, skill, formats)
         && drillDurationSeconds(drill) > 0,
       );
+      const withinSingleDrillLimit = timedMatches.filter((drill) => drillDurationSeconds(drill) <= maxDrillSeconds);
+      const eligible = withinSingleDrillLimit.length > 0 ? withinSingleDrillLimit : timedMatches;
       return [skill, eligible];
     }),
   ) as Record<WorkoutBuilderSkillTag, T[]>;
@@ -291,7 +304,13 @@ export function selectDailyProWorkout<T extends DailyProWorkoutDrill>(
   // session is reached or the approved catalog has no more timed options.
   for (const skill of skillOrder) {
     const desiredSeconds = Math.max(60, targetSeconds * skillWeights[skill] / totalWeight);
-    const drill = takeClosestDuration(skillQueues[skill], desiredSeconds, selectedIds, randomBySkill[skill]);
+    const drill = takeClosestDuration(
+      skillQueues[skill],
+      desiredSeconds,
+      selectedIds,
+      randomBySkill[skill],
+      profile.prioritizeVariety,
+    );
     if (!drill) return [];
     workoutBySkill[skill].push(drill);
     usedSeconds[skill] += drillDurationSeconds(drill);
@@ -304,6 +323,7 @@ export function selectDailyProWorkout<T extends DailyProWorkoutDrill>(
       minimumBallHandlingSeconds - usedSeconds["ball-handling"],
       selectedIds,
       randomBySkill["ball-handling"],
+      profile.prioritizeVariety,
     );
     if (!drill) return [];
     workoutBySkill["ball-handling"].push(drill);
@@ -322,7 +342,13 @@ export function selectDailyProWorkout<T extends DailyProWorkoutDrill>(
     if (!skill) break;
     const skillTarget = targetSeconds * skillWeights[skill] / totalWeight;
     const desiredSeconds = Math.max(60, skillTarget - usedSeconds[skill]);
-    const drill = takeClosestDuration(skillQueues[skill], desiredSeconds, selectedIds, randomBySkill[skill]);
+    const drill = takeClosestDuration(
+      skillQueues[skill],
+      desiredSeconds,
+      selectedIds,
+      randomBySkill[skill],
+      profile.prioritizeVariety,
+    );
     if (!drill) break;
     workoutBySkill[skill].push(drill);
     const duration = drillDurationSeconds(drill);

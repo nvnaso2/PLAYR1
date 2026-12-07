@@ -147,6 +147,37 @@ test("daily Pro workouts stay stable for the day and rotate on a new day", () =>
   assert.equal(firstDay.length, 30);
 });
 
+test("Coach P avoids single drills that would dominate a custom workout", () => {
+  const drills = [
+    ...catalogIds.slice(0, 36).map((id, index) =>
+      drill(id, index < 12 ? "shooting" : index < 24 ? "finishing" : "ball-handling"),
+    ),
+    drill(catalogIds[36], "finishing", "intermediate", {
+      title: "Finishing & Ball Handling",
+      description: "A long finishing and ball-handling block.",
+      duration: 900,
+      skillTags: ["ball-handling", "finishing"],
+      workoutTags: ["volume"],
+      presetRounds: [{ metricValues: {} }, { metricValues: {} }],
+    }),
+  ];
+  const coachProfile = {
+    ...profile,
+    sessionLengthMinutes: 45,
+    positions: ["Point Guard"],
+    skillRankings: { improveMost: "Finishing" },
+  };
+  const workout = selectDailyProWorkout(
+    drills,
+    { ...coachProfile, variationKey: "tryout-request", maxDrillShare: 1 / 3 },
+    "2026-12-07",
+  );
+
+  assert.ok(workout.length > 0);
+  assert.ok(workout.every((item) => item.title !== "Finishing & Ball Handling"));
+  assert.ok(workout.some((item) => item.category === "finishing"));
+});
+
 test("Pro workout selections can vary for separate Coach P build requests", () => {
   const drills = catalogIds.slice(0, 60).map((id, index) =>
     drill(id, index < 20 ? "shooting" : index < 40 ? "finishing" : "ball-handling"),

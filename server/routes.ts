@@ -2979,6 +2979,8 @@ COACHING RULES:
               currentSituation: profileContext.currentSituation,
               experienceYears,
               sessionLengthMinutes,
+              maxDrillShare: 1 / 3,
+              prioritizeVariety: true,
               primaryGoal: profileContext.primaryGoal,
               skillRankings: profileSkillRankings,
             },

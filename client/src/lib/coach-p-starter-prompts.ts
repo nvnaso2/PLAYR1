@@ -1,4 +1,4 @@
-import { CalendarDays, Dumbbell, History, Target, UserRound } from "lucide-react";
+import { CalendarDays, Dumbbell, History, UserRound, Zap } from "lucide-react";
 import { dateKeyOrdinal } from "./local-date-key";
 
 export const STARTER_PROMPTS = [
@@ -11,7 +11,7 @@ export const STARTER_PROMPTS = [
   {
     label: "Add 5ppg to my next game",
     prompt: "Add 5ppg to my next game",
-    icon: Target,
+    icon: Zap,
   },
   {
     label: "Help Me Get More Playing Time",
