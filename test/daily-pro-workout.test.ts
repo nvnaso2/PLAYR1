@@ -90,6 +90,32 @@ test("short drills retain library duration while ball handling meets its five-mi
   assert.equal(workout.filter((item) => item.category === "ball-handling").length, 5);
 });
 
+test("beginner profiles use the nearest available catalog level when a core skill is missing", () => {
+  const intermediateDrills = catalogIds.slice(0, 24).map((id, index) =>
+    drill(
+      id,
+      index < 8 ? "shooting" : index < 16 ? "finishing" : "ball-handling",
+      "intermediate",
+    ),
+  );
+  const workout = selectDailyProWorkout(
+    intermediateDrills,
+    { ...profile, experienceYears: 1, currentSituation: "Middle school" },
+    "2026-12-07",
+  );
+
+  assert.ok(workout.length > 0);
+  assert.deepEqual(
+    new Set(workout.map((item) => item.category)),
+    new Set(["shooting", "finishing", "ball-handling"]),
+  );
+  assert.ok(workout.every((item) => item.difficulty === "intermediate"));
+  const ballHandlingSeconds = workout
+    .filter((item) => item.category === "ball-handling")
+    .reduce((total, item) => total + (item.duration ?? 0) * Math.max(1, item.presetRounds?.length ?? 0), 0);
+  assert.ok(ballHandlingSeconds >= 5 * 60);
+});
+
 test("Pro workouts target the exact saved profile session length", () => {
   const drills = catalogIds.slice(0, 60).map((id, index) =>
     drill(id, index < 20 ? "shooting" : index < 40 ? "finishing" : "ball-handling"),

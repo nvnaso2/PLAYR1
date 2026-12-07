@@ -1,8 +1,6 @@
 import type { DifficultyLevel, Drill } from "./schema";
 import { getConfirmedWorkoutBuilderDrills } from "./workout-builder-catalog";
 import {
-  getWorkoutFormatTags,
-  getWorkoutSkillTags,
   matchesWorkoutBuilderDrillTags,
   WORKOUT_BUILDER_FORMATS_BY_SKILL,
   WORKOUT_BUILDER_SKILL_OPTIONS,
@@ -185,14 +183,13 @@ export function selectDailyProWorkout<T extends DailyProWorkoutDrill>(
   const level = targetLevel(profile);
   const durationMinutes = selectedDuration(profile);
   const catalog = getConfirmedWorkoutBuilderDrills(drills);
-  const allowedLevels = new Set(BUILDER_LEVELS.filter((candidate) => LEVEL_WEIGHT[candidate] <= LEVEL_WEIGHT[level]));
   const skills = WORKOUT_BUILDER_SKILL_OPTIONS.map(({ value }) => value);
-  const ranked = Object.fromEntries(
+  const skillCandidates = Object.fromEntries(
     skills.map((skill) => {
       const formats = WORKOUT_BUILDER_FORMATS_BY_SKILL[skill].map(({ value }) => value);
       const eligible = catalog.filter((drill) =>
-        allowedLevels.has(drill.difficulty as DifficultyLevel)
-        && matchesWorkoutBuilderDrillTags(drill, skill, formats),
+        matchesWorkoutBuilderDrillTags(drill, skill, formats)
+        && drillDurationSeconds(drill) > 0,
       );
       return [skill, eligible];
     }),
@@ -240,11 +237,41 @@ export function selectDailyProWorkout<T extends DailyProWorkoutDrill>(
     skills.map((skill) => [skill, profileSkillWeights[skill]]),
   ) as Record<WorkoutBuilderSkillTag, number>;
   const skillQueues = Object.fromEntries(skills.map((skill) => {
-    const eligible = ranked[skill].filter((drill) =>
-      drillDurationSeconds(drill) > 0
-      && getWorkoutSkillTags(drill).includes(skill)
-      && getWorkoutFormatTags(drill).length > 0,
+    const candidates = skillCandidates[skill];
+    const targetLevelIndex = BUILDER_LEVELS.indexOf(level);
+    const targetLevelCandidates = candidates.filter((drill) =>
+      LEVEL_WEIGHT[drill.difficulty as DifficultyLevel] <= LEVEL_WEIGHT[level],
     );
+    let eligible = targetLevelCandidates;
+    let fallbackTierIndex = targetLevelIndex + 1;
+
+    // Keep the player's level when the library supports every core skill.
+    // When it does not, step up only to the nearest catalog level available
+    // for that skill rather than failing the whole workout.
+    if (eligible.length === 0) {
+      while (fallbackTierIndex < BUILDER_LEVELS.length && eligible.length === 0) {
+        const fallbackLevel = BUILDER_LEVELS[fallbackTierIndex];
+        eligible = candidates.filter((drill) => drill.difficulty === fallbackLevel);
+        fallbackTierIndex += 1;
+      }
+    }
+
+    // A ball-handling mix needs at least five minutes. If the target-level
+    // drills cannot supply that much time, add the next available level(s).
+    if (skill === "ball-handling") {
+      const availableSeconds = () => eligible.reduce((total, drill) => total + drillDurationSeconds(drill), 0);
+      while (availableSeconds() < 5 * 60 && fallbackTierIndex < BUILDER_LEVELS.length) {
+        const fallbackLevel = BUILDER_LEVELS[fallbackTierIndex];
+        eligible = [
+          ...eligible,
+          ...candidates.filter((drill) =>
+            drill.difficulty === fallbackLevel && !eligible.some((current) => current.id === drill.id),
+          ),
+        ];
+        fallbackTierIndex += 1;
+      }
+    }
+
     const random = seededRandom(`${profileKey}|${dateKey}|${skill}`);
     return [skill, weightedOrder(eligible, level, random)];
   })) as Record<WorkoutBuilderSkillTag, T[]>;
