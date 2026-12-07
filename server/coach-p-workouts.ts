@@ -249,33 +249,107 @@ function getCoachPWorkoutTitle(goal: string | null | undefined, focus: string | 
   return "All-Around Skill Builder";
 }
 
-function getDrillSpecificExplanation(drill: CoachPProWorkoutDrill): string {
+function getDrillSpecificExplanation(
+  drill: CoachPProWorkoutDrill,
+  profile: CoachPProWorkoutProfileContext,
+): string {
   const title = drill.title.trim();
   const description = drill.description?.replace(/\s+/g, " ").trim() ?? "";
   const source = `${title} ${description}`.toLowerCase();
-
-  if (/\bmikan\b/.test(source)) {
-    return `**${title}** builds close-range touch and rhythm through alternating two-foot layups under the rim`;
-  }
-  if (/\b2nd hash\b/.test(source) && /\bform shots?\b/.test(source)) {
-    return `**${title}** has you practice five no-jump form shots from the 2nd hash`;
-  }
-
-  if (description) {
-    const catalogCue = description.split(/(?<=[.!?])\s+/).slice(0, 2).join(" ").trim();
-    const conciseCue = catalogCue.length <= 160
-      ? catalogCue
-      : `${catalogCue.slice(0, 159).replace(/\s+\S*$/, "").trim()}…`;
-    return `**${title}** follows its catalog cue: “${conciseCue}”`;
-  }
-
+  const position = (profile.positions ?? []).join(" ").toLowerCase();
+  const isGuard = /\b(pg|sg|point guard|shooting guard|guard)\b/.test(position);
   const skill = getWorkoutSkillTags(drill).find((tag) =>
     ["shooting", "finishing", "ball-handling"].includes(tag),
   );
-  const skillLabel = skill
-    ? WORKOUT_BUILDER_SKILL_OPTIONS.find((option) => option.value === skill)?.label.toLowerCase()
-    : "basketball";
-  return `**${title}** keeps the reps focused on ${skillLabel} work`;
+
+  if (/\bmikan\b/.test(source)) {
+    return isGuard
+      ? `**${title}** builds touch and both-hand control through alternating close-range finishes, giving you an option on either side once you reach the rim`
+      : `**${title}** builds touch and both-hand control through alternating close-range finishes around the rim`;
+  }
+  if (/\b2nd hash\b/.test(source) && /\bform shots?\b/.test(source)) {
+    return `**${title}** removes the jump to isolate your release, helping make your form more repeatable from that distance`;
+  }
+  if (/\bball screen\b/.test(source) && /\bpull.up\b|\bside.step\b/.test(source)) {
+    return `**${title}** rehearses getting to a pull-up after a screen, so you practice creating a shot from a game-like action instead of a stationary spot`;
+  }
+  if (/\bball screen\b/.test(source) && /\breverse layup\b/.test(source)) {
+    return `**${title}** links the screen move to a reverse finish, practicing how to turn a ball-screen attack into a close-range scoring angle`;
+  }
+  if (/\bball screen\b/.test(source) && /\bscoop layup\b/.test(source)) {
+    return `**${title}** links the screen move to a scoop finish, building touch when you attack the rim from a driving angle`;
+  }
+  if (/\bball screen\b/.test(source) && /\bfloater\b/.test(source)) {
+    return `**${title}** connects the screen attack to a floater, helping you finish over help without needing to reach the rim`;
+  }
+  if (
+    skill === "shooting"
+    && /\b(attack dribble|dribble toward|dribble to)\b/.test(source)
+    && /\b(pull.up|jumper)\b/.test(source)
+  ) {
+    return `**${title}** links an attack dribble to a pull-up, training you to stop and set your feet before rising into the shot`;
+  }
+  if (
+    skill === "shooting"
+    && /\bdribble\b/.test(source)
+    && /\bset your feet\b/.test(source)
+  ) {
+    return `**${title}** trains you to stop the dribble and set your feet before shooting, building balance and a repeatable release after movement`;
+  }
+  if (skill === "shooting" && /\bdribble\b/.test(source) && /\bpull.up\b/.test(source)) {
+    return `**${title}** links a dribble sequence to a pull-up, helping you create a shot off the bounce instead of relying only on a stationary catch`;
+  }
+  if (
+    skill === "shooting"
+    && /\bstep back\b/.test(source)
+    && /\bstep forward\b/.test(source)
+    && /\b(make|miss).{0,35}\bin a row\b/.test(source)
+  ) {
+    return `**${title}** uses makes and misses to adjust your distance, helping you identify a range you can repeat instead of guessing from deep`;
+  }
+  if (/\bform shots?\b/.test(source) && /\bwithout jumping\b/.test(source)) {
+    return `**${title}** isolates your release from your jump, helping you build a repeatable shooting motion`;
+  }
+  if (/\bcatch and shoot\b/.test(source) && /\bfootwork\b|\b1-2\b|\bone.two\b/.test(source)) {
+    return `**${title}** links your catch to deliberate footwork, helping you get balanced and ready to release quickly`;
+  }
+  if (/\bfree throw\b/.test(source)) {
+    return `**${title}** gives you repeated free-throw reps to build a consistent routine and hold your mechanics when the game slows down`;
+  }
+  if (skill === "finishing" && /\bcontact\b/.test(source)) {
+    return `**${title}** trains you to keep balance and control through contact instead of letting the bump change your finish`;
+  }
+  if (skill === "finishing" && /\bfloater\b/.test(source)) {
+    return `**${title}** develops touch on a floater, giving you a way to score over help before you reach the rim`;
+  }
+  if (skill === "finishing" && /\b(off.hand|both hands|either hand|alternating hands|both sides)\b/.test(source)) {
+    return `**${title}** builds control finishing with either hand, so a defender has fewer chances to force you away from your preferred side`;
+  }
+  if (skill === "ball-handling" && /\b(change of pace|hesitation|decelerate|speed up|slow down)\b/.test(source)) {
+    return `**${title}** trains a change of pace to help you create separation without relying on a complicated move`;
+  }
+  if (skill === "ball-handling" && /\b(crossover|between the legs|behind the back|combo move|change direction)\b/.test(source)) {
+    return `**${title}** repeats a change-of-direction handle to build control through the move and help you create space for your next action`;
+  }
+  if (skill === "ball-handling" && /\b(two balls|2 ball|tennis ball)\b/.test(source)) {
+    return `**${title}** challenges your hand coordination while you dribble, helping build control when more than one thing competes for your attention`;
+  }
+  if (skill === "shooting" && /\bhash\b|\bspot\b/.test(source)) {
+    return `**${title}** repeats shots from a defined floor spot, helping you build a consistent setup and release from that location`;
+  }
+
+  if (skill === "shooting") {
+    return `**${title}** trains the listed shot pattern, helping you make your setup and release more consistent`;
+  }
+  if (skill === "finishing") {
+    return `**${title}** builds controlled touch on the finishing action named in the drill`;
+  }
+  if (skill === "ball-handling") {
+    return `**${title}** builds control on the ball-handling action named in the drill`;
+  }
+  return description
+    ? `**${title}** gives you focused reps on its listed action, supporting your all-around development`
+    : `**${title}** adds focused reps to your all-around development`;
 }
 
 export function createCoachPProWorkoutPreview(
@@ -352,9 +426,9 @@ export function createCoachPProWorkoutPreview(
     : profileSkill
       ? `your profile prioritizes ${profileSkill.toLowerCase()} development`
       : "your profile points to all-around development";
-  const firstDrillExplanation = getDrillSpecificExplanation(primaryDrill);
+  const firstDrillExplanation = getDrillSpecificExplanation(primaryDrill, profile);
   const secondDrillExplanation = secondaryDrill
-    ? getDrillSpecificExplanation(secondaryDrill)
+    ? getDrillSpecificExplanation(secondaryDrill, profile)
     : null;
   const responseVariants = [
     secondaryDrill

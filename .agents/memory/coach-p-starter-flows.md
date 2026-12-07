@@ -15,11 +15,11 @@ When iterating on starter prompts, change only the prompt the user is currently 
 
 **How to apply:** Scope each follow-up to its named prompt and avoid redesigning the wider chat interface.
 
-Coach P workout responses must explain each named drill using that drill’s own cataloged action. Keep the explanation attached to its title; do not assign a generic skill benefit that belongs to another selected drill.
+Coach P workout responses must translate each named drill’s own cataloged action into a useful player benefit. Keep the benefit attached to its title; do not merely quote the description or assign a generic benefit from another selected drill.
 
-**Why:** The user noticed that generic skill-based explanations mixed actions across neighboring drill names, making the workout rationale confusing.
+**Why:** Generic skill-based explanations mixed actions across neighboring drill names, while verbatim catalog quotes felt boring and did not explain the player's benefit.
 
-**How to apply:** Use the selected drill’s title and description as the source for its explanation, and keep each drill’s action in a separate named clause.
+**How to apply:** Use the selected drill’s title and description as evidence, infer only the training outcome supported by its mechanics, and connect that outcome to the player's focus or role.
 
 ## Guided profile insights
 

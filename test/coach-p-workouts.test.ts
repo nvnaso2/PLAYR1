@@ -207,8 +207,8 @@ describe("Coach P workout contract", () => {
     assert.match(built.response, /make the team at your tryout/i);
     assert.match(built.response, /Mikan Drill/);
     assert.match(built.response, /Change of Pace/);
-    assert.match(built.response, /close-range touch and rhythm through alternating two-foot layups/i);
-    assert.match(built.response, /Create separation with a change of pace/i);
+    assert.match(built.response, /builds touch and both-hand control through alternating close-range finishes/i);
+    assert.match(built.response, /trains a change of pace to help you create separation/i);
   });
 
   it("keeps each explanation tied to the drill whose name it follows", () => {
@@ -246,8 +246,8 @@ describe("Coach P workout contract", () => {
       variationKey: "2nd-hash-and-mikan",
     });
 
-    assert.match(built.response, /\*\*2nd Hash\*\* has you practice five no-jump form shots from the 2nd hash/);
-    assert.match(built.response, /\*\*Explosive Mikan Drill\*\* builds close-range touch and rhythm through alternating two-foot layups/);
+    assert.match(built.response, /\*\*2nd Hash\*\* removes the jump to isolate your release, helping make your form more repeatable/i);
+    assert.match(built.response, /\*\*Explosive Mikan Drill\*\* builds touch and both-hand control through alternating close-range finishes/i);
     assert.doesNotMatch(built.response, /scoring range|attacking the rim off the dribble/i);
   });
 
@@ -284,8 +284,107 @@ describe("Coach P workout contract", () => {
       variationKey: "ball-screen",
     });
 
-    assert.match(built.response, /\*\*Ball Screen Drill #1\*\* follows its catalog cue: “Start from the wing beyond the 3-point line\. Simulate a ball screen and choose a pull-up three, mid-range pull-up, or side-step mid-range shot\.”/);
-    assert.match(built.response, /\*\*2nd Hash\*\* has you practice five no-jump form shots from the 2nd hash/);
+    assert.match(built.response, /\*\*Ball Screen Drill #1\*\* rehearses getting to a pull-up after a screen, so you practice creating a shot from a game-like action/i);
+    assert.match(built.response, /\*\*2nd Hash\*\* removes the jump to isolate your release/i);
+    assert.doesNotMatch(built.response, /follows its catalog cue|Start from the wing/);
+  });
+
+  it("distinguishes shot-form reps from range-finding reps", () => {
+    const built = createCoachPProWorkoutPreview([
+      {
+        id: "2nd-hash",
+        title: "2nd Hash",
+        category: "shooting",
+        difficulty: "intermediate",
+        isAiGenerated: false,
+        userId: null,
+        description: "Take 5 form shots without jumping from the 2nd hash",
+        duration: 300,
+        skillTags: ["shooting"],
+        workoutTags: ["form"],
+        presetRounds: null,
+      },
+      {
+        id: "find-your-range",
+        title: "Find Your Range",
+        category: "shooting",
+        difficulty: "intermediate",
+        isAiGenerated: false,
+        userId: null,
+        description: "Take 30 shots from the first hash. Make two in a row from the same spot to step back; miss two in a row to step forward.",
+        duration: 300,
+        skillTags: ["shooting"],
+        workoutTags: ["range"],
+        presetRounds: null,
+      },
+    ], {
+      improvementFocus: "Shooting",
+      primaryGoal: "Become a more consistent shooter",
+      variationKey: "range-vs-form",
+    });
+
+    assert.match(built.response, /\*\*2nd Hash\*\* removes the jump to isolate your release/i);
+    assert.match(built.response, /\*\*Find Your Range\*\* uses makes and misses to adjust your distance/i);
+  });
+
+  it("turns an attack-dribble pull-up drill into a specific shooting benefit", () => {
+    const built = createCoachPProWorkoutPreview([
+      {
+        id: "attack-dribble-pull-up",
+        title: "Attack Dribble Quick Pound Stop MR",
+        category: "shooting",
+        difficulty: "intermediate",
+        isAiGenerated: false,
+        userId: null,
+        description: "Start just beyond the 3-point line with an attack dribble toward the elbow, then take one more quick dribble to set your feet into a pull-up jumper.",
+        duration: 300,
+        skillTags: ["shooting"],
+        workoutTags: ["live"],
+        presetRounds: null,
+      },
+    ], {
+      improvementFocus: "Shooting",
+      variationKey: "attack-dribble-pull-up",
+    });
+
+    assert.match(built.response, /links an attack dribble to a pull-up, training you to stop and set your feet/i);
+  });
+
+  it("distinguishes foot-setting reps from off-the-dribble pull-ups", () => {
+    const built = createCoachPProWorkoutPreview([
+      {
+        id: "one-dribble-set-shot",
+        title: "1-Dribble Set Shot",
+        category: "shooting",
+        difficulty: "intermediate",
+        isAiGenerated: false,
+        userId: null,
+        description: "Start at the top of the key, take 1 dribble toward the elbow, stop and set your feet before shooting.",
+        duration: 300,
+        skillTags: ["shooting"],
+        workoutTags: ["balance"],
+        presetRounds: null,
+      },
+      {
+        id: "two-dribble-pull-ups",
+        title: "2 Dribble Pull Ups",
+        category: "shooting",
+        difficulty: "intermediate",
+        isAiGenerated: false,
+        userId: null,
+        description: "Start from the top of the key and attack toward the basket with a 2 dribble pull up for a close mid range shot.",
+        duration: 300,
+        skillTags: ["shooting"],
+        workoutTags: ["shooting-drills"],
+        presetRounds: null,
+      },
+    ], {
+      improvementFocus: "Shooting",
+      variationKey: "moving-shot-contrast",
+    });
+
+    assert.match(built.response, /trains you to stop the dribble and set your feet before shooting, building balance and a repeatable release/i);
+    assert.match(built.response, /links a dribble sequence to a pull-up, helping you create a shot off the bounce/i);
   });
 
   it("prioritizes a profile-based focus in the workout clarification flow", () => {
