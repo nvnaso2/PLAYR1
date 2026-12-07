@@ -15,6 +15,12 @@ When iterating on starter prompts, change only the prompt the user is currently 
 
 **How to apply:** Scope each follow-up to its named prompt and avoid redesigning the wider chat interface.
 
+Coach P workout responses must explain each named drill using that drill’s own cataloged action. Keep the explanation attached to its title; do not assign a generic skill benefit that belongs to another selected drill.
+
+**Why:** The user noticed that generic skill-based explanations mixed actions across neighboring drill names, making the workout rationale confusing.
+
+**How to apply:** Use the selected drill’s title and description as the source for its explanation, and keep each drill’s action in a separate named clause.
+
 ## Guided profile insights
 
 Analyze My Profile is a conversation, not a workout request or a list of profile attributes. Use only the onboarding preview's initial training frequency/session length, Day 1 shooting baseline, and Day 2 answers (situation, goal, positions, ranked skills, years played). Exclude richer account profiles, assessments, quizzes, training history, games, and other stats. Connect allowed evidence into useful basketball insights, then ask three adaptive chat questions one at a time and synthesize the answers. The whole flow uses one Coach P credit.

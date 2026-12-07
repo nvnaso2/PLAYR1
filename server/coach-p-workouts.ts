@@ -249,32 +249,33 @@ function getCoachPWorkoutTitle(goal: string | null | undefined, focus: string | 
   return "All-Around Skill Builder";
 }
 
-function getDrillBenefit(
-  drill: CoachPProWorkoutDrill,
-  positions: string[] | null | undefined,
-  focus?: string | null,
-): string {
+function getDrillSpecificExplanation(drill: CoachPProWorkoutDrill): string {
+  const title = drill.title.trim();
+  const description = drill.description?.replace(/\s+/g, " ").trim() ?? "";
+  const source = `${title} ${description}`.toLowerCase();
+
+  if (/\bmikan\b/.test(source)) {
+    return `**${title}** builds close-range touch and rhythm through alternating two-foot layups under the rim`;
+  }
+  if (/\b2nd hash\b/.test(source) && /\bform shots?\b/.test(source)) {
+    return `**${title}** has you practice five no-jump form shots from the 2nd hash`;
+  }
+
+  if (description) {
+    const catalogCue = description.split(/(?<=[.!?])\s+/).slice(0, 2).join(" ").trim();
+    const conciseCue = catalogCue.length <= 160
+      ? catalogCue
+      : `${catalogCue.slice(0, 159).replace(/\s+\S*$/, "").trim()}…`;
+    return `**${title}** follows its catalog cue: “${conciseCue}”`;
+  }
+
   const skill = getWorkoutSkillTags(drill).find((tag) =>
     ["shooting", "finishing", "ball-handling"].includes(tag),
   );
-  const role = (positions ?? []).join(" ").toLowerCase();
-  const isGuard = /\b(pg|sg|point guard|shooting guard|guard)\b/.test(role);
-  const isFrontcourt = /\b(pf|c|power forward|center|forward)\b/.test(role);
-
-  if (skill === "shooting") return "build repeatable shot mechanics and scoring range";
-  if (skill === "finishing") {
-    if (isFrontcourt) return "build soft touch and efficient finishes around the rim";
-    if (isGuard) return "improve touch and control when attacking the rim off the dribble";
-    return "improve touch and control around the rim";
-  }
-  if (skill === "ball-handling") {
-    if (focus === "finishing" && isGuard) return "create separation and a cleaner driving angle for your finishes";
-    if (focus === "finishing" && isFrontcourt) return "protect the ball and attack gaps before finishing near the rim";
-    if (isGuard) return "sharpen your change of pace and create space off the dribble";
-    if (isFrontcourt) return "build confident ball control before attacking from the frontcourt";
-    return "improve ball control and create space";
-  }
-  return "reinforce the skill this drill targets";
+  const skillLabel = skill
+    ? WORKOUT_BUILDER_SKILL_OPTIONS.find((option) => option.value === skill)?.label.toLowerCase()
+    : "basketball";
+  return `**${title}** keeps the reps focused on ${skillLabel} work`;
 }
 
 export function createCoachPProWorkoutPreview(
@@ -351,20 +352,20 @@ export function createCoachPProWorkoutPreview(
     : profileSkill
       ? `your profile prioritizes ${profileSkill.toLowerCase()} development`
       : "your profile points to all-around development";
-  const firstDrillReason = getDrillBenefit(primaryDrill, profile.positions, focus);
-  const secondDrillReason = secondaryDrill
-    ? getDrillBenefit(secondaryDrill, profile.positions, focus)
+  const firstDrillExplanation = getDrillSpecificExplanation(primaryDrill);
+  const secondDrillExplanation = secondaryDrill
+    ? getDrillSpecificExplanation(secondaryDrill)
     : null;
   const responseVariants = [
     secondaryDrill
-      ? `Since ${objectiveStatement}, **${primaryDrill.title}** helps ${firstDrillReason}, while **${secondaryDrill.title}** helps ${secondDrillReason}.`
-      : `Since ${objectiveStatement}, **${primaryDrill.title}** helps ${firstDrillReason}.`,
+      ? `Since ${objectiveStatement}, ${firstDrillExplanation}; ${secondDrillExplanation}.`
+      : `Since ${objectiveStatement}, ${firstDrillExplanation}.`,
     secondaryDrill
-      ? `I matched **${primaryDrill.title}** to ${firstDrillReason} with **${secondaryDrill.title}** to ${secondDrillReason}—a mix shaped around ${objective}.`
-      : `I chose **${primaryDrill.title}** to ${firstDrillReason}, based on ${objective}.`,
+      ? `For ${objective}, I chose two drills: ${firstDrillExplanation}; ${secondDrillExplanation}.`
+      : `For ${objective}, I chose ${firstDrillExplanation}.`,
     secondaryDrill
-      ? `For ${objective}, I paired **${primaryDrill.title}** to ${firstDrillReason} with **${secondaryDrill.title}** to ${secondDrillReason}.`
-      : `For ${objective}, **${primaryDrill.title}** helps ${firstDrillReason}.`,
+      ? `These drills support ${objective}: ${firstDrillExplanation}; ${secondDrillExplanation}.`
+      : `This drill supports ${objective}: ${firstDrillExplanation}.`,
   ];
   const variationKey = profile.variationKey ?? `${profileGoal ?? ""}|${drills.map((drill) => drill.id).join("|")}`;
   const variationIndex = [...variationKey].reduce((total, character) => total + character.charCodeAt(0), 0) % responseVariants.length;

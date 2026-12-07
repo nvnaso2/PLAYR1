@@ -177,7 +177,7 @@ describe("Coach P workout contract", () => {
         difficulty: "intermediate",
         isAiGenerated: false,
         userId: null,
-        description: "Build touch around the rim.",
+        description: "Perform a standard Mikan Drill for 20 layups, jumping off two feet on every rep and alternating hands.",
         duration: 300,
         skillTags: ["finishing"],
         workoutTags: ["touch"],
@@ -207,7 +207,85 @@ describe("Coach P workout contract", () => {
     assert.match(built.response, /make the team at your tryout/i);
     assert.match(built.response, /Mikan Drill/);
     assert.match(built.response, /Change of Pace/);
-    assert.match(built.response, /create separation and a cleaner driving angle for your finishes/i);
+    assert.match(built.response, /close-range touch and rhythm through alternating two-foot layups/i);
+    assert.match(built.response, /Create separation with a change of pace/i);
+  });
+
+  it("keeps each explanation tied to the drill whose name it follows", () => {
+    const built = createCoachPProWorkoutPreview([
+      {
+        id: "2nd-hash",
+        title: "2nd Hash",
+        category: "shooting",
+        difficulty: "intermediate",
+        isAiGenerated: false,
+        userId: null,
+        description: "Take 5 form shots without jumping from the 2nd hash",
+        duration: 300,
+        skillTags: ["shooting"],
+        workoutTags: ["form"],
+        presetRounds: null,
+      },
+      {
+        id: "explosive-mikan",
+        title: "Explosive Mikan Drill",
+        category: "finishing",
+        difficulty: "intermediate",
+        isAiGenerated: false,
+        userId: null,
+        description: "Perform a standard Mikan Drill for 20 layups, jumping off two feet on every rep. Alternate hands under the rim.",
+        duration: 300,
+        skillTags: ["finishing"],
+        workoutTags: ["touch"],
+        presetRounds: null,
+      },
+    ], {
+      improvementFocus: "Shooting",
+      primaryGoal: "Make a team I'm trying out for",
+      positions: ["Point Guard"],
+      variationKey: "2nd-hash-and-mikan",
+    });
+
+    assert.match(built.response, /\*\*2nd Hash\*\* has you practice five no-jump form shots from the 2nd hash/);
+    assert.match(built.response, /\*\*Explosive Mikan Drill\*\* builds close-range touch and rhythm through alternating two-foot layups/);
+    assert.doesNotMatch(built.response, /scoring range|attacking the rim off the dribble/i);
+  });
+
+  it("describes a ball-screen drill from its cataloged action", () => {
+    const built = createCoachPProWorkoutPreview([
+      {
+        id: "ball-screen",
+        title: "Ball Screen Drill #1",
+        category: "shooting",
+        difficulty: "intermediate",
+        isAiGenerated: false,
+        userId: null,
+        description: "Start from the wing beyond the 3-point line. Simulate a ball screen and choose a pull-up three, mid-range pull-up, or side-step mid-range shot.",
+        duration: 300,
+        skillTags: ["shooting"],
+        workoutTags: ["live"],
+        presetRounds: null,
+      },
+      {
+        id: "2nd-hash",
+        title: "2nd Hash",
+        category: "shooting",
+        difficulty: "intermediate",
+        isAiGenerated: false,
+        userId: null,
+        description: "Take 5 form shots without jumping from the 2nd hash",
+        duration: 300,
+        skillTags: ["shooting"],
+        workoutTags: ["form"],
+        presetRounds: null,
+      },
+    ], {
+      primaryGoal: "Improve shot selection",
+      variationKey: "ball-screen",
+    });
+
+    assert.match(built.response, /\*\*Ball Screen Drill #1\*\* follows its catalog cue: “Start from the wing beyond the 3-point line\. Simulate a ball screen and choose a pull-up three, mid-range pull-up, or side-step mid-range shot\.”/);
+    assert.match(built.response, /\*\*2nd Hash\*\* has you practice five no-jump form shots from the 2nd hash/);
   });
 
   it("prioritizes a profile-based focus in the workout clarification flow", () => {
