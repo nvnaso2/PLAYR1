@@ -52,6 +52,80 @@ export type CoachPProWorkoutProfileContext = {
   sessionLengthMinutes?: number | null;
 };
 
+export function recoverLegacyCoachPProWorkoutPreview(
+  content: string,
+  catalog: Drill[],
+): { response: string; workout: CoachPWorkoutPreview } | null {
+  const marker = content.indexOf("\n\n# ");
+  if (marker < 0) return null;
+  const response = content.slice(0, marker).trim();
+  const details = content.slice(marker + 2).trim();
+  const name = details.match(/^#\s+(.+)$/m)?.[1]?.trim();
+  const purpose = details.match(/^Purpose:\s*(.+)$/m)?.[1]?.trim();
+  const selectionRationale = details.match(/^Why these drills:\s*(.+)$/m)?.[1]?.trim();
+  const successMeasure = details.match(/^Success measure:\s*(.+)$/m)?.[1]?.trim();
+  const rationaleEnd = details.indexOf("\n\n", details.indexOf("Why these drills:"));
+  const successStart = details.lastIndexOf("\n\nSuccess measure:");
+  if (!response || !name || !purpose || !selectionRationale || !successMeasure || rationaleEnd < 0 || successStart < 0) return null;
+
+  const drillsByTitle = new Map<string, Drill>();
+  for (const drill of catalog) {
+    const normalizedTitle = drill.title.trim().toLocaleLowerCase();
+    if (!drillsByTitle.has(normalizedTitle)) drillsByTitle.set(normalizedTitle, drill);
+  }
+  const drillLines = details.slice(rationaleEnd + 2, successStart).split("\n").filter(Boolean);
+  if (!drillLines.length) return null;
+  const drills: CoachPWorkoutDrillPreview[] = [];
+  for (const line of drillLines) {
+    const match = line.match(/^\d+\.\s+(.+?)\s+—\s+(\d+(?:\.\d+)?)\s+min(?:,\s+(\d+)\s+sets)?(?:,\s+(\d+)\s+reps)?(?:\s+—\s+(.+))?$/);
+    if (!match) return null;
+    const [, title, rawDuration, rawSets, rawReps, coachingNotes] = match;
+    const drill = drillsByTitle.get(title.trim().toLocaleLowerCase());
+    if (!drill) return null;
+    const durationMinutes = Number(rawDuration);
+    const sets = rawSets ? Number(rawSets) : null;
+    const reps = rawReps ? Number(rawReps) : null;
+    const coverDrill: WorkoutCoverDrill = {
+      drill: {
+        id: drill.id,
+        title: drill.title,
+        description: drill.description,
+        category: drill.category,
+        difficulty: drill.difficulty,
+        skillTags: drill.skillTags,
+        trackShots: drill.trackShots ?? false,
+        diagramData: drill.diagramData ?? null,
+        thumbnailUrl: drill.thumbnailUrl ?? null,
+      },
+      defaultDuration: durationMinutes,
+      defaultSets: sets,
+      defaultReps: reps,
+      coachingNotes: coachingNotes ?? null,
+    };
+    drills.push({
+      drillId: drill.id,
+      title: drill.title,
+      durationMinutes,
+      sets,
+      reps,
+      coachingNotes: coachingNotes ?? "",
+      coverDrill,
+    });
+  }
+
+  return {
+    response,
+    workout: {
+      name,
+      purpose,
+      selectionRationale,
+      successMeasure,
+      estimatedDuration: drills.reduce((total, drill) => total + drill.durationMinutes, 0),
+      drills,
+    },
+  };
+}
+
 export type CoachPWorkoutIntakeOption = {
   label: string;
   value: string;
@@ -170,6 +244,16 @@ export function createCoachPProWorkoutPreview(
     .filter((skill) => ["shooting", "finishing", "ball-handling"].includes(skill))
     .map(skillLabel);
   const estimatedDuration = drills.reduce((total, drill) => total + drillDurationMinutes(drill), 0);
+  const durationBySkill = new Map<string, number>();
+  drills.forEach((drill) => {
+    const skill = getWorkoutSkillTags(drill)
+      .find((tag) => ["shooting", "finishing", "ball-handling"].includes(tag));
+    if (skill) durationBySkill.set(skill, (durationBySkill.get(skill) ?? 0) + drillDurationMinutes(drill));
+  });
+  const skillBreakdown = ["shooting", "finishing", "ball-handling"]
+    .filter((skill) => durationBySkill.has(skill))
+    .map((skill) => `${durationBySkill.get(skill)} min ${skillLabel(skill).toLowerCase()}`)
+    .join(", ");
   const profileGoal = profile.primaryGoal?.trim();
   const focusDescription = profileSkill
     ? `your ${profileSkill.toLowerCase()} development focus`
@@ -233,14 +317,17 @@ export function createCoachPProWorkoutPreview(
       coverDrill,
     };
   });
+  const purpose = `${estimatedDuration}-minute session: ${skillBreakdown}. ${
+    profileSkill
+      ? `The drill mix prioritizes your ${profileSkill.toLowerCase()} development.`
+      : "The drill mix develops all three core skills."
+  }`;
 
   return {
     response,
     workout: {
       name: profileSkill ? `${profileSkill} + Core Skills` : "Profile-Fit Pro Workout",
-      purpose: profileSkill
-        ? `Prioritize ${profileSkill.toLowerCase()} while keeping all three core skills in the session.`
-        : "Build a balanced session across shooting, finishing, and ball handling using your profile priorities.",
+      purpose,
       selectionRationale: [
         profileSkill && profile.improvementFocus?.trim()
           ? `Your profile identifies ${profile.improvementFocus.trim()} as an improvement priority, so the Pro Builder weighted matching drills more heavily.`

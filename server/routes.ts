@@ -57,6 +57,7 @@ import {
   formatCoachPWorkoutIntake,
   normalizeCoachPWorkoutAnswers,
   normalizeCoachPWorkoutResponse,
+  recoverLegacyCoachPProWorkoutPreview,
   recommendCoachPWorkoutFocus,
   type CoachPWorkoutAnswers,
   type CoachPWorkoutPreview,
@@ -1912,19 +1913,45 @@ Start now with a warm one-line greeting that briefly references something specif
       const userId = req.user!.claims.sub;
       const conversation = await storage.getCoachPConversation(userId, req.params.id);
       if (!conversation) return res.status(404).json({ message: "Conversation not found" });
-      const storedMessages = await storage.getCoachPMessages(conversation.id);
+      let storedMessages = await storage.getCoachPMessages(conversation.id);
+      const legacyWorkoutMessages = storedMessages.filter((message) =>
+        message.role === "assistant"
+        && message.model === "pro-workout-builder"
+        && !message.workoutPreview
+        && message.content.includes("\n\n# "),
+      );
+      if (legacyWorkoutMessages.length) {
+        const drillCatalog = await storage.getDrillsForUser(userId);
+        const recoveredPreviews = new Map(legacyWorkoutMessages.flatMap((message) => {
+          const recovered = recoverLegacyCoachPProWorkoutPreview(message.content, drillCatalog);
+          return recovered ? [[message.id, recovered] as const] : [];
+        }));
+        if (recoveredPreviews.size) {
+          storedMessages = storedMessages.map((message) => {
+            const recovered = recoveredPreviews.get(message.id);
+            return recovered
+              ? { ...message, content: recovered.response, workoutPreview: recovered.workout }
+              : message;
+          });
+        }
+      }
       const messages = storedMessages.some((message) => message.role === "user")
         ? storedMessages
         : [
             {
               role: "user" as const,
               content: conversation.title,
+              workoutPreview: null,
             },
             ...storedMessages,
           ];
       res.json({
         conversation,
-        messages: messages.map(message => ({ role: message.role, content: message.content })),
+        messages: messages.map(message => ({
+          role: message.role,
+          content: message.content,
+          workoutPreview: message.workoutPreview ?? null,
+        })),
       });
     } catch (error) {
       console.error("Error loading Coach P conversation:", error);
@@ -2962,7 +2989,6 @@ COACHING RULES:
             proWorkoutDrills,
             profileContext,
           );
-          const storedMessage = `${built.response}\n\n${formatCoachPWorkoutConversation(built.workout)}`;
           timings.model = 0;
           timings.total = Date.now() - requestStartedAt;
           await storage.createCoachPMessage({
@@ -2979,7 +3005,8 @@ COACHING RULES:
           await storage.createCoachPMessage({
             conversationId: conversation.id,
             role: "assistant",
-            content: storedMessage,
+            content: built.response,
+            workoutPreview: built.workout,
             model: requestModel,
             contextMode: "workout",
             promptTokens: null,

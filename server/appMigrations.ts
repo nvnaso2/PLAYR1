@@ -156,6 +156,7 @@ export async function runApplicationMigrations(): Promise<void> {
         conversation_id varchar NOT NULL,
         role varchar(20) NOT NULL,
         content text NOT NULL,
+        workout_preview jsonb,
         model varchar(100),
         context_mode varchar(40),
         prompt_tokens integer,
@@ -164,6 +165,7 @@ export async function runApplicationMigrations(): Promise<void> {
         latency_ms integer,
         created_at timestamp DEFAULT now()
       );
+      ALTER TABLE coach_p_messages ADD COLUMN IF NOT EXISTS workout_preview jsonb;
       CREATE INDEX IF NOT EXISTS coach_p_messages_conversation_created_idx
         ON coach_p_messages (conversation_id, created_at);
       CREATE TABLE IF NOT EXISTS coach_p_requests (

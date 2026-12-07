@@ -5,8 +5,10 @@ import {
   createCoachPWorkoutIntake,
   normalizeCoachPWorkoutAnswers,
   normalizeCoachPWorkoutResponse,
+  recoverLegacyCoachPProWorkoutPreview,
   recommendCoachPWorkoutFocus,
 } from "../server/coach-p-workouts";
+import type { Drill } from "../shared/schema";
 
 const catalog = [
   { id: "drill-1", title: "Change of Pace" },
@@ -14,6 +16,40 @@ const catalog = [
 ];
 
 describe("Coach P workout contract", () => {
+  it("recovers previously text-only Pro workout cards from saved conversation content", () => {
+    const oldDrill = {
+      id: "legacy-shooting",
+      title: "Form Shooting",
+      description: "Repeatable close-range shooting.",
+      category: "shooting",
+      difficulty: "intermediate",
+      skillTags: ["shooting"],
+      trackShots: false,
+      diagramData: null,
+      thumbnailUrl: null,
+    } as unknown as Drill;
+    const recovered = recoverLegacyCoachPProWorkoutPreview(
+      [
+        "I built a 5-minute workout around your shooting focus.",
+        "",
+        "# Shooting + Core Skills",
+        "",
+        "Purpose: 5-minute session: 5 min shooting.",
+        "",
+        "Why these drills: Your profile prioritized shooting.",
+        "",
+        "1. Form Shooting — 5 min — Keep your release balanced.",
+        "",
+        "Success measure: Finish all five minutes.",
+      ].join("\n"),
+      [oldDrill],
+    );
+
+    assert.equal(recovered?.response, "I built a 5-minute workout around your shooting focus.");
+    assert.equal(recovered?.workout.drills[0].drillId, "legacy-shooting");
+    assert.equal(recovered?.workout.drills[0].coverDrill?.drill.description, oldDrill.description);
+  });
+
   it("builds a concise profile-based preview from Pro Builder catalog drills", () => {
     const built = createCoachPProWorkoutPreview([
       {
@@ -69,6 +105,8 @@ describe("Coach P workout contract", () => {
     assert.match(built.workout.selectionRationale, /Shooting as an improvement priority/);
     assert.match(built.workout.selectionRationale, /4-year experience entry/);
     assert.equal(built.workout.estimatedDuration, 30);
+    assert.match(built.workout.purpose, /30-minute session: 10 min shooting, 10 min finishing, 10 min ball handling/);
+    assert.doesNotMatch(built.workout.purpose, /Build my next workout/i);
     assert.deepEqual(built.workout.drills.map((drill) => drill.durationMinutes), [10, 10, 10]);
     assert.match(built.workout.drills[0].coachingNotes, /Coach cue: Keep the release balanced\./);
     assert.equal(built.workout.drills[1].drillId, "finishing-touch");

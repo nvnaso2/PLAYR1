@@ -67,10 +67,14 @@ test("daily Pro workouts include all core skills and respect profile level", () 
   assert.deepEqual(new Set(workout.map((item) => item.category)), new Set(["shooting", "finishing", "ball-handling"]));
   assert.ok(workout.every((item) => item.difficulty === "intermediate"));
   assert.ok(workout.every((item) => catalogIds.includes(item.id)));
+  const ballHandlingSeconds = workout
+    .filter((item) => item.category === "ball-handling")
+    .reduce((total, item) => total + (item.duration ?? 0) * Math.max(1, item.presetRounds?.length ?? 0), 0);
+  assert.ok(ballHandlingSeconds >= 5 * 60);
 });
 
-test("short catalog drills keep their library duration instead of being stretched", () => {
-  const shortDrills = Array.from({ length: 6 }, (_, index) =>
+test("short drills retain library duration while ball handling meets its five-minute minimum", () => {
+  const shortDrills = Array.from({ length: 9 }, (_, index) =>
     drill(
       catalogIds[index],
       index < 2 ? "shooting" : index < 4 ? "finishing" : "ball-handling",
@@ -80,9 +84,28 @@ test("short catalog drills keep their library duration instead of being stretche
   );
   const workout = selectDailyProWorkout(shortDrills, profile, "2026-10-04");
 
-  assert.equal(workout.length, 6);
-  assert.equal(workout.reduce((total, item) => total + (item.duration ?? 0), 0), 6 * 60);
+  assert.equal(workout.length, 9);
+  assert.equal(workout.reduce((total, item) => total + (item.duration ?? 0), 0), 9 * 60);
   assert.deepEqual(new Set(workout.map((item) => item.category)), new Set(["shooting", "finishing", "ball-handling"]));
+  assert.equal(workout.filter((item) => item.category === "ball-handling").length, 5);
+});
+
+test("Pro workouts target the exact saved profile session length", () => {
+  const drills = catalogIds.slice(0, 60).map((id, index) =>
+    drill(id, index < 20 ? "shooting" : index < 40 ? "finishing" : "ball-handling"),
+  );
+  const requestedMinutes = 37;
+  const workout = selectDailyProWorkout(
+    drills,
+    { ...profile, sessionLengthMinutes: requestedMinutes },
+    "2026-10-04",
+  );
+  const actualSeconds = workout.reduce(
+    (total, item) => total + (item.duration ?? 0) * Math.max(1, item.presetRounds?.length ?? 0),
+    0,
+  );
+
+  assert.equal(actualSeconds, requestedMinutes * 60);
 });
 
 test("daily Pro workouts stay stable for the day and rotate on a new day", () => {

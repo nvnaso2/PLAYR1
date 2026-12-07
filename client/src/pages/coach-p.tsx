@@ -44,6 +44,7 @@ import {
 type ChatMessage = {
   role: "user" | "assistant";
   content: string;
+  workoutPreview?: CoachPWorkoutPreview | null;
 };
 
 type CoachPUsage = {
@@ -371,21 +372,11 @@ function CoachPProfileWorkoutCard({
           className="w-full"
           articleTestId="card-coach-p-workout-cover"
           startTestId="button-coach-p-preview-workout"
-          startAriaLabel="Start custom workout"
-          startLabel="Start"
-          onStart={onStart}
+          startAriaLabel="Preview custom workout"
+          startLabel="Preview"
+          onStart={() => setPreviewOpen(true)}
           footerActions={(
             <>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => setPreviewOpen(true)}
-                className="h-7 px-1.5 text-[10px] font-bold text-zinc-300 hover:bg-white/10 hover:text-white"
-                data-testid="button-coach-p-workout-details"
-              >
-                Details
-              </Button>
               {savedWorkoutId ? (
                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-300" role="status">
                   <Check className="h-3 w-3" /> Saved
@@ -1187,7 +1178,9 @@ export default function CoachPPage() {
       const data = await response.json() as { conversation: SavedConversation; messages: ChatMessage[] };
       setConversationId(data.conversation.id);
       setMessages(data.messages);
-      setProfileWorkoutBuilder(false);
+      const latestWorkoutMessage = [...data.messages].reverse().find((message) => message.workoutPreview);
+      setWorkoutPreview(latestWorkoutMessage?.workoutPreview ?? null);
+      setProfileWorkoutBuilder(Boolean(latestWorkoutMessage?.workoutPreview));
       const insightReplies = data.messages.filter((message) => message.role === "assistant");
       const lastInsightReply = insightReplies[insightReplies.length - 1];
       const profileInsightContinues =
@@ -1212,7 +1205,6 @@ export default function CoachPPage() {
       setWelcomeWorkoutMode(data.conversation.title === "My first Coach P workout");
       setWorkoutIntake(null);
       setWorkoutAnswers(null);
-      setWorkoutPreview(null);
       setSavedWorkoutId(null);
       setProjectPrompt(null);
       if (isProjectConversation && !savedProjectReady) {

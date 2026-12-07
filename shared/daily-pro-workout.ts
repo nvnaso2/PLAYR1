@@ -35,7 +35,6 @@ export type DailyProWorkoutDrill = Pick<
   | "presetRounds"
 >;
 
-const BUILDER_DURATIONS = [15, 30, 45, 60, 75, 90, 120] as const;
 const LEVEL_WEIGHT: Record<DifficultyLevel, number> = {
   beginner: 0,
   intermediate: 1,
@@ -101,9 +100,7 @@ function targetLevel(profile: DailyProWorkoutProfile): DifficultyLevel {
 function selectedDuration(profile: DailyProWorkoutProfile): number {
   const requested = profile.sessionLengthMinutes;
   if (!Number.isFinite(requested) || requested == null) return 30;
-  return BUILDER_DURATIONS.reduce((closest, duration) =>
-    Math.abs(duration - requested) < Math.abs(closest - requested) ? duration : closest,
-  );
+  return Math.max(1, Math.min(240, Math.round(requested)));
 }
 
 function builderSkillForProfileValue(value?: string): WorkoutBuilderSkillTag | null {
@@ -271,6 +268,19 @@ export function selectDailyProWorkout<T extends DailyProWorkoutDrill>(
     if (!drill) return [];
     workoutBySkill[skill].push(drill);
     usedSeconds[skill] += drillDurationSeconds(drill);
+  }
+
+  const minimumBallHandlingSeconds = 5 * 60;
+  while (usedSeconds["ball-handling"] < minimumBallHandlingSeconds) {
+    const drill = takeClosestDuration(
+      skillQueues["ball-handling"],
+      minimumBallHandlingSeconds - usedSeconds["ball-handling"],
+      selectedIds,
+      randomBySkill["ball-handling"],
+    );
+    if (!drill) return [];
+    workoutBySkill["ball-handling"].push(drill);
+    usedSeconds["ball-handling"] += drillDurationSeconds(drill);
   }
 
   let totalSeconds = skills.reduce((total, skill) => total + usedSeconds[skill], 0);

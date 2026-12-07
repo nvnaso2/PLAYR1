@@ -2323,6 +2323,7 @@ export const coachPMessages = pgTable("coach_p_messages", {
   conversationId: varchar("conversation_id").notNull(),
   role: varchar("role", { length: 20 }).$type<"user" | "assistant">().notNull(),
   content: text("content").notNull(),
+  workoutPreview: jsonb("workout_preview").$type<unknown>(),
   model: varchar("model", { length: 100 }),
   contextMode: varchar("context_mode", { length: 40 }),
   promptTokens: integer("prompt_tokens"),
