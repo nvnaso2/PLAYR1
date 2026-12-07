@@ -50,6 +50,8 @@ export type CoachPProWorkoutProfileContext = {
   currentSituation?: string | null;
   experienceYears?: number | string | null;
   sessionLengthMinutes?: number | null;
+  skillRankings?: Partial<Record<"best" | "secondBest" | "worst" | "improveMost", string>>;
+  variationKey?: string | null;
 };
 
 export function recoverLegacyCoachPProWorkoutPreview(
@@ -224,6 +226,57 @@ export function recommendCoachPWorkoutFocus(signals: Array<string | null | undef
   return null;
 }
 
+function getWorkoutGoalInfinitive(goal: string | null | undefined): string | null {
+  const normalized = goal?.trim().replace(/[.!?]+$/, "").replace(/\s+/g, " ");
+  if (!normalized) return null;
+  if (/\bteam\b|\btry\s?out\b/i.test(normalized)) return "to make the team at your tryout";
+
+  const withoutFirstPerson = normalized
+    .replace(/^(?:i want to|i'd like to|i am trying to|i'm trying to|my goal is to)\s+/i, "")
+    .trim();
+  if (!withoutFirstPerson) return null;
+  const lower = withoutFirstPerson[0].toLowerCase() + withoutFirstPerson.slice(1);
+  return /^to\b/i.test(lower) ? lower : `to ${lower}`;
+}
+
+function getCoachPWorkoutTitle(goal: string | null | undefined, focus: string | null): string {
+  if (/\bteam\b|\btry\s?out\b/i.test(goal ?? "")) return "Team Tryout Prep";
+  if (/\b(ppg|points|scoring|score)\b/i.test(goal ?? "")) return "Scoring Development";
+  if (focus) {
+    const label = WORKOUT_BUILDER_SKILL_OPTIONS.find((option) => option.value === focus)?.label ?? focus;
+    return `${label} Development`;
+  }
+  return "All-Around Skill Builder";
+}
+
+function getDrillBenefit(
+  drill: CoachPProWorkoutDrill,
+  positions: string[] | null | undefined,
+  focus?: string | null,
+): string {
+  const skill = getWorkoutSkillTags(drill).find((tag) =>
+    ["shooting", "finishing", "ball-handling"].includes(tag),
+  );
+  const role = (positions ?? []).join(" ").toLowerCase();
+  const isGuard = /\b(pg|sg|point guard|shooting guard|guard)\b/.test(role);
+  const isFrontcourt = /\b(pf|c|power forward|center|forward)\b/.test(role);
+
+  if (skill === "shooting") return "build repeatable shot mechanics and scoring range";
+  if (skill === "finishing") {
+    if (isFrontcourt) return "build soft touch and efficient finishes around the rim";
+    if (isGuard) return "improve touch and control when attacking the rim off the dribble";
+    return "improve touch and control around the rim";
+  }
+  if (skill === "ball-handling") {
+    if (focus === "finishing" && isGuard) return "create separation and a cleaner driving angle for your finishes";
+    if (focus === "finishing" && isFrontcourt) return "protect the ball and attack gaps before finishing near the rim";
+    if (isGuard) return "sharpen your change of pace and create space off the dribble";
+    if (isFrontcourt) return "build confident ball control before attacking from the frontcourt";
+    return "improve ball control and create space";
+  }
+  return "reinforce the skill this drill targets";
+}
+
 export function createCoachPProWorkoutPreview(
   drills: CoachPProWorkoutDrill[],
   profile: CoachPProWorkoutProfileContext,
@@ -234,7 +287,11 @@ export function createCoachPProWorkoutPreview(
     const duration = drill.duration && drill.duration > 0 ? drill.duration : 5 * 60;
     return Math.max(1, Math.ceil((duration * Math.max(1, drill.presetRounds?.length ?? 0)) / 60));
   };
-  const focus = recommendCoachPWorkoutFocus([profile.improvementFocus, profile.primaryGoal]);
+  const focus = recommendCoachPWorkoutFocus([
+    profile.improvementFocus,
+    profile.skillRankings?.improveMost,
+    profile.primaryGoal,
+  ]);
   const skillLabel = (skill: string) =>
     WORKOUT_BUILDER_SKILL_OPTIONS.find((option) => option.value === skill)?.label ?? skill;
   const profileSkill = focus && ["shooting", "finishing", "ball-handling"].includes(focus)
@@ -254,15 +311,13 @@ export function createCoachPProWorkoutPreview(
     .filter((skill) => durationBySkill.has(skill))
     .map((skill) => `${durationBySkill.get(skill)} min ${skillLabel(skill).toLowerCase()}`)
     .join(", ");
+  const selectedSkillDescription = selectedSkills.length > 0
+    ? selectedSkills.map((skill) => skill.toLowerCase()).join(", ")
+    : "the selected skills";
+  const supportingSelectedSkills = selectedSkills
+    .filter((skill) => skill !== profileSkill)
+    .map((skill) => skill.toLowerCase());
   const profileGoal = profile.primaryGoal?.trim();
-  const focusDescription = profileSkill
-    ? `your ${profileSkill.toLowerCase()} development focus`
-    : profileGoal
-      ? `your stated goal (${profileGoal})`
-      : "the skill priorities and playing role in your profile";
-  const coreSkills = selectedSkills.length > 0
-    ? selectedSkills.join(", ")
-    : "shooting, finishing, and ball handling";
   const lengthReason = profile.sessionLengthMinutes
     ? `Your saved ${profile.sessionLengthMinutes}-minute session preference guided the Pro Builder’s nearest supported duration.`
     : "Your profile doesn’t include a session length, so I used the Pro Builder’s 30-minute default.";
@@ -271,12 +326,49 @@ export function createCoachPProWorkoutPreview(
     : profile.currentSituation
       ? "Your recorded playing situation guided the difficulty cap, while position and skill rankings guided the balance."
       : "With no experience entry, the Pro Builder used its intermediate default and balanced from your position and skill rankings.";
-  const supportingSkills = selectedSkills.filter((skill) => skill !== profileSkill).join(" and ");
-  const response = `I built a ${estimatedDuration}-minute Pro Builder Custom Workout around ${focusDescription}. ${
-    profileSkill && supportingSkills
-      ? `Your ${profileSkill.toLowerCase()} priority leads, with ${supportingSkills.toLowerCase()} included to keep the session balanced.`
-      : `It covers ${coreSkills} using the priorities in your profile.`
-  } Open the card to preview what each drill trains and why it fits.`;
+  const primaryDrill = drills.find((drill) =>
+    focus && getWorkoutSkillTags(drill).some((skill) => skill === focus),
+  ) ?? drills[0];
+  const supportingSkillOrder = focus === "finishing"
+    ? ["ball-handling", "shooting"]
+    : focus === "ball-handling"
+      ? ["finishing", "shooting"]
+      : ["ball-handling", "finishing"];
+  const secondaryDrill = drills.find((drill) =>
+    drill.id !== primaryDrill.id
+    && supportingSkillOrder.some((preferredSkill) =>
+      getWorkoutSkillTags(drill).some((skill) => skill === preferredSkill),
+    ),
+  ) ?? drills.find((drill) => drill.id !== primaryDrill.id);
+  const goalInfinitive = getWorkoutGoalInfinitive(profileGoal);
+  const objective = goalInfinitive
+    ? `your goal ${goalInfinitive}`
+    : profileSkill
+      ? `your ${profileSkill.toLowerCase()} priority`
+      : "your all-around development";
+  const objectiveStatement = goalInfinitive
+    ? `your goal is ${goalInfinitive}`
+    : profileSkill
+      ? `your profile prioritizes ${profileSkill.toLowerCase()} development`
+      : "your profile points to all-around development";
+  const firstDrillReason = getDrillBenefit(primaryDrill, profile.positions, focus);
+  const secondDrillReason = secondaryDrill
+    ? getDrillBenefit(secondaryDrill, profile.positions, focus)
+    : null;
+  const responseVariants = [
+    secondaryDrill
+      ? `Since ${objectiveStatement}, **${primaryDrill.title}** helps ${firstDrillReason}, while **${secondaryDrill.title}** helps ${secondDrillReason}.`
+      : `Since ${objectiveStatement}, **${primaryDrill.title}** helps ${firstDrillReason}.`,
+    secondaryDrill
+      ? `I matched **${primaryDrill.title}** to ${firstDrillReason} with **${secondaryDrill.title}** to ${secondDrillReason}—a mix shaped around ${objective}.`
+      : `I chose **${primaryDrill.title}** to ${firstDrillReason}, based on ${objective}.`,
+    secondaryDrill
+      ? `For ${objective}, I paired **${primaryDrill.title}** to ${firstDrillReason} with **${secondaryDrill.title}** to ${secondDrillReason}.`
+      : `For ${objective}, **${primaryDrill.title}** helps ${firstDrillReason}.`,
+  ];
+  const variationKey = profile.variationKey ?? `${profileGoal ?? ""}|${drills.map((drill) => drill.id).join("|")}`;
+  const variationIndex = [...variationKey].reduce((total, character) => total + character.charCodeAt(0), 0) % responseVariants.length;
+  const response = responseVariants[variationIndex];
   const workoutDrills = drills.map((drill) => {
     const skillTags = getWorkoutSkillTags(drill).filter((skill) => ["shooting", "finishing", "ball-handling"].includes(skill));
     const drillSkill = skillTags[0];
@@ -317,16 +409,18 @@ export function createCoachPProWorkoutPreview(
       coverDrill,
     };
   });
-  const purpose = `${estimatedDuration}-minute session: ${skillBreakdown}. ${
-    profileSkill
-      ? `The drill mix prioritizes your ${profileSkill.toLowerCase()} development.`
-      : "The drill mix develops all three core skills."
+  const purpose = `A ${estimatedDuration}-minute workout with ${skillBreakdown}. ${
+    profileSkill && selectedSkills.includes(profileSkill) && supportingSelectedSkills.length > 0
+      ? `It centers your ${profileSkill.toLowerCase()} priority, supported by ${supportingSelectedSkills.join(" and ")}.`
+      : profileGoal
+        ? `It combines ${selectedSkillDescription} to support your goal.`
+        : `It balances ${selectedSkillDescription} for all-around development.`
   }`;
 
   return {
     response,
     workout: {
-      name: profileSkill ? `${profileSkill} + Core Skills` : "Profile-Fit Pro Workout",
+      name: getCoachPWorkoutTitle(profileGoal, focus),
       purpose,
       selectionRationale: [
         profileSkill && profile.improvementFocus?.trim()

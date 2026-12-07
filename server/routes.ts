@@ -2967,6 +2967,8 @@ COACHING RULES:
             currentSituation: setupContext?.currentSituation ?? null,
             experienceYears,
             sessionLengthMinutes,
+            skillRankings: profileSkillRankings,
+            variationKey: `${conversation.id}:${previousMessages.filter((message) => message.role === "assistant").length}`,
           };
           const proWorkoutDrills = selectDailyProWorkout(
             availableDrills,

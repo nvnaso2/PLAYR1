@@ -352,8 +352,8 @@ function CoachPProfileWorkoutCard({
   const [previewOpen, setPreviewOpen] = useState(false);
   const drills = preview.drills.flatMap((drill) => drill.coverDrill ? [drill.coverDrill] : []);
   const workout = {
-    name: "Custom Workout",
-    description: `${preview.purpose}\n\nWhy these drills: ${preview.selectionRationale}\n\nSuccess measure: ${preview.successMeasure}`,
+    name: preview.name,
+    description: preview.purpose,
     number: "01",
     estimatedDuration: preview.estimatedDuration,
     drills,
@@ -1038,7 +1038,7 @@ export default function CoachPPage() {
     mutationFn: async (preview: CoachPWorkoutPreview) => {
       const response = await apiRequest("POST", "/api/workouts", {
         name: preview.name,
-        description: `${preview.purpose}\n\nWhy these drills: ${preview.selectionRationale}\n\nSuccess measure: ${preview.successMeasure}`,
+        description: preview.purpose,
         estimatedDuration: preview.estimatedDuration,
         drillEntries: preview.drills.map((drill, index) => ({
           drillId: drill.drillId,

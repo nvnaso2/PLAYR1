@@ -98,14 +98,18 @@ describe("Coach P workout contract", () => {
       positions: ["Point Guard"],
       experienceYears: 4,
       sessionLengthMinutes: 30,
+      variationKey: "request-1",
     });
 
-    assert.match(built.response, /30-minute Pro Builder Custom Workout/);
-    assert.match(built.response, /shooting development focus/);
+    assert.match(built.response, /Form Shooting/);
+    assert.match(built.response, /Touch Finishes|Stationary Ball Control/);
+    assert.doesNotMatch(built.response, /Pro Builder Custom Workout/);
     assert.match(built.workout.selectionRationale, /Shooting as an improvement priority/);
     assert.match(built.workout.selectionRationale, /4-year experience entry/);
+    assert.equal(built.workout.name, "Shooting Development");
     assert.equal(built.workout.estimatedDuration, 30);
-    assert.match(built.workout.purpose, /30-minute session: 10 min shooting, 10 min finishing, 10 min ball handling/);
+    assert.match(built.workout.purpose, /A 30-minute workout with 10 min shooting, 10 min finishing, 10 min ball handling\./);
+    assert.equal(built.workout.purpose.split(/[.!?]+/).filter(Boolean).length, 2);
     assert.doesNotMatch(built.workout.purpose, /Build my next workout/i);
     assert.deepEqual(built.workout.drills.map((drill) => drill.durationMinutes), [10, 10, 10]);
     assert.match(built.workout.drills[0].coachingNotes, /Coach cue: Keep the release balanced\./);
@@ -114,6 +118,96 @@ describe("Coach P workout contract", () => {
     assert.equal(built.workout.drills[0].coverDrill?.drill.title, "Form Shooting");
     assert.match(built.workout.drills[0].coverDrill?.coachingNotes ?? "", /directly supports your shooting priority/i);
     assert.match(built.workout.drills[1].coverDrill?.coachingNotes ?? "", /builds finishing alongside your shooting priority/i);
+
+    const nextRequest = createCoachPProWorkoutPreview([
+      {
+        id: "shooting-form",
+        title: "Form Shooting",
+        category: "shooting",
+        difficulty: "intermediate",
+        isAiGenerated: false,
+        userId: null,
+        description: "Repeatable close-range shooting.",
+        duration: 300,
+        skillTags: ["shooting"],
+        workoutTags: ["form"],
+        presetRounds: [{ metricValues: {} }, { metricValues: {} }],
+      },
+      {
+        id: "finishing-touch",
+        title: "Touch Finishes",
+        category: "finishing",
+        difficulty: "intermediate",
+        isAiGenerated: false,
+        userId: null,
+        description: "Controlled finishes at the rim.",
+        duration: 600,
+        skillTags: ["finishing"],
+        workoutTags: ["touch"],
+        presetRounds: null,
+      },
+      {
+        id: "ball-handling-basics",
+        title: "Stationary Ball Control",
+        category: "ball-handling",
+        difficulty: "intermediate",
+        isAiGenerated: false,
+        userId: null,
+        description: "Build control with both hands.",
+        duration: 600,
+        skillTags: ["ball-handling"],
+        workoutTags: ["basics"],
+        presetRounds: null,
+      },
+    ], {
+      improvementFocus: "Shooting",
+      primaryGoal: "Become a more consistent shooter",
+      positions: ["Point Guard"],
+      variationKey: "request-2",
+    });
+    assert.notEqual(nextRequest.response, built.response);
+  });
+
+  it("names a tryout workout and adapts drill benefits to the player's role", () => {
+    const built = createCoachPProWorkoutPreview([
+      {
+        id: "guard-finish",
+        title: "Mikan Drill",
+        category: "finishing",
+        difficulty: "intermediate",
+        isAiGenerated: false,
+        userId: null,
+        description: "Build touch around the rim.",
+        duration: 300,
+        skillTags: ["finishing"],
+        workoutTags: ["touch"],
+        presetRounds: null,
+      },
+      {
+        id: "guard-handle",
+        title: "Change of Pace",
+        category: "ball-handling",
+        difficulty: "intermediate",
+        isAiGenerated: false,
+        userId: null,
+        description: "Create separation with a change of pace.",
+        duration: 300,
+        skillTags: ["ball-handling"],
+        workoutTags: ["combo-moves"],
+        presetRounds: null,
+      },
+    ], {
+      improvementFocus: "Finishing",
+      primaryGoal: "Make a team I'm trying out for",
+      positions: ["Point Guard"],
+      variationKey: "tryout",
+    });
+
+    assert.equal(built.workout.name, "Team Tryout Prep");
+    assert.match(built.response, /make the team at your tryout/i);
+    assert.match(built.response, /Mikan Drill/);
+    assert.match(built.response, /Change of Pace/);
+    assert.match(built.response, /create separation and a cleaner driving angle for your finishes/i);
   });
 
   it("prioritizes a profile-based focus in the workout clarification flow", () => {
