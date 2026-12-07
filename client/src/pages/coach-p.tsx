@@ -8,9 +8,8 @@ import { ArrowUp, Check, ChevronLeft, ChevronRight, Loader2, Menu, MessageSquare
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { countSavedWorkouts, getSavedWorkoutLimit, isAtSavedWorkoutLimit } from "@shared/workout-limits";
 import { CoachPIcon } from "@/components/coach-p-icon";
-import { getDailyStarterPrompts, STARTER_PROMPTS } from "@/lib/coach-p-starter-prompts";
+import { STARTER_PROMPTS } from "@/lib/coach-p-starter-prompts";
 import { getCoachPromptForVisit } from "@/lib/coach-p-hub-prompts";
-import { localDateKey } from "@/lib/local-date-key";
 import { WorkoutPreviewCard as AppWorkoutPreviewCard } from "@/components/workout-preview-card";
 import { WorkoutPreviewDialog } from "@/components/workout-preview-dialog";
 import type { WorkoutCoverDrill } from "@/components/workout-cover";
@@ -789,7 +788,6 @@ export default function CoachPPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [composerFocused, setComposerFocused] = useState(false);
-  const [questionDayKey, setQuestionDayKey] = useState(() => localDateKey(new Date()));
   const [usage, setUsage] = useState<CoachPUsage | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [limitReached, setLimitReached] = useState(false);
@@ -817,17 +815,6 @@ export default function CoachPPage() {
   const pendingAssistantTextRef = useRef("");
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const assistantStreamStartedRef = useRef(false);
-
-  useEffect(() => {
-    const now = new Date();
-    const nextLocalDay = new Date(now);
-    nextLocalDay.setHours(24, 0, 0, 0);
-    const timeout = window.setTimeout(
-      () => setQuestionDayKey(localDateKey(new Date())),
-      Math.max(1, nextLocalDay.getTime() - now.getTime() + 100),
-    );
-    return () => window.clearTimeout(timeout);
-  }, [questionDayKey]);
 
   useEffect(() => {
     if (hasAssignedOpeningQuestion.current) return;
@@ -920,7 +907,7 @@ export default function CoachPPage() {
   const currentUsage = usage ?? subscription?.coachP ?? null;
   const isUnlimited = subscription?.plan === "pro" || (subscription?.plan as string | undefined) === "pro-infinity" || currentUsage?.limit === null;
   const canSend = projectBuilderMode || isUnlimited || currentUsage?.remaining == null || currentUsage.remaining > 0;
-  const visibleStarterPrompts = getDailyStarterPrompts(questionDayKey);
+  const visibleStarterPrompts = STARTER_PROMPTS;
 
   const chatMutation = useMutation({
     mutationFn: async (request: {
