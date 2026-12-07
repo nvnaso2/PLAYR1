@@ -1,9 +1,11 @@
 import { z } from "zod";
 import type { DailyProWorkoutDrill } from "@shared/daily-pro-workout";
+import type { Drill } from "@shared/schema";
 import {
   getWorkoutSkillTags,
   WORKOUT_BUILDER_SKILL_OPTIONS,
 } from "@shared/workout-builder-taxonomy";
+import type { WorkoutCoverDrill } from "@shared/workout-cover";
 
 export type CoachPWorkoutCatalogDrill = {
   id: string;
@@ -17,6 +19,7 @@ export type CoachPWorkoutDrillPreview = {
   sets: number | null;
   reps: number | null;
   coachingNotes: string;
+  coverDrill?: WorkoutCoverDrill;
 };
 
 export type CoachPWorkoutPreview = {
@@ -34,7 +37,9 @@ export type CoachPWorkoutResponse = {
   workout: CoachPWorkoutPreview | null;
 };
 
-export type CoachPProWorkoutDrill = DailyProWorkoutDrill & {
+export type CoachPProWorkoutDrill = DailyProWorkoutDrill
+  & Partial<Pick<Drill, "thumbnailUrl" | "diagramData" | "trackShots">>
+  & {
   tips?: string[] | null;
 };
 
@@ -182,14 +187,59 @@ export function createCoachPProWorkoutPreview(
     : profile.currentSituation
       ? "Your recorded playing situation guided the difficulty cap, while position and skill rankings guided the balance."
       : "With no experience entry, the Pro Builder used its intermediate default and balanced from your position and skill rankings.";
-  const response = `I built a ${estimatedDuration}-minute Pro Builder workout around ${focusDescription}. It covers ${coreSkills}; your profile guided the skill mix and level.`;
+  const supportingSkills = selectedSkills.filter((skill) => skill !== profileSkill).join(" and ");
+  const response = `I built a ${estimatedDuration}-minute Pro Builder Custom Workout around ${focusDescription}. ${
+    profileSkill && supportingSkills
+      ? `Your ${profileSkill.toLowerCase()} priority leads, with ${supportingSkills.toLowerCase()} included to keep the session balanced.`
+      : `It covers ${coreSkills} using the priorities in your profile.`
+  } Open the card to preview what each drill trains and why it fits.`;
+  const workoutDrills = drills.map((drill) => {
+    const skillTags = getWorkoutSkillTags(drill).filter((skill) => ["shooting", "finishing", "ball-handling"].includes(skill));
+    const drillSkill = skillTags[0];
+    const directlySupportsFocus = skillTags.some((skill) => skill === focus);
+    const profileFitNote = directlySupportsFocus
+      ? `Directly supports your ${profileSkill?.toLowerCase() ?? "development"} priority.`
+      : drillSkill
+        ? `Builds ${skillLabel(drillSkill).toLowerCase()} ${profileSkill ? `alongside your ${profileSkill.toLowerCase()} priority` : "as part of a balanced session"}.`
+        : "Keeps your all-around development in the session.";
+    const cue = drill.tips?.find((tip) => typeof tip === "string" && tip.trim())?.trim();
+    const coachingNotes = [profileFitNote, cue ? `Coach cue: ${cue}` : null].filter(Boolean).join(" ");
+    const durationMinutes = drillDurationMinutes(drill);
+    const coverDrill: WorkoutCoverDrill = {
+      drill: {
+        id: drill.id,
+        title: drill.title,
+        description: drill.description,
+        category: drill.category,
+        difficulty: drill.difficulty,
+        skillTags: drill.skillTags,
+        trackShots: drill.trackShots ?? false,
+        diagramData: drill.diagramData ?? null,
+        thumbnailUrl: drill.thumbnailUrl ?? null,
+      },
+      defaultDuration: durationMinutes,
+      defaultSets: null,
+      defaultReps: null,
+      coachingNotes,
+    };
+
+    return {
+      drillId: drill.id,
+      title: drill.title,
+      durationMinutes,
+      sets: null,
+      reps: null,
+      coachingNotes,
+      coverDrill,
+    };
+  });
 
   return {
     response,
     workout: {
       name: profileSkill ? `${profileSkill} + Core Skills` : "Profile-Fit Pro Workout",
       purpose: profileSkill
-        ? `Build ${profileSkill.toLowerCase()} while keeping shooting, finishing, and ball handling in the session.`
+        ? `Prioritize ${profileSkill.toLowerCase()} while keeping all three core skills in the session.`
         : "Build a balanced session across shooting, finishing, and ball handling using your profile priorities.",
       selectionRationale: [
         profileSkill && profile.improvementFocus?.trim()
@@ -202,15 +252,7 @@ export function createCoachPProWorkoutPreview(
       ].join(" "),
       successMeasure: `Complete all ${drills.length} selected drills in about ${estimatedDuration} minutes, following each drill’s saved rounds and tracking cues.`,
       estimatedDuration,
-      drills: drills.map((drill) => ({
-        drillId: drill.id,
-        title: drill.title,
-        durationMinutes: drillDurationMinutes(drill),
-        sets: null,
-        reps: null,
-        coachingNotes: drill.tips?.find((tip) => tip.trim())?.trim()
-          ?? `Selected from the Pro Builder’s profile-matched ${getWorkoutSkillTags(drill).map(skillLabel).join(", ") || "core skills"} group.`,
-      })),
+      drills: workoutDrills,
     },
   };
 }

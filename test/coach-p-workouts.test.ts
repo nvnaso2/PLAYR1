@@ -64,15 +64,18 @@ describe("Coach P workout contract", () => {
       sessionLengthMinutes: 30,
     });
 
-    assert.match(built.response, /30-minute Pro Builder workout/);
+    assert.match(built.response, /30-minute Pro Builder Custom Workout/);
     assert.match(built.response, /shooting development focus/);
     assert.match(built.workout.selectionRationale, /Shooting as an improvement priority/);
     assert.match(built.workout.selectionRationale, /4-year experience entry/);
     assert.equal(built.workout.estimatedDuration, 30);
     assert.deepEqual(built.workout.drills.map((drill) => drill.durationMinutes), [10, 10, 10]);
-    assert.equal(built.workout.drills[0].coachingNotes, "Keep the release balanced.");
+    assert.match(built.workout.drills[0].coachingNotes, /Coach cue: Keep the release balanced\./);
     assert.equal(built.workout.drills[1].drillId, "finishing-touch");
     assert.equal(built.workout.drills[2].drillId, "ball-handling-basics");
+    assert.equal(built.workout.drills[0].coverDrill?.drill.title, "Form Shooting");
+    assert.match(built.workout.drills[0].coverDrill?.coachingNotes ?? "", /directly supports your shooting priority/i);
+    assert.match(built.workout.drills[1].coverDrill?.coachingNotes ?? "", /builds finishing alongside your shooting priority/i);
   });
 
   it("prioritizes a profile-based focus in the workout clarification flow", () => {

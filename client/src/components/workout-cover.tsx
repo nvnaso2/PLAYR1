@@ -1,16 +1,9 @@
 import type { ReactNode } from "react";
-import type { Drill, WorkoutDrill } from "@shared/schema";
 import { getWorkoutSkillTags, orderWorkoutDrillEntries } from "@shared/workout-builder-taxonomy";
 import { DrillDiagramPreview } from "@/components/drill-diagram-preview";
 import { getWorkoutCoverDrills } from "@/lib/workout-cover-content";
-
-export type WorkoutCoverDrill = Pick<
-  WorkoutDrill,
-  "defaultDuration" | "defaultSets" | "defaultReps"
-> & {
-  drill: Drill;
-  coachingNotes?: string | null;
-};
+import type { WorkoutCoverDrill } from "@shared/workout-cover";
+export type { WorkoutCoverDrill } from "@shared/workout-cover";
 
 type WorkoutCoverProps = {
   name: string;
@@ -22,6 +15,7 @@ type WorkoutCoverProps = {
   presentation?: "preview" | "detail";
   showAllDrills?: boolean;
   headerAction?: ReactNode;
+  coachingNotesLabel?: string;
 };
 
 function drillTargetLabel(entry: WorkoutCoverDrill) {
@@ -46,6 +40,7 @@ export function WorkoutCover({
   presentation = "preview",
   showAllDrills = false,
   headerAction,
+  coachingNotesLabel = "Coach note",
 }: WorkoutCoverProps) {
   const isDetailPresentation = presentation === "detail";
   const orderedDrills = orderWorkoutDrillEntries(drills);
@@ -170,7 +165,7 @@ export function WorkoutCover({
                 )}
                 {isDetailPresentation && entry.coachingNotes?.trim() && (
                   <p className="mt-1 line-clamp-3 text-[10px] italic leading-[1.3] text-zinc-600 sm:text-[11px]">
-                    Coach note: {entry.coachingNotes}
+                    {coachingNotesLabel}: {entry.coachingNotes}
                   </p>
                 )}
                 {target && (

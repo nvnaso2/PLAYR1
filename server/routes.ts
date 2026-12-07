@@ -62,6 +62,7 @@ import {
   type CoachPWorkoutPreview,
 } from "./coach-p-workouts";
 import { selectDailyProWorkout } from "@shared/daily-pro-workout";
+import { COACH_P_FIVE_POINT_GAME_PLAN_INSTRUCTIONS } from "./coach-p-game-plan";
 
 let dayTwoRangeWorkoutEnsurePromise: Promise<void> | null = null;
 let dayFiveWorkoutEnsurePromise: Promise<void> | null = null;
@@ -73,6 +74,7 @@ import {
   classifyCoachPQuestion,
   getActiveCoachPFlow,
   getCoachPStarterFlow,
+  isCoachPFivePointGamePrompt,
   isCoachPProfileWorkoutPrompt,
   type CoachPContextMode,
 } from "./coach-p-flows";
@@ -2289,6 +2291,9 @@ Start now with a warm one-line greeting that briefly references something specif
         && !workoutAnswers
         && workoutBuilderRequest
         && isCoachPProfileWorkoutPrompt(lastUserMessage.content);
+      const isFivePointGamePlan = !journalEntry
+        && !parsed.data.profileInsight
+        && isCoachPFivePointGamePrompt(lastUserMessage.content);
       const profileInsightContext = parsed.data.profileInsightContext;
       const coachPAccess = journalEntry
         ? { allowed: true, charged: false, used: 0, limit: null, remaining: null, monthKey: currentMonthKey() }
@@ -2356,7 +2361,9 @@ Start now with a warm one-line greeting that briefly references something specif
         && (["training", "workout", "game", "goal", "opportunity", "training-review"].includes(contextMode)
           || isJournalCoach
           || isWelcomeWorkoutConversation);
-      const needsWorkoutCatalog = ["workout", "opportunity", "training-review"].includes(contextMode) || isJournalCoach;
+      const needsWorkoutCatalog = ["workout", "opportunity", "training-review"].includes(contextMode)
+        || isJournalCoach
+        || isFivePointGamePlan;
       const needsGameData = !isProfileDrivenWorkoutRequest
         && (["game", "workout", "opportunity", "training-review"].includes(contextMode)
           || !!journalEntry?.gameId
@@ -2368,10 +2375,13 @@ Start now with a warm one-line greeting that briefly references something specif
           || isWelcomeWorkoutConversation);
       const needsPrograms = !isProfileDrivenWorkoutRequest && (contextMode === "workout" || isJournalCoach);
       const needsLeadMagnetResults = !isProfileDrivenWorkoutRequest
+        && !isFivePointGamePlan
         && ((contextMode !== "general" && !isProfileInsight) || isJournalCoach || isWelcomeWorkoutConversation);
-      const needsPlayerSetupAnswers = contextMode === "workout" || isWelcomeWorkoutConversation;
+      const needsPlayerSetupAnswers = contextMode === "workout"
+        || isWelcomeWorkoutConversation
+        || isFivePointGamePlan;
       const contextStartedAt = Date.now();
-      const [userProfile, playerSetupAnswers, career, playerProfile, userArchetypes, activeGoal, journalEntries, trainingLogs, principles, userStats, weeklyStats, categoryStats, dashboardStats, progressTrends, shotStats, careerStats, drillProgress, availableDrills, availablePrograms, activeEnrollments, playerLeadMagnetSubmissions] = await Promise.all([
+      const [userProfile, playerSetupAnswers, career, playerProfile, userArchetypes, activeGoal, journalEntries, trainingLogs, principles, userStats, weeklyStats, categoryStats, dashboardStats, progressTrends, shotStats, careerStats, recentGameStats, drillProgress, availableDrills, availablePrograms, activeEnrollments, playerLeadMagnetSubmissions] = await Promise.all([
         isProfileInsight ? Promise.resolve(null) : storage.getUserProfile(userId),
         needsPlayerSetupAnswers
           ? db.select({ answers: playerSetupProfiles.answers })
@@ -2394,6 +2404,33 @@ Start now with a warm one-line greeting that briefly references something specif
         needsGameData ? storage.getProgressTrends(userId, "monthly") : Promise.resolve(null),
         needsGameData ? storage.getUserShotStats(userId, "monthly") : Promise.resolve(null),
         needsGameData ? storage.getCareerStats(userId) : Promise.resolve(null),
+        isFivePointGamePlan
+          ? db.select({
+              gameDate: games.gameDate,
+              seasonName: seasons.name,
+              seasonYear: seasons.year,
+              opponent: games.opponent,
+              isHome: games.isHome,
+              result: games.result,
+              minutesPlayed: games.minutesPlayed,
+              points: games.points,
+              fgMade: games.fgMade,
+              fgAttempted: games.fgAttempted,
+              threePtMade: games.threePtMade,
+              threePtAttempted: games.threePtAttempted,
+              ftMade: games.ftMade,
+              ftAttempted: games.ftAttempted,
+              offensiveRebounds: games.offensiveRebounds,
+              rebounds: games.rebounds,
+              assists: games.assists,
+              turnovers: games.turnovers,
+            })
+              .from(games)
+              .innerJoin(seasons, eq(games.seasonId, seasons.id))
+              .where(and(eq(games.userId, userId), eq(seasons.userId, userId)))
+              .orderBy(desc(games.gameDate))
+              .limit(8)
+          : Promise.resolve([]),
         needsTraining ? storage.getDrillProgress(userId) : Promise.resolve([]),
         needsWorkoutCatalog ? getCoachPCached(`drills:${userId}`, 30_000, () => storage.getDrillsForUser(userId)) : Promise.resolve([]),
         needsPrograms ? getCoachPCached("program-catalog", 60_000, () => storage.listPrograms({ featuredFirst: true })) : Promise.resolve([]),
@@ -2512,6 +2549,7 @@ Start now with a warm one-line greeting that briefly references something specif
         ? `Active PLAYR1 Project: ${activeGoal.projectTitle || activeGoal.goalText}\nStatus: ${activeGoal.status}; phase ${activeGoal.currentWeek} of ${activeGoal.totalWeeks}`
         : "No active goal yet.";
       const drillCatalog = availableDrills.map((drill: any) => ({
+        id: drill.id,
         title: drill.title,
         category: drill.category,
         difficulty: drill.difficulty,
@@ -2577,6 +2615,7 @@ Start now with a warm one-line greeting that briefly references something specif
             monthlyProgressTrends: progressTrends,
             monthlyShotHeatmap: shotStats,
             careerGameStats: careerStats,
+            recentGameBoxScores: recentGameStats,
             drillProgress,
           }).slice(0, 30000)
         : "Game statistics and shot data were not loaded because they were not needed for this question.";
@@ -2823,6 +2862,8 @@ TRAINING SESSION REVIEW
 Use the session or date range the player requested. If they asked for their last session without a date, review the most recent completed session. Training records with the same session label belong together. Use all available details for the selected session: drills, duration, sets, reps, self-score, shooting results, and notes. Do not combine unrelated sessions or invent missing details.
 Give concise key takeaways grounded in those records, followed by practical next actions. Any drill recommendation must use an exact item from AVAILABLE DRILLS. Do not propose a full workout or direct the player to the workout builder unless they explicitly ask for a workout. Ask one focused question only if the requested session or timeframe cannot be identified from the available data.
 `
+          : isFivePointGamePlan
+            ? COACH_P_FIVE_POINT_GAME_PLAN_INSTRUCTIONS
           : activeFlow?.type === "game-prep"
             ? `
 NEXT GAME PREPARATION

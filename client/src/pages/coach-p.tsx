@@ -11,6 +11,9 @@ import { CoachPIcon } from "@/components/coach-p-icon";
 import { getDailyStarterPrompts, STARTER_PROMPTS } from "@/lib/coach-p-starter-prompts";
 import { getCoachPromptForVisit } from "@/lib/coach-p-hub-prompts";
 import { localDateKey } from "@/lib/local-date-key";
+import { WorkoutPreviewCard as AppWorkoutPreviewCard } from "@/components/workout-preview-card";
+import { WorkoutPreviewDialog } from "@/components/workout-preview-dialog";
+import type { WorkoutCoverDrill } from "@/components/workout-cover";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -67,6 +70,7 @@ type CoachPWorkoutDrillPreview = {
   sets: number | null;
   reps: number | null;
   coachingNotes: string;
+  coverDrill?: WorkoutCoverDrill;
 };
 
 type CoachPWorkoutPreview = {
@@ -323,6 +327,113 @@ function WorkoutPreviewCard({
         )}
       </div>
     </div>
+  );
+}
+
+function CoachPProfileWorkoutCard({
+  preview,
+  savedWorkoutId,
+  isSaving,
+  canSave,
+  saveLimitReached,
+  onSave,
+  onUpgrade,
+  onStart,
+}: {
+  preview: CoachPWorkoutPreview;
+  savedWorkoutId: string | null;
+  isSaving: boolean;
+  canSave: boolean;
+  saveLimitReached: boolean;
+  onSave: () => void;
+  onUpgrade: () => void;
+  onStart: () => void;
+}) {
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const drills = preview.drills.flatMap((drill) => drill.coverDrill ? [drill.coverDrill] : []);
+  const workout = {
+    name: "Custom Workout",
+    description: `${preview.purpose}\n\nWhy these drills: ${preview.selectionRationale}\n\nSuccess measure: ${preview.successMeasure}`,
+    number: "01",
+    estimatedDuration: preview.estimatedDuration,
+    drills,
+    coachingNotesLabel: "Why it helps",
+  };
+
+  return (
+    <>
+      <div className="ml-12 w-[calc(100%-3rem)] max-w-[250px]" data-testid="card-coach-p-workout-preview">
+        <AppWorkoutPreviewCard
+          name={workout.name}
+          description={preview.purpose}
+          number={workout.number}
+          estimatedDuration={workout.estimatedDuration}
+          drills={drills}
+          className="w-full"
+          articleTestId="card-coach-p-workout-cover"
+          startTestId="button-coach-p-preview-workout"
+          startAriaLabel="Start custom workout"
+          startLabel="Start"
+          onStart={onStart}
+          footerActions={(
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setPreviewOpen(true)}
+                className="h-7 px-1.5 text-[10px] font-bold text-zinc-300 hover:bg-white/10 hover:text-white"
+                data-testid="button-coach-p-workout-details"
+              >
+                Details
+              </Button>
+              {savedWorkoutId ? (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-300" role="status">
+                  <Check className="h-3 w-3" /> Saved
+                </span>
+              ) : saveLimitReached ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={onUpgrade}
+                  className="h-7 border-orange-500/50 px-1.5 text-[10px] font-bold text-orange-200 hover:bg-orange-500/10 hover:text-white"
+                  data-testid="button-coach-p-upgrade-save-limit"
+                >
+                  Upgrade
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={onSave}
+                  disabled={isSaving || !canSave}
+                  className="h-7 px-1.5 text-[10px] font-bold text-zinc-200 hover:bg-white/10 hover:text-white"
+                  data-testid="button-coach-p-save-workout"
+                >
+                  {isSaving ? "Saving…" : canSave ? "Save" : "Checking…"}
+                </Button>
+              )}
+            </>
+          )}
+        />
+        {savedWorkoutId && (
+          <p className="mt-1 text-[10px] text-emerald-300" data-testid="status-coach-p-workout-saved">
+            Saved to Training Log · Saved Workouts.
+          </p>
+        )}
+      </div>
+      <WorkoutPreviewDialog
+        workout={workout}
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        onStart={() => {
+          setPreviewOpen(false);
+          onStart();
+        }}
+      />
+    </>
   );
 }
 
@@ -1538,7 +1649,27 @@ export default function CoachPPage() {
                   />
                 )}
                 {workoutPreview && !chatMutation.isPending && (
-                  <WorkoutPreviewCard
+                  profileWorkoutBuilder && workoutPreview.drills.every((drill) => drill.coverDrill) ? (
+                    <CoachPProfileWorkoutCard
+                      preview={workoutPreview}
+                      savedWorkoutId={savedWorkoutId}
+                      isSaving={saveWorkoutMutation.isPending}
+                      canSave={canSaveWorkout}
+                      saveLimitReached={savedWorkoutLimitReached}
+                      onSave={() => saveWorkoutMutation.mutate(workoutPreview)}
+                      onUpgrade={() => openProOffer("unlimited saved workouts")}
+                      onStart={() => {
+                        if (savedWorkoutId) navigate(`/log?workoutId=${encodeURIComponent(savedWorkoutId)}`);
+                        else {
+                          const params = new URLSearchParams({
+                            startDrills: workoutPreview.drills.map((drill) => drill.drillId).join(","),
+                          });
+                          navigate(`/log?${params.toString()}`);
+                        }
+                      }}
+                    />
+                  ) : (
+                    <WorkoutPreviewCard
                     preview={workoutPreview}
                     answers={workoutAnswers}
                     savedWorkoutId={savedWorkoutId}
@@ -1566,7 +1697,8 @@ export default function CoachPPage() {
                         navigate(`/log?${params.toString()}`);
                       }
                     }}
-                  />
+                    />
+                  )
                 )}
                 {projectBuilderMode && projectPrompt && projectPrompt.options.length > 0 && !chatMutation.isPending && (
                   <div className="ml-12 w-[calc(100%-3rem)] max-w-[94%] space-y-2" aria-label="Project Builder answer choices">

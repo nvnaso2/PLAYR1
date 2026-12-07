@@ -24,6 +24,14 @@ export function isCoachPProfileWorkoutPrompt(message: string): boolean {
     .replace(/[.!?]+$/, "") === "build my next workout";
 }
 
+export function isCoachPFivePointGamePrompt(message: string): boolean {
+  return message
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[.!?]+$/, "") === "add 5ppg to my next game";
+}
+
 export function getCoachPStarterFlow(message: string): CoachPStarterFlow | null {
   const text = message.toLowerCase().replace(/\s+/g, " ").trim();
   if (/\b(biggest opportunity|opportunity to improve|make the biggest difference)\b/.test(text)) return "opportunity";

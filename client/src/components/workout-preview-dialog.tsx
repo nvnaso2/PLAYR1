@@ -11,6 +11,7 @@ export type WorkoutPreviewDetails = {
   status?: string | null;
   estimatedDuration?: number | null;
   drills: WorkoutCoverDrill[];
+  coachingNotesLabel?: string;
 };
 
 type WorkoutPreviewDialogProps = {
@@ -49,6 +50,7 @@ export function WorkoutPreviewDialog({ workout, open, onOpenChange, onStart }: W
                 status={workout.status}
                 estimatedDuration={workout.estimatedDuration}
                 drills={workout.drills}
+                coachingNotesLabel={workout.coachingNotesLabel}
                 presentation="detail"
                 showAllDrills
                 headerAction={(

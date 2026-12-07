@@ -4,6 +4,7 @@ import {
   classifyCoachPQuestion,
   getActiveCoachPFlow,
   getCoachPStarterFlow,
+  isCoachPFivePointGamePrompt,
   isCoachPProfileWorkoutPrompt,
 } from "../server/coach-p-flows";
 
@@ -19,6 +20,12 @@ describe("Coach P starter flows", () => {
     assert.equal(isCoachPProfileWorkoutPrompt("Build my next workout"), true);
     assert.equal(isCoachPProfileWorkoutPrompt("  BUILD MY NEXT WORKOUT! "), true);
     assert.equal(isCoachPProfileWorkoutPrompt("Build a shooting workout"), false);
+  });
+
+  it("identifies the Add 5ppg starter without matching unrelated game questions", () => {
+    assert.equal(isCoachPFivePointGamePrompt("Add 5ppg to my next game"), true);
+    assert.equal(isCoachPFivePointGamePrompt(" ADD 5PPG TO MY NEXT GAME! "), true);
+    assert.equal(isCoachPFivePointGamePrompt("How do I score five more points?"), false);
   });
 
   it("classifies freeform opportunity and session-review requests before generic profile or training routes", () => {
