@@ -98,6 +98,26 @@ test("daily Pro workouts stay stable for the day and rotate on a new day", () =>
   assert.equal(firstDay.length, 30);
 });
 
+test("Pro workout selections can vary for separate Coach P build requests", () => {
+  const drills = catalogIds.slice(0, 60).map((id, index) =>
+    drill(id, index < 20 ? "shooting" : index < 40 ? "finishing" : "ball-handling"),
+  );
+  const first = selectDailyProWorkout(
+    drills,
+    { ...profile, variationKey: "conversation-1:request-1" },
+    "2026-10-04",
+  ).map(({ id }) => id);
+  const second = selectDailyProWorkout(
+    drills,
+    { ...profile, variationKey: "conversation-1:request-2" },
+    "2026-10-04",
+  ).map(({ id }) => id);
+
+  assert.notDeepEqual(second, first);
+  assert.equal(first.length, 30);
+  assert.equal(second.length, 30);
+});
+
 test("daily Pro workouts reject invalid date keys instead of changing unexpectedly", () => {
   assert.throws(() => selectDailyProWorkout([], profile, "today"), /YYYY-MM-DD/);
 });

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  createCoachPProWorkoutPreview,
   createCoachPWorkoutIntake,
   normalizeCoachPWorkoutAnswers,
   normalizeCoachPWorkoutResponse,
@@ -13,6 +14,67 @@ const catalog = [
 ];
 
 describe("Coach P workout contract", () => {
+  it("builds a concise profile-based preview from Pro Builder catalog drills", () => {
+    const built = createCoachPProWorkoutPreview([
+      {
+        id: "shooting-form",
+        title: "Form Shooting",
+        category: "shooting",
+        difficulty: "intermediate",
+        isAiGenerated: false,
+        userId: null,
+        description: "Repeatable close-range shooting.",
+        duration: 300,
+        skillTags: ["shooting"],
+        workoutTags: ["form"],
+        presetRounds: [{ metricValues: {} }, { metricValues: {} }],
+        tips: ["Keep the release balanced."],
+      },
+      {
+        id: "finishing-touch",
+        title: "Touch Finishes",
+        category: "finishing",
+        difficulty: "intermediate",
+        isAiGenerated: false,
+        userId: null,
+        description: "Controlled finishes at the rim.",
+        duration: 600,
+        skillTags: ["finishing"],
+        workoutTags: ["touch"],
+        presetRounds: null,
+      },
+      {
+        id: "ball-handling-basics",
+        title: "Stationary Ball Control",
+        category: "ball-handling",
+        difficulty: "intermediate",
+        isAiGenerated: false,
+        userId: null,
+        description: "Build control with both hands.",
+        duration: 600,
+        skillTags: ["ball-handling"],
+        workoutTags: ["basics"],
+        presetRounds: null,
+      },
+    ], {
+      improvementFocus: "Shooting",
+      primaryGoal: "Become a more consistent shooter",
+      positions: ["Point Guard"],
+      experienceYears: 4,
+      sessionLengthMinutes: 30,
+    });
+
+    assert.match(built.response, /30-minute Pro Builder workout/);
+    assert.match(built.response, /shooting development focus/);
+    assert.match(built.workout.selectionRationale, /Shooting as an improvement priority/);
+    assert.match(built.workout.selectionRationale, /4-year experience entry/);
+    assert.equal(built.workout.estimatedDuration, 30);
+    assert.deepEqual(built.workout.drills.map((drill) => drill.durationMinutes), [10, 10, 10]);
+    assert.equal(built.workout.drills[0].coachingNotes, "Keep the release balanced.");
+    assert.equal(built.workout.drills[1].drillId, "finishing-touch");
+    assert.equal(built.workout.drills[2].drillId, "ball-handling-basics");
+  });
+
   it("prioritizes a profile-based focus in the workout clarification flow", () => {
     assert.equal(recommendCoachPWorkoutFocus(["Shooting is the main assessment bottleneck"]), "shooting");
     assert.equal(recommendCoachPWorkoutFocus(["Ball Handling", "Shooting"]), "ball-handling");

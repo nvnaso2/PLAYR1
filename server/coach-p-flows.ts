@@ -16,6 +16,14 @@ export type ActiveCoachPFlow = {
   clarificationPhase?: number;
 };
 
+export function isCoachPProfileWorkoutPrompt(message: string): boolean {
+  return message
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[.!?]+$/, "") === "build my next workout";
+}
+
 export function getCoachPStarterFlow(message: string): CoachPStarterFlow | null {
   const text = message.toLowerCase().replace(/\s+/g, " ").trim();
   if (/\b(biggest opportunity|opportunity to improve|make the biggest difference)\b/.test(text)) return "opportunity";

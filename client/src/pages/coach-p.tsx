@@ -131,6 +131,7 @@ type CoachPStreamResult = {
   projectPrompt?: ProjectBuilderPrompt | null;
   workoutPreview?: CoachPWorkoutPreview | null;
   workoutIntake?: CoachPWorkoutIntake | null;
+  profileWorkoutBuilder?: boolean;
 };
 
 type SavedConversation = {
@@ -154,6 +155,7 @@ function WorkoutPreviewCard({
   onUpgrade,
   onStart,
   onAdjustAnswers,
+  canStartWithoutSaving = false,
   showAdjustAnswers = true,
   showHubAction = false,
   onOpenHub,
@@ -168,6 +170,7 @@ function WorkoutPreviewCard({
   onUpgrade: () => void;
   onStart: () => void;
   onAdjustAnswers: () => void;
+  canStartWithoutSaving?: boolean;
   showAdjustAnswers?: boolean;
   showHubAction?: boolean;
   onOpenHub?: () => void;
@@ -277,6 +280,21 @@ function WorkoutPreviewCard({
             <Button size="sm" onClick={onStart} className="h-8 bg-orange-500 px-3 text-xs font-semibold text-black shadow-[0_8px_20px_rgba(249,115,22,0.2)] hover:bg-orange-400" data-testid="button-coach-p-start-workout">
               Start workout <ChevronRight className="ml-1.5 h-4 w-4" />
             </Button>
+          ) : canStartWithoutSaving ? (
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="outline" onClick={onStart} className="h-8 border-white/20 bg-transparent px-3 text-xs font-semibold text-zinc-100 hover:bg-white/[0.08] hover:text-white" data-testid="button-coach-p-start-unsaved-workout">
+                Start now <ChevronRight className="ml-1.5 h-4 w-4" />
+              </Button>
+              {saveLimitReached ? (
+                <Button size="sm" onClick={onUpgrade} className="h-8 bg-orange-500 px-3 text-xs font-semibold text-black shadow-[0_8px_20px_rgba(249,115,22,0.2)] hover:bg-orange-400" data-testid="button-coach-p-upgrade-save-limit">
+                  Upgrade to Pro <ChevronRight className="ml-1.5 h-4 w-4" />
+                </Button>
+              ) : (
+                <Button size="sm" onClick={onSave} disabled={isSaving || !canSave} className="h-8 bg-orange-500 px-3 text-xs font-semibold text-black shadow-[0_8px_20px_rgba(249,115,22,0.2)] hover:bg-orange-400" data-testid="button-coach-p-save-workout">
+                  {isSaving ? "Saving workout..." : canSave ? "Save workout" : "Checking saves..."} <ChevronRight className="ml-1.5 h-4 w-4" />
+                </Button>
+              )}
+            </div>
           ) : saveLimitReached ? (
             <Button size="sm" onClick={onUpgrade} className="h-8 bg-orange-500 px-3 text-xs font-semibold text-black shadow-[0_8px_20px_rgba(249,115,22,0.2)] hover:bg-orange-400" data-testid="button-coach-p-upgrade-save-limit">
               Upgrade to Pro <ChevronRight className="ml-1.5 h-4 w-4" />
@@ -682,6 +700,7 @@ export default function CoachPPage() {
   const [workoutAnswers, setWorkoutAnswers] = useState<CoachPWorkoutAnswers | null>(null);
   const [workoutPreview, setWorkoutPreview] = useState<CoachPWorkoutPreview | null>(null);
   const [savedWorkoutId, setSavedWorkoutId] = useState<string | null>(null);
+  const [profileWorkoutBuilder, setProfileWorkoutBuilder] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const hasAssignedOpeningQuestion = useRef(false);
   const pendingAssistantTextRef = useRef("");
@@ -840,6 +859,7 @@ export default function CoachPPage() {
           projectPrompt?: ProjectBuilderPrompt | null;
           workoutPreview?: CoachPWorkoutPreview | null;
           workoutIntake?: CoachPWorkoutIntake | null;
+          profileWorkoutBuilder?: boolean;
         };
         if (event === "status" && payload.stage) {
           setThinkingStage(payload.stage);
@@ -854,6 +874,7 @@ export default function CoachPPage() {
             projectPrompt: payload.projectPrompt,
             workoutPreview: payload.workoutPreview,
             workoutIntake: payload.workoutIntake,
+            profileWorkoutBuilder: payload.profileWorkoutBuilder,
           };
           setThinkingStage(null);
         } else if (event === "error") {
@@ -902,6 +923,7 @@ export default function CoachPPage() {
         setWorkoutPreview(data.workoutPreview);
         setSavedWorkoutId(null);
       }
+      setProfileWorkoutBuilder(Boolean(data.profileWorkoutBuilder));
       if (data.workoutIntake) setWorkoutBuilderMode(true);
       else if (data.workoutPreview) setWorkoutBuilderMode(false);
       setErrorMessage(null);
@@ -1055,6 +1077,7 @@ export default function CoachPPage() {
     setWorkoutAnswers(null);
     setWorkoutPreview(null);
     setSavedWorkoutId(null);
+    setProfileWorkoutBuilder(false);
     setHistoryOpen(false);
   };
 
@@ -1066,6 +1089,7 @@ export default function CoachPPage() {
       const data = await response.json() as { conversation: SavedConversation; messages: ChatMessage[] };
       setConversationId(data.conversation.id);
       setMessages(data.messages);
+      setProfileWorkoutBuilder(false);
       const insightReplies = data.messages.filter((message) => message.role === "assistant");
       const lastInsightReply = insightReplies[insightReplies.length - 1];
       const profileInsightContinues =
@@ -1523,16 +1547,24 @@ export default function CoachPPage() {
                     saveLimitReached={savedWorkoutLimitReached}
                     onSave={() => saveWorkoutMutation.mutate(workoutPreview)}
                     onUpgrade={() => openProOffer("unlimited saved workouts")}
-                    showAdjustAnswers={!welcomeWorkoutMode}
+                    canStartWithoutSaving={profileWorkoutBuilder && !welcomeWorkoutMode}
+                    showAdjustAnswers={Boolean(workoutAnswers) && !welcomeWorkoutMode}
                     showHubAction={welcomeWorkoutMode}
                     onOpenHub={() => navigate("/hub?preview=onboarding")}
                     onAdjustAnswers={() => {
                       setWorkoutPreview(null);
                       setSavedWorkoutId(null);
+                      setProfileWorkoutBuilder(false);
                       setWorkoutBuilderMode(true);
                     }}
                     onStart={() => {
                       if (savedWorkoutId) navigate(`/log?workoutId=${encodeURIComponent(savedWorkoutId)}`);
+                      else if (profileWorkoutBuilder) {
+                        const params = new URLSearchParams({
+                          startDrills: workoutPreview.drills.map((drill) => drill.drillId).join(","),
+                        });
+                        navigate(`/log?${params.toString()}`);
+                      }
                     }}
                   />
                 )}

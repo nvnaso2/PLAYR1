@@ -11,10 +11,12 @@ import {
 
 export type DailyProWorkoutProfile = {
   userId?: string | null;
+  variationKey?: string | null;
   positions?: string[] | null;
   currentSituation?: string | null;
   experienceYears?: number | string | null;
   sessionLengthMinutes?: number | null;
+  primaryGoal?: string | null;
   skillRankings?: Partial<Record<"best" | "secondBest" | "worst" | "improveMost", string>>;
 };
 
@@ -202,6 +204,7 @@ export function selectDailyProWorkout<T extends DailyProWorkoutDrill>(
   const profileRankings = profile.skillRankings;
   const rankedPreferences = [
     profileRankings?.improveMost,
+    profile.primaryGoal,
     profileRankings?.worst,
     profileRankings?.secondBest,
     profileRankings?.best,
@@ -211,6 +214,7 @@ export function selectDailyProWorkout<T extends DailyProWorkoutDrill>(
   const profileSkillWeights = Object.fromEntries(skills.map((skill) => [skill, 1])) as Record<WorkoutBuilderSkillTag, number>;
   [
     [profileRankings?.improveMost, 4],
+    [profile.primaryGoal, 2.5],
     [profileRankings?.worst, 3],
     [profileRankings?.secondBest, 1.5],
     [profileRankings?.best, 0.5],
@@ -223,6 +227,8 @@ export function selectDailyProWorkout<T extends DailyProWorkoutDrill>(
   });
   const profileKey = [
     profile.userId ?? "",
+    ...(profile.variationKey ? [`request:${profile.variationKey}`] : []),
+    ...(profile.primaryGoal ? [`goal:${profile.primaryGoal}`] : []),
     profileRankings?.improveMost ?? "",
     profileRankings?.worst ?? "",
     profileRankings?.secondBest ?? "",

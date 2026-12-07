@@ -1,4 +1,9 @@
 import { z } from "zod";
+import type { DailyProWorkoutDrill } from "@shared/daily-pro-workout";
+import {
+  getWorkoutSkillTags,
+  WORKOUT_BUILDER_SKILL_OPTIONS,
+} from "@shared/workout-builder-taxonomy";
 
 export type CoachPWorkoutCatalogDrill = {
   id: string;
@@ -27,6 +32,19 @@ export type CoachPWorkoutResponse = {
   response: string;
   followUpQuestion: string | null;
   workout: CoachPWorkoutPreview | null;
+};
+
+export type CoachPProWorkoutDrill = DailyProWorkoutDrill & {
+  tips?: string[] | null;
+};
+
+export type CoachPProWorkoutProfileContext = {
+  improvementFocus?: string | null;
+  primaryGoal?: string | null;
+  positions?: string[] | null;
+  currentSituation?: string | null;
+  experienceYears?: number | string | null;
+  sessionLengthMinutes?: number | null;
 };
 
 export type CoachPWorkoutIntakeOption = {
@@ -125,6 +143,76 @@ export function recommendCoachPWorkoutFocus(signals: Array<string | null | undef
     if (match) return match.focus;
   }
   return null;
+}
+
+export function createCoachPProWorkoutPreview(
+  drills: CoachPProWorkoutDrill[],
+  profile: CoachPProWorkoutProfileContext,
+): { response: string; workout: CoachPWorkoutPreview } {
+  if (drills.length === 0) throw new Error("The Pro Workout Builder found no matching catalog drills.");
+
+  const drillDurationMinutes = (drill: CoachPProWorkoutDrill) => {
+    const duration = drill.duration && drill.duration > 0 ? drill.duration : 5 * 60;
+    return Math.max(1, Math.ceil((duration * Math.max(1, drill.presetRounds?.length ?? 0)) / 60));
+  };
+  const focus = recommendCoachPWorkoutFocus([profile.improvementFocus, profile.primaryGoal]);
+  const skillLabel = (skill: string) =>
+    WORKOUT_BUILDER_SKILL_OPTIONS.find((option) => option.value === skill)?.label ?? skill;
+  const profileSkill = focus && ["shooting", "finishing", "ball-handling"].includes(focus)
+    ? skillLabel(focus)
+    : null;
+  const selectedSkills = [...new Set(drills.flatMap((drill) => getWorkoutSkillTags(drill)))]
+    .filter((skill) => ["shooting", "finishing", "ball-handling"].includes(skill))
+    .map(skillLabel);
+  const estimatedDuration = drills.reduce((total, drill) => total + drillDurationMinutes(drill), 0);
+  const profileGoal = profile.primaryGoal?.trim();
+  const focusDescription = profileSkill
+    ? `your ${profileSkill.toLowerCase()} development focus`
+    : profileGoal
+      ? `your stated goal (${profileGoal})`
+      : "the skill priorities and playing role in your profile";
+  const coreSkills = selectedSkills.length > 0
+    ? selectedSkills.join(", ")
+    : "shooting, finishing, and ball handling";
+  const lengthReason = profile.sessionLengthMinutes
+    ? `Your saved ${profile.sessionLengthMinutes}-minute session preference guided the Pro Builder’s nearest supported duration.`
+    : "Your profile doesn’t include a session length, so I used the Pro Builder’s 30-minute default.";
+  const levelReason = profile.experienceYears != null
+    ? `Your ${profile.experienceYears}-year experience entry guided the difficulty.`
+    : profile.currentSituation
+      ? "Your recorded playing situation guided the difficulty cap, while position and skill rankings guided the balance."
+      : "With no experience entry, the Pro Builder used its intermediate default and balanced from your position and skill rankings.";
+  const response = `I built a ${estimatedDuration}-minute Pro Builder workout around ${focusDescription}. It covers ${coreSkills}; your profile guided the skill mix and level.`;
+
+  return {
+    response,
+    workout: {
+      name: profileSkill ? `${profileSkill} + Core Skills` : "Profile-Fit Pro Workout",
+      purpose: profileSkill
+        ? `Build ${profileSkill.toLowerCase()} while keeping shooting, finishing, and ball handling in the session.`
+        : "Build a balanced session across shooting, finishing, and ball handling using your profile priorities.",
+      selectionRationale: [
+        profileSkill && profile.improvementFocus?.trim()
+          ? `Your profile identifies ${profile.improvementFocus.trim()} as an improvement priority, so the Pro Builder weighted matching drills more heavily.`
+          : profileGoal
+            ? `The Pro Builder used your stated goal (${profileGoal}) alongside your ranked skills and position to guide the drill balance.`
+            : "The Pro Builder used your ranked skills and playing position to guide the drill balance.",
+        levelReason,
+        lengthReason,
+      ].join(" "),
+      successMeasure: `Complete all ${drills.length} selected drills in about ${estimatedDuration} minutes, following each drill’s saved rounds and tracking cues.`,
+      estimatedDuration,
+      drills: drills.map((drill) => ({
+        drillId: drill.id,
+        title: drill.title,
+        durationMinutes: drillDurationMinutes(drill),
+        sets: null,
+        reps: null,
+        coachingNotes: drill.tips?.find((tip) => tip.trim())?.trim()
+          ?? `Selected from the Pro Builder’s profile-matched ${getWorkoutSkillTags(drill).map(skillLabel).join(", ") || "core skills"} group.`,
+      })),
+    },
+  };
 }
 
 export function createCoachPWorkoutIntake(options: {

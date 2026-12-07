@@ -4,6 +4,7 @@ import {
   classifyCoachPQuestion,
   getActiveCoachPFlow,
   getCoachPStarterFlow,
+  isCoachPProfileWorkoutPrompt,
 } from "../server/coach-p-flows";
 
 describe("Coach P starter flows", () => {
@@ -12,6 +13,12 @@ describe("Coach P starter flows", () => {
     assert.equal(getCoachPStarterFlow("Build my next workout"), "workout");
     assert.equal(getCoachPStarterFlow("Review my last training session"), "training-review");
     assert.equal(getCoachPStarterFlow("Prepare for my next game"), "game-prep");
+  });
+
+  it("identifies only the Build my next workout prompt for direct profile-based building", () => {
+    assert.equal(isCoachPProfileWorkoutPrompt("Build my next workout"), true);
+    assert.equal(isCoachPProfileWorkoutPrompt("  BUILD MY NEXT WORKOUT! "), true);
+    assert.equal(isCoachPProfileWorkoutPrompt("Build a shooting workout"), false);
   });
 
   it("classifies freeform opportunity and session-review requests before generic profile or training routes", () => {

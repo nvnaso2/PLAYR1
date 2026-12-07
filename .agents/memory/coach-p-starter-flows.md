@@ -9,6 +9,12 @@ Coach P's five starter prompts are: Build my next workout, Add 5ppg to my next g
 
 **How to apply:** Keep the regular preference-based builder distinct from the welcome-specific snapshot-and-workout flow. Give the welcome snapshot all saved lead-magnet attempts, but limit drill choices to evidence relevant to the workout focus. Keep the workout chat open after generation and preserve catalog validation and explicit save/start behavior. Keep the Coach P page visit question and Hub daily question on the same general bank; do not query player setup to choose either one. Keep the composer center black with a darker PLAYR1-orange glass edge. Make the orange workout prompt visibly orange, and match the empty white Coach P send button to the Hub's glass send-button treatment. Use the up-arrow symbol for send buttons in both places.
 
+When iterating on starter prompts, change only the prompt the user is currently discussing; preserve the other prompt flows and the Coach P page layout unless asked otherwise.
+
+**Why:** The user asked to work through Coach P prompts one at a time after the broader page refresh was reverted.
+
+**How to apply:** Scope each follow-up to its named prompt and avoid redesigning the wider chat interface.
+
 ## Guided profile insights
 
 Analyze My Profile is a conversation, not a workout request or a list of profile attributes. Use only the onboarding preview's initial training frequency/session length, Day 1 shooting baseline, and Day 2 answers (situation, goal, positions, ranked skills, years played). Exclude richer account profiles, assessments, quizzes, training history, games, and other stats. Connect allowed evidence into useful basketball insights, then ask three adaptive chat questions one at a time and synthesize the answers. The whole flow uses one Coach P credit.
