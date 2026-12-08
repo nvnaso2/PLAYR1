@@ -54,7 +54,9 @@ import { LEAD_MAGNET_IDS, validateAndScoreLeadMagnetSubmission } from "@shared/l
 import {
   createCoachPProWorkoutPreview,
   createCoachPWorkoutIntake,
+  chooseCoachPWorkoutTarget,
   formatCoachPWorkoutIntake,
+  getCoachPWorkoutBuilderPreferences,
   normalizeCoachPWorkoutAnswers,
   normalizeCoachPWorkoutResponse,
   recoverLegacyCoachPProWorkoutPreview,
@@ -2960,7 +2962,12 @@ COACHING RULES:
           const experienceYears = typeof rawExperienceYears === "number" || typeof rawExperienceYears === "string"
             ? rawExperienceYears
             : null;
-          const profileContext = {
+          const previousWorkoutCount = previousMessages.filter((message) =>
+            message.role === "assistant"
+            && message.contextMode === "workout"
+            && message.workoutPreview,
+          ).length;
+          const baseProfileContext = {
             improvementFocus: setupString(setupSkillRankings.improveMost),
             primaryGoal: setupString(setupAnswers.primaryGoal) ?? career?.assessmentPrimaryGoal ?? null,
             positions: career?.positions?.length ? career.positions : setupContext?.positions ?? [],
@@ -2968,8 +2975,11 @@ COACHING RULES:
             experienceYears,
             sessionLengthMinutes,
             skillRankings: profileSkillRankings,
-            variationKey: `${conversation.id}:${previousMessages.filter((message) => message.role === "assistant").length}`,
+            variationKey: `${conversation.id}:${previousWorkoutCount}`,
           };
+          const workoutTarget = chooseCoachPWorkoutTarget(baseProfileContext, previousWorkoutCount);
+          const profileContext = { ...baseProfileContext, workoutTarget };
+          const builderPreferences = getCoachPWorkoutBuilderPreferences(profileContext, workoutTarget);
           const proWorkoutDrills = selectDailyProWorkout(
             availableDrills,
             {
@@ -2981,8 +2991,8 @@ COACHING RULES:
               sessionLengthMinutes,
               maxDrillShare: 1 / 3,
               prioritizeVariety: true,
-              primaryGoal: profileContext.primaryGoal,
-              skillRankings: profileSkillRankings,
+              primaryGoal: builderPreferences.primaryGoal,
+              skillRankings: builderPreferences.skillRankings,
             },
             new Date().toISOString().slice(0, 10),
           );
