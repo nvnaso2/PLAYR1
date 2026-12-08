@@ -287,7 +287,7 @@ export function getCoachPWorkoutBuilderPreferences(
 function getWorkoutGoalInfinitive(goal: string | null | undefined): string | null {
   const normalized = goal?.trim().replace(/[.!?]+$/, "").replace(/\s+/g, " ");
   if (!normalized) return null;
-  if (/\bteam\b|\btry\s?out\b/i.test(normalized)) return "to make the team at your tryout";
+  if (/\b(try\s?out|trying out)\b/i.test(normalized)) return "to make the team at your tryout";
 
   const withoutFirstPerson = normalized
     .replace(/^(?:i want to|i'd like to|i am trying to|i'm trying to|my goal is to)\s+/i, "")
@@ -302,7 +302,8 @@ function getCoachPWorkoutTitle(
   focus: string | null,
   targetKind?: CoachPWorkoutTarget["kind"],
 ): string {
-  if (targetKind !== "skill" && /\bteam\b|\btry\s?out\b/i.test(goal ?? "")) return "Team Tryout Prep";
+  if (targetKind !== "skill" && /\b(try\s?out|trying out)\b/i.test(goal ?? "")) return "Team Tryout Prep";
+  if (targetKind !== "skill" && /\b(team|varsity)\b/i.test(goal ?? "")) return "Team Development";
   if (targetKind !== "skill" && /\b(ppg|points|scoring|score)\b/i.test(goal ?? "")) return "Scoring Development";
   if (focus) {
     const label = WORKOUT_BUILDER_SKILL_OPTIONS.find((option) => option.value === focus)?.label ?? focus;
@@ -327,27 +328,52 @@ function getSkillContribution(skill: string): string {
 function getWorkoutTargetOutcome(targetFocus: string | null, skillValues: Set<string>): string {
   if (targetFocus === "shooting") {
     if (skillValues.has("ball-handling") && skillValues.has("finishing")) {
-      return "pairs shot-making with space creation and rim finishing";
+      return "connect shot-making with space creation and rim finishing";
     }
-    if (skillValues.has("ball-handling")) return "pairs shot-making with ball control and space creation";
-    if (skillValues.has("finishing")) return "balances perimeter shot work with finishing at the rim";
-    return "builds focused shot-making reps";
+    if (skillValues.has("ball-handling")) return "combine shot-making with ball control and space creation";
+    if (skillValues.has("finishing")) return "balance perimeter shot work with finishing at the rim";
+    return "build focused shot-making reps";
   }
   if (targetFocus === "finishing") {
-    if (skillValues.has("ball-handling")) return "pairs rim finishing with ball control and space creation";
-    if (skillValues.has("shooting")) return "pairs rim finishing with perimeter shot work";
-    return "builds focused finishing reps at the rim";
+    if (skillValues.has("ball-handling")) return "combine rim finishing with ball control and space creation";
+    if (skillValues.has("shooting")) return "combine rim finishing with perimeter shot work";
+    return "build focused finishing reps at the rim";
   }
   if (targetFocus === "ball-handling") {
     if (skillValues.has("finishing") && skillValues.has("shooting")) {
-      return "pairs ball control with both shot-making and rim finishing";
+      return "combine ball control with both shot-making and rim finishing";
     }
-    if (skillValues.has("finishing")) return "pairs ball control with finishing at the rim";
-    if (skillValues.has("shooting")) return "pairs ball control with shot-making";
-    return "builds focused ball control and space-creation reps";
+    if (skillValues.has("finishing")) return "combine ball control with finishing at the rim";
+    if (skillValues.has("shooting")) return "combine ball control with shot-making";
+    return "build focused ball control and space-creation reps";
   }
   const contributions = [...skillValues].map(getSkillContribution);
-  return `covers ${formatNaturalList(contributions)}`;
+  return `cover ${formatNaturalList(contributions)}`;
+}
+
+function getTargetConnectionSentence(
+  target: CoachPWorkoutTarget | null,
+  focus: string | null,
+  skillValues: Set<string>,
+): string {
+  const contributions = [...skillValues].map(getSkillContribution);
+  if (contributions.length === 0) {
+    return "This work builds the target through complementary practice.";
+  }
+  if (target?.kind === "goal") {
+    const contributionList = formatNaturalList(contributions);
+    if (/\b(try\s?out|trying out)\b/i.test(target.value)) {
+      return `This work develops ${contributionList}, giving you more than one way to contribute at a tryout.`;
+    }
+    if (/\b(team|varsity)\b/i.test(target.value)) {
+      return `This work develops ${contributionList}, giving you specific ways to contribute to your team.`;
+    }
+    if (/\b(ppg|points|scor|basket)\b/i.test(target.value)) {
+      return `This work develops ${contributionList}, giving you more than one way to create and finish scoring chances.`;
+    }
+    return `This work develops ${contributionList} as specific steps toward that goal.`;
+  }
+  return `This work is designed to ${getWorkoutTargetOutcome(focus, skillValues)}.`;
 }
 
 function getDrillSpecificExplanation(
@@ -411,6 +437,9 @@ function getDrillSpecificExplanation(
   if (/\bform shots?\b/.test(source) && /\bwithout jumping\b/.test(source)) {
     return `**${title}** isolates your release from your jump, helping you build a repeatable shooting motion`;
   }
+  if (skill === "shooting" && /\b(form shooting|close.range shooting)\b/.test(source)) {
+    return `**${title}** reinforces a repeatable close-range release before you add distance or game-speed movement`;
+  }
   if (/\bcatch and shoot\b/.test(source) && /\bfootwork\b|\b1-2\b|\bone.two\b/.test(source)) {
     return `**${title}** links your catch to deliberate footwork, helping you get balanced and ready to release quickly`;
   }
@@ -419,6 +448,9 @@ function getDrillSpecificExplanation(
   }
   if (skill === "finishing" && /\bcontact\b/.test(source)) {
     return `**${title}** trains you to keep balance and control through contact instead of letting the bump change your finish`;
+  }
+  if (skill === "finishing" && /\bcontrolled finishes?\b/.test(source)) {
+    return `**${title}** builds touch and body control on finishes at the rim, helping you convert without rushing the final move`;
   }
   if (skill === "finishing" && /\bfloater\b/.test(source)) {
     return `**${title}** develops touch on a floater, giving you a way to score over help before you reach the rim`;
@@ -434,6 +466,9 @@ function getDrillSpecificExplanation(
   }
   if (skill === "ball-handling" && /\b(two balls|2 ball|tennis ball)\b/.test(source)) {
     return `**${title}** challenges your hand coordination while you dribble, helping build control when more than one thing competes for your attention`;
+  }
+  if (skill === "ball-handling" && /\bstationary\b/.test(source)) {
+    return `**${title}** builds hand control and rhythm in place, giving you a steady base before adding movement or direction changes`;
   }
   if (skill === "shooting" && /\bhash\b|\bspot\b/.test(source)) {
     return `**${title}** repeats shots from a defined floor spot, helping you build a consistent setup and release from that location`;
@@ -508,15 +543,43 @@ export function createCoachPProWorkoutPreview(
   const selectedSkillValues = new Set(drills.flatMap((drill) =>
     getWorkoutSkillTags(drill).filter((skill) => COACH_P_BUILDER_SKILLS.has(skill)),
   ));
-  const trainingMix = [...selectedSkillValues].map(getSkillContribution);
   const targetInfinitive = target?.kind === "goal"
     ? getWorkoutGoalInfinitive(target.value)
     : null;
-  const response = target?.kind === "skill" && profileSkill
-    ? `This ${estimatedDuration}-minute workout centers on your ${profileSkill.toLowerCase()} focus${supportingSelectedSkills.length > 0 ? `, with ${formatNaturalList(supportingSelectedSkills)} supporting it` : ""}. It ${getWorkoutTargetOutcome(focus, selectedSkillValues)}, helping carry that priority into a broader game situation.`
-    : target?.kind === "goal" && targetInfinitive
-      ? `This ${estimatedDuration}-minute workout is built around your goal ${targetInfinitive}. It turns that target into reps across ${formatNaturalList(trainingMix)}, so you can develop more than one way to contribute.`
-      : `This ${estimatedDuration}-minute workout builds around ${profileSkill ? `your ${profileSkill.toLowerCase()} focus` : "your all-around development"}. It ${getWorkoutTargetOutcome(focus, selectedSkillValues)}.`;
+  const responseFocus = focus ?? recommendCoachPWorkoutFocus([
+    profile.improvementFocus,
+    profile.skillRankings?.improveMost,
+  ]);
+  const primaryDrill = drills.find((drill) =>
+    responseFocus && getWorkoutSkillTags(drill).some((skill) => skill === responseFocus),
+  ) ?? drills[0];
+  const supportingSkillOrder = responseFocus === "finishing"
+    ? ["ball-handling", "shooting"]
+    : responseFocus === "ball-handling"
+      ? ["finishing", "shooting"]
+      : ["ball-handling", "finishing"];
+  const secondaryDrill = drills.find((drill) =>
+    drill.id !== primaryDrill.id
+    && supportingSkillOrder.some((preferredSkill) =>
+      getWorkoutSkillTags(drill).some((skill) => skill === preferredSkill),
+    ),
+  ) ?? drills.find((drill) => drill.id !== primaryDrill.id);
+  const responseTarget = target?.kind === "goal" && targetInfinitive
+    ? `your goal ${targetInfinitive}`
+    : target?.kind === "skill" && profileSkill
+      ? `your ${profileSkill.toLowerCase()} focus`
+      : profileSkill
+        ? `your ${profileSkill.toLowerCase()} priority`
+        : "your all-around development";
+  const primaryDrillReason = getDrillSpecificExplanation(primaryDrill, profile)
+    .replace(/^\*\*[^*]+\*\*\s*/, "");
+  const secondaryDrillReason = secondaryDrill
+    ? getDrillSpecificExplanation(secondaryDrill, profile).replace(/^\*\*[^*]+\*\*\s*/, "")
+    : null;
+  const responseSkillValues = new Set([primaryDrill, secondaryDrill]
+    .filter((drill): drill is CoachPProWorkoutDrill => Boolean(drill))
+    .flatMap((drill) => getWorkoutSkillTags(drill).filter((skill) => COACH_P_BUILDER_SKILLS.has(skill))));
+  const response = `For ${responseTarget}, I chose **${primaryDrill.title}** because it ${primaryDrillReason}${secondaryDrill && secondaryDrillReason ? `, and **${secondaryDrill.title}** because it ${secondaryDrillReason}` : ""}. ${getTargetConnectionSentence(target, focus, responseSkillValues)}`;
   const workoutDrills = drills.map((drill) => {
     const skillTags = getWorkoutSkillTags(drill).filter((skill) => ["shooting", "finishing", "ball-handling"].includes(skill));
     const drillSkill = skillTags[0];

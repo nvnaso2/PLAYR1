@@ -15,11 +15,11 @@ When iterating on starter prompts, change only the prompt the user is currently 
 
 **How to apply:** Scope each follow-up to its named prompt and avoid redesigning the wider chat interface.
 
-Coach P workout responses should focus on either the player's stated goal or a supported specific skill target, alternating between them when both are available. Explain how the workout as a whole helps that target; mention an individual drill only when it adds useful context.
+Coach P workout responses should focus on either the player's stated goal or a supported specific skill target, alternating between them when both are available. Explain why the selected drills fit that target and what each helps develop, then connect those benefits to the goal or skill.
 
-**Why:** Drill-by-drill explanations felt like descriptions rather than a short, personalized reason for the workout, and the player wants the focus to vary between their goal and skill target.
+**Why:** Generic summaries could apply to any workout and did not explain why Coach P chose those drills; the player wants specific drill benefits tied to the goal or skill.
 
-**How to apply:** Use the chosen goal or skill to guide drill selection, then write one concise paragraph about the session's target and skill mix. Keep drill-specific detail in the workout card unless one example materially clarifies the plan.
+**How to apply:** Use the chosen goal or skill to guide drill selection, name the most relevant selected drills in one concise paragraph, and describe supported benefits without quoting instructions or transferring benefits across drills.
 
 ## Guided profile insights
 

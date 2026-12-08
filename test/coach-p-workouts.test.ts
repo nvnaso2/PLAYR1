@@ -104,8 +104,9 @@ describe("Coach P workout contract", () => {
     });
 
     assert.match(built.response, /goal to become a more consistent shooter/i);
-    assert.match(built.response, /shot-making, finishing at the rim, and ball control and space creation/i);
-    assert.doesNotMatch(built.response, /Form Shooting|Touch Finishes|Stationary Ball Control/);
+    assert.match(built.response, /\*\*Form Shooting\*\* because it reinforces a repeatable close-range release/i);
+    assert.match(built.response, /\*\*Touch Finishes\*\* because it builds touch and body control/i);
+    assert.match(built.response, /This work develops shot-making and finishing at the rim as specific steps toward that goal/i);
     assert.doesNotMatch(built.response, /Pro Builder Custom Workout/);
     assert.match(built.workout.selectionRationale, /prioritizes your goal/i);
     assert.match(built.workout.selectionRationale, /4-year experience entry/);
@@ -170,7 +171,8 @@ describe("Coach P workout contract", () => {
       workoutTarget: { kind: "skill", value: "Shooting", focus: "shooting" },
     });
     assert.notEqual(nextRequest.response, built.response);
-    assert.match(nextRequest.response, /centers on your shooting focus/i);
+    assert.match(nextRequest.response, /your shooting focus/i);
+    assert.match(nextRequest.response, /\*\*Form Shooting\*\* because it/);
     assert.equal(nextRequest.workout.name, "Shooting Development");
   });
 
@@ -211,7 +213,8 @@ describe("Coach P workout contract", () => {
 
     assert.equal(built.workout.name, "Team Tryout Prep");
     assert.match(built.response, /goal to make the team at your tryout/i);
-    assert.doesNotMatch(built.response, /Mikan Drill|Change of Pace/);
+    assert.match(built.response, /\*\*Mikan Drill\*\* because it/);
+    assert.match(built.response, /\*\*Change of Pace\*\* because it/);
     assert.match(built.workout.drills[0].coachingNotes, /Why it helps: builds touch and both-hand control/i);
     assert.match(built.workout.drills[1].coachingNotes, /Why it helps: trains a change of pace to help you create separation/i);
   });
@@ -285,7 +288,9 @@ describe("Coach P workout contract", () => {
       variationKey: "2nd-hash-and-mikan",
     });
 
-    assert.doesNotMatch(built.response, /2nd Hash|Explosive Mikan|scoring range|attacking the rim off the dribble/i);
+    assert.match(built.response, /\*\*2nd Hash\*\* because it removes the jump to isolate your release/i);
+    assert.match(built.response, /\*\*Explosive Mikan Drill\*\* because it builds touch and both-hand control/i);
+    assert.doesNotMatch(built.response, /scoring range|attacking the rim off the dribble/i);
     assert.match(built.workout.drills[0].coachingNotes, /Why it helps: removes the jump to isolate your release/i);
     assert.match(built.workout.drills[1].coachingNotes, /Why it helps: builds touch and both-hand control/i);
   });
@@ -325,7 +330,8 @@ describe("Coach P workout contract", () => {
 
     assert.match(built.workout.drills[0].coachingNotes, /Why it helps: rehearses getting to a pull-up after a screen/i);
     assert.match(built.workout.drills[1].coachingNotes, /Why it helps: removes the jump to isolate your release/i);
-    assert.doesNotMatch(built.response, /Ball Screen Drill|2nd Hash/);
+    assert.match(built.response, /\*\*Ball Screen Drill #1\*\* because it rehearses getting to a pull-up/i);
+    assert.match(built.response, /\*\*2nd Hash\*\* because it removes the jump to isolate your release/i);
   });
 
   it("distinguishes shot-form reps from range-finding reps", () => {
@@ -364,6 +370,8 @@ describe("Coach P workout contract", () => {
 
     assert.match(built.workout.drills[0].coachingNotes, /Why it helps: removes the jump to isolate your release/i);
     assert.match(built.workout.drills[1].coachingNotes, /Why it helps: uses makes and misses to adjust your distance/i);
+    assert.match(built.response, /\*\*2nd Hash\*\* because it removes the jump/i);
+    assert.match(built.response, /\*\*Find Your Range\*\* because it uses makes and misses to adjust your distance/i);
   });
 
   it("turns an attack-dribble pull-up drill into a specific shooting benefit", () => {
@@ -387,6 +395,7 @@ describe("Coach P workout contract", () => {
     });
 
     assert.match(built.workout.drills[0].coachingNotes, /Why it helps: links an attack dribble to a pull-up/i);
+    assert.match(built.response, /\*\*Attack Dribble Quick Pound Stop MR\*\* because it links an attack dribble/i);
   });
 
   it("distinguishes foot-setting reps from off-the-dribble pull-ups", () => {
@@ -424,6 +433,8 @@ describe("Coach P workout contract", () => {
 
     assert.match(built.workout.drills[0].coachingNotes, /Why it helps: trains you to stop the dribble and set your feet/i);
     assert.match(built.workout.drills[1].coachingNotes, /Why it helps: links a dribble sequence to a pull-up/i);
+    assert.match(built.response, /\*\*1-Dribble Set Shot\*\* because it trains you to stop the dribble/i);
+    assert.match(built.response, /\*\*2 Dribble Pull Ups\*\* because it links a dribble sequence/i);
   });
 
   it("prioritizes a profile-based focus in the workout clarification flow", () => {
