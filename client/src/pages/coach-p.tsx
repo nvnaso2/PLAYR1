@@ -628,12 +628,14 @@ function CoachPResponse({
     | { type: "paragraph"; lines: string[] }
     | { type: "bullet" | "numbered"; items: string[] }
     | { type: "heading" | "callout"; text: string }
+    | { type: "table"; headers: string[]; rows: string[][] }
     | { type: "image"; alt: string; src: string }
     | DrillBlock
   > = [];
   let paragraph: string[] = [];
   let listType: "bullet" | "numbered" | null = null;
   let listItems: string[] = [];
+  let tableRows: string[][] = [];
   let activeDrillBlock: DrillBlock | null = null;
   const renderedDrillIds = new Set<string>();
 
@@ -648,16 +650,26 @@ function CoachPResponse({
     listType = null;
     listItems = [];
   };
+  const flushTable = () => {
+    if (tableRows.length > 1) {
+      blocks.push({ type: "table", headers: tableRows[0], rows: tableRows.slice(1) });
+    } else if (tableRows.length === 1) {
+      paragraph.push(tableRows[0].join(" · "));
+    }
+    tableRows = [];
+  };
 
   lines.forEach((rawLine) => {
     const line = rawLine.trim();
     if (!line) {
+      flushTable();
       flushParagraph();
       flushList();
       return;
     }
     const drill = findCoachPDrillTitleLine(line, drills);
     if (drill) {
+      flushTable();
       flushParagraph();
       flushList();
       const drillBlock: DrillBlock = { type: "drill", drill, details: [] };
@@ -667,12 +679,21 @@ function CoachPResponse({
       return;
     }
     const detailLine = line.replace(/^(?:[-•*]\s+|\d+[.)]\s+)/, "");
-    const drillDetail = detailLine.match(/^(?:Why it helps(?: your (?:role|goal))?|Role impact|Player-goal connection|Coach P cue|Coach(?:'s|’s) cue|Cues?|Target|Goal):\s*(.+)$/i);
+    const drillDetail = detailLine.match(/^(?:Why it helps(?: your (?:role|goal))?|Role impact|Player-goal connection|Game-like upgrade|Game-like|Coach P cue|Coach(?:'s|’s) cue|Cues?|Target|Goal):\s*(.+)$/i);
     if (activeDrillBlock && drillDetail) {
       activeDrillBlock.details.push(detailLine);
       return;
     }
     activeDrillBlock = null;
+    const markdownTableRow = line.startsWith("|") && line.includes("|");
+    if (markdownTableRow) {
+      flushParagraph();
+      flushList();
+      const cells = line.replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
+      if (cells.length > 1 && !cells.every((cell) => /^:?-{3,}:?$/.test(cell))) tableRows.push(cells);
+      return;
+    }
+    flushTable();
     const image = line.match(/^!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/i);
     if (image) {
       flushParagraph();
@@ -711,6 +732,7 @@ function CoachPResponse({
     flushList();
     paragraph.push(line);
   });
+  flushTable();
   flushParagraph();
   flushList();
 
@@ -750,13 +772,13 @@ function CoachPResponse({
                 href={`/drill/${block.drill.id}?from=coach-p${conversationId ? `&conversationId=${encodeURIComponent(conversationId)}` : ""}`}
               />
               {block.details.map((detail, detailIndex) => {
-                const label = detail.match(/^(Why it helps(?: your (?:role|goal))?|Role impact|Player-goal connection|Coach P cue|Coach(?:'s|’s) cue|Cues?|Target|Goal):\s*/i);
+                const label = detail.match(/^(Why it helps(?: your (?:role|goal))?|Role impact|Player-goal connection|Game-like upgrade|Game-like|Coach P cue|Coach(?:'s|’s) cue|Cues?|Target|Goal):\s*/i);
                 const labelText = label?.[1];
                 const detailText = label ? detail.slice(label[0].length) : detail;
                 return (
                   <p key={detailIndex} className="pl-1 text-sm leading-6 text-zinc-300">
                     {labelText && (
-                      <span className={`font-semibold ${/^Why|^Role impact|^Player-goal/i.test(labelText) ? "text-orange-300" : "text-zinc-100"}`}>
+                      <span className={`font-semibold ${/^Why|^Role impact|^Player-goal|^Game-like/i.test(labelText) ? "text-orange-300" : "text-zinc-100"}`}>
                         {labelText}:{" "}
                       </span>
                     )}
@@ -764,6 +786,34 @@ function CoachPResponse({
                   </p>
                 );
               })}
+            </div>
+          );
+        }
+        if (block.type === "table") {
+          return (
+            <div key={index} className="max-w-full overflow-x-auto rounded-lg border border-white/10" data-testid="coach-p-response-table">
+              <table className="w-full min-w-[220px] border-collapse text-left text-sm leading-5">
+                <thead className="bg-white/5">
+                  <tr>
+                    {block.headers.map((header, headerIndex) => (
+                      <th key={headerIndex} scope="col" className="border-b border-white/10 px-3 py-2 font-semibold text-white">
+                        {inlineCoachPText(header)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {block.rows.map((row, rowIndex) => (
+                    <tr key={rowIndex} className="border-b border-white/5 last:border-0">
+                      {block.headers.map((_, cellIndex) => (
+                        <td key={cellIndex} className="px-3 py-2 text-zinc-300">
+                          {inlineCoachPText(row[cellIndex] ?? "")}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           );
         }

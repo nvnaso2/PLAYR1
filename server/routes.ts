@@ -67,6 +67,11 @@ import {
 import { selectDailyProWorkout } from "@shared/daily-pro-workout";
 import { COACH_P_FIVE_POINT_GAME_PLAN_INSTRUCTIONS } from "./coach-p-game-plan";
 import { COACH_P_PLAYING_TIME_INSTRUCTIONS } from "./coach-p-playing-time";
+import {
+  COACH_P_TRAINING_REVIEW_INSTRUCTIONS,
+  formatCoachPTrainingReviewHistory,
+  groupRecentCoachPTrainingSessions,
+} from "./coach-p-training-review";
 
 let dayTwoRangeWorkoutEnsurePromise: Promise<void> | null = null;
 let dayFiveWorkoutEnsurePromise: Promise<void> | null = null;
@@ -2427,6 +2432,7 @@ Start now with a warm one-line greeting that briefly references something specif
         && !isPlayingTimePlan
         && ((contextMode !== "general" && !isProfileInsight) || isJournalCoach || isWelcomeWorkoutConversation);
       const needsPlayerSetupAnswers = contextMode === "workout"
+        || contextMode === "training-review"
         || isWelcomeWorkoutConversation
         || isFivePointGamePlan
         || isPlayingTimePlan;
@@ -2571,6 +2577,7 @@ Start now with a warm one-line greeting that briefly references something specif
         primaryGoal: setupString(setupAnswers.primaryGoal),
         trainingDaysPerUnit: setupAnswers.trainingDaysPerUnit ?? null,
         trainingPeriodUnit: setupString(setupAnswers.trainingPeriodUnit),
+        sessionLengthMinutes: setupAnswers.sessionLengthMinutes ?? null,
         experienceYears: setupAnswers.experienceYears ?? null,
         competitiveExperienceYears: setupAnswers.competitiveExperienceYears ?? null,
         teamName: setupString(setupAnswers.teamName),
@@ -2622,6 +2629,30 @@ Start now with a warm one-line greeting that briefly references something specif
             category: drill.category,
           });
       const drillNameById = new Map(availableDrills.map((drill: any) => [drill.id, drill.title]));
+      const trainingReviewSessions = contextMode === "training-review"
+        ? groupRecentCoachPTrainingSessions(trainingLogs, 4)
+        : [];
+      const trainingReviewLogIds = trainingReviewSessions.flatMap((session) => session.map((log) => log.id));
+      const [trainingReviewMetrics, trainingReviewMetricTemplates] = contextMode === "training-review"
+        ? await Promise.all([
+            trainingReviewLogIds.length
+              ? db.select({
+                  trainingLogId: trainingLogMetrics.trainingLogId,
+                  metricId: trainingLogMetrics.metricId,
+                  value: trainingLogMetrics.value,
+                })
+                  .from(trainingLogMetrics)
+                  .where(inArray(trainingLogMetrics.trainingLogId, trainingReviewLogIds))
+              : Promise.resolve([]),
+            getCoachPCached("metric-templates", 60_000, () => storage.getMetricTemplates()),
+          ])
+        : [[], []];
+      const trainingReviewHistory = formatCoachPTrainingReviewHistory(
+        trainingReviewSessions,
+        drillNameById,
+        trainingReviewMetrics,
+        trainingReviewMetricTemplates,
+      );
       const workoutSessionLabels = new Map<string, string>();
       const trainingHistory = trainingLogs.map((log: any) => {
         const date = log.completedAt ? new Date(log.completedAt).toLocaleDateString() : "unknown date";
@@ -2753,8 +2784,8 @@ ${archetypeText}
 
 ${goalText}
 
-COMPLETE LOGGED WORKOUT HISTORY
-${trainingHistory}
+${contextMode === "training-review" ? "RECENT TRAINING SESSIONS (newest first)" : "COMPLETE LOGGED WORKOUT HISTORY"}
+${contextMode === "training-review" ? trainingReviewHistory : trainingHistory}
 
 PLAYER DASHBOARD, GAME STATS & HEAT MAP DATA
 ${statsText}
@@ -2921,11 +2952,7 @@ ${(opportunityClarificationPhase ?? 0) < 2
   : "The player has answered two clarifying questions. Stop asking questions. Identify exactly one biggest opportunity, explain it with specific evidence from their profile and training or game data, state any important uncertainty, and give a practical first action. If a drill would help, select only an exact drill from AVAILABLE DRILLS."}
 `
         : contextMode === "training-review"
-          ? `
-TRAINING SESSION REVIEW
-Use the session or date range the player requested. If they asked for their last session without a date, review the most recent completed session. Training records with the same session label belong together. Use all available details for the selected session: drills, duration, sets, reps, self-score, shooting results, and notes. Do not combine unrelated sessions or invent missing details.
-Give concise key takeaways grounded in those records, followed by practical next actions. Any drill recommendation must use an exact item from AVAILABLE DRILLS. Do not propose a full workout or direct the player to the workout builder unless they explicitly ask for a workout. Ask one focused question only if the requested session or timeframe cannot be identified from the available data.
-`
+          ? COACH_P_TRAINING_REVIEW_INSTRUCTIONS
           : isFivePointGamePlan
             ? COACH_P_FIVE_POINT_GAME_PLAN_INSTRUCTIONS
           : isPlayingTimePlan
