@@ -44,7 +44,6 @@ import {
   Brain,
   Flame,
   Settings,
-  Trophy,
   Users,
   FileText,
   MessageCircle,
@@ -292,21 +291,6 @@ export function AppSidebar() {
                           <Link href="/admin" onClick={closeSidebar}>
                             <Settings className="w-4 h-4" />
                             <span>Admin Dashboard</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                      <SidebarMenuItem>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={location === "/challenges" || location.startsWith("/challenges?")}
-                          data-testid="link-nav-admin-challenges"
-                          onMouseEnter={() => preloadRoute("/challenges")}
-                          onTouchStart={() => preloadRoute("/challenges")}
-                          onFocus={() => preloadRoute("/challenges")}
-                        >
-                          <Link href="/challenges" onClick={closeSidebar}>
-                            <Trophy className="w-4 h-4" />
-                            <span>Challenges</span>
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
