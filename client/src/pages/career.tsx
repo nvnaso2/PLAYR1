@@ -2595,7 +2595,7 @@ export function BaseballCard({
       >
         {/* FRONT - Portrait */}
         <div
-          className="player-card-liquid-frame absolute overflow-hidden rounded-lg shadow-[0_0_12px_rgba(247,120,24,0.12)]"
+          className="player-card-liquid-frame absolute rounded-lg shadow-[0_0_12px_rgba(247,120,24,0.12)]"
           data-player-card-face="front"
           style={{
             backfaceVisibility: "hidden",
@@ -2605,23 +2605,13 @@ export function BaseballCard({
             top: 0,
           }}
         >
-          <div className="relative w-full h-full bg-black">
+          <div className="relative h-full w-full overflow-hidden rounded-[5px] bg-black">
             <img
               src={photoSrc}
               alt="Player"
               className="w-full h-full object-cover"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-
-            {profile.jerseyNumber != null && (
-              <div
-                className="player-card-jersey-tab absolute left-0 top-0 flex h-[34px] w-[34px] items-center justify-center rounded-br-sm"
-              >
-                <span className="font-heading text-base leading-none text-white">
-                  {profile.jerseyNumber}
-                </span>
-              </div>
-            )}
 
             {!hidePhotoUpload && (
               <label
@@ -2662,6 +2652,13 @@ export function BaseballCard({
               </div>
             )}
           </div>
+          {profile.jerseyNumber != null && (
+            <div className="player-card-jersey-tab absolute flex items-center justify-center">
+              <span className="font-heading text-lg font-black leading-none text-[#080808]">
+                {profile.jerseyNumber}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* BACK - Portrait, matching the front dimensions */}
