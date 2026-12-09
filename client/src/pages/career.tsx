@@ -114,7 +114,6 @@ import { BasketballStatsShareDialog } from "@/components/basketball-stats-share-
 import type { BasketballStoryIdentity } from "@/components/basketball-story-cards";
 import CsvImportDialog from "@/components/csv-import-dialog";
 import TrophyRoomPage from "@/pages/trophy-room";
-import { PlayerProfileSection } from "@/pages/player-profile";
 import { Link, useLocation } from "wouter";
 
 const MONTHS = [
@@ -5055,8 +5054,6 @@ function CareerDashboard({ profile }: { profile: CareerProfile }) {
           </CardContent>
         </Card>
       </div>
-
-      <PlayerProfileSection />
 
         </TabsContent>
 
