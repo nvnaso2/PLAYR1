@@ -1,4 +1,4 @@
-import { useParams, Link } from "wouter";
+import { useParams, Link, useSearch } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useRef } from "react";
 import { Card } from "@/components/ui/card";
@@ -204,10 +204,14 @@ function VideoUploadSection({
 
 export default function StreakChallengePage() {
   const { slug } = useParams<{ slug: string }>();
+  const search = useSearch();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const backHref = "/hub";
-  const backLabel = "Hub";
+  const requestedReturnTo = new URLSearchParams(search).get("returnTo");
+  const backHref = requestedReturnTo?.startsWith("/") && !requestedReturnTo.startsWith("//")
+    ? requestedReturnTo
+    : "/hub";
+  const backLabel = backHref === "/challenges" ? "Challenges" : backHref === "/profile-hub" ? "Profile" : "Hub";
 
   const [challengeView, setChallengeView] = useState<"progress" | "leaderboard">("progress");
   const [leaderSort, setLeaderSort] = useState<"best" | "closest" | "percent">("best");

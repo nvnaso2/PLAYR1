@@ -33,7 +33,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { 
   Target, 
-  ClipboardList, 
   User,
   UserCircle,
   LogOut,
@@ -299,45 +298,15 @@ export function AppSidebar() {
                       <SidebarMenuItem>
                         <SidebarMenuButton
                           asChild
-                          isActive={location.startsWith("/log?myChallenges=1")}
-                          data-testid="link-nav-admin-my-challenges"
-                          onMouseEnter={() => preloadRoute("/log")}
-                          onTouchStart={() => preloadRoute("/log")}
-                          onFocus={() => preloadRoute("/log")}
+                          isActive={location === "/challenges" || location.startsWith("/challenges?")}
+                          data-testid="link-nav-admin-challenges"
+                          onMouseEnter={() => preloadRoute("/challenges")}
+                          onTouchStart={() => preloadRoute("/challenges")}
+                          onFocus={() => preloadRoute("/challenges")}
                         >
-                          <Link href="/log?myChallenges=1" onClick={closeSidebar}>
-                            <ClipboardList className="w-4 h-4" />
-                            <span>My Challenges</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                      <SidebarMenuItem>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={location.startsWith("/log?createChallenge=1")}
-                          data-testid="link-nav-admin-create-challenge"
-                          onMouseEnter={() => preloadRoute("/log")}
-                          onTouchStart={() => preloadRoute("/log")}
-                          onFocus={() => preloadRoute("/log")}
-                        >
-                          <Link href="/log?createChallenge=1" onClick={closeSidebar}>
+                          <Link href="/challenges" onClick={closeSidebar}>
                             <Trophy className="w-4 h-4" />
-                            <span>Create Challenge</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                      <SidebarMenuItem>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={location === "/shooting-tracker"}
-                          data-testid="link-nav-admin-shooting-tracker"
-                          onMouseEnter={() => preloadRoute("/shooting-tracker")}
-                          onTouchStart={() => preloadRoute("/shooting-tracker")}
-                          onFocus={() => preloadRoute("/shooting-tracker")}
-                        >
-                          <Link href="/shooting-tracker" onClick={closeSidebar}>
-                            <Video className="w-4 h-4" />
-                            <span>Shooting Tracker</span>
+                            <span>Challenges</span>
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
@@ -353,21 +322,6 @@ export function AppSidebar() {
                           <Link href="/admin/drill-tags" onClick={closeSidebar}>
                             <Tags className="w-4 h-4" />
                             <span>Drill Tags</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                      <SidebarMenuItem>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={isActiveLink("/community")}
-                          data-testid="link-nav-admin-community"
-                          onMouseEnter={() => preloadRoute("/community")}
-                          onTouchStart={() => preloadRoute("/community")}
-                          onFocus={() => preloadRoute("/community")}
-                        >
-                          <Link href="/community" onClick={closeSidebar}>
-                            <Users className="w-4 h-4" />
-                            <span>Community</span>
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
@@ -433,20 +387,6 @@ export function AppSidebar() {
                       <SidebarMenuItem>
                         <SidebarMenuButton
                           asChild
-                          isActive={location === "/admin/onboarding-preview"}
-                          data-testid="link-nav-onboarding-preview"
-                          onMouseEnter={() => preloadRoute("/admin/onboarding-preview")}
-                          onTouchStart={() => preloadRoute("/admin/onboarding-preview")}
-                        >
-                          <Link href="/admin/onboarding-preview" onClick={closeSidebar}>
-                            <Eye className="w-4 h-4" />
-                            <span>Onboarding Preview</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                      <SidebarMenuItem>
-                        <SidebarMenuButton
-                          asChild
                           isActive={location === "/admin/brand-principles"}
                           data-testid="link-nav-brand-principles"
                           onMouseEnter={() => preloadRoute("/admin/brand-principles")}
@@ -455,6 +395,58 @@ export function AppSidebar() {
                           <Link href="/admin/brand-principles" onClick={closeSidebar}>
                             <Brain className="w-4 h-4" />
                             <span>Brand Principles</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    </SidebarMenu>
+                  </SidebarGroupContent>
+                </SidebarGroup>
+                <SidebarGroup>
+                  <SidebarGroupLabel>Active Builds</SidebarGroupLabel>
+                  <SidebarGroupContent>
+                    <SidebarMenu>
+                      <SidebarMenuItem>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={location === "/shooting-tracker"}
+                          data-testid="link-nav-active-builds-shooting-tracker"
+                          onMouseEnter={() => preloadRoute("/shooting-tracker")}
+                          onTouchStart={() => preloadRoute("/shooting-tracker")}
+                          onFocus={() => preloadRoute("/shooting-tracker")}
+                        >
+                          <Link href="/shooting-tracker" onClick={closeSidebar}>
+                            <Video className="w-4 h-4" />
+                            <span>Shooting Tracker</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                      <SidebarMenuItem>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={isActiveLink("/community")}
+                          data-testid="link-nav-active-builds-community"
+                          onMouseEnter={() => preloadRoute("/community")}
+                          onTouchStart={() => preloadRoute("/community")}
+                          onFocus={() => preloadRoute("/community")}
+                        >
+                          <Link href="/community" onClick={closeSidebar}>
+                            <Users className="w-4 h-4" />
+                            <span>Community</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                      <SidebarMenuItem>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={location === "/admin/onboarding-preview"}
+                          data-testid="link-nav-active-builds-onboarding-preview"
+                          onMouseEnter={() => preloadRoute("/admin/onboarding-preview")}
+                          onTouchStart={() => preloadRoute("/admin/onboarding-preview")}
+                          onFocus={() => preloadRoute("/admin/onboarding-preview")}
+                        >
+                          <Link href="/admin/onboarding-preview" onClick={closeSidebar}>
+                            <Eye className="w-4 h-4" />
+                            <span>Onboarding Preview</span>
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>

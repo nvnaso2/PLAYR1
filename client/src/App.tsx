@@ -106,6 +106,7 @@ const StreaksPage = lazy(() => import("@/pages/streaks"));
 const StatChallengePage = lazy(() => import("@/pages/stat-challenge"));
 const StreakChallengePage = lazy(pageLoaders.streakChallenge);
 const SettingsPage = lazy(pageLoaders.settings);
+const ChallengesPage = lazy(pageLoaders.challenges);
 const SupportMessages = lazy(pageLoaders.supportMessages);
 const AdminSupportMessages = lazy(() => pageLoaders.adminSupportMessages().then((module) => ({ default: module.AdminSupportMessagesPage })));
 const AdminShootingCohortPage = lazy(pageLoaders.adminShootingCohort);
@@ -483,6 +484,7 @@ function Router() {
                 <Route path="/courses/:slug" component={ProgramDetail} />
                 <Route path="/admin/events/:id/edit" component={EventEditor} />
                 <Route path="/log" component={TrainingLog} />
+                <Route path="/challenges" component={ChallengesPage} />
                 <Route path="/shooting-tracker" component={ShootingTracker} />
                 <Route path="/videos" component={Videos} />
                 <Route path="/career">{() => <Redirect to="/profile-hub" />}</Route>

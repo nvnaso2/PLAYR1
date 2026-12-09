@@ -1,4 +1,4 @@
-import { BookMarked, Play, Radar, Target } from "lucide-react";
+import { BookMarked, Radar, Target, Trophy } from "lucide-react";
 
 type Props = {
   onNavigate: (path: string) => void;
@@ -16,17 +16,17 @@ export function Playr1Tools({ onNavigate, unreadCount = 0 }: Props) {
       <div className="grid grid-cols-4 gap-2.5 sm:gap-3">
         <button
           type="button"
-          onClick={() => onNavigate("/streak-challenges/fifty-in-a-row?returnTo=%2Fprofile-hub")}
+          onClick={() => onNavigate("/challenges")}
           className="group flex min-w-0 flex-col items-center gap-1.5 rounded-2xl px-1 py-1 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
-          aria-label="3 Point Challenge"
-          data-testid="button-player-tools-3-point-challenge"
+          aria-label="Challenges"
+          data-testid="button-player-tools-challenges"
         >
           <span className="flex h-[68px] w-[68px] items-center justify-center rounded-[20px] border border-orange-300/70 bg-gradient-to-br from-orange-400 via-orange-500 to-orange-700 shadow-[0_7px_22px_rgba(249,115,22,0.24)] transition group-hover:scale-[1.03]">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-white/90 bg-zinc-950 shadow-[0_2px_6px_rgba(0,0,0,0.4)]">
-              <Play className="h-5 w-5 fill-white text-white" />
+              <Trophy className="h-5 w-5 text-white" />
             </span>
           </span>
-          <span className="text-[10px] font-bold leading-tight text-zinc-300">3 Point Challenge</span>
+          <span className="text-[10px] font-bold leading-tight text-zinc-300">Challenges</span>
         </button>
 
         <button
