@@ -2341,10 +2341,10 @@ function PlayerCardBack({
 
   return (
     <div className="w-full h-full flex flex-col bg-black text-white">
-      <div className="flex items-center justify-between border-b border-orange-400/70 px-2.5 py-1.5">
-        <span className="font-heading text-[10px] uppercase tracking-[0.16em] text-orange-300">Player profile</span>
+      <div className="flex items-center justify-between border-b border-[#F77818]/75 px-2.5 py-1.5">
+        <span className="font-heading text-[11px] uppercase tracking-[0.16em] text-[#F77818]">Player profile</span>
         {profile.jerseyNumber != null && (
-          <span className="font-heading text-[11px] text-orange-300">#{profile.jerseyNumber}</span>
+          <span className="font-heading text-[12px] text-[#F77818]">#{profile.jerseyNumber}</span>
         )}
       </div>
 
@@ -2352,40 +2352,40 @@ function PlayerCardBack({
         <img
           src={portraitSrc}
           alt={`${userProfile?.displayName || userName || "Player"} profile`}
-          className="h-12 w-12 shrink-0 rounded-full border-2 border-orange-400 object-cover shadow-[0_0_12px_rgba(249,115,22,0.22)]"
+          className="h-12 w-12 shrink-0 rounded-full border-2 border-[#F77818] object-cover shadow-[0_0_12px_rgba(247,120,24,0.22)]"
         />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-heading text-[15px] uppercase tracking-wide text-white">
+          <p className="truncate font-heading text-[17px] uppercase tracking-wide text-white">
             {userProfile?.displayName || userName || teamLabel || "Player"}
           </p>
-          <p className="mt-0.5 line-clamp-2 text-[9px] font-semibold leading-tight text-white/90">
+          <p className="mt-0.5 line-clamp-2 text-[10px] font-semibold leading-tight text-white">
             {playerProfile?.headline || [positionsText, teamLabel].filter(Boolean).join(" | ") || "Player"}
           </p>
           {location && (
-            <p className="mt-1 flex items-center gap-1 truncate text-[8px] text-white/55">
-              <MapPin className="h-2.5 w-2.5 shrink-0 text-orange-300" />
+            <p className="mt-1 flex items-center gap-1 truncate text-[9px] font-medium text-white/70">
+              <MapPin className="h-2.5 w-2.5 shrink-0 text-[#F77818]" />
               {location}
             </p>
           )}
         </div>
       </div>
 
-      <p className="mx-2.5 mt-1.5 line-clamp-2 min-h-[22px] text-[8px] leading-[1.35] text-white/70">
+      <p className="mx-2.5 mt-1.5 line-clamp-2 min-h-[24px] text-[9px] leading-[1.4] text-white/80">
         {playerProfile?.bio?.trim() || "Add a short bio in Player Details."}
       </p>
 
       <div className="mx-2.5 mt-1.5 border-y border-white/10 py-1.5">
         <div className="min-w-0">
-          <p className="mb-0.5 text-[7px] font-bold uppercase tracking-[0.16em] text-white/35">Measurements</p>
-          <p className="line-clamp-2 text-[8px] font-semibold leading-snug text-white/80">
+          <p className="mb-0.5 font-heading text-[10px] uppercase tracking-[0.14em] text-white/65">Measurements</p>
+          <p className="line-clamp-2 text-[9px] font-semibold leading-snug text-white/90">
             {physicalDetails.length ? physicalDetails.join(" · ") : "Not added"}
           </p>
         </div>
       </div>
 
       <div className="mx-2.5 mt-1.5 min-w-0 border-b border-white/10 pb-1.5" data-testid="player-card-academics">
-        <p className="mb-0.5 text-[7px] font-bold uppercase tracking-[0.16em] text-white/35">Academics</p>
-        <div className="space-y-0.5 text-[8px] font-semibold leading-snug text-white/80">
+        <p className="mb-0.5 font-heading text-[10px] uppercase tracking-[0.14em] text-white/65">Academics</p>
+        <div className="space-y-0.5 text-[9px] font-semibold leading-snug text-white/90">
           {academicDetails.length ? academicDetails.map((detail, index) => (
             <p key={`${index}-${detail}`} className="truncate">{detail}</p>
           )) : <p>Not added</p>}
@@ -2394,22 +2394,22 @@ function PlayerCardBack({
 
       <div className="mt-auto px-2.5 pb-1.5 pt-1.5">
         <div className="mb-1 flex items-center justify-between">
-          <p className="text-[7px] font-bold uppercase tracking-[0.16em] text-white/40">Career highlights</p>
-          <span className="text-[7px] text-white/25">{careerStats?.totalGames || 0} games</span>
+          <p className="font-heading text-[10px] uppercase tracking-[0.16em] text-white/80">Career highlights</p>
+          <span className="text-[8px] font-medium text-white/55">{careerStats?.totalGames || 0} games</span>
         </div>
         <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${selectedCardStats.length}, minmax(0, 1fr))` }}>
           {selectedCardStats.map((key) => (
-            <div key={key} className="rounded-sm border border-orange-400/25 bg-orange-400/[0.07] px-1.5 py-1 text-center">
-              <p className="font-heading text-[16px] leading-none text-orange-300">
+            <div key={key} className="rounded-md border border-white/35 bg-gradient-to-br from-white/[0.11] via-white/[0.055] to-zinc-950/65 px-1.5 py-1.5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.18),0_5px_12px_rgba(255,255,255,.04)] backdrop-blur-md">
+              <p className="font-heading text-[18px] leading-none text-white">
                 {cardStatValues[key]}
               </p>
-              <p className="mt-1 text-[7px] font-bold uppercase tracking-[0.12em] text-white/45">
+              <p className="mt-1 font-heading text-[8px] uppercase tracking-[0.12em] text-white/75">
                 {PLAYER_CARD_STAT_LABELS[key]}
               </p>
             </div>
           ))}
         </div>
-        <div className="mt-1 flex justify-between text-[7px] text-white/25">
+        <div className="mt-1 flex justify-between text-[8px] text-white/50">
           <span>{teamLabel}</span>
           <span>Tap to flip</span>
         </div>
