@@ -2342,9 +2342,9 @@ function PlayerCardBack({
   return (
     <div className="w-full h-full flex flex-col bg-black text-white">
       <div className="flex items-center justify-between border-b border-orange-400/70 px-2.5 py-1.5">
-        <span className="text-[8px] font-bold uppercase tracking-[0.2em] text-orange-300">Player profile</span>
+        <span className="font-heading text-[10px] uppercase tracking-[0.16em] text-orange-300">Player profile</span>
         {profile.jerseyNumber != null && (
-          <span className="text-[9px] font-black text-orange-300">#{profile.jerseyNumber}</span>
+          <span className="font-heading text-[11px] text-orange-300">#{profile.jerseyNumber}</span>
         )}
       </div>
 
@@ -2355,7 +2355,7 @@ function PlayerCardBack({
           className="h-12 w-12 shrink-0 rounded-full border-2 border-orange-400 object-cover shadow-[0_0_12px_rgba(249,115,22,0.22)]"
         />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[12px] font-black uppercase tracking-wide text-white">
+          <p className="truncate font-heading text-[15px] uppercase tracking-wide text-white">
             {userProfile?.displayName || userName || teamLabel || "Player"}
           </p>
           <p className="mt-0.5 line-clamp-2 text-[9px] font-semibold leading-tight text-white/90">
@@ -2400,7 +2400,7 @@ function PlayerCardBack({
         <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${selectedCardStats.length}, minmax(0, 1fr))` }}>
           {selectedCardStats.map((key) => (
             <div key={key} className="rounded-sm border border-orange-400/25 bg-orange-400/[0.07] px-1.5 py-1 text-center">
-              <p className="text-[13px] font-black leading-none text-orange-300">
+              <p className="font-heading text-[16px] leading-none text-orange-300">
                 {cardStatValues[key]}
               </p>
               <p className="mt-1 text-[7px] font-bold uppercase tracking-[0.12em] text-white/45">
@@ -2569,6 +2569,13 @@ export function BaseballCard({
   const stageW = 320;
   const maxW = Math.max(stageW, frontW, backW);
   const maxH = Math.max(frontH, backH);
+  const glassFrameStyle = {
+    border: "2px solid transparent",
+    background: "linear-gradient(#050505, #050505) padding-box, linear-gradient(135deg, rgba(255, 221, 196, 0.92), rgba(247, 120, 24, 0.76) 30%, rgba(247, 120, 24, 0.32) 66%, rgba(255, 173, 116, 0.9)) border-box",
+    boxShadow: "0 0 20px rgba(247, 120, 24, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.08)",
+    backdropFilter: "blur(8px)",
+    WebkitBackdropFilter: "blur(8px)",
+  };
 
   return (
     <div
@@ -2595,7 +2602,7 @@ export function BaseballCard({
       >
         {/* FRONT - Portrait */}
         <div
-          className="absolute rounded-md overflow-hidden"
+          className="absolute overflow-hidden rounded-lg"
           data-player-card-face="front"
           style={{
             backfaceVisibility: "hidden",
@@ -2603,8 +2610,7 @@ export function BaseballCard({
             height: frontH,
             left: (maxW - frontW) / 2,
             top: 0,
-            border: "3px solid #ff8a24",
-            boxShadow: "0 0 16px rgba(249, 115, 22, 0.26), inset 0 0 0 1px rgba(255, 188, 112, 0.24)",
+            ...glassFrameStyle,
           }}
         >
           <div className="relative w-full h-full bg-black">
@@ -2617,10 +2623,10 @@ export function BaseballCard({
 
             {profile.jerseyNumber != null && (
               <div
-                className="absolute top-0 left-0 flex items-center justify-center bg-orange-400 shadow-[0_0_12px_rgba(249,115,22,0.38)]"
-                style={{ width: 34, height: 34 }}
+                className="absolute left-0 top-0 flex items-center justify-center shadow-[0_0_12px_rgba(247,120,24,0.42)]"
+                style={{ width: 34, height: 34, backgroundColor: "#F77818" }}
               >
-                <span className="text-black font-black text-sm leading-none">
+                <span className="font-heading text-base leading-none text-black">
                   {profile.jerseyNumber}
                 </span>
               </div>
@@ -2647,12 +2653,12 @@ export function BaseballCard({
             <div className="absolute bottom-0 left-0 right-0">
               <div className="px-3 py-2 text-left" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.95) 60%, rgba(0,0,0,0.7) 85%, transparent 100%)" }}>
                 {userName && (
-                  <p className="text-gray-300 font-semibold text-base uppercase tracking-wider leading-none truncate" data-testid="text-card-player-name">
+                  <p className="truncate font-heading text-xl uppercase leading-none tracking-wide text-white" data-testid="text-card-player-name">
                     {userName}
                   </p>
                 )}
                 {(profile.schoolName || profile.teamName || positionsText) && (
-                   <p className="text-white font-semibold text-[11px] uppercase tracking-wider leading-none mt-1 truncate">
+                   <p className="mt-1 truncate font-heading text-[12px] uppercase leading-none tracking-wide text-white/90">
                 {[positionsText, teamLabel].filter(Boolean).join(" | ")}
                   </p>
                 )}
@@ -2669,7 +2675,7 @@ export function BaseballCard({
 
         {/* BACK - Portrait, matching the front dimensions */}
         <div
-          className="absolute rounded-md overflow-hidden"
+          className="absolute overflow-hidden rounded-lg"
           data-player-card-face="back"
           style={{
             backfaceVisibility: "hidden",
@@ -2678,8 +2684,7 @@ export function BaseballCard({
             height: backH,
             top: (maxH - backH) / 2,
             left: (maxW - backW) / 2,
-            border: "3px solid #ff8a24",
-            boxShadow: "0 0 16px rgba(249, 115, 22, 0.26), inset 0 0 0 1px rgba(255, 188, 112, 0.24)",
+            ...glassFrameStyle,
           }}
         >
           <PlayerCardBack
