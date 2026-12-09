@@ -2408,7 +2408,7 @@ Start now with a warm one-line greeting that briefly references something specif
         && (["training", "workout", "game", "goal", "opportunity", "training-review"].includes(contextMode)
           || isJournalCoach
           || isWelcomeWorkoutConversation);
-      const needsWorkoutCatalog = ["workout", "opportunity", "training-review"].includes(contextMode)
+      const needsWorkoutCatalog = ["workout", "opportunity", "training-review", "game", "training", "goal"].includes(contextMode)
         || isJournalCoach
         || isFivePointGamePlan
         || isPlayingTimePlan;
@@ -2487,7 +2487,9 @@ Start now with a warm one-line greeting that briefly references something specif
               .limit(8)
           : Promise.resolve([]),
         needsTraining ? storage.getDrillProgress(userId) : Promise.resolve([]),
-        needsWorkoutCatalog ? getCoachPCached(`drills:${userId}`, 30_000, () => storage.getDrillsForUser(userId)) : Promise.resolve([]),
+        !isProfileInsight
+          ? getCoachPCached(`drills:${userId}`, 30_000, () => storage.getDrillsForUser(userId))
+          : Promise.resolve([]),
         needsPrograms ? getCoachPCached("program-catalog", 60_000, () => storage.listPrograms({ featuredFirst: true })) : Promise.resolve([]),
         needsPrograms ? storage.getActiveEnrollmentsForUser(userId) : Promise.resolve([]),
         needsLeadMagnetResults
@@ -2603,17 +2605,22 @@ Start now with a warm one-line greeting that briefly references something specif
       const goalText = activeGoal
         ? `Active PLAYR1 Project: ${activeGoal.projectTitle || activeGoal.goalText}\nStatus: ${activeGoal.status}; phase ${activeGoal.currentWeek} of ${activeGoal.totalWeeks}`
         : "No active goal yet.";
-      const drillCatalog = availableDrills.map((drill: any) => ({
-        id: drill.id,
-        title: drill.title,
-        category: drill.category,
-        difficulty: drill.difficulty,
-        description: drill.description,
-        durationMinutes: drill.duration ? Math.round(drill.duration / 60) : null,
-        equipment: drill.equipment,
-        tips: drill.tips,
-        tracksShots: drill.trackShots,
-      }));
+      const drillCatalog = availableDrills.map((drill: any) => needsWorkoutCatalog
+        ? {
+            id: drill.id,
+            title: drill.title,
+            category: drill.category,
+            difficulty: drill.difficulty,
+            description: drill.description,
+            durationMinutes: drill.duration ? Math.round(drill.duration / 60) : null,
+            equipment: drill.equipment,
+            tips: drill.tips,
+            tracksShots: drill.trackShots,
+          }
+        : {
+            title: drill.title,
+            category: drill.category,
+          });
       const drillNameById = new Map(availableDrills.map((drill: any) => [drill.id, drill.title]));
       const workoutSessionLabels = new Map<string, string>();
       const trainingHistory = trainingLogs.map((log: any) => {
@@ -2950,6 +2957,7 @@ COACHING RULES:
 - For workouts, include a realistic structure, time, sets/reps or makes, coaching cues, and a clear success measure.
 - Do not proactively offer or suggest building a workout. Only enter the workout-building flow when the player explicitly asks for a workout or selects the Build my next workout prompt.
 - Use drills from the PLAYR1 available drill catalog whenever recommending or building training. Do not invent a drill, drill title, program title, or catalog item. Only create an original drill when the player explicitly asks for a custom or original drill, and label it clearly as original.
+- Whenever you name a specific catalog drill in any reply, put its exact title alone on a bold line, then put a concise "Coach P cue:" line directly below it and a "Target:" line only when a measurable target is useful. Keep these lines together without blank lines. The app turns the title into a tappable preview/start card, so do not leave named drills buried inline in prose. If the drill catalog was not loaded for this request, do not name a specific drill.
 - Use dashboard trends, game stats, shot locations, heat-map patterns, and logged workout history when they help answer the question. Be clear when a data set is empty or too small to support a conclusion.
 - For goals, turn vague ambition into a concrete next action and a way to track it.
 - For the PLAYR1 Goal prompt, make the player's archetype Coach P Says guidance a central coaching lens. Show how the goal expresses that guidance, addresses the player's growth edge, and can be measured.

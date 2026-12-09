@@ -21,6 +21,12 @@ The “Help Me Get More Playing Time” prompt should produce a concise 14-day t
 
 **How to apply:** Ground observations in profile, role, logged minutes, game stats, and notes; distinguish evidence from interpretation; ask one focused question when key context is missing; use only available drill names for the short extra-work block; avoid adding checklists or tasks beyond the three priorities.
 
+Every Coach P reply that names a catalog drill should render that drill as a tappable in-chat card linking to its preview and start action. Keep the specific Coach P cue and any useful target directly below the card.
+
+**Why:** The player wants to open and start referenced drills from the conversation without losing the personalized coaching cues.
+
+**How to apply:** Use exact available drill titles, place them in the card format, and keep cue/target text attached below; avoid changing the Coach P page layout.
+
 Coach P workout responses should focus on either the player's stated goal or a supported specific skill target, alternating between them when both are available. Explain why the selected drills fit that target and what each helps develop, then connect those benefits to the goal or skill.
 
 **Why:** Generic summaries could apply to any workout and did not explain why Coach P chose those drills; the player wants specific drill benefits tied to the goal or skill.

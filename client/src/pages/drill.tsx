@@ -343,11 +343,14 @@ export function DrillDetailScreen({ drill: suppliedDrill, onClose }: { drill?: D
   const search = useSearch();
   const searchParams = new URLSearchParams(search);
   const from = searchParams.get("from");
+  const coachConversationId = searchParams.get("conversationId");
   const id = suppliedDrill?.id ?? routeId;
   const requestedReturnTo = searchParams.get("returnTo");
   const isLeadMagnetReturn = /^\/lead-magnets\/(shooting-mechanics|confidence-reality-check|footwork-open-shots|game-speed-shooting)(\?resume=app)?$/.test(requestedReturnTo ?? "");
   const returnHref = isLeadMagnetReturn
     ? requestedReturnTo!
+    : from === "coach-p"
+      ? `/coach-p${coachConversationId ? `?conversationId=${encodeURIComponent(coachConversationId)}` : ""}`
     : from === "admin-ball-handling-basics"
     ? "/admin/drill-tags/ball-handling-basics"
     : from === "admin-ball-handling-combo-moves"

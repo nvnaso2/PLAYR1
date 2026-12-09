@@ -10,9 +10,12 @@ import { countSavedWorkouts, getSavedWorkoutLimit, isAtSavedWorkoutLimit } from 
 import { CoachPIcon } from "@/components/coach-p-icon";
 import { STARTER_PROMPTS } from "@/lib/coach-p-starter-prompts";
 import { getCoachPromptForVisit } from "@/lib/coach-p-hub-prompts";
+import { DrillCard } from "@/components/drill-card";
 import { WorkoutPreviewCard as AppWorkoutPreviewCard } from "@/components/workout-preview-card";
 import { WorkoutPreviewDialog } from "@/components/workout-preview-dialog";
 import type { WorkoutCoverDrill } from "@/components/workout-cover";
+import type { Drill } from "@shared/schema";
+import { findCoachPDrillMentions, findCoachPDrillTitleLine } from "@/lib/coach-p-drill-references";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -608,17 +611,31 @@ function inlineCoachPText(text: string) {
   });
 }
 
-function CoachPResponse({ content }: { content: string }) {
+function CoachPResponse({
+  content,
+  drills,
+  conversationId,
+  isStreaming,
+}: {
+  content: string;
+  drills: Drill[];
+  conversationId: string | null;
+  isStreaming: boolean;
+}) {
   const lines = content.replace(/\r/g, "").split("\n");
+  type DrillBlock = { type: "drill"; drill: Drill; details: string[] };
   const blocks: Array<
     | { type: "paragraph"; lines: string[] }
     | { type: "bullet" | "numbered"; items: string[] }
     | { type: "heading" | "callout"; text: string }
     | { type: "image"; alt: string; src: string }
+    | DrillBlock
   > = [];
   let paragraph: string[] = [];
   let listType: "bullet" | "numbered" | null = null;
   let listItems: string[] = [];
+  let activeDrillBlock: DrillBlock | null = null;
+  const renderedDrillIds = new Set<string>();
 
   const flushParagraph = () => {
     if (paragraph.length) {
@@ -635,10 +652,27 @@ function CoachPResponse({ content }: { content: string }) {
   lines.forEach((rawLine) => {
     const line = rawLine.trim();
     if (!line) {
+      activeDrillBlock = null;
       flushParagraph();
       flushList();
       return;
     }
+    const drill = findCoachPDrillTitleLine(line, drills);
+    if (drill) {
+      flushParagraph();
+      flushList();
+      const drillBlock: DrillBlock = { type: "drill", drill, details: [] };
+      blocks.push(drillBlock);
+      renderedDrillIds.add(drill.id);
+      activeDrillBlock = drillBlock;
+      return;
+    }
+    const drillDetail = line.match(/^(?:Coach P cue|Coach(?:'s|’s) cue|Cues?|Target|Goal):\s*(.+)$/i);
+    if (activeDrillBlock && drillDetail) {
+      activeDrillBlock.details.push(line);
+      return;
+    }
+    activeDrillBlock = null;
     const image = line.match(/^!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/i);
     if (image) {
       flushParagraph();
@@ -680,9 +714,48 @@ function CoachPResponse({ content }: { content: string }) {
   flushParagraph();
   flushList();
 
+  const blocksWithDrillCards: typeof blocks = [];
+  const blockText = (block: (typeof blocks)[number]) => {
+    if (block.type === "paragraph") return block.lines.join("\n");
+    if (block.type === "bullet" || block.type === "numbered") return block.items.join("\n");
+    if (block.type === "heading" || block.type === "callout") return block.text;
+    return "";
+  };
+  for (const block of blocks) {
+    blocksWithDrillCards.push(block);
+    const inlineDrills = findCoachPDrillMentions(blockText(block), drills);
+    for (const drill of inlineDrills) {
+      if (renderedDrillIds.has(drill.id)) continue;
+      renderedDrillIds.add(drill.id);
+      blocksWithDrillCards.push({ type: "drill", drill, details: [] });
+    }
+  }
+  for (const drill of findCoachPDrillMentions(content, drills)) {
+    if (renderedDrillIds.has(drill.id)) continue;
+    renderedDrillIds.add(drill.id);
+    blocksWithDrillCards.push({ type: "drill", drill, details: [] });
+  }
+
   return (
     <div className="space-y-6 text-[15px] leading-7 text-zinc-200">
-      {blocks.map((block, index) => {
+      {blocksWithDrillCards.map((block, index) => {
+        if (block.type === "drill") {
+          return (
+            <div key={`${block.drill.id}-${index}`} className="space-y-2.5" data-testid={`coach-p-drill-reference-${block.drill.id}`}>
+              <DrillCard
+                drill={block.drill}
+                viewMode="list"
+                link={!isStreaming}
+                href={`/drill/${block.drill.id}?from=coach-p${conversationId ? `&conversationId=${encodeURIComponent(conversationId)}` : ""}`}
+              />
+              {block.details.map((detail, detailIndex) => (
+                <p key={detailIndex} className="pl-1 text-sm leading-6 text-zinc-300">
+                  {inlineCoachPText(detail)}
+                </p>
+              ))}
+            </div>
+          );
+        }
         if (block.type === "heading") {
           return <h3 key={index} className="pt-2 text-xl font-semibold leading-tight tracking-[-0.02em] text-white">{inlineCoachPText(block.text)}</h3>;
         }
@@ -726,7 +799,17 @@ function CoachPResponse({ content }: { content: string }) {
   );
 }
 
-function MessageBubble({ message }: { message: ChatMessage }) {
+function MessageBubble({
+  message,
+  drills,
+  conversationId,
+  isStreaming,
+}: {
+  message: ChatMessage;
+  drills: Drill[];
+  conversationId: string | null;
+  isStreaming: boolean;
+}) {
   const isUser = message.role === "user";
   if (!isUser) {
     return (
@@ -737,7 +820,12 @@ function MessageBubble({ message }: { message: ChatMessage }) {
             <span>Coach P</span>
             <span className="h-px w-8 bg-orange-400/30" />
           </div>
-          <CoachPResponse content={message.content} />
+          <CoachPResponse
+            content={message.content}
+            drills={drills}
+            conversationId={conversationId}
+            isStreaming={isStreaming}
+          />
         </div>
       </div>
     );
@@ -885,6 +973,9 @@ export default function CoachPPage() {
 
   const { data: subscription, isLoading: subscriptionLoading } = useQuery<SubscriptionState>({
     queryKey: ["/api/billing/subscription"],
+  });
+  const { data: availableCoachDrills = [] } = useQuery<Drill[]>({
+    queryKey: ["/api/drills"],
   });
   const { data: savedWorkouts, isLoading: savedWorkoutsLoading } = useQuery<Array<{ id: string; isAssigned?: boolean }>>({
     queryKey: ["/api/workouts/personal"],
@@ -1634,7 +1725,13 @@ export default function CoachPPage() {
             ) : (
               <div className="space-y-5 pb-2">
                 {messages.map((message, index) => (
-                  <MessageBubble key={`${message.role}-${index}`} message={message} />
+                  <MessageBubble
+                    key={`${message.role}-${index}`}
+                    message={message}
+                    drills={availableCoachDrills}
+                    conversationId={conversationId}
+                    isStreaming={chatMutation.isPending}
+                  />
                 ))}
                 {workoutIntake && !workoutPreview && !chatMutation.isPending && (
                   <WorkoutIntakeCard
