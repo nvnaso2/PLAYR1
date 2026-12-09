@@ -21,7 +21,7 @@ import { setupAuth, registerAuthRoutes, isAuthenticated, optionalAuth, getAppBas
 import { ObjectStorageService, registerObjectStorageRoutes, processVideoObject } from "./replit_integrations/object_storage";
 import { users } from "@shared/models/auth";
 import { db, pool } from "./db";
-import { eq, and, or, isNull, ilike, sql, inArray, gte, desc, asc } from "drizzle-orm";
+import { eq, and, or, isNull, ilike, sql, inArray, gte, lt, desc, asc } from "drizzle-orm";
 import { z } from "zod";
 import { zipToCoords, cityStateToCoords, haversineDistance } from "./geo";
 import {
@@ -66,6 +66,7 @@ import {
 } from "./coach-p-workouts";
 import { selectDailyProWorkout } from "@shared/daily-pro-workout";
 import { COACH_P_FIVE_POINT_GAME_PLAN_INSTRUCTIONS } from "./coach-p-game-plan";
+import { COACH_P_NEXT_GAME_PREP_INSTRUCTIONS } from "./coach-p-next-game-prep";
 import { COACH_P_PLAYING_TIME_INSTRUCTIONS } from "./coach-p-playing-time";
 import {
   COACH_P_TRAINING_REVIEW_INSTRUCTIONS,
@@ -2374,6 +2375,7 @@ Start now with a warm one-line greeting that briefly references something specif
       res.setHeader("Connection", "keep-alive");
       res.setHeader("X-Accel-Buffering", "no");
       res.flushHeaders?.();
+      if (conversation) sendSse("conversation", { conversationId: conversation.id });
       sendSse("status", { stage: "Reading your question..." });
 
       const firstUserMessage = previousMessages.find((message) => message.role === "user")?.content
@@ -2386,6 +2388,7 @@ Start now with a warm one-line greeting that briefly references something specif
       const activeFlow = currentStarterFlow && currentStarterFlow !== firstStarterFlow
         ? getActiveCoachPFlow(lastUserMessage.content, [])
         : getActiveCoachPFlow(firstUserMessage, priorAssistantMessages);
+      const isGamePrep = activeFlow?.type === "game-prep";
       if (!isProfileInsightConversation && activeFlow?.type === "workout") workoutBuilderRequest = true;
       const contextMode: CoachPContextMode = isProfileInsightConversation
         ? "profile-insight"
@@ -2433,11 +2436,13 @@ Start now with a warm one-line greeting that briefly references something specif
         && ((contextMode !== "general" && !isProfileInsight) || isJournalCoach || isWelcomeWorkoutConversation);
       const needsPlayerSetupAnswers = contextMode === "workout"
         || contextMode === "training-review"
+        || isGamePrep
         || isWelcomeWorkoutConversation
         || isFivePointGamePlan
         || isPlayingTimePlan;
       const contextStartedAt = Date.now();
-      const [userProfile, playerSetupAnswers, career, playerProfile, userArchetypes, activeGoal, journalEntries, trainingLogs, principles, userStats, weeklyStats, categoryStats, dashboardStats, progressTrends, shotStats, careerStats, recentGameStats, drillProgress, availableDrills, availablePrograms, activeEnrollments, playerLeadMagnetSubmissions] = await Promise.all([
+      const nextGameDayStart = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`);
+      const [userProfile, playerSetupAnswers, career, playerProfile, userArchetypes, activeGoal, journalEntries, trainingLogs, principles, userStats, weeklyStats, categoryStats, dashboardStats, progressTrends, shotStats, careerStats, recentGameStats, nextScheduledGame, drillProgress, availableDrills, availablePrograms, activeEnrollments, playerLeadMagnetSubmissions] = await Promise.all([
         isProfileInsight ? Promise.resolve(null) : storage.getUserProfile(userId),
         needsPlayerSetupAnswers
           ? db.select({ answers: playerSetupProfiles.answers })
@@ -2460,7 +2465,7 @@ Start now with a warm one-line greeting that briefly references something specif
         needsGameData ? storage.getProgressTrends(userId, "monthly") : Promise.resolve(null),
         needsGameData ? storage.getUserShotStats(userId, "monthly") : Promise.resolve(null),
         needsGameData ? storage.getCareerStats(userId) : Promise.resolve(null),
-        isFivePointGamePlan || isPlayingTimePlan
+        isFivePointGamePlan || isPlayingTimePlan || isGamePrep
           ? db.select({
               gameDate: games.gameDate,
               seasonName: seasons.name,
@@ -2488,10 +2493,39 @@ Start now with a warm one-line greeting that briefly references something specif
             })
               .from(games)
               .innerJoin(seasons, eq(games.seasonId, seasons.id))
-              .where(and(eq(games.userId, userId), eq(seasons.userId, userId)))
+              .where(and(
+                eq(games.userId, userId),
+                eq(seasons.userId, userId),
+                lt(games.gameDate, new Date()),
+              ))
               .orderBy(desc(games.gameDate))
               .limit(8)
           : Promise.resolve([]),
+        isGamePrep
+          ? db.select({
+              gameDate: games.gameDate,
+              tipoffTime: games.tipoffTime,
+              eventType: games.eventType,
+              opponent: games.opponent,
+              isHome: games.isHome,
+              seasonName: seasons.name,
+              teamName: seasons.teamName,
+            })
+              .from(games)
+              .innerJoin(seasons, eq(games.seasonId, seasons.id))
+              .where(and(
+                eq(games.userId, userId),
+                eq(seasons.userId, userId),
+                gte(games.gameDate, nextGameDayStart),
+                isNull(games.result),
+              ))
+              .orderBy(asc(games.gameDate), asc(games.tipoffTime))
+              .limit(12)
+              .then((scheduledGames) => scheduledGames.find((game) => {
+                const eventType = game.eventType?.toLowerCase();
+                return !eventType || ["game", "tournament", "showcase", "scrimmage"].includes(eventType);
+              }) ?? null)
+          : Promise.resolve(null),
         needsTraining ? storage.getDrillProgress(userId) : Promise.resolve([]),
         !isProfileInsight
           ? getCoachPCached(`drills:${userId}`, 30_000, () => storage.getDrillsForUser(userId))
@@ -2708,6 +2742,19 @@ Start now with a warm one-line greeting that briefly references something specif
             monthlyShotHeatmap: shotStats,
             careerGameStats: careerStats,
             recentGameBoxScores: recentGameStats,
+            next_game: isGamePrep
+              ? nextScheduledGame
+                ? {
+                    date: nextScheduledGame.gameDate,
+                    tipoffTime: nextScheduledGame.tipoffTime,
+                    opponent: nextScheduledGame.opponent,
+                    isHome: nextScheduledGame.isHome,
+                    eventType: nextScheduledGame.eventType,
+                    seasonName: nextScheduledGame.seasonName,
+                    teamName: nextScheduledGame.teamName,
+                  }
+                : null
+              : undefined,
             drillProgress,
           }).slice(0, 30000)
         : "Game statistics and shot data were not loaded because they were not needed for this question.";
@@ -2717,6 +2764,8 @@ Start now with a warm one-line greeting that briefly references something specif
 
       const contextModeLabel = isPlayingTimePlan
         ? "playing-time trust coaching"
+        : isGamePrep
+          ? "next-game preparation"
         : contextMode === "general"
           ? "general coaching"
         : contextMode === "profile-insight"
@@ -2956,11 +3005,8 @@ ${(opportunityClarificationPhase ?? 0) < 2
             ? COACH_P_FIVE_POINT_GAME_PLAN_INSTRUCTIONS
           : isPlayingTimePlan
             ? COACH_P_PLAYING_TIME_INSTRUCTIONS
-          : activeFlow?.type === "game-prep"
-            ? `
-NEXT GAME PREPARATION
-Help the player connect their profile and recent performance to their next game. Use any available schedule and game data; do not invent an opponent, game date, or role. If a missing detail would materially change the plan, ask one focused question before giving the tailored preparation.
-`
+          : isGamePrep
+            ? COACH_P_NEXT_GAME_PREP_INSTRUCTIONS
             : "";
 
       const systemPrompt = `You are Coach P, the personal AI basketball coach inside PLAYR1.
@@ -2988,7 +3034,7 @@ COACHING RULES:
 - For goals, turn vague ambition into a concrete next action and a way to track it.
 - For the PLAYR1 Goal prompt, make the player's archetype Coach P Says guidance a central coaching lens. Show how the goal expresses that guidance, addresses the player's growth edge, and can be measured.
 - For the profile-insight flow, follow its exact question phase, connect evidence rather than list profile facts, and never create or ask to build a workout.
-- For game-day preparation, cover the full lead-up and the game itself. Include practical pregame physical readiness guidance (sleep/readiness check, realistic fueling and hydration, movement preparation, and a basketball-specific warm-up), pregame mental preparation (focus, confidence, visualization or intention, and a simple reset routine), then one offensive priority, one defensive priority, and one mental cue for the game. Tailor it to the player's context, avoid inventing timing or resources, and never give medical advice.
+- For game-day preparation, follow the dedicated NEXT GAME PREPARATION instructions when present. Label any stated fallback assumptions, and never invent player facts or scouting details.
 - Choose the response structure and level of detail that best fits the question. Lead with a direct answer; use short paragraphs, headings, bullets, or numbered steps only when they make the advice easier to follow. Do not force a title or section headings onto a simple answer.
 - Keep responses easy to scan without turning every answer into a template. Use **bold** sparingly for a key cue, metric, or action; use numbered steps when sequence matters.
 - Do not use emojis or decorative filler. Include a Markdown image only when a relevant HTTPS visual is genuinely useful; never use raw HTML.

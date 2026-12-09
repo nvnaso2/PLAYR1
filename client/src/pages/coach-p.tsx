@@ -10,6 +10,7 @@ import { countSavedWorkouts, getSavedWorkoutLimit, isAtSavedWorkoutLimit } from 
 import { CoachPIcon } from "@/components/coach-p-icon";
 import { STARTER_PROMPTS } from "@/lib/coach-p-starter-prompts";
 import { getCoachPromptForVisit } from "@/lib/coach-p-hub-prompts";
+import { getActiveCoachPConversationId, setActiveCoachPConversationId } from "@/lib/coach-p-session";
 import { DrillCard } from "@/components/drill-card";
 import { WorkoutPreviewCard as AppWorkoutPreviewCard } from "@/components/workout-preview-card";
 import { WorkoutPreviewDialog } from "@/components/workout-preview-dialog";
@@ -932,7 +933,7 @@ export default function CoachPPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [limitReached, setLimitReached] = useState(false);
   const [thinkingStage, setThinkingStage] = useState<string | null>(null);
-  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [conversationId, setConversationId] = useState<string | null>(() => getActiveCoachPConversationId());
   const [loadingConversation, setLoadingConversation] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [conversationToDelete, setConversationToDelete] = useState<SavedConversation | null>(null);
@@ -951,10 +952,13 @@ export default function CoachPPage() {
   const [savedWorkoutId, setSavedWorkoutId] = useState<string | null>(null);
   const [profileWorkoutBuilder, setProfileWorkoutBuilder] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const shouldFollowAssistantRef = useRef(true);
+  const lastMessagesScrollTopRef = useRef(0);
   const hasAssignedOpeningQuestion = useRef(false);
   const pendingAssistantTextRef = useRef("");
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const assistantStreamStartedRef = useRef(false);
+  const streamingConversationIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (hasAssignedOpeningQuestion.current) return;
@@ -977,10 +981,24 @@ export default function CoachPPage() {
     void Keyboard.setScroll({ isDisabled: composerFocused && messages.length === 0 });
   }, [composerFocused, isIosNative, messages.length]);
 
-  const scrollToBottom = (behavior: ScrollBehavior = "auto") => {
+  const scrollToBottom = (behavior: ScrollBehavior = "auto", force = false) => {
+    const element = scrollRef.current;
+    if (!element || (!force && !shouldFollowAssistantRef.current)) return;
+    if (force) shouldFollowAssistantRef.current = true;
+    element.scrollTo({ top: element.scrollHeight, behavior });
+  };
+
+  const handleMessagesScroll = () => {
     const element = scrollRef.current;
     if (!element) return;
-    element.scrollTo({ top: element.scrollHeight, behavior });
+    const isMovingUp = element.scrollTop < lastMessagesScrollTopRef.current - 1;
+    const distanceFromBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
+    if (isMovingUp) {
+      shouldFollowAssistantRef.current = false;
+    } else if (distanceFromBottom <= 64) {
+      shouldFollowAssistantRef.current = true;
+    }
+    lastMessagesScrollTopRef.current = element.scrollTop;
   };
 
   const stopTyping = () => {
@@ -1102,7 +1120,11 @@ export default function CoachPPage() {
           workoutIntake?: CoachPWorkoutIntake | null;
           profileWorkoutBuilder?: boolean;
         };
-        if (event === "status" && payload.stage) {
+        if (event === "conversation" && payload.conversationId) {
+          streamingConversationIdRef.current = payload.conversationId;
+          setConversationId(payload.conversationId);
+          setActiveCoachPConversationId(payload.conversationId);
+        } else if (event === "status" && payload.stage) {
           setThinkingStage(payload.stage);
         } else if (event === "delta" && payload.text) {
           appendAssistantText(payload.text);
@@ -1139,6 +1161,8 @@ export default function CoachPPage() {
     onSuccess: (data) => {
       setUsage(data.coachP);
       setConversationId(data.conversationId);
+      setActiveCoachPConversationId(data.conversationId);
+      streamingConversationIdRef.current = null;
       const profileInsightContinues = data.message.trim().endsWith("?");
       setProfileInsightMode((current) => current && profileInsightContinues);
       if (!profileInsightContinues) {
@@ -1176,6 +1200,11 @@ export default function CoachPPage() {
     onError: (error: Error) => {
       stopTyping();
       setThinkingStage(null);
+      const streamingConversationId = streamingConversationIdRef.current;
+      if (streamingConversationId && getActiveCoachPConversationId() === streamingConversationId) {
+        setActiveCoachPConversationId(null);
+      }
+      streamingConversationIdRef.current = null;
       setMessages((previous) => previous[previous.length - 1]?.role === "assistant" ? previous.slice(0, -1) : previous);
       if (error.message.includes("COACH_P_LIMIT_REACHED")) {
         setLimitReached(true);
@@ -1256,6 +1285,7 @@ export default function CoachPPage() {
     const isProjectBuilder = options?.projectBuilder ?? projectBuilderMode;
     const isWorkoutBuilder = options?.workoutBuilder ?? workoutBuilderMode;
     if (!content || chatMutation.isPending || (!isProjectBuilder && !profileInsightMode && !canSend)) return;
+    shouldFollowAssistantRef.current = true;
     const nextHistory = [...messages, { role: "user" as const, content: displayContent }];
     setMessages(nextHistory);
     if (isProjectBuilder) setProjectBuilderMode(true);
@@ -1302,6 +1332,8 @@ export default function CoachPPage() {
   const startNewConversation = () => {
     if (chatMutation.isPending) return;
     stopTyping();
+    setActiveCoachPConversationId(null);
+    shouldFollowAssistantRef.current = true;
     setConversationId(null);
     setMessages([]);
     setDraft("");
@@ -1324,12 +1356,26 @@ export default function CoachPPage() {
 
   const openConversation = async (id: string) => {
     if (chatMutation.isPending || loadingConversation) return;
+    const activeIdAtOpen = getActiveCoachPConversationId();
     setLoadingConversation(true);
     try {
-      const response = await apiRequest("GET", `/api/coach-p/conversations/${id}`);
-      const data = await response.json() as { conversation: SavedConversation; messages: ChatMessage[] };
+      let response = await apiRequest("GET", `/api/coach-p/conversations/${id}`);
+      let data = await response.json() as { conversation: SavedConversation; messages: ChatMessage[] };
+      for (let attempt = 0; attempt < 30 && data.messages.length === 0 && getActiveCoachPConversationId() === id; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 1000));
+        if (getActiveCoachPConversationId() !== id) break;
+        response = await apiRequest("GET", `/api/coach-p/conversations/${id}`);
+        data = await response.json() as { conversation: SavedConversation; messages: ChatMessage[] };
+      }
+      if (activeIdAtOpen === id && getActiveCoachPConversationId() !== id) return;
       setConversationId(data.conversation.id);
+      setActiveCoachPConversationId(data.conversation.id);
+      streamingConversationIdRef.current = null;
+      shouldFollowAssistantRef.current = true;
       setMessages(data.messages);
+      if (data.messages.length === 0) {
+        setErrorMessage("Coach P is still finishing this reply. Reopen this chat in a moment.");
+      }
       const latestWorkoutMessage = [...data.messages].reverse().find((message) => message.workoutPreview);
       setWorkoutPreview(latestWorkoutMessage?.workoutPreview ?? null);
       setProfileWorkoutBuilder(Boolean(latestWorkoutMessage?.workoutPreview));
@@ -1392,9 +1438,13 @@ export default function CoachPPage() {
       setErrorMessage(null);
       setLimitReached(false);
       setHistoryOpen(false);
-      requestAnimationFrame(() => scrollToBottom());
+      requestAnimationFrame(() => scrollToBottom("auto", true));
     } catch {
       setErrorMessage("That conversation could not be loaded.");
+      if (getActiveCoachPConversationId() === id) {
+        setActiveCoachPConversationId(null);
+        setConversationId(null);
+      }
     } finally {
       setLoadingConversation(false);
     }
@@ -1418,7 +1468,15 @@ export default function CoachPPage() {
         : prompt
           ? `prompt:${prompt}`
           : "";
-    if (!linkKey || handledDeepLinkRef.current === linkKey) return;
+    if (!linkKey) {
+      const activeConversationId = getActiveCoachPConversationId();
+      if (activeConversationId && handledDeepLinkRef.current !== `resume:${activeConversationId}`) {
+        handledDeepLinkRef.current = `resume:${activeConversationId}`;
+        void openConversation(activeConversationId);
+      }
+      return;
+    }
+    if (handledDeepLinkRef.current === linkKey) return;
     handledDeepLinkRef.current = linkKey;
     if (conversationId) {
       void openConversation(conversationId);
@@ -1478,7 +1536,7 @@ export default function CoachPPage() {
     if (chatMutation.isPending) return;
     try {
       await apiRequest("DELETE", `/api/coach-p/conversations/${id}`);
-      if (conversationId === id) startNewConversation();
+      if (conversationId === id || getActiveCoachPConversationId() === id) startNewConversation();
       queryClient.invalidateQueries({ queryKey: ["/api/coach-p/conversations"] });
     } catch {
       setErrorMessage("That conversation could not be deleted.");
@@ -1709,6 +1767,7 @@ export default function CoachPPage() {
       <main className="mx-auto flex min-h-0 min-w-0 flex-1 w-full max-w-3xl flex-col px-3 sm:px-6">
         <section
           ref={scrollRef}
+          onScroll={handleMessagesScroll}
           className={`min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-smooth transition-[padding] duration-300 ease-out motion-reduce:transition-none ${
             messages.length === 0
               ? composerFocused
@@ -1718,7 +1777,12 @@ export default function CoachPPage() {
           } overflow-x-hidden [scrollbar-color:rgb(63_63_70)_transparent]`}
         >
           <div className="min-w-0 w-full">
-            {messages.length === 0 ? (
+            {messages.length === 0 && (loadingConversation || conversationId) ? (
+              <div className="flex min-h-[35vh] items-center justify-center gap-2 text-sm text-zinc-500" role="status">
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                Loading your chat…
+              </div>
+            ) : messages.length === 0 ? (
               <div className="w-full max-w-2xl mx-auto">
                 <div className={`flex w-full flex-col items-center justify-center gap-3 py-2 text-center transition-[min-height,margin] duration-300 ease-out motion-reduce:transition-none ${composerFocused ? "mb-5 min-h-20" : "mb-7 min-h-14"}`}>
                   <CoachPIcon size="lg" />
