@@ -517,28 +517,28 @@ export function AppSidebar() {
               </DropdownMenuTrigger>
               <DropdownMenuContent 
                 side="top" 
-                className="w-56"
+                className="w-64 rounded-2xl border border-white/15 bg-zinc-950/90 p-2 text-zinc-100 shadow-[0_18px_48px_rgba(0,0,0,0.55)] backdrop-blur-xl"
                 align="start"
               >
                 <DropdownMenuItem asChild>
-                  <Link href="/profile-hub" className="cursor-pointer" data-testid="link-profile" onClick={closeSidebar}>
-                    <User className="mr-2 h-4 w-4" />
+                  <Link href="/profile-hub" className="h-10 cursor-pointer rounded-xl px-3 text-zinc-100 focus:bg-white/10 focus:text-white" data-testid="link-profile" onClick={closeSidebar}>
+                    <User className="mr-2 h-4 w-4 text-zinc-300" />
                     My Profile
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                  <Link href="/settings" className="cursor-pointer" data-testid="link-settings" onClick={closeSidebar}>
-                    <Settings className="mr-2 h-4 w-4" />
+                  <Link href="/settings" className="h-10 cursor-pointer rounded-xl px-3 text-zinc-100 focus:bg-white/10 focus:text-white" data-testid="link-settings" onClick={closeSidebar}>
+                    <Settings className="mr-2 h-4 w-4 text-zinc-300" />
                     Settings
                   </Link>
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
+                <DropdownMenuSeparator className="my-1 bg-white/10" />
                 <DropdownMenuItem 
                   onClick={() => logout()}
-                  className="cursor-pointer text-destructive focus:text-destructive"
+                  className="h-10 cursor-pointer rounded-xl border border-orange-400/20 bg-orange-500/[0.08] px-3 text-orange-200 focus:bg-orange-500/15 focus:text-orange-100"
                   data-testid="button-logout"
                 >
-                  <LogOut className="mr-2 h-4 w-4" />
+                  <LogOut className="mr-2 h-4 w-4 text-orange-300" />
                   Log Out
                 </DropdownMenuItem>
               </DropdownMenuContent>

@@ -2,11 +2,9 @@ import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -15,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest, clearAuthToken } from "@/lib/queryClient";
 import { usePushNotifications } from "@/hooks/use-push-notifications";
 import {
-  Bell, BellOff, ChevronLeft, Loader2, LogOut, Settings, ShieldAlert, Trash2,
+  Bell, BellOff, Loader2, LogOut, Trash2, X,
 } from "lucide-react";
 
 function PushNotificationToggle() {
@@ -26,9 +24,9 @@ function PushNotificationToggle() {
     mutationFn: async (pushEnabled: boolean) => apiRequest("PATCH", "/api/notifications/preferences", { pushEnabled }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/notifications/preferences"] }),
   });
-  if (!isSupported) return null;
   const enabled = preferences?.pushEnabled ?? isSubscribed;
   const toggle = async (next: boolean) => {
+    if (!isSupported) return;
     if (next) {
       const subscribed = await subscribe();
       if (subscribed) {
@@ -42,36 +40,31 @@ function PushNotificationToggle() {
     }
   };
   return (
-    <div className="rounded-xl border border-white/[0.07] bg-black/25 p-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-500/15">
-            {isSubscribed
-              ? <Bell className="h-4 w-4 text-orange-300" />
-              : <BellOff className="h-4 w-4 text-zinc-500" />}
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-zinc-100">Push Notifications</p>
-            <p className="mt-0.5 text-xs text-zinc-500">
-              {enabled ? "You're receiving push notifications" : "All notification delivery is paused"}
-            </p>
-          </div>
+    <div className="shrink-0 border-b border-white/10 pb-2">
+      <div className="flex min-h-8 items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          {isSubscribed
+            ? <Bell className="h-4 w-4 shrink-0 text-orange-300" />
+            : <BellOff className="h-4 w-4 shrink-0 text-zinc-400" />}
+          <p className="truncate text-xs font-semibold text-zinc-100">Push notifications</p>
         </div>
         <Button
           variant={enabled ? "outline" : "default"}
           size="sm"
           onClick={() => toggle(!enabled)}
-          disabled={isLoading || updatePreferences.isPending}
+          disabled={isLoading || updatePreferences.isPending || !isSupported}
           className={enabled
-            ? "shrink-0 border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-orange-400/40 hover:bg-zinc-800 hover:text-white"
-            : "shrink-0 bg-orange-500 text-zinc-950 hover:bg-orange-400"}
+            ? "h-8 shrink-0 rounded-full border border-white/20 bg-white/[0.04] px-3 text-[11px] font-semibold text-zinc-100 hover:bg-white/10"
+            : "h-8 shrink-0 rounded-full border border-orange-300/70 bg-orange-500 px-3 text-[11px] font-bold text-black hover:bg-orange-400"}
           data-testid="button-push-notifications"
         >
-          {isLoading || updatePreferences.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : enabled ? "Disable" : "Enable"}
+          {isLoading || updatePreferences.isPending
+            ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            : !isSupported ? "Unavailable" : enabled ? "Disable" : "Enable"}
         </Button>
       </div>
       {error && (
-        <p className="mt-3 text-xs leading-relaxed text-red-300" role="alert">
+        <p className="mt-1 text-[10px] leading-tight text-red-300" role="alert">
           {error}
         </p>
       )}
@@ -109,25 +102,18 @@ function NotificationCategorySettings({ isAdmin }: { isAdmin: boolean }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/notifications/preferences"] }),
   });
 
-  if (isLoading || !preferences) {
-    return (
-      <div className="rounded-xl border border-zinc-800 bg-black/20 p-4 text-sm text-zinc-500">
-        Loading notification categories…
-      </div>
-    );
-  }
-
   const group = (title: string, items: readonly (readonly [string, string])[]) => (
-    <div className="space-y-2">
-      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-orange-200/70">{title}</p>
+    <div className="min-w-0">
+      <p className="mb-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-500">{title}</p>
       {items.map(([key, label]) => (
-        <div key={key} className="flex min-h-12 items-center justify-between gap-4 border-b border-white/[0.06] px-1 py-3 last:border-0">
-          <span className="text-sm text-zinc-300">{label}</span>
+        <div key={key} className="flex h-8 items-center justify-between gap-2 border-b border-white/[0.06] px-1 last:border-0">
+          <span className="min-w-0 truncate text-[11px] leading-tight text-zinc-300">{label}</span>
           <Switch
-            checked={preferences.categories?.[key] !== false}
+            checked={preferences?.categories?.[key] !== false}
             onCheckedChange={(value) => updateCategory.mutate({ key, value })}
-            disabled={!preferences.pushEnabled || updateCategory.isPending}
+            disabled={!preferences?.pushEnabled || updateCategory.isPending || isLoading || !preferences}
             aria-label={label}
+            className="scale-90"
             data-testid={`switch-notification-${key}`}
           />
         </div>
@@ -136,9 +122,15 @@ function NotificationCategorySettings({ isAdmin }: { isAdmin: boolean }) {
   );
 
   return (
-    <div className="mt-5 space-y-6">
-      {group("Player notifications", PLAYER_NOTIFICATION_GROUPS)}
-      {isAdmin && group("Admin notifications", ADMIN_NOTIFICATION_GROUPS)}
+    <div className="min-h-0 flex-1 overflow-hidden">
+      {isLoading || !preferences ? (
+        <div className="flex h-full items-center justify-center text-[11px] text-zinc-500">Loading…</div>
+      ) : (
+        <div className={`grid h-full min-h-0 gap-x-4 ${isAdmin ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}>
+          {group("Player notifications", PLAYER_NOTIFICATION_GROUPS)}
+          {isAdmin && group("Admin notifications", ADMIN_NOTIFICATION_GROUPS)}
+        </div>
+      )}
     </div>
   );
 }
@@ -162,146 +154,93 @@ export default function SettingsPage() {
   });
 
   return (
-    <main className="mx-auto max-w-2xl space-y-5 px-4 pb-12 pt-5 sm:px-6 sm:pt-8">
-      <header className="flex items-center gap-3">
+    <main
+      className="mx-auto flex h-full min-h-0 w-full max-w-2xl flex-col gap-3 overflow-hidden px-4 py-3 sm:px-6"
+      data-testid="page-settings"
+    >
+      <header className="flex h-9 shrink-0 items-center justify-between gap-3">
+        <h1 className="font-heading text-lg font-bold uppercase tracking-wide text-white">Settings</h1>
         <Button
-          variant="ghost"
-          size="sm"
+          variant="outline"
+          size="icon"
           onClick={() => window.history.back()}
-          className="shrink-0 gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/60 px-3 text-zinc-300 hover:border-zinc-700 hover:bg-zinc-800 hover:text-white"
+          aria-label="Close settings"
+          title="Close settings"
+          className="h-9 w-9 shrink-0 rounded-full border border-white/15 bg-white/[0.04] text-white hover:border-orange-300/50 hover:bg-white/10"
+          data-testid="button-close-settings"
         >
-          <ChevronLeft className="h-4 w-4" />
-          Back
+          <X className="h-4 w-4" />
         </Button>
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/15">
-          <Settings className="h-5 w-5 text-orange-300" />
-        </div>
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-orange-200/70">PLAYR1 · ACCOUNT</p>
-          <h1 className="mt-0.5 text-xl font-bold text-white">Settings</h1>
-          <p className="mt-0.5 text-xs text-zinc-500">Manage notifications and account access.</p>
-        </div>
       </header>
 
-      <Card
-        className="overflow-hidden rounded-2xl border border-zinc-800/80 bg-zinc-900/60 text-zinc-100 shadow-none"
+      <section
+        className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/15 bg-white/[0.035] p-3 text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-xl"
         data-testid="card-settings-notifications"
       >
-        <CardHeader className="border-b border-zinc-800/80 px-4 pb-4 pt-5 sm:px-5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-500/15">
-              <Bell className="h-4 w-4 text-orange-300" />
-            </div>
-            <div>
-              <CardTitle className="text-base font-bold text-white">Notifications</CardTitle>
-              <CardDescription className="mt-1 text-xs text-zinc-500">
-                Control push delivery and the updates you receive.
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="p-4 sm:p-5">
-          <PushNotificationToggle />
-          <NotificationCategorySettings isAdmin={Boolean(userProfile?.isAdmin)} />
-        </CardContent>
-      </Card>
+        <div className="mb-1 flex h-7 shrink-0 items-center gap-2">
+          <Bell className="h-4 w-4 text-orange-300" />
+          <h2 className="text-sm font-bold text-white">Notifications</h2>
+        </div>
+        <PushNotificationToggle />
+        <NotificationCategorySettings isAdmin={Boolean(userProfile?.isAdmin)} />
+      </section>
 
-      <Card
-        className="overflow-hidden rounded-2xl border border-zinc-800/80 bg-zinc-900/60 text-zinc-100 shadow-none"
-        data-testid="card-settings-account"
-      >
-        <CardHeader className="border-b border-zinc-800/80 px-4 pb-4 pt-5 sm:px-5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-500/15">
-              <LogOut className="h-4 w-4 text-orange-300" />
-            </div>
-            <div>
-              <CardTitle className="text-base font-bold text-white">Account</CardTitle>
-              <CardDescription className="mt-1 text-xs text-zinc-500">
-                Manage access to your PLAYR1 account.
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4 p-4 sm:p-5">
-          <div className="flex flex-col gap-3 rounded-xl border border-white/[0.07] bg-black/25 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-sm font-semibold text-zinc-100">Sign Out</p>
-              <p className="mt-0.5 text-xs text-zinc-500">Sign out of your PLAYR1 account</p>
-            </div>
+      <footer className="grid shrink-0 grid-cols-2 gap-2">
+        <Button
+          variant="outline"
+          className="h-10 rounded-full border border-white/15 bg-white/[0.04] text-xs font-semibold text-zinc-100 hover:bg-white/10"
+          data-testid="button-signout"
+          onClick={() => logout()}
+        >
+          <LogOut className="mr-1.5 h-4 w-4" />
+          Sign Out
+        </Button>
+
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
             <Button
               variant="outline"
-              size="sm"
-              className="shrink-0 gap-2 border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-orange-400/40 hover:bg-zinc-800 hover:text-white"
-              data-testid="button-signout"
-              onClick={() => logout()}
+              className="h-10 rounded-full border border-red-400/30 bg-red-500/[0.08] text-xs font-semibold text-red-200 hover:bg-red-500/[0.16]"
+              data-testid="button-delete-account"
             >
-              <LogOut className="h-4 w-4" />
-              Sign Out
+              <Trash2 className="mr-1.5 h-4 w-4" />
+              Delete Account
             </Button>
-          </div>
-
-          <Separator className="bg-zinc-800/80" />
-
-          <div className="flex flex-col gap-3 rounded-xl border border-red-400/20 bg-red-500/[0.04] p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-500/10">
-                <ShieldAlert className="h-4 w-4 text-red-300" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-red-200">Delete Account</p>
-                <p className="mt-0.5 text-xs text-zinc-500">Permanently delete your account and all data</p>
-              </div>
-            </div>
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  className="shrink-0 gap-2 border border-red-400/30 bg-red-500/10 text-red-200 hover:bg-red-500/20"
-                  data-testid="button-delete-account"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  Delete
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent className="border-zinc-800 bg-zinc-950 text-zinc-100">
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Delete your account?</AlertDialogTitle>
-                  <AlertDialogDescription className="space-y-3 text-zinc-400">
-                    <span className="block">
-                      This will permanently delete your PLAYR1 account including all training logs, sessions, videos, achievements, and profile data. This action cannot be undone.
-                    </span>
-                    <span className="block">Type <strong className="text-zinc-100">DELETE</strong> below to confirm.</span>
-                    <Input
-                      className="mt-2 border-zinc-700 bg-zinc-900 text-zinc-100 placeholder:text-zinc-500"
-                      placeholder="Type DELETE to confirm"
-                      value={deleteConfirmText}
-                      onChange={e => setDeleteConfirmText(e.target.value)}
-                      data-testid="input-delete-confirm"
-                    />
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel onClick={() => setDeleteConfirmText("")} data-testid="button-cancel-delete">
-                    Cancel
-                  </AlertDialogCancel>
-                  <AlertDialogAction
-                    destructive
-                    onClick={() => deleteAccountMutation.mutate()}
-                    disabled={deleteConfirmText !== "DELETE" || deleteAccountMutation.isPending}
-                    className="bg-red-600 text-white hover:bg-red-500"
-                    data-testid="button-confirm-delete"
-                  >
-                    {deleteAccountMutation.isPending ? "Deleting..." : "Delete Account"}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </div>
-        </CardContent>
-      </Card>
-
+          </AlertDialogTrigger>
+          <AlertDialogContent className="border border-white/15 bg-zinc-950/95 text-zinc-100 shadow-2xl backdrop-blur-xl">
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete your account?</AlertDialogTitle>
+              <AlertDialogDescription className="space-y-3 text-zinc-400">
+                <span className="block">
+                  This will permanently delete your PLAYR1 account including all training logs, sessions, videos, achievements, and profile data. This action cannot be undone.
+                </span>
+                <span className="block">Type <strong className="text-zinc-100">DELETE</strong> below to confirm.</span>
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <Input
+              className="border-white/15 bg-white/[0.04] text-zinc-100 placeholder:text-zinc-500 focus-visible:border-orange-400"
+              placeholder="Type DELETE to confirm"
+              value={deleteConfirmText}
+              onChange={e => setDeleteConfirmText(e.target.value)}
+              data-testid="input-delete-confirm"
+            />
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => setDeleteConfirmText("")} data-testid="button-cancel-delete">
+                Cancel
+              </AlertDialogCancel>
+              <AlertDialogAction
+                destructive
+                onClick={() => deleteAccountMutation.mutate()}
+                disabled={deleteConfirmText !== "DELETE" || deleteAccountMutation.isPending}
+                className="bg-red-600 text-white hover:bg-red-500"
+                data-testid="button-confirm-delete"
+              >
+                {deleteAccountMutation.isPending ? "Deleting..." : "Delete Account"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </footer>
     </main>
   );
 }
