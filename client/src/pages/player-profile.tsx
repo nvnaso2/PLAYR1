@@ -1036,9 +1036,9 @@ export function PlayerProfileSection({
             const isSaveButton = target.closest("button")?.dataset.testid === "button-save-profile";
             if (!isMultilineOrSelect && !isSaveButton) event.preventDefault();
           }}
-          className={concise ? "flex min-h-0 flex-1 flex-col" : "space-y-6"}
+          className={concise ? "flex min-h-0 flex-1 flex-col justify-center" : "space-y-6"}
         >
-          <div className={concise ? "min-h-0 flex-1 overflow-hidden space-y-2" : "space-y-6"}>
+          <div className={concise ? "min-h-0 overflow-hidden space-y-2" : "space-y-6"}>
           {!concise && <Card>
             <CardHeader>
               <CardTitle className="text-lg">About</CardTitle>
@@ -2332,11 +2332,11 @@ export function PlayerProfileSection({
 
           </div>
           {concise ? (
-            <div className="grid grid-cols-2 gap-2 pt-1">
+            <div className="mt-3 grid shrink-0 grid-cols-2 gap-2">
               <Button
                 type="button"
                 variant="outline"
-                className="h-9 justify-center gap-1.5 rounded-full border border-orange-500/55 bg-white/[0.035] px-3 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-40"
+                className="h-9 justify-center gap-1.5 rounded-full border border-white/15 bg-white/[0.035] px-3 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-40"
                 onClick={() => setWizardStep(Math.max(0, wizardStep - 1))}
                 disabled={wizardStep === 0 || saveMutation.isPending}
                 data-testid="button-profile-step-back"
@@ -2350,7 +2350,7 @@ export function PlayerProfileSection({
                   ? () => setWizardStep(wizardStep + 1)
                   : () => void form.handleSubmit(onSubmit, onInvalid)()}
                 disabled={saveMutation.isPending || isCareerProfileLoading}
-                className="h-9 justify-center gap-1.5 rounded-full border border-orange-400/75 bg-white/[0.12] px-3 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:bg-white/[0.18]"
+                className="h-9 justify-center gap-1.5 rounded-full border border-white/25 bg-white/[0.12] px-3 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:bg-white/[0.18]"
                 data-testid={wizardStep === conciseProfileSteps.length - 1 ? "button-save-profile" : "button-profile-step-next"}
               >
                 {wizardStep === conciseProfileSteps.length - 1 ? (
