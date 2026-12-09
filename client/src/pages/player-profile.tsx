@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -61,6 +61,7 @@ import {
   Camera,
   MapPin,
   List,
+  X,
 } from "lucide-react";
 import {
   BASKETBALL_POSITIONS,
@@ -289,6 +290,49 @@ type CareerSkillRatings = Record<CareerSkillKey, number>;
 
 type PlayerProfileFormData = z.infer<typeof playerProfileFormSchema>;
 
+type ProfileSaveVariables = {
+  data: PlayerProfileFormData;
+  setupDraft: PlayerSetupAnswers | null;
+  careerSkillDraft: CareerSkillRatings;
+  exitAfterSave: boolean;
+};
+
+function getSetupDraftValidationIssue(draft: PlayerSetupAnswers) {
+  if (!draft.firstName.trim() || !draft.lastName.trim()) {
+    return { title: "Add your name", description: "First and last name are required." };
+  }
+  if (new Set(Object.values(draft.skillRankings)).size !== 4) {
+    return { title: "Choose four different skills", description: "Each skill rank must be unique." };
+  }
+  const maxTrainingDays = draft.trainingPeriodUnit === "week" ? 7 : 31;
+  if (
+    !Number.isInteger(draft.trainingDaysPerUnit) ||
+    draft.trainingDaysPerUnit < 0 ||
+    draft.trainingDaysPerUnit > maxTrainingDays
+  ) {
+    return {
+      title: "Check your training schedule",
+      description: `Training days must be a whole number from 0 to ${maxTrainingDays} per ${draft.trainingPeriodUnit}.`,
+    };
+  }
+  const experience = String(draft.experienceYears).trim();
+  const isExperienceRange = ["0", "1 to 3", "4 to 6", "7 to 10", "10+"].includes(experience);
+  const numericExperience = Number(experience);
+  if (
+    !experience ||
+    (!isExperienceRange && (!Number.isFinite(numericExperience) || numericExperience < 0 || numericExperience > 100)) ||
+    !Number.isFinite(draft.competitiveExperienceYears) ||
+    draft.competitiveExperienceYears < 0 ||
+    draft.competitiveExperienceYears > 100
+  ) {
+    return {
+      title: "Check your playing experience",
+      description: "Enter years from 0 to 100 for both experience fields.",
+    };
+  }
+  return null;
+}
+
 function makeProfileSlug(name: string, userId?: string) {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "player";
   const suffix = userId ? `-${userId.slice(-5)}` : "";
@@ -314,8 +358,13 @@ export function PlayerProfileSection({
   const { user } = useAuth();
   const { toast } = useToast();
   const [uploading, setUploading] = useState(false);
+  const [autosaveStatus, setAutosaveStatus] = useState<"idle" | "saved" | "unsaved" | "saving" | "error">("idle");
   const [wizardStep, setWizardStep] = useState(0);
   const [isPageJumpOpen, setIsPageJumpOpen] = useState(false);
+  const autosaveBaselineRef = useRef<string | null>(null);
+  const latestAutosaveFingerprintRef = useRef<string | null>(null);
+  const autosaveTimerRef = useRef<number | null>(null);
+  const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
   const [careerSkillDraft, setCareerSkillDraft] = useState<CareerSkillRatings>({
     skillBallHandling: 5,
     skillShooting: 5,
@@ -550,8 +599,12 @@ export function PlayerProfileSection({
   }, [profile, userProfile, careerProfile, playerSetupResponse, concise, form]);
 
   const saveMutation = useMutation({
-    mutationFn: async (data: PlayerProfileFormData) => {
-      if (concise && !setupDraft) {
+    mutationFn: async ({
+      data,
+      setupDraft: currentSetupDraft,
+      careerSkillDraft: currentCareerSkillDraft,
+    }: ProfileSaveVariables) => {
+      if (concise && !currentSetupDraft) {
         throw new Error("Player setup answers could not be loaded. Reload the page and try again.");
       }
       const {
@@ -576,11 +629,11 @@ export function PlayerProfileSection({
         ...playerFields
       } = data;
       const payload: any = { ...playerFields };
-      const firstName = concise && setupDraft
-        ? setupDraft.firstName.trim()
+      const firstName = concise && currentSetupDraft
+        ? currentSetupDraft.firstName.trim()
         : user?.firstName?.trim() || "";
-      const lastName = concise && setupDraft
-        ? setupDraft.lastName.trim()
+      const lastName = concise && currentSetupDraft
+        ? currentSetupDraft.lastName.trim()
         : user?.lastName?.trim() || "";
       const fullName = [firstName, lastName].filter(Boolean).join(" ")
         || user?.email?.split("@")[0]
@@ -602,29 +655,29 @@ export function PlayerProfileSection({
       if (payload.socialInstagram === "") payload.socialInstagram = null;
       if (payload.socialTiktok === "") payload.socialTiktok = null;
       if (payload.socialYoutube === "") payload.socialYoutube = null;
-      if (concise && setupDraft) {
+      if (concise && currentSetupDraft) {
         const [,, , , savedPlayerProfile] = await Promise.all([
           apiRequest("PUT", "/api/user/name", { firstName, lastName }),
           apiRequest("PUT", "/api/player-setup", {
           answers: {
             firstName,
             lastName,
-            currentSituation: setupDraft.currentSituation,
-            skillRankings: setupDraft.skillRankings,
-            skillRoles: PLAYER_SETUP_RANK_FIELDS.map(({ key }) => setupDraft.skillRankings[key]),
-            primaryGoal: setupDraft.primaryGoal,
-            seriousness: setupDraft.seriousness ?? null,
-            trainingFrequency: setupDraft.trainingFrequency ?? null,
-            trainingDaysPerUnit: setupDraft.trainingDaysPerUnit,
-            trainingPeriodUnit: setupDraft.trainingPeriodUnit,
-            sessionLengthMinutes: setupDraft.sessionLengthMinutes ?? null,
-            nextSession: setupDraft.nextSession ?? null,
-            experienceYears: setupDraft.experienceYears,
-            competitiveExperienceYears: setupDraft.competitiveExperienceYears,
+            currentSituation: currentSetupDraft.currentSituation,
+            skillRankings: currentSetupDraft.skillRankings,
+            skillRoles: PLAYER_SETUP_RANK_FIELDS.map(({ key }) => currentSetupDraft.skillRankings[key]),
+            primaryGoal: currentSetupDraft.primaryGoal,
+            seriousness: currentSetupDraft.seriousness ?? null,
+            trainingFrequency: currentSetupDraft.trainingFrequency ?? null,
+            trainingDaysPerUnit: currentSetupDraft.trainingDaysPerUnit,
+            trainingPeriodUnit: currentSetupDraft.trainingPeriodUnit,
+            sessionLengthMinutes: currentSetupDraft.sessionLengthMinutes ?? null,
+            nextSession: currentSetupDraft.nextSession ?? null,
+            experienceYears: currentSetupDraft.experienceYears,
+            competitiveExperienceYears: currentSetupDraft.competitiveExperienceYears,
             gradeLevel: gradeLevel ? careerGradeToSetupGrade[gradeLevel] ?? null : null,
-            teamType: setupDraft.teamType ?? null,
+            teamType: currentSetupDraft.teamType ?? null,
             teamName: teamName?.trim() || "",
-            teamRole: setupDraft.teamRole,
+            teamRole: currentSetupDraft.teamRole,
             positions,
           },
           }),
@@ -657,7 +710,7 @@ export function PlayerProfileSection({
                 birthMonth != null && birthMonth > new Date().getMonth() + 1),
           } : {}),
           schoolName: payload.schoolName,
-          ...careerSkillDraft,
+          ...currentCareerSkillDraft,
           }),
           apiRequest("PUT", "/api/player-profile", payload),
         ]);
@@ -677,7 +730,8 @@ export function PlayerProfileSection({
       const savedPlayerProfile = await apiRequest("PUT", "/api/player-profile", payload);
       return await savedPlayerProfile.json() as PlayerProfile;
     },
-    onSuccess: (savedPlayerProfile: PlayerProfile) => {
+    onSuccess: (savedPlayerProfile: PlayerProfile, variables: ProfileSaveVariables) => {
+      if (!variables.exitAfterSave) return;
       queryClient.setQueryData(["/api/player-profile"], savedPlayerProfile);
       const keysToRefresh = ["/api/player-profile", "/api/profile", "/api/user/location"];
       if (concise) {
@@ -702,7 +756,11 @@ export function PlayerProfileSection({
         onSaved?.();
       }
     },
-    onError: (error: any) => {
+    onError: (error: any, variables: ProfileSaveVariables) => {
+      if (!variables.exitAfterSave) {
+        setAutosaveStatus("error");
+        return;
+      }
       toast({
         title: "Error",
         description: error.message || "Failed to save profile.",
@@ -710,6 +768,87 @@ export function PlayerProfileSection({
       });
     },
   });
+
+  const enqueueProfileSave = useCallback((variables: ProfileSaveVariables) => {
+    const queuedSave = saveQueueRef.current.then(() => saveMutation.mutateAsync(variables));
+    saveQueueRef.current = queuedSave.then(() => undefined, () => undefined);
+    return queuedSave;
+  }, [saveMutation.mutateAsync]);
+
+  const watchedFormSnapshot = JSON.stringify(form.watch());
+  const setupDraftSnapshot = JSON.stringify(setupDraft);
+  const careerSkillSnapshot = JSON.stringify(careerSkillDraft);
+  const autosaveFingerprint = JSON.stringify({
+    form: watchedFormSnapshot,
+    setup: setupDraftSnapshot,
+    skills: careerSkillSnapshot,
+  });
+  latestAutosaveFingerprintRef.current = autosaveFingerprint;
+
+  useEffect(() => {
+    if (
+      !concise ||
+      isLoading ||
+      isUserProfileLoading ||
+      isCareerProfileLoading ||
+      isPlayerSetupLoading ||
+      !setupDraft
+    ) return;
+
+    if (autosaveBaselineRef.current === null) {
+      autosaveBaselineRef.current = autosaveFingerprint;
+      setAutosaveStatus("saved");
+      return;
+    }
+    if (autosaveFingerprint === autosaveBaselineRef.current) return;
+
+    setAutosaveStatus("unsaved");
+    const timeout = window.setTimeout(() => {
+      autosaveTimerRef.current = null;
+      const parsed = playerProfileFormSchema.safeParse(form.getValues());
+      const setupIssue = getSetupDraftValidationIssue(setupDraft);
+      if (!parsed.success || setupIssue) {
+        setAutosaveStatus("error");
+        return;
+      }
+
+      setAutosaveStatus("saving");
+      void enqueueProfileSave({
+        data: parsed.data,
+        setupDraft,
+        careerSkillDraft,
+        exitAfterSave: false,
+      }).then(() => {
+        autosaveBaselineRef.current = autosaveFingerprint;
+        setAutosaveStatus(
+          latestAutosaveFingerprintRef.current === autosaveFingerprint ? "saved" : "unsaved",
+        );
+      }).catch(() => {
+        setAutosaveStatus("error");
+      });
+    }, 700);
+    autosaveTimerRef.current = timeout;
+
+    return () => {
+      window.clearTimeout(timeout);
+      if (autosaveTimerRef.current === timeout) autosaveTimerRef.current = null;
+    };
+  }, [
+    concise,
+    isLoading,
+    isUserProfileLoading,
+    isCareerProfileLoading,
+    isPlayerSetupLoading,
+    setupDraft,
+    careerSkillDraft,
+    autosaveFingerprint,
+    enqueueProfileSave,
+    form,
+  ]);
+
+  useEffect(() => () => {
+    if (autosaveTimerRef.current !== null) window.clearTimeout(autosaveTimerRef.current);
+  }, []);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -764,6 +903,10 @@ export function PlayerProfileSection({
   };
 
   const onSubmit = (data: PlayerProfileFormData) => {
+    if (autosaveTimerRef.current !== null) {
+      window.clearTimeout(autosaveTimerRef.current);
+      autosaveTimerRef.current = null;
+    }
     if (concise) {
       if (!setupDraft) {
         toast({
@@ -773,54 +916,18 @@ export function PlayerProfileSection({
         });
         return;
       }
-      if (!setupDraft.firstName.trim() || !setupDraft.lastName.trim()) {
-        toast({
-          title: "Add your name",
-          description: "First and last name are required.",
-          variant: "destructive",
-        });
-        return;
-      }
-      if (new Set(Object.values(setupDraft.skillRankings)).size !== 4) {
-        toast({
-          title: "Choose four different skills",
-          description: "Each skill rank must be unique.",
-          variant: "destructive",
-        });
-        return;
-      }
-      const maxTrainingDays = setupDraft.trainingPeriodUnit === "week" ? 7 : 31;
-      if (
-        !Number.isInteger(setupDraft.trainingDaysPerUnit) ||
-        setupDraft.trainingDaysPerUnit < 0 ||
-        setupDraft.trainingDaysPerUnit > maxTrainingDays
-      ) {
-        toast({
-          title: "Check your training schedule",
-          description: `Training days must be a whole number from 0 to ${maxTrainingDays} per ${setupDraft.trainingPeriodUnit}.`,
-          variant: "destructive",
-        });
-        return;
-      }
-      const experience = String(setupDraft.experienceYears).trim();
-      const isExperienceRange = ["0", "1 to 3", "4 to 6", "7 to 10", "10+"].includes(experience);
-      const numericExperience = Number(experience);
-      if (
-        !experience ||
-        (!isExperienceRange && (!Number.isFinite(numericExperience) || numericExperience < 0 || numericExperience > 100)) ||
-        !Number.isFinite(setupDraft.competitiveExperienceYears) ||
-        setupDraft.competitiveExperienceYears < 0 ||
-        setupDraft.competitiveExperienceYears > 100
-      ) {
-        toast({
-          title: "Check your playing experience",
-          description: "Enter years from 0 to 100 for both experience fields.",
-          variant: "destructive",
-        });
+      const setupIssue = getSetupDraftValidationIssue(setupDraft);
+      if (setupIssue) {
+        toast({ ...setupIssue, variant: "destructive" });
         return;
       }
     }
-    saveMutation.mutate(data);
+    void enqueueProfileSave({
+      data,
+      setupDraft,
+      careerSkillDraft,
+      exitAfterSave: true,
+    }).catch(() => {});
   };
 
   const onInvalid = (errors: any) => {
@@ -871,6 +978,13 @@ export function PlayerProfileSection({
           <h1 className="min-w-0 flex-1 truncate font-heading text-lg font-bold uppercase tracking-wide text-white" data-testid="text-page-title">
             {conciseProfileSteps[wizardStep]?.title || conciseProfileSteps[0].title}
           </h1>
+          {autosaveStatus !== "idle" && (
+            <span className="shrink-0 text-[9px] text-zinc-500" aria-live="polite" data-testid="text-profile-autosave-status">
+              {autosaveStatus === "saving" ? "Saving…" :
+                autosaveStatus === "saved" ? "Saved" :
+                  autosaveStatus === "unsaved" ? "Unsaved" : "Not saved"}
+            </span>
+          )}
           <span className="whitespace-nowrap text-[11px] font-medium text-zinc-400" data-testid="text-profile-step-count">
             {wizardStep + 1} / {conciseProfileSteps.length}
           </span>
@@ -913,6 +1027,18 @@ export function PlayerProfileSection({
               </div>
             </DialogContent>
           </Dialog>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="h-9 w-9 shrink-0 rounded-full border border-white/15 bg-white/[0.04] text-white hover:bg-white/10"
+            onClick={() => void form.handleSubmit(onSubmit, onInvalid)()}
+            aria-label="Save and exit profile editor"
+            title="Save and exit"
+            data-testid="button-profile-exit"
+          >
+            <X className="h-4 w-4" />
+          </Button>
         </div>
       )}
       {!concise && (
