@@ -974,9 +974,9 @@ export function PlayerProfileSection({
             const isSaveButton = target.closest("button")?.dataset.testid === "button-save-profile";
             if (!isMultilineOrSelect && !isSaveButton) event.preventDefault();
           }}
-          className={concise ? "flex min-h-0 flex-1 flex-col" : "space-y-6"}
+          className={concise ? "flex min-h-0 flex-1 flex-col justify-center" : "space-y-6"}
         >
-          <div className={concise ? "flex min-h-0 flex-1 flex-col justify-between overflow-hidden" : "space-y-6"}>
+          <div className={concise ? "min-h-0 overflow-hidden space-y-2" : "space-y-6"}>
           {!concise && <Card>
             <CardHeader>
               <CardTitle className="text-lg">About</CardTitle>
@@ -1021,16 +1021,16 @@ export function PlayerProfileSection({
             </CardContent>
           </Card>}
 
-          <Card className="contents">
+          <Card className={concise ? "border-0 bg-transparent shadow-none" : "contents"}>
             {concise && (
               <CardHeader className="hidden" />
             )}
-            <CardContent className={concise ? wizardStep === 5 ? "hidden" : "flex min-h-0 flex-1 flex-col justify-between px-0 pb-0 pt-0" : "contents"}>
+            <CardContent className={concise ? "space-y-2 px-0 pb-0 pt-0" : "contents"}>
               {concise && (
                 <>
-                  {wizardStep === 0 && <section className="flex min-h-0 flex-1 flex-col justify-between">
+                  {wizardStep === 0 && <section className="space-y-2">
                     {setupDraft && (
-                      <div className="grid min-h-0 flex-1 content-between grid-cols-2 gap-x-2 gap-y-3">
+                      <div className="grid grid-cols-2 gap-2">
                         <label className="grid gap-1">
                           <span className={conciseProfileLabelClass}>First name</span>
                           <Input
@@ -1193,10 +1193,10 @@ export function PlayerProfileSection({
                       </div>
                     </div>
                   </section>}
-                  {wizardStep === 1 && setupDraft && <section className="flex min-h-0 flex-1 flex-col justify-between">
-                    <fieldset className="flex min-h-0 flex-1 flex-col justify-between">
+                  {wizardStep === 1 && setupDraft && <section className="space-y-3">
+                    <fieldset className="space-y-2">
                       <legend className={conciseProfileLabelClass}>Rank your skills</legend>
-                      <div className="grid min-h-0 flex-1 content-between grid-cols-2 gap-3">
+                      <div className="grid grid-cols-2 gap-3">
                         {PLAYER_SETUP_RANK_FIELDS.map(({ key, label }) => (
                           <label key={key} className="min-w-0 space-y-2">
                             <span className={`${conciseProfileLabelClass} text-[9px]`}>{label}</span>
@@ -1274,7 +1274,7 @@ export function PlayerProfileSection({
                       />
                     </div>
                   </section>}
-                  {wizardStep === 2 && <section className="grid min-h-0 flex-1 content-between grid-cols-2 gap-x-4 gap-y-3">
+                  {wizardStep === 2 && <section className="grid grid-cols-2 gap-x-4 gap-y-3">
                     {careerSkillFields.map(({ key, label }) => (
                       <div key={key} className="space-y-1">
                         <div className="flex items-center justify-between gap-1">
@@ -1294,7 +1294,7 @@ export function PlayerProfileSection({
                       </div>
                     ))}
                   </section>}
-                  {wizardStep === 3 && setupDraft && <section className="grid min-h-0 flex-1 content-between grid-cols-2 gap-2">
+                  {wizardStep === 3 && setupDraft && <section className="grid grid-cols-2 gap-2">
                     <label className="col-span-2 min-w-0 space-y-1">
                       <span className={conciseProfileLabelClass}>Training days per</span>
                       <div className="grid grid-cols-[0.8fr_1.2fr] gap-3">
@@ -1443,8 +1443,8 @@ export function PlayerProfileSection({
                       </label>
                     </div>
                   </section>}
-                  {wizardStep === 4 && setupDraft && <section className="flex min-h-0 flex-1 flex-col justify-between">
-                    <div className="grid min-h-0 flex-1 content-between grid-cols-2 gap-2">
+                  {wizardStep === 4 && setupDraft && <section className="space-y-2">
+                    <div className="grid grid-cols-2 gap-2">
                       <FormField
                         control={form.control}
                         name="teamName"
@@ -1524,7 +1524,7 @@ export function PlayerProfileSection({
                       />
                     </div>
                   </section>}
-                  {wizardStep === 6 && <section className="flex min-h-0 flex-1 flex-col justify-between">
+                  {wizardStep === 6 && <section className="space-y-2">
                     <FormField
                       control={form.control}
                       name="headline"
@@ -1588,7 +1588,7 @@ export function PlayerProfileSection({
                       </div>
                     </div>
                   </section>}
-                  {wizardStep === 7 && <section className="flex min-h-0 flex-1 flex-col justify-between">
+                  {wizardStep === 7 && <section className="space-y-2">
                     <div
                       aria-label="Profile name"
                       className="rounded-xl border border-orange-500/40 bg-white/[0.025] px-3 py-2 text-sm font-medium text-white"
@@ -1642,7 +1642,7 @@ export function PlayerProfileSection({
                 Location
               </CardTitle>
             </CardHeader>
-            <CardContent className={concise ? "grid min-h-0 flex-1 content-between grid-cols-2 gap-2 p-0" : "space-y-4"}>
+            <CardContent className={concise ? "grid grid-cols-2 gap-2 p-0" : "space-y-4"}>
               <FormField
                 control={form.control}
                 name="country"
@@ -1750,7 +1750,7 @@ export function PlayerProfileSection({
                 Physical Attributes
               </CardTitle>
             </CardHeader>
-            <CardContent className={concise ? "grid min-h-0 flex-1 content-between grid-cols-2 gap-2 p-0" : "space-y-4"}>
+            <CardContent className={concise ? "grid grid-cols-2 gap-2 p-0" : "space-y-4"}>
               {concise && (
                 <div className="col-span-2 grid grid-cols-3 gap-2">
                 <FormField
@@ -1933,7 +1933,7 @@ export function PlayerProfileSection({
                 Academics
               </CardTitle>
             </CardHeader>
-            <CardContent className={concise ? "grid min-h-0 flex-1 content-between grid-cols-2 gap-2 p-0" : "space-y-4"}>
+            <CardContent className={concise ? "grid grid-cols-2 gap-2 p-0" : "space-y-4"}>
               <FormField
                 control={form.control}
                 name="gradeLevel"
@@ -2270,7 +2270,7 @@ export function PlayerProfileSection({
 
           </div>
           {concise ? (
-            <div className="mt-3 mb-6 grid shrink-0 grid-cols-2 gap-2">
+            <div className="mt-3 grid shrink-0 grid-cols-2 gap-2">
               <Button
                 type="button"
                 variant="outline"
