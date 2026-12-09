@@ -974,7 +974,7 @@ export function PlayerProfileSection({
             const isSaveButton = target.closest("button")?.dataset.testid === "button-save-profile";
             if (!isMultilineOrSelect && !isSaveButton) event.preventDefault();
           }}
-          className={concise ? "flex min-h-0 flex-1 flex-col justify-center" : "space-y-6"}
+          className={concise ? "flex min-h-0 flex-1 flex-col" : "space-y-6"}
         >
           <div className={concise ? "min-h-0 overflow-hidden space-y-2" : "space-y-6"}>
           {!concise && <Card>
@@ -1274,7 +1274,7 @@ export function PlayerProfileSection({
                       />
                     </div>
                   </section>}
-                  {wizardStep === 2 && <section className="grid grid-cols-2 gap-x-4 gap-y-3">
+                  {wizardStep === 2 && <section className="grid grid-cols-1 gap-y-3">
                     {careerSkillFields.map(({ key, label }) => (
                       <div key={key} className="space-y-1">
                         <div className="flex items-center justify-between gap-1">
