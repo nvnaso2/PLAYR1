@@ -7,7 +7,9 @@ function escapeRegExp(value: string): string {
 export function findCoachPDrillTitleLine(line: string, drills: Drill[]): Drill | null {
   const title = line
     .trim()
+    .replace(/^(?:[-*+•]\s+|\d+[.)]\s+)/, "")
     .replace(/^#{1,6}\s+/, "")
+    .replace(/^(?:Bold drill title|Drill title):\s*/i, "")
     .replace(/^\*\*(.+)\*\*$/, "$1")
     .trim()
     .toLocaleLowerCase();

@@ -51,6 +51,9 @@ describe("Coach P starter flows", () => {
     assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /at most 2 short bullets/i);
     assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /exactly 3 simple priorities total/i);
     assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /15–20 minute skill block/i);
+    assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /Why it helps your role/i);
+    assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /do not repeat the drill's description or instructions/i);
+    assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /no “Bold drill title:” label/i);
     assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /The Conversation/i);
     assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /exactly one action, in one sentence/i);
     assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /if you give me more minutes/i);

@@ -17,6 +17,7 @@ Give exactly 3 simple priorities total:
 - On court: one repeatable practice/game behavior, with one clear target. Scale it to the player's role and minutes; label coaching targets as targets, not historical stats.
 - Bench: one visible habit.
 - Extra work: one 15–20 minute skill block, four times per week, tied to the chosen role. Use at most two exact drill names from AVAILABLE DRILLS, with practical reps or makes. Do not invent drills, equipment, or gym access. This is not a full workout or workout card.
+For each drill, put the exact catalog title alone on a bold line, with no “Bold drill title:” label. The app replaces that title with its tappable drill-library card. Below it, write “Why it helps your role:” and explain in one specific sentence how improving that skill could help the player earn trust or contribute in the chosen role; do not repeat the drill's description or instructions as the explanation. A concise “Coach P cue:” and measurable “Target:” may follow if useful. Keep these lines together without blank lines.
 
 4. THE CONVERSATION
 Give one short, respectful in-person script about making a bigger impact or earning a larger role. For example: “Coach, I’d like to make a bigger impact on the team and earn more playing time. What’s one thing you’d like me to focus on over the next two weeks?” Never phrase it as “if you give me more minutes,” or encourage complaining, comparing, demanding minutes, or asking parents to intervene. Tell the player to listen, thank the coach, follow through, and check back in two weeks.

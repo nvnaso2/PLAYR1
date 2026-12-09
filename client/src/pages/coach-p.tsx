@@ -652,7 +652,6 @@ function CoachPResponse({
   lines.forEach((rawLine) => {
     const line = rawLine.trim();
     if (!line) {
-      activeDrillBlock = null;
       flushParagraph();
       flushList();
       return;
@@ -667,9 +666,10 @@ function CoachPResponse({
       activeDrillBlock = drillBlock;
       return;
     }
-    const drillDetail = line.match(/^(?:Coach P cue|Coach(?:'s|’s) cue|Cues?|Target|Goal):\s*(.+)$/i);
+    const detailLine = line.replace(/^(?:[-•*]\s+|\d+[.)]\s+)/, "");
+    const drillDetail = detailLine.match(/^(?:Why it helps(?: your (?:role|goal))?|Role impact|Player-goal connection|Coach P cue|Coach(?:'s|’s) cue|Cues?|Target|Goal):\s*(.+)$/i);
     if (activeDrillBlock && drillDetail) {
-      activeDrillBlock.details.push(line);
+      activeDrillBlock.details.push(detailLine);
       return;
     }
     activeDrillBlock = null;
@@ -741,18 +741,29 @@ function CoachPResponse({
       {blocksWithDrillCards.map((block, index) => {
         if (block.type === "drill") {
           return (
-            <div key={`${block.drill.id}-${index}`} className="space-y-2.5" data-testid={`coach-p-drill-reference-${block.drill.id}`}>
+            <div key={`${block.drill.id}-${index}`} className="max-w-[280px] space-y-2.5" data-testid={`coach-p-drill-reference-${block.drill.id}`}>
               <DrillCard
                 drill={block.drill}
-                viewMode="list"
+                viewMode="grid"
+                fitContent
                 link={!isStreaming}
                 href={`/drill/${block.drill.id}?from=coach-p${conversationId ? `&conversationId=${encodeURIComponent(conversationId)}` : ""}`}
               />
-              {block.details.map((detail, detailIndex) => (
-                <p key={detailIndex} className="pl-1 text-sm leading-6 text-zinc-300">
-                  {inlineCoachPText(detail)}
-                </p>
-              ))}
+              {block.details.map((detail, detailIndex) => {
+                const label = detail.match(/^(Why it helps(?: your (?:role|goal))?|Role impact|Player-goal connection|Coach P cue|Coach(?:'s|’s) cue|Cues?|Target|Goal):\s*/i);
+                const labelText = label?.[1];
+                const detailText = label ? detail.slice(label[0].length) : detail;
+                return (
+                  <p key={detailIndex} className="pl-1 text-sm leading-6 text-zinc-300">
+                    {labelText && (
+                      <span className={`font-semibold ${/^Why|^Role impact|^Player-goal/i.test(labelText) ? "text-orange-300" : "text-zinc-100"}`}>
+                        {labelText}:{" "}
+                      </span>
+                    )}
+                    {inlineCoachPText(detailText)}
+                  </p>
+                );
+              })}
             </div>
           );
         }
