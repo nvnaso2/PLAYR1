@@ -1021,7 +1021,7 @@ export function PlayerProfileSection({
             </CardContent>
           </Card>}
 
-          <Card className={concise ? "border-0 bg-transparent shadow-none" : "contents"}>
+          <Card className="contents">
             {concise && (
               <CardHeader className="hidden" />
             )}
@@ -2270,7 +2270,7 @@ export function PlayerProfileSection({
 
           </div>
           {concise ? (
-            <div className="mt-3 grid shrink-0 grid-cols-2 gap-2">
+            <div className="mt-3 mb-6 grid shrink-0 grid-cols-2 gap-2">
               <Button
                 type="button"
                 variant="outline"
