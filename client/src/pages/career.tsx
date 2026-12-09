@@ -2569,22 +2569,6 @@ export function BaseballCard({
   const stageW = 320;
   const maxW = Math.max(stageW, frontW, backW);
   const maxH = Math.max(frontH, backH);
-  const glassFrameStyle = {
-    border: "3px solid transparent",
-    background: "linear-gradient(#050505, #050505) padding-box, linear-gradient(135deg, rgba(255, 231, 214, 0.96), rgba(247, 120, 24, 0.96) 24%, rgba(247, 120, 24, 0.78) 68%, rgba(255, 192, 150, 0.96)) border-box",
-    boxShadow: "0 0 13px rgba(247, 120, 24, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.38), inset 0 0 0 1px rgba(255, 255, 255, 0.10)",
-    backdropFilter: "blur(8px)",
-    WebkitBackdropFilter: "blur(8px)",
-  };
-  const jerseyNumberGlassStyle = {
-    width: 34,
-    height: 34,
-    border: "1px solid transparent",
-    background: "linear-gradient(rgba(247, 120, 24, 0.82), rgba(247, 120, 24, 0.62)) padding-box, linear-gradient(135deg, rgba(255, 231, 214, 0.98), rgba(247, 120, 24, 0.98) 58%, rgba(255, 192, 150, 0.94)) border-box",
-    boxShadow: "0 0 12px rgba(247, 120, 24, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.45)",
-    backdropFilter: "blur(8px)",
-    WebkitBackdropFilter: "blur(8px)",
-  };
 
   return (
     <div
@@ -2611,7 +2595,7 @@ export function BaseballCard({
       >
         {/* FRONT - Portrait */}
         <div
-          className="absolute overflow-hidden rounded-lg"
+          className="player-card-liquid-frame absolute overflow-hidden rounded-lg shadow-[0_0_12px_rgba(247,120,24,0.12)]"
           data-player-card-face="front"
           style={{
             backfaceVisibility: "hidden",
@@ -2619,7 +2603,6 @@ export function BaseballCard({
             height: frontH,
             left: (maxW - frontW) / 2,
             top: 0,
-            ...glassFrameStyle,
           }}
         >
           <div className="relative w-full h-full bg-black">
@@ -2632,10 +2615,9 @@ export function BaseballCard({
 
             {profile.jerseyNumber != null && (
               <div
-                className="absolute left-0 top-0 flex items-center justify-center rounded-br-md"
-                style={jerseyNumberGlassStyle}
+                className="player-card-jersey-tab absolute left-0 top-0 flex h-[34px] w-[34px] items-center justify-center rounded-br-sm"
               >
-                <span className="font-heading text-base leading-none text-black">
+                <span className="font-heading text-base leading-none text-white">
                   {profile.jerseyNumber}
                 </span>
               </div>
@@ -2684,7 +2666,7 @@ export function BaseballCard({
 
         {/* BACK - Portrait, matching the front dimensions */}
         <div
-          className="absolute overflow-hidden rounded-lg"
+          className="player-card-liquid-frame absolute overflow-hidden rounded-lg shadow-[0_0_12px_rgba(247,120,24,0.12)]"
           data-player-card-face="back"
           style={{
             backfaceVisibility: "hidden",
@@ -2693,7 +2675,6 @@ export function BaseballCard({
             height: backH,
             top: (maxH - backH) / 2,
             left: (maxW - backW) / 2,
-            ...glassFrameStyle,
           }}
         >
           <PlayerCardBack

@@ -358,6 +358,47 @@ input[type="number"],
   }
 }
 
+@property --playr1-card-liquid-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
+.player-card-liquid-frame {
+  --playr1-card-liquid-angle: 0deg;
+  border: 3px solid transparent;
+  background:
+    linear-gradient(#050505, #050505) padding-box,
+    conic-gradient(
+      from var(--playr1-card-liquid-angle),
+      #f77818 0%,
+      #ff8a24 14%,
+      #d95b0b 29%,
+      #f77818 45%,
+      #ff8a24 63%,
+      #ca5009 82%,
+      #f77818 100%
+    ) border-box;
+  animation: playr1-card-liquid-flow 7s linear infinite;
+}
+
+.player-card-jersey-tab {
+  background: #ff7417;
+}
+
+@keyframes playr1-card-liquid-flow {
+  to {
+    --playr1-card-liquid-angle: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-card-liquid-frame {
+    --playr1-card-liquid-angle: 0deg;
+    animation: none;
+  }
+}
+
 /* Capacitor-specific styles */
 html.plt-capacitor {
   /* Prevent text selection on mobile */
