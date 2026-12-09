@@ -8,7 +8,12 @@ import { ArrowUp, Check, ChevronLeft, ChevronRight, Loader2, Menu, MessageSquare
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { countSavedWorkouts, getSavedWorkoutLimit, isAtSavedWorkoutLimit } from "@shared/workout-limits";
 import { CoachPIcon } from "@/components/coach-p-icon";
-import { STARTER_PROMPTS } from "@/lib/coach-p-starter-prompts";
+import {
+  getCurrentStarterPrompts,
+  getNextStarterPrompts,
+  STARTER_PROMPTS,
+  type VisibleStarterPrompt,
+} from "@/lib/coach-p-starter-prompts";
 import { getCoachPromptForVisit } from "@/lib/coach-p-hub-prompts";
 import { getActiveCoachPConversationId, setActiveCoachPConversationId } from "@/lib/coach-p-session";
 import { DrillCard } from "@/components/drill-card";
@@ -945,6 +950,7 @@ export default function CoachPPage() {
   const [profileInsightMode, setProfileInsightMode] = useState(false);
   const [activeProfileInsightContext, setActiveProfileInsightContext] = useState<CoachPProfileInsightContext | null>(null);
   const [openingQuestion, setOpeningQuestion] = useState<string | null>(null);
+  const [visibleStarterPrompts, setVisibleStarterPrompts] = useState<VisibleStarterPrompt[]>(() => getCurrentStarterPrompts());
   const [welcomeWorkoutMode, setWelcomeWorkoutMode] = useState(false);
   const [workoutIntake, setWorkoutIntake] = useState<CoachPWorkoutIntake | null>(null);
   const [workoutAnswers, setWorkoutAnswers] = useState<CoachPWorkoutAnswers | null>(null);
@@ -955,6 +961,7 @@ export default function CoachPPage() {
   const shouldFollowAssistantRef = useRef(true);
   const lastMessagesScrollTopRef = useRef(0);
   const hasAssignedOpeningQuestion = useRef(false);
+  const hasAssignedStarterPrompts = useRef(false);
   const pendingAssistantTextRef = useRef("");
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const assistantStreamStartedRef = useRef(false);
@@ -964,6 +971,12 @@ export default function CoachPPage() {
     if (hasAssignedOpeningQuestion.current) return;
     hasAssignedOpeningQuestion.current = true;
     setOpeningQuestion(getNextCoachQuestionForVisit());
+  }, []);
+
+  useEffect(() => {
+    if (hasAssignedStarterPrompts.current) return;
+    hasAssignedStarterPrompts.current = true;
+    setVisibleStarterPrompts(getNextStarterPrompts());
   }, []);
 
   useEffect(() => {
@@ -1068,8 +1081,6 @@ export default function CoachPPage() {
   const currentUsage = usage ?? subscription?.coachP ?? null;
   const isUnlimited = subscription?.plan === "pro" || (subscription?.plan as string | undefined) === "pro-infinity" || currentUsage?.limit === null;
   const canSend = projectBuilderMode || isUnlimited || currentUsage?.remaining == null || currentUsage.remaining > 0;
-  const visibleStarterPrompts = STARTER_PROMPTS;
-
   const chatMutation = useMutation({
     mutationFn: async (request: {
       message: string;
@@ -1817,7 +1828,7 @@ export default function CoachPPage() {
                 >
                   <div className="min-h-0 overflow-hidden">
                     <div className="grid grid-cols-2 gap-2.5">
-                      {visibleStarterPrompts.map(({ label, prompt, icon: Icon, workoutBuilder }) => (
+                      {visibleStarterPrompts.map(({ label, prompt, icon: Icon, workoutBuilder, theme }) => (
                         <button
                           key={label}
                           type="button"
@@ -1832,13 +1843,13 @@ export default function CoachPPage() {
                           }}
                           disabled={chatMutation.isPending || (!workoutBuilder && !canSend)}
                           className={`flex min-h-[62px] min-w-0 items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,.2),0_10px_26px_rgba(0,0,0,.22)] backdrop-blur-2xl transition-[background-color,border-color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-100/90 disabled:opacity-50 ${
-                            workoutBuilder
+                             theme === "orange"
                               ? "border-orange-100 bg-gradient-to-br from-[#F77818]/75 via-[#DA6A25]/55 to-[#BA622B]/35 shadow-[inset_0_1px_0_rgba(255,244,235,.38),0_10px_28px_rgba(255,106,0,.2)] hover:border-white hover:from-[#FF8A2A]/85 hover:via-[#E8782B]/65 hover:shadow-[inset_0_1px_0_rgba(255,255,255,.45),0_12px_32px_rgba(255,106,0,.28)]"
                               : "border-white/70 bg-gradient-to-br from-white/[0.17] via-white/[0.10] to-zinc-950/45 shadow-[inset_0_1px_0_rgba(255,255,255,.3),0_10px_28px_rgba(255,255,255,.055)] hover:border-white hover:from-white/[0.22] hover:shadow-[inset_0_1px_0_rgba(255,255,255,.36),0_12px_32px_rgba(255,255,255,.08)]"
                           }`}
                           data-testid={`button-coach-p-starter-${label.toLowerCase().replace(/\s+/g, "-")}`}
                         >
-                          <Icon className={`h-4 w-4 shrink-0 drop-shadow-[0_1px_4px_rgba(255,255,255,.28)] ${workoutBuilder ? "text-orange-50" : "text-white"}`} strokeWidth={2.6} aria-hidden="true" />
+                          <Icon className={`h-4 w-4 shrink-0 drop-shadow-[0_1px_4px_rgba(255,255,255,.28)] ${theme === "orange" ? "text-orange-50" : "text-white"}`} strokeWidth={2.6} aria-hidden="true" />
                           <span className="min-w-0 flex-1 break-words text-xs font-semibold leading-tight text-white sm:text-[13px]">{label}</span>
                           <ArrowUp className="ml-auto h-3.5 w-3.5 shrink-0 rotate-45 text-white" strokeWidth={2.5} aria-hidden="true" />
                         </button>

@@ -1,5 +1,4 @@
 import { CalendarDays, Dumbbell, History, UserRound, Zap } from "lucide-react";
-import { dateKeyOrdinal } from "./local-date-key";
 
 export const STARTER_PROMPTS = [
   {
@@ -30,12 +29,48 @@ export const STARTER_PROMPTS = [
   },
 ];
 
-export function getDailyStarterPrompts(dateKey: string) {
-  const dailyWhitePromptCount = STARTER_PROMPTS.length - 1;
-  const dayIndex = dateKeyOrdinal(dateKey) % dailyWhitePromptCount;
-  const whitePromptIndex = 1 + ((dayIndex + dailyWhitePromptCount) % dailyWhitePromptCount);
-  return [
-    STARTER_PROMPTS[0],
-    STARTER_PROMPTS[whitePromptIndex],
-  ];
+export type StarterPromptTheme = "orange" | "glass";
+export type VisibleStarterPrompt = (typeof STARTER_PROMPTS)[number] & { theme: StarterPromptTheme };
+
+let currentStarterPromptPair: VisibleStarterPrompt[] = [];
+
+function randomIndex(length: number, random: () => number): number {
+  return Math.min(length - 1, Math.max(0, Math.floor(random() * length)));
 }
+
+export function getCurrentStarterPrompts(): VisibleStarterPrompt[] {
+  return currentStarterPromptPair.slice();
+}
+
+export function getNextStarterPromptPair(
+  previousPair: readonly VisibleStarterPrompt[],
+  random: () => number = Math.random,
+): VisibleStarterPrompt[] {
+  if (previousPair.length !== 2 || previousPair[0].label === previousPair[1].label) {
+    const orangeIndex = randomIndex(STARTER_PROMPTS.length, random);
+    const whiteCandidates = STARTER_PROMPTS.filter((_, index) => index !== orangeIndex);
+    return [
+      { ...STARTER_PROMPTS[orangeIndex], theme: "orange" },
+      { ...whiteCandidates[randomIndex(whiteCandidates.length, random)], theme: "glass" },
+    ];
+  }
+
+  const replacedSlot = randomIndex(previousPair.length, random);
+  const visibleLabels = new Set(previousPair.map((prompt) => prompt.label));
+  const replacementCandidates = STARTER_PROMPTS.filter((prompt) => !visibleLabels.has(prompt.label));
+  return previousPair.map((prompt, index) =>
+    index === replacedSlot
+      ? {
+          ...replacementCandidates[randomIndex(replacementCandidates.length, random)],
+          theme: prompt.theme,
+        }
+      : prompt,
+  );
+}
+
+export function getNextStarterPrompts(random: () => number = Math.random): VisibleStarterPrompt[] {
+  currentStarterPromptPair = getNextStarterPromptPair(currentStarterPromptPair, random);
+  return getCurrentStarterPrompts();
+}
+
+currentStarterPromptPair = getNextStarterPromptPair([], Math.random);
