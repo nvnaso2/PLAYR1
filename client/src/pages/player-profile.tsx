@@ -121,9 +121,10 @@ const playerProfileFormSchema = z.object({
   teamName: z.string().max(100).optional().or(z.literal("")),
   aspiration: z.string().max(40).optional().or(z.literal("")),
   focusSkill: z.enum(DRILL_CATEGORIES).nullable().default(null),
-  primaryReason: z.string().max(40).nullable().default(null),
+  // These values may contain labels saved by older onboarding versions.
+  primaryReason: z.string().nullable().default(null),
   competitiveBasketball: z.boolean().nullable().default(null),
-  basketballLifestyle: z.array(z.string().max(40)).max(8).default([]),
+  basketballLifestyle: z.array(z.string()).max(8).default([]),
   cardCareerStats: z.array(z.enum(PLAYER_CARD_CAREER_STAT_KEYS)).min(1).max(3).default(["ppg", "rpg", "apg"]),
   displayStats: z.array(z.enum(PROFILE_DISPLAY_STAT_KEYS)).min(1).max(3).default(["ppg", "height", "weight"]),
   heightFeet: z.coerce.number().min(3).max(8).optional().or(z.literal(0)),
@@ -272,8 +273,8 @@ const conciseProfileSteps = [
 ] as const;
 
 const conciseProfileLabelClass = "text-[9px] font-semibold uppercase tracking-[0.12em] text-zinc-400";
-const conciseProfileInputClass = "h-10 min-w-0 rounded-xl border border-white/15 bg-white/[0.035] px-3 text-sm text-white shadow-none backdrop-blur-md placeholder:text-zinc-500 focus-visible:border-white/35 focus-visible:ring-0 focus-visible:ring-offset-0";
-const conciseProfileSelectClass = "h-10 min-w-0 rounded-xl border border-white/15 bg-white/[0.035] px-3 text-sm text-white backdrop-blur-md focus:ring-0 focus:ring-offset-0";
+const conciseProfileInputClass = "h-10 min-w-0 rounded-xl border border-orange-500/55 bg-white/[0.035] px-3 text-sm text-white shadow-none backdrop-blur-md placeholder:text-zinc-500 focus-visible:border-orange-400 focus-visible:ring-0 focus-visible:ring-offset-0";
+const conciseProfileSelectClass = "h-10 min-w-0 rounded-xl border border-orange-500/55 bg-white/[0.035] px-3 text-sm text-white backdrop-blur-md focus:border-orange-400 focus:ring-0 focus:ring-offset-0";
 const careerSkillFields = [
   { key: "skillBallHandling", label: "Ball handling" },
   { key: "skillShooting", label: "Shooting" },
@@ -905,9 +906,9 @@ export function PlayerProfileSection({
   }
 
   return (
-    <div className={concise ? "space-y-2" : "space-y-6"}>
+    <div className={concise ? "flex h-full min-h-0 flex-col" : "space-y-6"}>
       {concise && (
-        <div className="flex min-h-10 items-center gap-2">
+        <div className="flex min-h-10 shrink-0 items-center gap-2">
           <h1 className="min-w-0 flex-1 truncate font-heading text-lg font-bold uppercase tracking-wide text-white" data-testid="text-page-title">
             {conciseProfileSteps[wizardStep]?.title || conciseProfileSteps[0].title}
           </h1>
@@ -920,14 +921,14 @@ export function PlayerProfileSection({
                 type="button"
                 variant="outline"
                 size="icon"
-                className="h-9 w-9 shrink-0 rounded-full border border-white/15 bg-white/[0.04] text-white hover:bg-white/10"
+                className="h-9 w-9 shrink-0 rounded-full border border-orange-500/55 bg-white/[0.04] text-white hover:bg-white/10"
                 aria-label="Open page list"
                 data-testid="button-profile-page-list"
               >
                 <List className="h-4 w-4" />
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-h-[80dvh] max-w-sm overflow-y-auto rounded-2xl border-white/15 bg-zinc-950/95 text-white shadow-2xl backdrop-blur-xl">
+            <DialogContent className="max-h-[80dvh] max-w-sm overflow-y-auto rounded-2xl border-orange-500/40 bg-zinc-950/95 text-white shadow-2xl backdrop-blur-xl">
               <DialogHeader>
                 <DialogTitle className="font-heading uppercase tracking-wide">Go to page</DialogTitle>
               </DialogHeader>
@@ -937,7 +938,7 @@ export function PlayerProfileSection({
                     key={step.title}
                     type="button"
                     variant="outline"
-                    className={`h-10 justify-start rounded-xl border-white/15 text-left ${
+                    className={`h-10 justify-start rounded-xl border-orange-500/40 text-left ${
                       wizardStep === index ? "bg-white/10 text-white" : "bg-transparent text-zinc-300"
                     }`}
                     onClick={() => {
@@ -956,7 +957,7 @@ export function PlayerProfileSection({
         </div>
       )}
       {concise && wizardStep === 0 && (
-        <label className="flex h-10 cursor-pointer items-center justify-between rounded-xl border border-white/10 bg-white/[0.025] px-3">
+        <label className="flex h-10 shrink-0 cursor-pointer items-center justify-between rounded-xl border border-orange-500/40 bg-white/[0.025] px-3">
           <span className={conciseProfileLabelClass}>Player card photo</span>
           <span className="flex items-center gap-2 text-xs text-zinc-300">
             {cardPhotoSrc ? (
@@ -1035,8 +1036,9 @@ export function PlayerProfileSection({
             const isSaveButton = target.closest("button")?.dataset.testid === "button-save-profile";
             if (!isMultilineOrSelect && !isSaveButton) event.preventDefault();
           }}
-          className={concise ? "space-y-2" : "space-y-6"}
+          className={concise ? "flex min-h-0 flex-1 flex-col" : "space-y-6"}
         >
+          <div className={concise ? "min-h-0 flex-1 overflow-hidden space-y-2" : "space-y-6"}>
           {!concise && <Card>
             <CardHeader>
               <CardTitle className="text-lg">About</CardTitle>
@@ -1241,8 +1243,8 @@ export function PlayerProfileSection({
                               }}
                               className={`rounded-full border px-3 py-1.5 text-[10px] font-semibold transition ${
                                 selected
-                                  ? "border-white/35 bg-white/10 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                                  : "border-white/10 bg-white/[0.025] text-zinc-400 hover:border-white/25 hover:text-zinc-200"
+                                  ? "border-orange-400/80 bg-white/10 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                                  : "border-orange-500/30 bg-white/[0.025] text-zinc-400 hover:border-orange-400/70 hover:text-zinc-200"
                               }`}
                               data-testid={`button-setup-position-${position.toLowerCase()}`}
                             >
@@ -1636,8 +1638,8 @@ export function PlayerProfileSection({
                               }}
                               className={`rounded-full border px-3 py-1.5 text-[10px] font-semibold transition ${
                                 selected
-                                  ? "border-white/35 bg-white/10 text-white"
-                                  : "border-white/10 bg-white/[0.025] text-zinc-400 hover:border-white/25 hover:text-zinc-200"
+                                  ? "border-orange-400/80 bg-white/10 text-white"
+                                  : "border-orange-500/30 bg-white/[0.025] text-zinc-400 hover:border-orange-400/70 hover:text-zinc-200"
                               }`}
                               data-testid={`button-basketball-lifestyle-${option.value}`}
                             >
@@ -1651,7 +1653,7 @@ export function PlayerProfileSection({
                   {wizardStep === 7 && <section className="space-y-2">
                     <div
                       aria-label="Profile name"
-                      className="rounded-xl border border-white/10 bg-white/[0.025] px-3 py-2 text-sm font-medium text-white"
+                      className="rounded-xl border border-orange-500/40 bg-white/[0.025] px-3 py-2 text-sm font-medium text-white"
                     >
                       {`${setupDraft?.firstName || ""} ${setupDraft?.lastName || ""}`.trim()}
                     </div>
@@ -2328,12 +2330,13 @@ export function PlayerProfileSection({
             </CardContent>
           </Card>}
 
+          </div>
           {concise ? (
             <div className="grid grid-cols-2 gap-2 pt-1">
               <Button
                 type="button"
                 variant="outline"
-                className="h-9 justify-center gap-1.5 rounded-full border border-white/15 bg-white/[0.035] px-3 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-40"
+                className="h-9 justify-center gap-1.5 rounded-full border border-orange-500/55 bg-white/[0.035] px-3 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-40"
                 onClick={() => setWizardStep(Math.max(0, wizardStep - 1))}
                 disabled={wizardStep === 0 || saveMutation.isPending}
                 data-testid="button-profile-step-back"
@@ -2347,7 +2350,7 @@ export function PlayerProfileSection({
                   ? () => setWizardStep(wizardStep + 1)
                   : () => void form.handleSubmit(onSubmit, onInvalid)()}
                 disabled={saveMutation.isPending || isCareerProfileLoading}
-                className="h-9 justify-center gap-1.5 rounded-full border border-white/25 bg-white/[0.12] px-3 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:bg-white/[0.18]"
+                className="h-9 justify-center gap-1.5 rounded-full border border-orange-400/75 bg-white/[0.12] px-3 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:bg-white/[0.18]"
                 data-testid={wizardStep === conciseProfileSteps.length - 1 ? "button-save-profile" : "button-profile-step-next"}
               >
                 {wizardStep === conciseProfileSteps.length - 1 ? (
@@ -2383,7 +2386,7 @@ export default function PlayerProfilePage() {
     : "/hub";
 
   return (
-    <main className="mx-auto min-h-full w-full max-w-[520px] bg-black px-4 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] text-[#f5f2eb]">
+    <main className="mx-auto h-full min-h-0 w-full max-w-[520px] overflow-hidden bg-black px-4 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] text-[#f5f2eb]">
       <PlayerProfileSection concise onSaved={() => setLocation(returnTo)} />
     </main>
   );

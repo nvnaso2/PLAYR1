@@ -324,7 +324,7 @@ input[type="number"],
 }
 
 .profile-editor-select-content {
-  border-color: rgba(255, 255, 255, 0.16) !important;
+  border-color: rgba(249, 115, 22, 0.52) !important;
   background: rgba(8, 8, 8, 0.9) !important;
   color: #f5f2eb !important;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
