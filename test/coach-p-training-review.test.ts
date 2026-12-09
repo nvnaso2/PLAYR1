@@ -74,7 +74,10 @@ test("formats recent session totals, tracked values, and shooting comparison inp
 
 test("reports an empty history and keeps the no-session fallback in the review brief", () => {
   assert.equal(formatCoachPTrainingReviewHistory([], new Map()), "No training sessions logged yet.");
-  assert.match(COACH_P_TRAINING_REVIEW_INSTRUCTIONS, /If no session is logged.*ask only this one-message template/s);
-  assert.match(COACH_P_TRAINING_REVIEW_INSTRUCTIONS, /exactly one highest-value fix/);
-  assert.match(COACH_P_TRAINING_REVIEW_INSTRUCTIONS, /Game-like upgrade/);
+  assert.match(COACH_P_TRAINING_REVIEW_INSTRUCTIONS, /If there is no logged session.*ask only this template/s);
+  assert.match(COACH_P_TRAINING_REVIEW_INSTRUCTIONS, /Analyze the workout, not the player with a fixed scorecard/);
+  assert.match(COACH_P_TRAINING_REVIEW_INSTRUCTIONS, /fundamentals are inconsistent/);
+  assert.match(COACH_P_TRAINING_REVIEW_INSTRUCTIONS, /Game pressure is optional/);
+  assert.match(COACH_P_TRAINING_REVIEW_INSTRUCTIONS, /Only give a full next-session plan if the player asks/);
+  assert.doesNotMatch(COACH_P_TRAINING_REVIEW_INSTRUCTIONS, /Give a score out of 100|Include a pressure test/);
 });

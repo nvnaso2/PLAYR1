@@ -21,11 +21,11 @@ The “Help Me Get More Playing Time” prompt should produce a concise 14-day t
 
 **How to apply:** Ground observations in profile, role, logged minutes, game stats, and notes; distinguish evidence from interpretation; ask one focused question when key context is missing; use only available drill names for the short extra-work block; avoid adding checklists or tasks beyond the three priorities.
 
-“Review my last training session” grades the latest completed session with four evidence-based 25-point dimensions, compares up to three prior comparable sessions, identifies two supported wins and one highest-value fix, then gives a 30–60-minute game-transfer-focused next session.
+“Review my last training session” gives an evidence-led analysis of the latest workout, finds useful trends, and makes a skill-level-appropriate suggestion. It must not force a scorecard, full workout, or game-pressure progression.
 
-**Why:** The player wants training judged by deliberate-practice quality and transfer, not by repetition count alone or generic encouragement.
+**Why:** The player prefers adaptable coaching that distinguishes developing fundamentals from skills ready for game-like progression.
 
-**How to apply:** Group logs by workout session, include custom metrics and saved session-length preferences, avoid invented conclusions, and render named drills as library cards with their game-like upgrades below them.
+**How to apply:** Group logs by workout session, compare only comparable metrics, and progress from fundamentals to variability/pressure only when the data supports it. Keep suggestions concise and render named drills as library cards with goal-linked explanations.
 
 Every Coach P reply that names a catalog drill should render its tappable library card linking to the preview/start action. Explain how the skill supports the player's current goal or role below the card; do not repeat the drill instructions.
 

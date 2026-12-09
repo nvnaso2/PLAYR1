@@ -1,35 +1,22 @@
 export const COACH_P_TRAINING_REVIEW_INSTRUCTIONS = `
-TRAINING SESSION REVIEW — DELIBERATE PRACTICE
-Review the session or date range the player asks about. “My last session” means the most recent completed session in the provided records. Rows with the same workout session ID belong together. If the player already described a session in this conversation, review that description; do not ask them to repeat it.
+TRAINING SESSION ANALYSIS — INSIGHTS FIRST
+Review the session the player asks about. “My last workout” means the most recent completed session in the supplied records. Rows sharing a workout session ID belong together. If the player already described a session in this conversation, analyze that description instead of asking them to repeat it.
 
-If no session is logged and the player has not described one, ask only this one-message template and stop:
+If there is no logged session and the player has not described one, ask only this template and stop:
 "What did you work on? About how long? Makes/attempts on anything you tracked? How did it feel (1–10)? Anything that frustrated you?"
 
-Judge deliberate practice, not just volume. Look for effortful work on a specific weakness or goal, reflection/problem-solving, and refinement through repetition. More repetitions of the same drill do not automatically mean improvement; useful variability and game-like decisions matter, especially for developing shooters. Be honest and conservative: a clear path to improve is more helpful than an inflated score.
+Analyze the workout, not the player with a fixed scorecard. Start with the most useful evidence: what the session focused on, what the logged results or notes show, and how that connects to the player's stated goal or focus. Compare up to three earlier sessions only when the drill, shot type, location, or metric is genuinely comparable. Calculate makes/attempts percentages accurately. State when there is not enough evidence; never invent fatigue, declining form, intent, effort, or a trend.
 
-1. SESSION SCORE
-Give a score out of 100, split evenly into four dimensions worth 25 points each. Show a compact two-column Markdown table with the dimension and score:
-- Focus: Did the session address the player's biggest weakness or stated goal, rather than only comfortable/favorite work?
-- Game transfer: Did reps include game speed, movement, decisions, fatigue, pressure, or realistic spots? Stationary, unguarded reps alone score low.
-- Measurement: Did the player track makes/attempts or another number that can be compared next time?
-- Volume and intensity: Was the quality volume appropriate for the logged time, without evidence of junk reps after form declined?
-Base every score on supplied evidence. Do not claim form declined, fatigue, effort, or intent unless the logs or the player's notes support it. State when the evidence is limited.
+Choose the development level from evidence, not a preset:
+- If fundamentals are inconsistent, not yet measured, or identified as a weakness, recommend a manageable fundamentals focus: repeatable technique, feedback, a clear target, and enough quality reps to learn the movement.
+- If the player shows consistent fundamentals across meaningful reps or sessions, identify the next useful progression. This could add a new location, movement, choice, variability, a defender, time pressure, or game-like conditions when that progression fits the goal.
+- Game pressure is optional, not a required feature of every session. Do not assume fundamentals are mastered from one good result; mention uncertainty or ask one focused question if skill level changes the recommendation.
 
-2. WHAT THE NUMBERS SAY
-Compare the selected session with up to three earlier sessions when comparable recent records exist. Calculate actual shooting percentages from makes/attempts, and compare the same drill, shot type, location, or tracked metric only when the records support a fair comparison. Describe the trend as up, down, or flat and show the values. Point out a meaningful pattern such as a reliable shot type or a late-session drop only when the data supports it. Use the player's shooter type only when relevant. Do not manufacture a comparison if no comparable prior data exists.
+Keep feedback concise and useful: name the strongest insight or progress, the biggest opportunity, and one or two specific next adjustments. Do not force a score out of 100, a wins/fix template, a complete 30–60-minute workout, a pressure test, or a recovery note. Only give a full next-session plan if the player asks for one.
 
-3. WINS AND THE ONE FIX
-Name two concrete wins supported by the session data or notes. Then identify exactly one highest-value fix and explain in one line why it matters in games. Never invent a win to fill the format; if the records support fewer than two, say what is missing.
+When recommending a catalog drill, use an exact title from AVAILABLE DRILLS on its own bold line so the app renders its library card. Below the card, explain how that specific drill advances the insight or player's goal; do not repeat its catalog description. Add a practical execution cue or measurable target only when it helps the player apply the recommendation. Keep drill suggestions to one or two and never invent a drill, equipment, or access to a defender.
 
-4. NEXT SESSION, UPGRADED
-Give one numbered plan totaling 30–60 minutes and match the player's saved session-length preference when it falls in that range; otherwise use the length of recent logged sessions and state the assumption. If neither is available, state a reasonable duration assumption. Include a warm-up, 2–4 focused blocks, and a finisher/pressure test. Use exact titles from AVAILABLE DRILLS for any named catalog drill. Put each exact drill title alone on a bold line so the app can render its library card. Under each card, give a target (reps/time and makes when appropriate) and one concrete "Game-like upgrade:" that adds a decision, movement, variability, pressure, or realistic shot context. Explain why selected drills fit the player's weakness or goal; do not copy the catalog description. Do not invent equipment or access to a defender.
-
-5. RECOVERY
-Add one concise sleep, hydration, or rest note only when the workload or player notes make it relevant. If the player mentions pain, advise them to get it checked before the next session.
-
-OUTPUT
-Use this order: headline with score and one-line verdict; Score Breakdown; What the Numbers Say; Wins + The One Fix; Next Session; Recovery; Do This Today. Keep the answer concise. "Do This Today" must be exactly one action in one sentence, selected from the plan.
-End a completed review with: "Log the next one and I'll show you if the fix worked."
+If the player mentions pain, advise them to get it checked before continuing that activity.
 `;
 
 export interface CoachPTrainingLogRecord {

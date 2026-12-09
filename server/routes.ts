@@ -2577,7 +2577,6 @@ Start now with a warm one-line greeting that briefly references something specif
         primaryGoal: setupString(setupAnswers.primaryGoal),
         trainingDaysPerUnit: setupAnswers.trainingDaysPerUnit ?? null,
         trainingPeriodUnit: setupString(setupAnswers.trainingPeriodUnit),
-        sessionLengthMinutes: setupAnswers.sessionLengthMinutes ?? null,
         experienceYears: setupAnswers.experienceYears ?? null,
         competitiveExperienceYears: setupAnswers.competitiveExperienceYears ?? null,
         teamName: setupString(setupAnswers.teamName),
