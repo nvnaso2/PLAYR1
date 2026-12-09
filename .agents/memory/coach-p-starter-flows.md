@@ -15,6 +15,12 @@ When iterating on starter prompts, change only the prompt the user is currently 
 
 **How to apply:** Scope each follow-up to its named prompt and avoid redesigning the wider chat interface.
 
+The “Help Me Get More Playing Time” prompt should produce a concise 14-day trust plan: a grounded coach's-eye view, one role to own, observable practice/game/bench behaviors, one catalog-backed skill block, a respectful coach conversation, and a mindset cue. Treat game-log zeros cautiously, never invent coach views or team needs, and add the under-14 development note.
+
+**Why:** The player supplied a detailed response brief focused on earning trust and contributing to team needs rather than simply scoring more.
+
+**How to apply:** Ground observations in profile, role, logged minutes, game stats, and notes; distinguish evidence from interpretation; ask one focused question when key context is missing; use only available drill names for the short extra-work block.
+
 Coach P workout responses should focus on either the player's stated goal or a supported specific skill target, alternating between them when both are available. Explain why the selected drills fit that target and what each helps develop, then connect those benefits to the goal or skill.
 
 **Why:** Generic summaries could apply to any workout and did not explain why Coach P chose those drills; the player wants specific drill benefits tied to the goal or skill.

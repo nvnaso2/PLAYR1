@@ -66,6 +66,7 @@ import {
 } from "./coach-p-workouts";
 import { selectDailyProWorkout } from "@shared/daily-pro-workout";
 import { COACH_P_FIVE_POINT_GAME_PLAN_INSTRUCTIONS } from "./coach-p-game-plan";
+import { COACH_P_PLAYING_TIME_INSTRUCTIONS } from "./coach-p-playing-time";
 
 let dayTwoRangeWorkoutEnsurePromise: Promise<void> | null = null;
 let dayFiveWorkoutEnsurePromise: Promise<void> | null = null;
@@ -78,6 +79,7 @@ import {
   getActiveCoachPFlow,
   getCoachPStarterFlow,
   isCoachPFivePointGamePrompt,
+  isCoachPPlayingTimePrompt,
   isCoachPProfileWorkoutPrompt,
   type CoachPContextMode,
 } from "./coach-p-flows";
@@ -2323,6 +2325,22 @@ Start now with a warm one-line greeting that briefly references something specif
       const isFivePointGamePlan = !journalEntry
         && !parsed.data.profileInsight
         && isCoachPFivePointGamePrompt(lastUserMessage.content);
+      const currentPlayingTimePrompt = isCoachPPlayingTimePrompt(lastUserMessage.content);
+      const priorPlayingTimePromptIndex = previousMessages.reduce((latestIndex, message, index) =>
+        message.role === "user" && isCoachPPlayingTimePrompt(message.content) ? index : latestIndex, -1);
+      const priorPlayingTimeAssistantMessages = priorPlayingTimePromptIndex >= 0
+        ? previousMessages.slice(priorPlayingTimePromptIndex + 1)
+            .filter((message) => message.role === "assistant")
+            .map((message) => message.content)
+        : [];
+      const isPlayingTimeFollowUp = priorPlayingTimePromptIndex >= 0
+        && getActiveCoachPFlow(
+          previousMessages[priorPlayingTimePromptIndex].content,
+          priorPlayingTimeAssistantMessages,
+        )?.type === "playing-time";
+      const isPlayingTimePlan = !journalEntry
+        && !parsed.data.profileInsight
+        && (currentPlayingTimePrompt || isPlayingTimeFollowUp);
       const profileInsightContext = parsed.data.profileInsightContext;
       const coachPAccess = journalEntry
         ? { allowed: true, charged: false, used: 0, limit: null, remaining: null, monthKey: currentMonthKey() }
@@ -2372,7 +2390,7 @@ Start now with a warm one-line greeting that briefly references something specif
           ? "opportunity"
           : activeFlow?.type === "training-review"
             ? "training-review"
-            : activeFlow?.type === "game-prep"
+            : activeFlow?.type === "game-prep" || isPlayingTimePlan
               ? "game"
               : classifyCoachPQuestion(lastUserMessage.content);
       const opportunityClarificationPhase = activeFlow?.type === "opportunity"
@@ -2392,7 +2410,8 @@ Start now with a warm one-line greeting that briefly references something specif
           || isWelcomeWorkoutConversation);
       const needsWorkoutCatalog = ["workout", "opportunity", "training-review"].includes(contextMode)
         || isJournalCoach
-        || isFivePointGamePlan;
+        || isFivePointGamePlan
+        || isPlayingTimePlan;
       const needsGameData = !isProfileDrivenWorkoutRequest
         && (["game", "workout", "opportunity", "training-review"].includes(contextMode)
           || !!journalEntry?.gameId
@@ -2405,10 +2424,12 @@ Start now with a warm one-line greeting that briefly references something specif
       const needsPrograms = !isProfileDrivenWorkoutRequest && (contextMode === "workout" || isJournalCoach);
       const needsLeadMagnetResults = !isProfileDrivenWorkoutRequest
         && !isFivePointGamePlan
+        && !isPlayingTimePlan
         && ((contextMode !== "general" && !isProfileInsight) || isJournalCoach || isWelcomeWorkoutConversation);
       const needsPlayerSetupAnswers = contextMode === "workout"
         || isWelcomeWorkoutConversation
-        || isFivePointGamePlan;
+        || isFivePointGamePlan
+        || isPlayingTimePlan;
       const contextStartedAt = Date.now();
       const [userProfile, playerSetupAnswers, career, playerProfile, userArchetypes, activeGoal, journalEntries, trainingLogs, principles, userStats, weeklyStats, categoryStats, dashboardStats, progressTrends, shotStats, careerStats, recentGameStats, drillProgress, availableDrills, availablePrograms, activeEnrollments, playerLeadMagnetSubmissions] = await Promise.all([
         isProfileInsight ? Promise.resolve(null) : storage.getUserProfile(userId),
@@ -2433,7 +2454,7 @@ Start now with a warm one-line greeting that briefly references something specif
         needsGameData ? storage.getProgressTrends(userId, "monthly") : Promise.resolve(null),
         needsGameData ? storage.getUserShotStats(userId, "monthly") : Promise.resolve(null),
         needsGameData ? storage.getCareerStats(userId) : Promise.resolve(null),
-        isFivePointGamePlan
+        isFivePointGamePlan || isPlayingTimePlan
           ? db.select({
               gameDate: games.gameDate,
               seasonName: seasons.name,
@@ -2443,6 +2464,9 @@ Start now with a warm one-line greeting that briefly references something specif
               result: games.result,
               minutesPlayed: games.minutesPlayed,
               points: games.points,
+              steals: games.steals,
+              blocks: games.blocks,
+              fouls: games.fouls,
               fgMade: games.fgMade,
               fgAttempted: games.fgAttempted,
               threePtMade: games.threePtMade,
@@ -2450,9 +2474,11 @@ Start now with a warm one-line greeting that briefly references something specif
               ftMade: games.ftMade,
               ftAttempted: games.ftAttempted,
               offensiveRebounds: games.offensiveRebounds,
+              defensiveRebounds: games.defensiveRebounds,
               rebounds: games.rebounds,
               assists: games.assists,
               turnovers: games.turnovers,
+              notes: games.notes,
             })
               .from(games)
               .innerJoin(seasons, eq(games.seasonId, seasons.id))
@@ -2652,8 +2678,10 @@ Start now with a warm one-line greeting that briefly references something specif
         ? `\nSELECTED JOURNAL ENTRY\nType: ${journalEntry.type}; mood: ${journalEntry.mood ?? "not rated"}/5.\n${(journalEntry.responses || []).map((response: any) => `Q: ${response.question}\nA: ${response.answer}`).join("\n\n")}${journalEntry.thoughts ? `\nYOUR THOUGHTS\n${journalEntry.thoughts}` : ""}\nLINKED PERFORMANCE SOURCE\n${JSON.stringify(selectedJournalSource).slice(0, 12000)}`
         : "";
 
-      const contextModeLabel = contextMode === "general"
-        ? "general coaching"
+      const contextModeLabel = isPlayingTimePlan
+        ? "playing-time trust coaching"
+        : contextMode === "general"
+          ? "general coaching"
         : contextMode === "profile-insight"
           ? "guided player profile insights"
         : contextMode === "training-review"
@@ -2893,6 +2921,8 @@ Give concise key takeaways grounded in those records, followed by practical next
 `
           : isFivePointGamePlan
             ? COACH_P_FIVE_POINT_GAME_PLAN_INSTRUCTIONS
+          : isPlayingTimePlan
+            ? COACH_P_PLAYING_TIME_INSTRUCTIONS
           : activeFlow?.type === "game-prep"
             ? `
 NEXT GAME PREPARATION

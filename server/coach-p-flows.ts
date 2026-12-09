@@ -9,7 +9,7 @@ export type CoachPContextMode =
   | "opportunity"
   | "training-review";
 
-export type CoachPStarterFlow = "opportunity" | "workout" | "training-review" | "game-prep";
+export type CoachPStarterFlow = "opportunity" | "workout" | "training-review" | "game-prep" | "playing-time";
 
 export type ActiveCoachPFlow = {
   type: CoachPStarterFlow;
@@ -32,8 +32,17 @@ export function isCoachPFivePointGamePrompt(message: string): boolean {
     .replace(/[.!?]+$/, "") === "add 5ppg to my next game";
 }
 
+export function isCoachPPlayingTimePrompt(message: string): boolean {
+  return message
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[.!?]+$/, "") === "help me get more playing time";
+}
+
 export function getCoachPStarterFlow(message: string): CoachPStarterFlow | null {
   const text = message.toLowerCase().replace(/\s+/g, " ").trim();
+  if (/\bhelp me get more playing time\b/.test(text)) return "playing-time";
   if (/\b(biggest opportunity|opportunity to improve|make the biggest difference)\b/.test(text)) return "opportunity";
   if (/\bbuild my next workout\b/.test(text) || /\bbuild a workout\b/.test(text)) return "workout";
   if (
@@ -98,6 +107,9 @@ export function getActiveCoachPFlow(
     return { type };
   }
   if (type === "game-prep" && (assistantTurns === 0 || endsWithQuestion(lastAssistantMessage))) {
+    return { type };
+  }
+  if (type === "playing-time" && (assistantTurns === 0 || endsWithQuestion(lastAssistantMessage))) {
     return { type };
   }
   return null;

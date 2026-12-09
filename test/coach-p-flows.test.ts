@@ -5,15 +5,18 @@ import {
   getActiveCoachPFlow,
   getCoachPStarterFlow,
   isCoachPFivePointGamePrompt,
+  isCoachPPlayingTimePrompt,
   isCoachPProfileWorkoutPrompt,
 } from "../server/coach-p-flows";
+import { COACH_P_PLAYING_TIME_INSTRUCTIONS } from "../server/coach-p-playing-time";
 
 describe("Coach P starter flows", () => {
-  it("routes the four initial prompts to their intended flow", () => {
+  it("routes the initial prompts to their intended flow", () => {
     assert.equal(getCoachPStarterFlow("Find my biggest opportunity"), "opportunity");
     assert.equal(getCoachPStarterFlow("Build my next workout"), "workout");
     assert.equal(getCoachPStarterFlow("Review my last training session"), "training-review");
     assert.equal(getCoachPStarterFlow("Prepare for my next game"), "game-prep");
+    assert.equal(getCoachPStarterFlow("Help Me Get More Playing Time"), "playing-time");
   });
 
   it("identifies only the Build my next workout prompt for direct profile-based building", () => {
@@ -26,6 +29,30 @@ describe("Coach P starter flows", () => {
     assert.equal(isCoachPFivePointGamePrompt("Add 5ppg to my next game"), true);
     assert.equal(isCoachPFivePointGamePrompt(" ADD 5PPG TO MY NEXT GAME! "), true);
     assert.equal(isCoachPFivePointGamePrompt("How do I score five more points?"), false);
+  });
+
+  it("identifies only the Help Me Get More Playing Time starter", () => {
+    assert.equal(isCoachPPlayingTimePrompt("Help Me Get More Playing Time"), true);
+    assert.equal(isCoachPPlayingTimePrompt("  HELP ME GET MORE PLAYING TIME! "), true);
+    assert.equal(isCoachPPlayingTimePrompt("How can I earn more minutes?"), false);
+  });
+
+  it("keeps the playing-time flow active only while Coach P is waiting for clarification", () => {
+    const start = "Help Me Get More Playing Time";
+    assert.deepEqual(getActiveCoachPFlow(start, []), { type: "playing-time" });
+    assert.deepEqual(getActiveCoachPFlow(start, ["What role does your coach ask you to play?"]), {
+      type: "playing-time",
+    });
+    assert.equal(getActiveCoachPFlow(start, ["Here is your 14-day trust plan."]), null);
+  });
+
+  it("keeps the playing-time prompt grounded in player evidence and required plan sections", () => {
+    assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /Never infer starting status, coach opinions/i);
+    assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /Practice: exactly 3 behaviors/i);
+    assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /Bench: exactly 2 behaviors/i);
+    assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /15–20 minute skill block/i);
+    assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /The Conversation/i);
+    assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /If the player's age is under 14/i);
   });
 
   it("classifies freeform opportunity and session-review requests before generic profile or training routes", () => {
