@@ -64,6 +64,12 @@ export type PlayerSetupAnswers = {
   teamRole: string;
   positions: string[];
   aspiration: string;
+  gradeLevel?: string | null;
+  seriousness?: string | null;
+  trainingFrequency?: string | null;
+  sessionLengthMinutes?: number | null;
+  nextSession?: string | null;
+  teamType?: string | null;
 };
 
 export type PlayerSetupResponse = {

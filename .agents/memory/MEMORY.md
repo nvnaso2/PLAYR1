@@ -5,7 +5,7 @@
 - [Shared onboarding trailer card](shared-onboarding-trailer-card.md) — show the video before the Hub and keep its metadata global/admin-managed
 - [Baseline shooting projections](baseline-shooting-projections.md) — keep dated shooting history, a six-month actual window, and bounded schedule-aware forecasts
 - [Dashboard audience split](dashboard-audience-split.md) — separate completion-first and shooting-analysis views, defaulting from the player’s workout logging preference
-- [Profile and Hub scope](profile-first-release-scope.md) — lead Profile with the player card; fill the mobile content area and keep Pro pricing compact
+- [Profile and Hub scope](profile-first-release-scope.md) — keep the player-card-led Profile and consolidate profile/onboarding controls into one editor
 - [Auth and launch visual direction](auth-startup-visual-direction.md) — keep PLAYR1 sign-in sparse and centered, and preserve the black splash as the app's preview entry
 - [Archetype content source](archetype-content-source.md) — descriptions and four core characteristics come from database definitions with explicit assessment-label mapping
 - [Coach P model budget](coach-p-model-budget.md) — leave enough completion budget for reasoning and visible coaching text

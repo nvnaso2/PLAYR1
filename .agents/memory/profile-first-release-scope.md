@@ -25,11 +25,11 @@ Keep the player's trading card on the page background without a separate frame o
 
 **How to apply:** preserve the profile-edit destination and black action area, use the same compact black/orange icon treatment as Start Training, and use the established orange gradient pill treatment for the Complete Profile CTA.
 
-Use the compact six-step editor for Profile edits: Player; Development; Team & Location; Physical & Academics; About; Card Stats. Fold editable onboarding answers into those steps instead of adding a separate stacked form. Omit Basketball Pathway from the editor without clearing stored values or requiring it to complete the profile. Keep account credentials separate from profile answers, and omit profile URL, social links, highlight video, season visibility, and ZIP/postal input from this flow while preserving existing stored ZIP values. Keep school under Academics and synchronize it to both career and player-profile records.
+Use an onboarding-style, numbered multi-page editor for Profile edits, with previous/continue controls and no explanatory paragraphs. Include the full player-profile settings currently scattered across Profile, Career, Community, and onboarding: player identity and photos, development and training preferences, career details and ratings, basketball lifestyle and goals, competitive-play status, birth and guardian contact details, location and academics, public-profile links and visibility, community activity visibility, season visibility, card visibility, and both card-stat selections. Keep account credentials and notifications in Settings, and keep historical shooting baselines in Progress. Omit Basketball Pathway from the editor without clearing stored values or requiring it to complete the profile. Keep school under Academics and synchronize it to both career and player-profile records.
 
-**Why:** The user removed Basketball Pathway from profile editing; existing career values should remain intact, and the profile must not require a field that can no longer be edited there.
+**Why:** The user wants one editor for the profile fields and onboarding preferences used across the app, with a shorter onboarding-style presentation and no explanatory copy. Historical performance data and account controls remain in their existing destinations. Clearing incomplete birth details must not silently change a player's parental protections.
 
-**How to apply:** Preserve any stored pathway value when saving other profile fields, but do not display the field in the six-step editor or use it as a profile-completion prerequisite.
+**How to apply:** Preserve any stored Basketball Pathway value when saving other profile fields, but do not display it or use it as a profile-completion prerequisite. Keep each profile and onboarding field connected to its existing owning data source. Derive minor status from a known birth month/year; when birth year is missing, preserve the existing minor status rather than assuming the player is an adult.
 
 Keep the four compact, icon-led shortcuts on Hub: 3 Point Challenge, Journal, Talk Through Your Game, and Game Insights. Do not also show the Challenge or Talk Through Your Game as separate Hub cards. Keep Game Insights linked to the four-tool library and avoid "diagnostic" in its tile and library copy.
 
@@ -37,13 +37,13 @@ Place the orange, oval PLAYR1 Pro button beside Edit Profile. It opens the share
 
 **Why:** The user explicitly prefers the existing small popup and black aesthetic; expanding pricing into a full-page presentation was unwanted.
 
-**How to apply:** Reuse the shared Pro offer dialog for pricing and subscription actions. Route direct `/subscription` and checkout-return visits through Profile Hub so the dialog opens over the existing app view; do not build a large pricing page. Preserve the card's flip/photo-upload behavior, career/profile data, public-profile routes, and existing award/record data. Keep season/game logs integrated in the Stats card with a Manage toggle for editing and deletion. Keep the player editor behind Edit Profile, preserve legacy routes, avoid duplicate Hub entry points, and leave social/highlight/season fields in place until their new destination is decided. Continue treating the users record as the authoritative subscription source, with Pro Infinity excluded from Stripe portal actions.
+**How to apply:** Reuse the shared Pro offer dialog for pricing and subscription actions. Route direct `/subscription` and checkout-return visits through Profile Hub so the dialog opens over the existing app view; do not build a large pricing page. Preserve the card's flip/photo-upload behavior, career/profile data, public-profile routes, and existing award/record data. Keep season/game logs integrated in the Stats card with a Manage toggle for editing and deletion. Keep the player editor behind Edit Profile and route Career edit shortcuts into it. Continue treating the users record as the authoritative subscription source, with Pro Infinity excluded from Stripe portal actions.
 
-Keep the established Profile header title “My Profile” and group Edit Profile, PLAYR1 Pro, and Settings in that header; do not move the actions below the card. Omit ZIP/postal code from the Location editor, but retain existing stored values unless the user explicitly asks to delete them.
+Keep the established Profile header title “My Profile” and group Edit Profile, PLAYR1 Pro, and Settings in that header; do not move the actions below the card. Include ZIP/postal code in the multi-page Location editor and preserve it when saving.
 
-**Why:** The user objected when the heading and action placement changed; ZIP/postal code is not needed in the editor.
+**Why:** The user wants the full set of profile and onboarding information in one editor, including the location value captured during setup.
 
-**How to apply:** Preserve the header grouping and Settings route when adjusting the Profile editor. Removing the input is a UI-only change and must not clear stored location data.
+**How to apply:** Preserve the Profile header grouping and Settings route, and keep the ZIP/postal field connected to the saved user profile.
 
 The Profile and Profile Hub Share action shares only the player's card front and back, not the full profile or a generic set of sharing choices. Include the interactive card link only when the profile is already public and card sharing is enabled; never change visibility to make sharing work. If file sharing is unavailable, download both card images.
 

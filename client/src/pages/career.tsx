@@ -2344,7 +2344,7 @@ function PlayerCardBack({
       <div className="flex items-center justify-between border-b border-[#F77818]/75 px-2.5 py-1.5">
         <span className="font-heading text-[11px] uppercase tracking-[0.16em] text-[#F77818]">Player profile</span>
         {profile.jerseyNumber != null && (
-          <span className="font-heading text-[12px] text-[#F77818]">#{profile.jerseyNumber}</span>
+          <span className="font-heading text-[12px] text-white">#{profile.jerseyNumber}</span>
         )}
       </div>
 
@@ -4733,6 +4733,7 @@ export function TrophyRoomTab({
 
 function CareerDashboard({ profile }: { profile: CareerProfile }) {
   const { user } = useAuth();
+  const [, setLocation] = useLocation();
   const playerName = user ? [user.firstName, user.lastName].filter(Boolean).join(" ") : undefined;
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState(() => {
@@ -4917,28 +4918,7 @@ function CareerDashboard({ profile }: { profile: CareerProfile }) {
             <Button 
               size="icon" 
               variant="ghost" 
-              onClick={() => {
-                setEditFormData({
-                  jerseyNumber: profile.jerseyNumber || 0,
-                  positions: profile.positions || [],
-                  gradeLevel: profile.gradeLevel || "",
-                  schoolName: profile.schoolName || "",
-                  teamName: profile.teamName || "",
-                  aspiration: profile.aspiration || "",
-                  city: userProfile?.city || "",
-                  state: userProfile?.state || "",
-                  zipCode: userProfile?.zipCode || "",
-                  skillBallHandling: profile.skillBallHandling ?? 5,
-                  skillShooting: profile.skillShooting ?? 5,
-                  skillPassing: profile.skillPassing ?? 5,
-                  skillFinishing: profile.skillFinishing ?? 5,
-                  skillDefense: profile.skillDefense ?? 5,
-                  skillBasketballIQ: profile.skillBasketballIQ ?? 5,
-                  skillAthletics: profile.skillAthletics ?? 5,
-                  focusSkill: profile.focusSkill || "",
-                });
-                setIsEditDialogOpen(true);
-              }}
+              onClick={() => setLocation("/profile/edit?returnTo=%2Fcareer")}
               data-testid="button-edit-player-info"
             >
               <Pencil className="w-4 h-4" />
@@ -5028,20 +5008,7 @@ function CareerDashboard({ profile }: { profile: CareerProfile }) {
             <Button
               size="icon"
               variant="ghost"
-              onClick={() => {
-                setEditFormData(prev => ({
-                  ...prev,
-                  skillBallHandling: profile.skillBallHandling ?? 5,
-                  skillShooting: profile.skillShooting ?? 5,
-                  skillPassing: profile.skillPassing ?? 5,
-                  skillFinishing: profile.skillFinishing ?? 5,
-                  skillDefense: profile.skillDefense ?? 5,
-                  skillBasketballIQ: profile.skillBasketballIQ ?? 5,
-                  skillAthletics: profile.skillAthletics ?? 5,
-                  focusSkill: profile.focusSkill || "",
-                }));
-                setIsSkillDialogOpen(true);
-              }}
+              onClick={() => setLocation("/profile/edit?returnTo=%2Fcareer")}
               data-testid="button-edit-skill-ratings"
             >
               <Pencil className="w-4 h-4" />

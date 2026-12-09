@@ -10,6 +10,7 @@ import { ShareMenu } from "@/components/share-menu";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { Slider } from "@/components/ui/slider";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -45,6 +46,7 @@ import {
 import type { PlayerSetupAnswers, PlayerSetupResponse } from "@/lib/player-setup-answers";
 import {
   ArrowLeft,
+  ArrowRight,
   Save,
   ExternalLink,
   Eye,
@@ -64,21 +66,30 @@ import {
 } from "lucide-react";
 import {
   BASKETBALL_POSITIONS,
+  BASKETBALL_ASPIRATIONS,
   CANADIAN_PROVINCES,
   COUNTRIES,
+  DIFFICULTY_LEVELS,
+  DRILL_CATEGORIES,
+  FRIEND_ACTIVITY_TYPES,
   GRADE_LEVELS,
   PLAYER_CARD_CAREER_STAT_KEYS,
+  PROFILE_DISPLAY_STAT_KEYS,
   US_STATES,
 } from "@shared/schema";
-import type { PlayerCardCareerStatKey, PlayerProfile, Season } from "@shared/schema";
+import type { FriendActivityType, PlayerCardCareerStatKey, PlayerProfile, ProfileDisplayStatKey, Season } from "@shared/schema";
 
 interface UserProfile {
   profilePhotoUrl: string | null;
+  age: number | null;
+  skillLevel: string | null;
   city: string | null;
   state: string | null;
   zipCode: string | null;
   country: string | null;
   displayName: string | null;
+  preferredWorkoutLoggingMode: "complete" | "track" | null;
+  activityVisibility?: Record<string, boolean> | null;
 }
 
 const playerProfileFormSchema = z.object({
@@ -88,6 +99,13 @@ const playerProfileFormSchema = z.object({
     .regex(/^[a-z0-9-]+$/, "Only lowercase letters, numbers, and hyphens allowed"),
   headline: z.string().max(120, "Headline must be under 120 characters").optional().or(z.literal("")),
   bio: z.string().max(1000, "Bio must be under 1000 characters").optional().or(z.literal("")),
+  displayName: z.string().max(120).optional().or(z.literal("")),
+  age: z.coerce.number().int().min(0).max(120).default(0),
+  skillLevel: z.enum(DIFFICULTY_LEVELS).default("beginner"),
+  preferredWorkoutLoggingMode: z.enum(["complete", "track"]).nullable().default(null),
+  birthMonth: z.number().int().min(1).max(12).nullable().default(null),
+  birthYear: z.number().int().min(1900).max(new Date().getFullYear()).nullable().default(null),
+  parentEmail: z.string().email().max(254).or(z.literal("")).default(""),
   country: z.string().max(10).optional().or(z.literal("")),
   city: z.string().max(100).optional().or(z.literal("")),
   state: z.string().max(100).optional().or(z.literal("")),
@@ -97,7 +115,13 @@ const playerProfileFormSchema = z.object({
   gradeLevel: z.string().max(30).optional().or(z.literal("")),
   teamName: z.string().max(100).optional().or(z.literal("")),
   aspiration: z.string().max(40).optional().or(z.literal("")),
+  focusSkill: z.enum(DRILL_CATEGORIES).nullable().default(null),
+  primaryReason: z.string().max(40).nullable().default(null),
+  competitiveBasketball: z.boolean().nullable().default(null),
+  basketballLifestyle: z.array(z.string().max(40)).max(8).default([]),
+  playr1Moment: z.string().max(500).default(""),
   cardCareerStats: z.array(z.enum(PLAYER_CARD_CAREER_STAT_KEYS)).min(1).max(3).default(["ppg", "rpg", "apg"]),
+  displayStats: z.array(z.enum(PROFILE_DISPLAY_STAT_KEYS)).min(1).max(3).default(["ppg", "height", "weight"]),
   heightFeet: z.coerce.number().min(3).max(8).optional().or(z.literal(0)),
   heightInches: z.coerce.number().min(0).max(11).optional().or(z.literal(0)),
   weight: z.coerce.number().min(50).max(400).optional().or(z.literal(0)),
@@ -111,11 +135,26 @@ const playerProfileFormSchema = z.object({
   socialTiktok: z.string().max(100).optional().or(z.literal("")),
   socialYoutube: z.string().max(200).optional().or(z.literal("")),
   isPublic: z.boolean().default(false),
+  showSkills: z.boolean().default(true),
+  showArchetype: z.boolean().default(true),
+  showLocation: z.boolean().default(true),
+  showPhysical: z.boolean().default(true),
+  showAcademic: z.boolean().default(true),
+  showSocialLinks: z.boolean().default(true),
+  showEmail: z.boolean().default(false),
+  showHighlightReel: z.boolean().default(true),
   showStats: z.boolean().default(false),
   showAchievements: z.boolean().default(false),
   showVideos: z.boolean().default(false),
   showPersonalRecords: z.boolean().default(false),
   showTrainingLog: z.boolean().default(false),
+  cardShowPlayerCard: z.boolean().default(true),
+  cardShowArchetype: z.boolean().default(true),
+  cardShowBio: z.boolean().default(true),
+  cardShowSocials: z.boolean().default(true),
+  cardShowHighlightReel: z.boolean().default(true),
+  cardShowMeasurements: z.boolean().default(false),
+  cardShowAcademic: z.boolean().default(false),
 });
 
 const gradeLabels: Record<string, string> = {
@@ -132,7 +171,50 @@ const gradeLabels: Record<string, string> = {
   "college-junior": "College junior",
   "college-senior": "College senior",
   "post-college": "Post-college",
+  "not-applicable": "Not in school",
 };
+
+const setupGradeToCareerGrade: Record<string, string> = {
+  "Elementary School": "elementary",
+  "6th Grade": "6th",
+  "7th Grade": "7th",
+  "8th Grade": "8th",
+  Freshman: "freshman",
+  Sophomore: "sophomore",
+  Junior: "junior",
+  Senior: "senior",
+  "College Freshman": "college-freshman",
+  "College Sophomore": "college-sophomore",
+  "College Junior": "college-junior",
+  "College Senior": "college-senior",
+  "Post-college": "post-college",
+  "Not in school / not applicable": "not-applicable",
+};
+const careerGradeToSetupGrade = Object.fromEntries(
+  Object.entries(setupGradeToCareerGrade).map(([setupGrade, careerGrade]) => [careerGrade, setupGrade]),
+);
+
+function toLocalDateTimeInput(value?: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function normalizeDateTime(value: unknown): string | null {
+  if (typeof value !== "string" || !value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+function readFirstRunTrainingPreferences(): Record<string, unknown> {
+  try {
+    return JSON.parse(sessionStorage.getItem("playr1-onboarding-preview") || "{}");
+  } catch {
+    return {};
+  }
+}
 
 const cardCareerStatLabels: Record<PlayerCardCareerStatKey, string> = {
   ppg: "PPG",
@@ -143,15 +225,132 @@ const cardCareerStatLabels: Record<PlayerCardCareerStatKey, string> = {
   games: "GP",
   record: "W-L",
 };
+const profileDisplayStatLabels: Record<ProfileDisplayStatKey, string> = {
+  ppg: "PPG",
+  rpg: "RPG",
+  apg: "APG",
+  spg: "SPG",
+  bpg: "BPG",
+  games: "Games played",
+  record: "W-L record",
+  height: "Height",
+  weight: "Weight",
+  wingspan: "Wingspan",
+  shooting: "Shooting",
+  ballHandling: "Ball handling",
+  passing: "Passing",
+  finishing: "Finishing",
+  defense: "Defense",
+  basketballIq: "Basketball IQ",
+  athletics: "Athletics",
+  gradYear: "Graduation year",
+  gpa: "GPA",
+};
+
+const aspirationLabels: Record<string, string> = {
+  recreational: "Recreational",
+  "feeder-team": "Feeder team",
+  aau: "AAU",
+  "middle-school": "Middle school",
+  "high-school": "High school",
+  college: "College",
+  "professional-non-nba": "Professional",
+  nba: "NBA",
+};
+
+const playerSetupSeriousnessOptions = ["Casual Hobby", "Serious Hobby", "Major Priority", "My Biggest Goal"];
+const playerSetupFrequencyOptions = [
+  "Never",
+  "Rarely",
+  "1 to 2 Times a Week",
+  "3 to 4 Times a Week",
+  "5 to 6 Times a Week",
+  "Daily",
+];
+const playerSetupTeamTypeOptions = ["School", "Club / AAU", "Recreation", "Intramural", "No current team"];
+const playerPrimaryReasonOptions = [
+  { value: "game-stats", label: "Track game stats" },
+  { value: "skill-development", label: "Develop my skills" },
+  { value: "find-trainer", label: "Find a trainer" },
+  { value: "find-team", label: "Find a team" },
+];
+const basketballLifestyleOptions = [
+  { value: "solo-grinder", label: "Solo Grinder" },
+  { value: "team-player", label: "Team Player" },
+  { value: "content-creator", label: "Content Creator" },
+  { value: "trainer-led", label: "Working with a trainer" },
+  { value: "tournament-pickup", label: "Tournament & pickup" },
+  { value: "just-starting", label: "Just getting started" },
+];
+const monthNames = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
 
 const conciseProfileSteps = [
-  { title: "Player", detail: "Your name, current level, and positions." },
-  { title: "Development", detail: "Your skill strengths, goals, and training experience." },
-  { title: "Team & Location", detail: "Your team, role, and where you play." },
-  { title: "Physical & Academics", detail: "Your measurements, school, and graduation details." },
-  { title: "About", detail: "Introduce yourself and how you play." },
-  { title: "Card Stats", detail: "Choose the career numbers shown on your player card." },
+  { title: "Player" },
+  { title: "Development" },
+  { title: "Skill Ratings" },
+  { title: "Training Preferences" },
+  { title: "Team & Location" },
+  { title: "Physical & Academics" },
+  { title: "About" },
+  { title: "Public Profile" },
+  { title: "Visibility" },
+  { title: "Community Sharing" },
+  { title: "Card Visibility" },
+  { title: "Card Stats" },
 ] as const;
+
+const conciseProfileLabelClass = "text-[11px] font-semibold uppercase tracking-[0.14em] text-[#d7d3cb]";
+const conciseProfileInputClass = "auth-pill-input h-[54px] min-w-0 px-5 text-[15px] text-[#f5f2eb] placeholder:text-[#88837e] focus-visible:ring-0 focus-visible:ring-offset-0";
+const conciseProfileSelectClass = "auth-pill-input h-[54px] rounded-full px-5 text-[15px] text-[#f5f2eb] focus:ring-0 focus:ring-offset-0";
+const careerSkillFields = [
+  { key: "skillBallHandling", label: "Ball handling" },
+  { key: "skillShooting", label: "Shooting" },
+  { key: "skillPassing", label: "Passing" },
+  { key: "skillFinishing", label: "Finishing" },
+  { key: "skillDefense", label: "Defense" },
+  { key: "skillBasketballIQ", label: "Basketball IQ" },
+  { key: "skillAthletics", label: "Athletics" },
+] as const;
+const profileVisibilityFields = [
+  ["showStats", "Career stats"],
+  ["showAchievements", "Awards"],
+  ["showVideos", "Videos"],
+  ["showPersonalRecords", "Personal records"],
+  ["showTrainingLog", "Training log"],
+  ["showSkills", "Skill ratings"],
+  ["showArchetype", "Player archetype"],
+  ["showLocation", "Location"],
+  ["showPhysical", "Measurements"],
+  ["showAcademic", "Academics"],
+  ["showSocialLinks", "Social links"],
+  ["showEmail", "Email address"],
+  ["showHighlightReel", "Highlight reel"],
+] as const;
+const cardVisibilityFields = [
+  ["cardShowPlayerCard", "Player card"],
+  ["cardShowArchetype", "Player archetype"],
+  ["cardShowBio", "Bio"],
+  ["cardShowSocials", "Social links"],
+  ["cardShowHighlightReel", "Highlight reel"],
+  ["cardShowMeasurements", "Measurements"],
+  ["cardShowAcademic", "Academics"],
+] as const;
+const activityVisibilityLabels: Record<FriendActivityType, string> = {
+  completed_workout: "Workout completed",
+  completed_personal_challenge: "Personal challenge completed",
+  started_program: "Program started",
+  completed_program: "Program completed",
+  three_point_challenge_score: "3-point challenge score",
+  group_challenge_progress: "Group challenge progress",
+  project_milestone_completed: "Project milestone completed",
+  game_logged: "Game logged",
+  game_day: "Game day",
+};
+type CareerSkillKey = (typeof careerSkillFields)[number]["key"];
+type CareerSkillRatings = Record<CareerSkillKey, number>;
 
 type PlayerProfileFormData = z.infer<typeof playerProfileFormSchema>;
 
@@ -182,7 +381,20 @@ export function PlayerProfileSection({
   const [location, setLocation] = useLocation();
   const search = useSearch();
   const [uploading, setUploading] = useState(false);
+  const [uploadingCardPhoto, setUploadingCardPhoto] = useState(false);
   const [wizardStep, setWizardStep] = useState(0);
+  const [careerSkillDraft, setCareerSkillDraft] = useState<CareerSkillRatings>({
+    skillBallHandling: 5,
+    skillShooting: 5,
+    skillPassing: 5,
+    skillFinishing: 5,
+    skillDefense: 5,
+    skillBasketballIQ: 5,
+    skillAthletics: 5,
+  });
+  const [activityVisibilityDraft, setActivityVisibilityDraft] = useState<Record<string, boolean>>(
+    Object.fromEntries(FRIEND_ACTIVITY_TYPES.map((type) => [type, true])),
+  );
 
   const { data: profile, isLoading } = useQuery<PlayerProfile | null>({
     queryKey: ["/api/player-profile"],
@@ -196,6 +408,19 @@ export function PlayerProfileSection({
     queryKey: ["/api/career"],
     enabled: concise,
   });
+
+  useEffect(() => {
+    if (!careerProfile) return;
+    setCareerSkillDraft({
+      skillBallHandling: careerProfile.skillBallHandling ?? 5,
+      skillShooting: careerProfile.skillShooting ?? 5,
+      skillPassing: careerProfile.skillPassing ?? 5,
+      skillFinishing: careerProfile.skillFinishing ?? 5,
+      skillDefense: careerProfile.skillDefense ?? 5,
+      skillBasketballIQ: careerProfile.skillBasketballIQ ?? 5,
+      skillAthletics: careerProfile.skillAthletics ?? 5,
+    });
+  }, [careerProfile]);
 
   const {
     data: playerSetupResponse,
@@ -217,6 +442,21 @@ export function PlayerProfileSection({
   const { data: userSeasons = [] } = useQuery<Season[]>({
     queryKey: ["/api/seasons"],
   });
+
+  const {
+    data: activityVisibility,
+    isLoading: isActivityVisibilityLoading,
+  } = useQuery<Record<string, boolean>>({
+    queryKey: ["/api/community/activity-settings"],
+    enabled: concise,
+  });
+
+  useEffect(() => {
+    if (!activityVisibility) return;
+    setActivityVisibilityDraft(Object.fromEntries(
+      FRIEND_ACTIVITY_TYPES.map((type) => [type, activityVisibility[type] !== false]),
+    ));
+  }, [activityVisibility]);
 
   const toggleSeasonVisibility = useMutation({
     mutationFn: async ({ seasonId, isPublicProfile }: { seasonId: string; isPublicProfile: boolean }) => {
@@ -243,6 +483,13 @@ export function PlayerProfileSection({
       slug: "",
       headline: "",
       bio: "",
+      displayName: "",
+      age: 0,
+      skillLevel: "beginner",
+      preferredWorkoutLoggingMode: null,
+      birthMonth: null,
+      birthYear: null,
+      parentEmail: "",
       country: "USA",
       city: "",
       state: "",
@@ -252,7 +499,13 @@ export function PlayerProfileSection({
       gradeLevel: "",
       teamName: "",
       aspiration: "",
+      focusSkill: null,
+      primaryReason: null,
+      competitiveBasketball: null,
+      basketballLifestyle: [],
+      playr1Moment: "",
       cardCareerStats: ["ppg", "rpg", "apg"],
+      displayStats: ["ppg", "height", "weight"],
       heightFeet: 0,
       heightInches: 0,
       weight: 0,
@@ -266,20 +519,38 @@ export function PlayerProfileSection({
       socialTiktok: "",
       socialYoutube: "",
       isPublic: false,
-      showStats: false,
-      showAchievements: false,
-      showVideos: false,
-      showPersonalRecords: false,
+      showSkills: true,
+      showArchetype: true,
+      showLocation: true,
+      showPhysical: true,
+      showAcademic: true,
+      showSocialLinks: true,
+      showEmail: false,
+      showHighlightReel: true,
+      showStats: true,
+      showAchievements: true,
+      showVideos: true,
+      showPersonalRecords: true,
       showTrainingLog: false,
+      cardShowPlayerCard: true,
+      cardShowArchetype: true,
+      cardShowBio: true,
+      cardShowSocials: true,
+      cardShowHighlightReel: true,
+      cardShowMeasurements: false,
+      cardShowAcademic: false,
     },
   });
 
   useEffect(() => {
     if (!concise || !playerSetupResponse || isCareerProfileLoading) return;
     const answers = playerSetupResponse.answers ?? {};
+    const firstRunPreferences = readFirstRunTrainingPreferences();
     const positions = answers.positions !== undefined
       ? normalizeBasketballPositions(answers.positions)
       : normalizeBasketballPositions(careerProfile?.positions);
+    const sessionLengthCandidate = answers.sessionLengthMinutes ?? firstRunPreferences.sessionLength;
+    const sessionLengthMinutes = Number(sessionLengthCandidate);
     setSetupDraft({
       firstName: answers.firstName ?? user?.firstName ?? "",
       lastName: answers.lastName ?? user?.lastName ?? "",
@@ -287,14 +558,27 @@ export function PlayerProfileSection({
       skillRankings: makeUniqueRankings(answers.skillRankings),
       skillRoles: [],
       primaryGoal: answers.primaryGoal ?? PLAYER_SETUP_GOALS[0],
-      trainingDaysPerUnit: numberValue(answers.trainingDaysPerUnit, 3),
-      trainingPeriodUnit: answers.trainingPeriodUnit === "month" ? "month" : "week",
+      trainingDaysPerUnit: numberValue(
+        answers.trainingDaysPerUnit ?? firstRunPreferences.trainingFrequency ?? firstRunPreferences.trainingDays,
+        3,
+      ),
+      trainingPeriodUnit: answers.trainingPeriodUnit === "month" || (
+        answers.trainingPeriodUnit === undefined && firstRunPreferences.frequencyUnit === "month"
+      ) ? "month" : "week",
       experienceYears: experienceValue(answers.experienceYears),
       competitiveExperienceYears: numberValue(answers.competitiveExperienceYears, 0),
       teamName: answers.teamName ?? careerProfile?.teamName ?? "",
       teamRole: answers.teamRole ?? PLAYER_SETUP_TEAM_ROLES[0],
       positions,
       aspiration: careerProfile?.aspiration ?? "",
+      gradeLevel: answers.gradeLevel ?? null,
+      seriousness: answers.seriousness ?? null,
+      trainingFrequency: answers.trainingFrequency ?? null,
+      sessionLengthMinutes: Number.isFinite(sessionLengthMinutes) && sessionLengthMinutes > 0
+        ? sessionLengthMinutes
+        : null,
+      nextSession: normalizeDateTime(answers.nextSession ?? firstRunPreferences.nextSession),
+      teamType: answers.teamType ?? null,
     });
   }, [
     concise,
@@ -310,6 +594,15 @@ export function PlayerProfileSection({
       slug: profile?.slug || fallbackSlug,
       headline: profile?.headline || "",
       bio: profile?.bio || "",
+      displayName: userProfile?.displayName || "",
+      age: userProfile?.age ?? 0,
+      skillLevel: DIFFICULTY_LEVELS.includes(userProfile?.skillLevel as (typeof DIFFICULTY_LEVELS)[number])
+        ? userProfile!.skillLevel as (typeof DIFFICULTY_LEVELS)[number]
+        : "beginner",
+      preferredWorkoutLoggingMode: userProfile?.preferredWorkoutLoggingMode ?? null,
+      birthMonth: careerProfile?.birthMonth ?? null,
+      birthYear: careerProfile?.birthYear ?? null,
+      parentEmail: careerProfile?.parentEmail ?? "",
       country: userProfile?.country || "USA",
       city: userProfile?.city || "",
       state: userProfile?.state || "",
@@ -318,14 +611,24 @@ export function PlayerProfileSection({
       positions: concise && playerSetupResponse?.answers?.positions !== undefined
         ? normalizeBasketballPositions(playerSetupResponse.answers.positions)
         : normalizeBasketballPositions(careerProfile?.positions),
-      gradeLevel: careerProfile?.gradeLevel ?? "",
+      gradeLevel: careerProfile?.gradeLevel
+        ?? setupGradeToCareerGrade[playerSetupResponse?.answers?.gradeLevel ?? ""]
+        ?? "",
       teamName: concise && typeof playerSetupResponse?.answers?.teamName === "string"
         ? playerSetupResponse.answers.teamName
         : careerProfile?.teamName ?? "",
       aspiration: careerProfile?.aspiration ?? "",
+      focusSkill: careerProfile?.focusSkill ?? null,
+      primaryReason: careerProfile?.primaryReason ?? null,
+      competitiveBasketball: careerProfile?.competitiveBasketball ?? null,
+      basketballLifestyle: careerProfile?.basketballLifestyle ?? [],
+      playr1Moment: careerProfile?.playr1Moment ?? "",
       cardCareerStats: profile?.cardCareerStats?.length
         ? profile.cardCareerStats.slice(0, 3)
         : ["ppg", "rpg", "apg"],
+      displayStats: profile?.displayStats?.length
+        ? profile.displayStats.slice(0, 3)
+        : ["ppg", "height", "weight"],
       heightFeet: profile?.heightFeet || 0,
       heightInches: profile?.heightInches || 0,
       weight: profile?.weight || 0,
@@ -339,11 +642,26 @@ export function PlayerProfileSection({
       socialTiktok: profile?.socialTiktok || "",
       socialYoutube: profile?.socialYoutube || "",
       isPublic: profile?.isPublic ?? false,
-      showStats: profile?.showStats ?? false,
-      showAchievements: profile?.showAchievements ?? false,
-      showVideos: profile?.showVideos ?? false,
-      showPersonalRecords: (profile as any)?.showPersonalRecords ?? false,
+      showSkills: profile?.showSkills ?? true,
+      showArchetype: profile?.showArchetype ?? true,
+      showLocation: profile?.showLocation ?? true,
+      showPhysical: profile?.showPhysical ?? true,
+      showAcademic: profile?.showAcademic ?? true,
+      showSocialLinks: profile?.showSocialLinks ?? true,
+      showEmail: profile?.showEmail ?? false,
+      showHighlightReel: profile?.showHighlightReel ?? true,
+      showStats: profile?.showStats ?? true,
+      showAchievements: profile?.showAchievements ?? true,
+      showVideos: profile?.showVideos ?? true,
+      showPersonalRecords: profile?.showPersonalRecords ?? true,
       showTrainingLog: profile?.showTrainingLog ?? false,
+      cardShowPlayerCard: profile?.cardShowPlayerCard ?? true,
+      cardShowArchetype: profile?.cardShowArchetype ?? true,
+      cardShowBio: profile?.cardShowBio ?? true,
+      cardShowSocials: profile?.cardShowSocials ?? true,
+      cardShowHighlightReel: profile?.cardShowHighlightReel ?? true,
+      cardShowMeasurements: profile?.cardShowMeasurements ?? false,
+      cardShowAcademic: profile?.cardShowAcademic ?? false,
     });
   }, [profile, userProfile, careerProfile, playerSetupResponse, concise, form, fallbackSlug]);
 
@@ -363,11 +681,23 @@ export function PlayerProfileSection({
         state,
         zipCode,
         country,
+        displayName,
+        age,
+        skillLevel,
+        preferredWorkoutLoggingMode,
+        birthMonth,
+        birthYear,
+        parentEmail,
         jerseyNumber,
         positions,
         gradeLevel,
         teamName,
         aspiration,
+        focusSkill,
+        primaryReason,
+        competitiveBasketball,
+        basketballLifestyle,
+        playr1Moment,
         ...playerFields
       } = data;
       const payload: any = { ...playerFields };
@@ -394,31 +724,62 @@ export function PlayerProfileSection({
             skillRankings: setupDraft.skillRankings,
             skillRoles: PLAYER_SETUP_RANK_FIELDS.map(({ key }) => setupDraft.skillRankings[key]),
             primaryGoal: setupDraft.primaryGoal,
+            seriousness: setupDraft.seriousness ?? null,
+            trainingFrequency: setupDraft.trainingFrequency ?? null,
             trainingDaysPerUnit: setupDraft.trainingDaysPerUnit,
             trainingPeriodUnit: setupDraft.trainingPeriodUnit,
+            sessionLengthMinutes: setupDraft.sessionLengthMinutes ?? null,
+            nextSession: setupDraft.nextSession ?? null,
             experienceYears: setupDraft.experienceYears,
             competitiveExperienceYears: setupDraft.competitiveExperienceYears,
+            gradeLevel: gradeLevel ? careerGradeToSetupGrade[gradeLevel] ?? null : null,
+            teamType: setupDraft.teamType ?? null,
             teamName: teamName?.trim() || "",
             teamRole: setupDraft.teamRole,
             positions,
           },
         });
       }
+      const userProfileData = { ...(userProfile || {}) } as Record<string, unknown>;
+      delete userProfileData.activityVisibility;
       await apiRequest("PUT", "/api/profile", {
-        ...(userProfile || {}),
+        ...userProfileData,
         country: country || "USA",
         city: city || "",
         state: state || "",
         zipCode: zipCode || "",
+        displayName: displayName || "",
+        age: age || null,
+        skillLevel,
+        preferredWorkoutLoggingMode,
       });
+      if (concise) {
+        await apiRequest("PATCH", "/api/community/activity-settings", {
+          visibility: activityVisibilityDraft,
+        });
+      }
       if (concise) {
         await apiRequest("PUT", "/api/career", {
           jerseyNumber,
           positions,
+          birthMonth,
+          birthYear,
+          parentEmail: parentEmail || null,
           gradeLevel: gradeLevel || null,
           teamName: teamName || null,
           aspiration: aspiration || null,
+          focusSkill,
+          primaryReason,
+          competitiveBasketball,
+          basketballLifestyle,
+          playr1Moment: playr1Moment || null,
+          ...(birthYear != null ? {
+            isMinor: new Date().getFullYear() - birthYear < 18 ||
+              (new Date().getFullYear() - birthYear === 18 &&
+                birthMonth != null && birthMonth > new Date().getMonth() + 1),
+          } : {}),
           schoolName: payload.schoolName,
+          ...careerSkillDraft,
         });
       }
       const savedPlayerProfile = await apiRequest("PUT", "/api/player-profile", payload);
@@ -428,7 +789,13 @@ export function PlayerProfileSection({
       queryClient.setQueryData(["/api/player-profile"], savedPlayerProfile);
       const keysToRefresh = ["/api/player-profile", "/api/profile", "/api/user/location"];
       if (concise) {
-        keysToRefresh.push("/api/career", "/api/stats/career", "/api/player-setup", "/api/auth/user");
+        keysToRefresh.push(
+          "/api/career",
+          "/api/stats/career",
+          "/api/player-setup",
+          "/api/auth/user",
+          "/api/community/activity-settings",
+        );
       }
       if (profile?.slug) {
         queryClient.invalidateQueries({ queryKey: ["/api/player", profile.slug] });
@@ -495,9 +862,49 @@ export function PlayerProfileSection({
     }
   };
 
+  const handleCardPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const allowedTypes = ["image/jpeg", "image/png", "image/gif", "image/webp", "image/heic", "image/heif"];
+    const contentType = file.type || "image/jpeg";
+    if (file.type && !allowedTypes.includes(file.type)) {
+      toast({ title: "Invalid file type", description: "Please upload a JPEG, PNG, GIF, WebP, or HEIC image.", variant: "destructive" });
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast({ title: "File too large", description: "Maximum file size is 10MB.", variant: "destructive" });
+      return;
+    }
+
+    setUploadingCardPhoto(true);
+    try {
+      const response = await apiRequest("POST", "/api/user/uploads/photo-url", {
+        name: file.name || "player-card.jpg",
+        size: file.size,
+        contentType,
+      });
+      const { uploadURL, objectPath } = await response.json();
+      const uploadResponse = await fetch(uploadURL, {
+        method: "PUT",
+        headers: { "Content-Type": contentType },
+        body: file,
+      });
+      if (!uploadResponse.ok) throw new Error("Upload failed");
+      await apiRequest("PUT", "/api/career", { cardPhotoUrl: objectPath });
+      await queryClient.invalidateQueries({ queryKey: ["/api/career"] });
+      toast({ title: "Player card photo updated" });
+    } catch {
+      toast({ title: "Upload failed", description: "Could not upload the player card photo. Please try again.", variant: "destructive" });
+    } finally {
+      setUploadingCardPhoto(false);
+      e.target.value = "";
+    }
+  };
+
   const profilePhotoSrc = userProfile?.profilePhotoUrl
     ? getObjectUrl(userProfile.profilePhotoUrl)
     : (user?.profileImageUrl ? getObjectUrl(user.profileImageUrl) : undefined);
+  const cardPhotoSrc = careerProfile?.cardPhotoUrl ? getObjectUrl(careerProfile.cardPhotoUrl) : undefined;
 
   const getInitials = () => {
     if (user?.firstName && user?.lastName) return `${user.firstName[0]}${user.lastName[0]}`;
@@ -590,7 +997,7 @@ export function PlayerProfileSection({
   if (
     isLoading ||
     isUserProfileLoading ||
-    (concise && (isCareerProfileLoading || isPlayerSetupLoading || !setupDraft))
+    (concise && (isCareerProfileLoading || isPlayerSetupLoading || isActivityVisibilityLoading || !setupDraft))
   ) {
     return (
       <div className="space-y-4">
@@ -602,35 +1009,20 @@ export function PlayerProfileSection({
   }
 
   return (
-    <div className={concise ? "space-y-3" : "space-y-6"}>
+    <div className={concise ? "space-y-4" : "space-y-6"}>
       {concise && (
-        <div className="rounded-xl border border-zinc-800/70 bg-zinc-900/60 p-3">
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-orange-400">Player profile setup</p>
-            <span className="shrink-0 text-[10px] font-semibold tabular-nums text-zinc-500" data-testid="text-profile-step-count">
-              {wizardStep + 1} of {conciseProfileSteps.length}
-            </span>
-          </div>
-          <div className="grid grid-cols-6 gap-1.5" aria-label={`Step ${wizardStep + 1} of ${conciseProfileSteps.length}`}>
-            {conciseProfileSteps.map((step, index) => (
-              <span
-                key={step.title}
-                aria-current={index === wizardStep ? "step" : undefined}
-                className={`h-1.5 rounded-full transition-colors ${
-                  index <= wizardStep ? "bg-orange-400" : "bg-zinc-800"
-                }`}
-              />
-            ))}
-          </div>
-          <p className="mt-2 text-xs text-zinc-500">{conciseProfileSteps[wizardStep].detail}</p>
+        <div className="flex items-center justify-end">
+          <span className="font-heading text-sm uppercase tracking-[0.14em] text-[#F77818]" data-testid="text-profile-step-count">
+            Page {wizardStep + 1} of {conciseProfileSteps.length}
+          </span>
         </div>
       )}
-      {!concise && (
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex flex-col items-center gap-4">
+      {(!concise || wizardStep === 0) && (
+        <Card className={concise ? "border-0 bg-transparent shadow-none" : undefined}>
+          <CardContent className={concise ? "px-0 py-1" : "pt-6"}>
+            <div className={`flex items-center gap-3 ${concise ? "justify-center" : "flex-col"}`}>
               <div className="relative">
-                <Avatar className="h-24 w-24">
+                <Avatar className={concise ? "h-14 w-14" : "h-24 w-24"}>
                   <AvatarImage src={profilePhotoSrc} />
                   <AvatarFallback className="text-2xl bg-primary text-primary-foreground">
                     {getInitials()}
@@ -655,14 +1047,37 @@ export function PlayerProfileSection({
                   </div>
                 )}
               </div>
-              <div className="text-center">
-                <p className="font-semibold text-lg" data-testid="text-player-name">
-                  {user?.firstName && user?.lastName
-                    ? `${user.firstName} ${user.lastName}`
-                    : user?.firstName || "Player"}
-                </p>
-                <p className="text-sm text-muted-foreground">{user?.email}</p>
-              </div>
+              {concise
+                ? <span className={conciseProfileLabelClass}>Profile photo</span>
+                : <div className="text-center">
+                    <p className="font-semibold text-lg" data-testid="text-player-name">
+                      {user?.firstName && user?.lastName
+                        ? `${user.firstName} ${user.lastName}`
+                        : user?.firstName || "Player"}
+                    </p>
+                    <p className="text-sm text-muted-foreground">{user?.email}</p>
+                  </div>}
+              {concise && (
+                <label className="flex cursor-pointer flex-col items-center gap-2">
+                  <span className="relative flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-orange-500/70 bg-zinc-950 text-orange-300">
+                    {cardPhotoSrc ? (
+                      <img src={cardPhotoSrc} alt="Player card photo" className="h-full w-full object-cover" />
+                    ) : (
+                      <Camera className="h-5 w-5" />
+                    )}
+                    {uploadingCardPhoto && <span className="absolute inset-0 flex items-center justify-center bg-black/60 text-xs text-white">…</span>}
+                  </span>
+                  <span className={conciseProfileLabelClass}>Card photo</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/gif,image/webp,image/heic,image/heif"
+                    className="hidden"
+                    onChange={handleCardPhotoUpload}
+                    disabled={uploadingCardPhoto}
+                    data-testid="input-upload-card-photo"
+                  />
+                </label>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -791,26 +1206,20 @@ export function PlayerProfileSection({
             </CardContent>
           </Card>}
 
-          <Card className={concise ? "border-zinc-800/70 bg-zinc-900/60 shadow-none" : "contents"}>
+          <Card className={concise ? "border-0 bg-transparent shadow-none" : "contents"}>
             {concise && (
-              <CardHeader className="px-3 pb-2 pt-3">
-                <CardTitle className="flex items-center gap-2 text-sm">
-                  <UserRound className="h-4 w-4 text-orange-400" />
-                  {conciseProfileSteps[wizardStep].title}
-                </CardTitle>
-              </CardHeader>
+              <CardHeader className="hidden" />
             )}
-            <CardContent className={concise ? "space-y-2 px-3 pb-3 pt-0" : "contents"}>
+            <CardContent className={concise ? "space-y-4 px-0 pb-0 pt-0" : "contents"}>
               {concise && (
                 <>
                   {wizardStep === 0 && <section className="space-y-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">Player basics</p>
                     {setupDraft && (
-                      <div className="grid grid-cols-2 gap-2">
-                        <label className="space-y-1">
-                          <span className="text-[11px] text-zinc-400">First name</span>
+                      <div className="grid grid-cols-1 gap-4">
+                        <label className="grid gap-2">
+                          <span className={conciseProfileLabelClass}>First name</span>
                           <Input
-                            className="h-8 text-xs"
+                            className={conciseProfileInputClass}
                             value={setupDraft.firstName}
                             onChange={(event) => updateSetupDraft("firstName", event.target.value)}
                             maxLength={80}
@@ -818,10 +1227,10 @@ export function PlayerProfileSection({
                             data-testid="input-setup-first-name"
                           />
                         </label>
-                        <label className="space-y-1">
-                          <span className="text-[11px] text-zinc-400">Last name</span>
+                        <label className="grid gap-2">
+                          <span className={conciseProfileLabelClass}>Last name</span>
                           <Input
-                            className="h-8 text-xs"
+                            className={conciseProfileInputClass}
                             value={setupDraft.lastName}
                             onChange={(event) => updateSetupDraft("lastName", event.target.value)}
                             maxLength={80}
@@ -829,13 +1238,13 @@ export function PlayerProfileSection({
                             data-testid="input-setup-last-name"
                           />
                         </label>
-                        <label className="space-y-1">
-                          <span className="text-[11px] text-zinc-400">Where are you in basketball?</span>
+                        <label className="grid gap-2">
+                          <span className={conciseProfileLabelClass}>Where are you in basketball?</span>
                           <Select
                             value={setupDraft.currentSituation}
                             onValueChange={(value) => updateSetupDraft("currentSituation", value)}
                           >
-                            <SelectTrigger className="h-8 text-xs" data-testid="select-current-situation">
+                            <SelectTrigger className={conciseProfileSelectClass} data-testid="select-current-situation">
                               <SelectValue placeholder="Select your level" />
                             </SelectTrigger>
                             <SelectContent>
@@ -847,13 +1256,94 @@ export function PlayerProfileSection({
                         </label>
                         <FormField
                           control={form.control}
+                          name="aspiration"
+                          render={({ field }) => (
+                            <FormItem className="space-y-2">
+                              <FormLabel className={conciseProfileLabelClass}>Basketball goal</FormLabel>
+                              <Select value={field.value || ""} onValueChange={field.onChange}>
+                                <FormControl>
+                                  <SelectTrigger className={conciseProfileSelectClass} data-testid="select-profile-aspiration">
+                                    <SelectValue placeholder="Choose your goal" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {BASKETBALL_ASPIRATIONS.map((aspiration) => (
+                                    <SelectItem key={aspiration} value={aspiration}>
+                                      {aspirationLabels[aspiration] || aspiration}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="primaryReason"
+                          render={({ field }) => (
+                            <FormItem className="space-y-2">
+                              <FormLabel className={conciseProfileLabelClass}>Main reason for using PLAYR1</FormLabel>
+                              <Select
+                                value={field.value || "none"}
+                                onValueChange={(value) => field.onChange(value === "none" ? null : value)}
+                              >
+                                <FormControl>
+                                  <SelectTrigger className={conciseProfileSelectClass} data-testid="select-primary-reason">
+                                    <SelectValue placeholder="Choose one" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  <SelectItem value="none">Not set</SelectItem>
+                                  {playerPrimaryReasonOptions.map((option) => (
+                                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="displayName"
+                          render={({ field }) => (
+                            <FormItem className="space-y-2">
+                              <FormLabel className={conciseProfileLabelClass}>Public display name</FormLabel>
+                              <FormControl>
+                                <Input className={conciseProfileInputClass} placeholder="Name shown on your profile" maxLength={120} {...field} />
+                              </FormControl>
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="skillLevel"
+                          render={({ field }) => (
+                            <FormItem className="space-y-2">
+                              <FormLabel className={conciseProfileLabelClass}>Community skill level</FormLabel>
+                              <Select value={field.value} onValueChange={field.onChange}>
+                                <FormControl>
+                                  <SelectTrigger className={conciseProfileSelectClass} data-testid="select-community-skill-level">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {DIFFICULTY_LEVELS.map((level) => (
+                                    <SelectItem key={level} value={level} className="capitalize">{level}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
                           name="jerseyNumber"
                           render={({ field }) => (
-                            <FormItem className="space-y-1">
-                              <FormLabel className="text-[11px] text-zinc-400">Jersey #</FormLabel>
+                          <FormItem className="space-y-2">
+                            <FormLabel className={conciseProfileLabelClass}>Jersey #</FormLabel>
                               <FormControl>
                                 <Input
-                                  className="h-8 text-xs"
+                                className={conciseProfileInputClass}
                                   type="number"
                                   min={0}
                                   max={99}
@@ -869,8 +1359,8 @@ export function PlayerProfileSection({
                       </div>
                     )}
                     <div className="space-y-1">
-                      <p className="text-[11px] font-medium text-zinc-400">Position(s)</p>
-                      <div className="flex flex-wrap gap-1">
+                      <p className={conciseProfileLabelClass}>Position(s)</p>
+                      <div className="flex flex-wrap gap-2">
                         {BASKETBALL_POSITIONS.map((position) => {
                           const selected = form.watch("positions").includes(position);
                           return (
@@ -886,10 +1376,10 @@ export function PlayerProfileSection({
                                 form.setValue("positions", nextPositions, { shouldDirty: true });
                                 updateSetupDraft("positions", nextPositions);
                               }}
-                              className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
+                              className={`rounded-full border px-4 py-2 text-[11px] font-semibold transition ${
                                 selected
-                                  ? "border-orange-400 bg-orange-500/15 text-orange-200"
-                                  : "border-zinc-700 bg-zinc-950 text-zinc-400 hover:border-zinc-500"
+                                   ? "border-orange-400 bg-orange-500/15 text-orange-100"
+                                   : "border-zinc-700 bg-zinc-950 text-zinc-400 hover:border-orange-400/60"
                               }`}
                               data-testid={`button-setup-position-${position.toLowerCase()}`}
                             >
@@ -901,13 +1391,12 @@ export function PlayerProfileSection({
                     </div>
                   </section>}
                   {wizardStep === 1 && setupDraft && <section className="space-y-3">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">Skills & goals</p>
                     <fieldset className="space-y-2">
-                      <legend className="text-[11px] font-medium text-zinc-400">Rank your skills</legend>
-                      <div className="grid grid-cols-2 gap-2">
+                      <legend className={conciseProfileLabelClass}>Rank your skills</legend>
+                      <div className="grid grid-cols-2 gap-3">
                         {PLAYER_SETUP_RANK_FIELDS.map(({ key, label }) => (
-                          <label key={key} className="min-w-0 space-y-1">
-                            <span className="text-[10px] text-zinc-500">{label}</span>
+                          <label key={key} className="min-w-0 space-y-2">
+                            <span className={`${conciseProfileLabelClass} text-[9px]`}>{label}</span>
                             <Select
                               value={setupDraft.skillRankings[key]}
                               onValueChange={(value) => updateSetupDraft("skillRankings", {
@@ -915,7 +1404,7 @@ export function PlayerProfileSection({
                                 [key]: value,
                               })}
                             >
-                              <SelectTrigger className="h-8 text-xs" data-testid={`select-skill-${key}`}>
+                              <SelectTrigger className={conciseProfileSelectClass} data-testid={`select-skill-${key}`}>
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
@@ -936,14 +1425,14 @@ export function PlayerProfileSection({
                         ))}
                       </div>
                     </fieldset>
-                    <div className="grid grid-cols-2 gap-2">
-                      <label className="min-w-0 space-y-1">
-                        <span className="text-[11px] text-zinc-400">Main goal</span>
+                    <div className="grid grid-cols-1 gap-4">
+                      <label className="min-w-0 space-y-2">
+                        <span className={conciseProfileLabelClass}>Main goal</span>
                         <Select
                           value={setupDraft.primaryGoal}
                           onValueChange={(value) => updateSetupDraft("primaryGoal", value)}
                         >
-                          <SelectTrigger className="h-8 text-xs" data-testid="select-primary-goal">
+                          <SelectTrigger className={conciseProfileSelectClass} data-testid="select-primary-goal">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -953,37 +1442,175 @@ export function PlayerProfileSection({
                           </SelectContent>
                         </Select>
                       </label>
-                      <label className="min-w-0 space-y-1">
-                        <span className="text-[11px] text-zinc-400">Training days per</span>
-                        <div className="flex gap-1">
-                          <Input
-                            className="h-8 min-w-0 text-xs"
-                            type="number"
-                            min={0}
-                            max={setupDraft.trainingPeriodUnit === "week" ? 7 : 31}
-                            step={1}
-                            value={setupDraft.trainingDaysPerUnit}
-                            onChange={(event) => updateSetupDraft("trainingDaysPerUnit", Number(event.target.value))}
-                            data-testid="input-training-days"
-                          />
+                      <FormField
+                        control={form.control}
+                        name="focusSkill"
+                        render={({ field }) => (
+                          <FormItem className="space-y-2">
+                            <FormLabel className={conciseProfileLabelClass}>Primary skill focus</FormLabel>
+                            <Select
+                              value={field.value || "none"}
+                              onValueChange={(value) => field.onChange(value === "none" ? null : value)}
+                            >
+                              <FormControl>
+                                <SelectTrigger className={conciseProfileSelectClass} data-testid="select-focus-skill">
+                                  <SelectValue placeholder="Choose a skill" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="none">Not set</SelectItem>
+                                {DRILL_CATEGORIES.map((category) => (
+                                  <SelectItem key={category} value={category}>
+                                    {category.replace(/-/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase())}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  </section>}
+                  {wizardStep === 2 && <section className="space-y-5">
+                    {careerSkillFields.map(({ key, label }) => (
+                      <div key={key} className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <label htmlFor={`profile-${key}`} className={conciseProfileLabelClass}>{label}</label>
+                          <span className="font-heading text-lg text-white">{careerSkillDraft[key]}</span>
+                        </div>
+                        <Slider
+                          id={`profile-${key}`}
+                          min={1}
+                          max={10}
+                          step={1}
+                          value={[careerSkillDraft[key]]}
+                          onValueChange={([value]) => setCareerSkillDraft((current) => ({ ...current, [key]: value }))}
+                          aria-label={`${label} rating`}
+                          data-testid={`slider-${key}`}
+                        />
+                      </div>
+                    ))}
+                  </section>}
+                  {wizardStep === 3 && setupDraft && <section className="space-y-4">
+                    <label className="min-w-0 space-y-2">
+                      <span className={conciseProfileLabelClass}>Training days per</span>
+                      <div className="grid grid-cols-[0.8fr_1.2fr] gap-3">
+                        <Input
+                          className={conciseProfileInputClass}
+                          type="number"
+                          min={0}
+                          max={setupDraft.trainingPeriodUnit === "week" ? 7 : 31}
+                          step={1}
+                          value={setupDraft.trainingDaysPerUnit}
+                          onChange={(event) => updateSetupDraft("trainingDaysPerUnit", Number(event.target.value))}
+                          data-testid="input-training-days"
+                        />
+                        <Select
+                          value={setupDraft.trainingPeriodUnit}
+                          onValueChange={(value: "week" | "month") => updateSetupDraft("trainingPeriodUnit", value)}
+                        >
+                          <SelectTrigger className={conciseProfileSelectClass} data-testid="select-training-period">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="week">per week</SelectItem>
+                            <SelectItem value="month">per month</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </label>
+                    <label className="min-w-0 space-y-2">
+                      <span className={conciseProfileLabelClass}>Usual session length</span>
+                      <Select
+                        value={setupDraft.sessionLengthMinutes ? String(setupDraft.sessionLengthMinutes) : "none"}
+                        onValueChange={(value) => updateSetupDraft("sessionLengthMinutes", value === "none" ? null : Number(value))}
+                      >
+                        <SelectTrigger className={conciseProfileSelectClass} data-testid="select-session-length">
+                          <SelectValue placeholder="Choose session length" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">Not set</SelectItem>
+                          {[20, 30, 45, 60, 75, 90].map((minutes) => (
+                            <SelectItem key={minutes} value={String(minutes)}>{minutes} minutes</SelectItem>
+                          ))}
+                          {setupDraft.sessionLengthMinutes && ![20, 30, 45, 60, 75, 90].includes(setupDraft.sessionLengthMinutes) && (
+                            <SelectItem value={String(setupDraft.sessionLengthMinutes)}>{setupDraft.sessionLengthMinutes} minutes</SelectItem>
+                          )}
+                        </SelectContent>
+                      </Select>
+                    </label>
+                    <label className="min-w-0 space-y-2">
+                      <span className={conciseProfileLabelClass}>Next planned training</span>
+                      <Input
+                        className={conciseProfileInputClass}
+                        type="datetime-local"
+                        value={toLocalDateTimeInput(setupDraft.nextSession)}
+                        onChange={(event) => {
+                          const date = event.target.value ? new Date(event.target.value) : null;
+                          updateSetupDraft("nextSession", date && !Number.isNaN(date.getTime()) ? date.toISOString() : null);
+                        }}
+                        data-testid="input-next-session"
+                      />
+                    </label>
+                    <label className="min-w-0 space-y-2">
+                      <span className={conciseProfileLabelClass}>How seriously do you train?</span>
+                      <Select
+                        value={setupDraft.seriousness || "none"}
+                        onValueChange={(value) => updateSetupDraft("seriousness", value === "none" ? null : value)}
+                      >
+                        <SelectTrigger className={conciseProfileSelectClass} data-testid="select-training-seriousness">
+                          <SelectValue placeholder="Choose one" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">Not set</SelectItem>
+                          {playerSetupSeriousnessOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </label>
+                    <label className="min-w-0 space-y-2">
+                      <span className={conciseProfileLabelClass}>Current training frequency</span>
+                      <Select
+                        value={setupDraft.trainingFrequency || "none"}
+                        onValueChange={(value) => updateSetupDraft("trainingFrequency", value === "none" ? null : value)}
+                      >
+                        <SelectTrigger className={conciseProfileSelectClass} data-testid="select-current-training-frequency">
+                          <SelectValue placeholder="Choose frequency" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">Not set</SelectItem>
+                          {playerSetupFrequencyOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </label>
+                    <FormField
+                      control={form.control}
+                      name="preferredWorkoutLoggingMode"
+                      render={({ field }) => (
+                        <FormItem className="space-y-2">
+                          <FormLabel className={conciseProfileLabelClass}>Workout logging preference</FormLabel>
                           <Select
-                            value={setupDraft.trainingPeriodUnit}
-                            onValueChange={(value: "week" | "month") => updateSetupDraft("trainingPeriodUnit", value)}
+                            value={field.value || "none"}
+                            onValueChange={(value) => field.onChange(value === "none" ? null : value)}
                           >
-                            <SelectTrigger className="h-8 w-[88px] shrink-0 px-2 text-[10px]" data-testid="select-training-period">
-                              <SelectValue />
-                            </SelectTrigger>
+                            <FormControl>
+                              <SelectTrigger className={conciseProfileSelectClass} data-testid="select-workout-logging-mode">
+                                <SelectValue placeholder="Use app default" />
+                              </SelectTrigger>
+                            </FormControl>
                             <SelectContent>
-                              <SelectItem value="week">week</SelectItem>
-                              <SelectItem value="month">month</SelectItem>
+                              <SelectItem value="none">Use app default</SelectItem>
+                              <SelectItem value="complete">Quick Complete</SelectItem>
+                              <SelectItem value="track">Track Stats</SelectItem>
                             </SelectContent>
                           </Select>
-                        </div>
-                      </label>
-                      <label className="min-w-0 space-y-1">
-                        <span className="text-[11px] text-zinc-400">Years playing basketball</span>
+                        </FormItem>
+                      )}
+                    />
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <label className="min-w-0 space-y-2">
+                        <span className={conciseProfileLabelClass}>Years playing basketball</span>
                         <Input
-                          className="h-8 text-xs"
+                          className={conciseProfileInputClass}
                           type="text"
                           inputMode="numeric"
                           value={String(setupDraft.experienceYears)}
@@ -998,10 +1625,10 @@ export function PlayerProfileSection({
                           data-testid="input-experience-years"
                         />
                       </label>
-                      <label className="min-w-0 space-y-1">
-                        <span className="text-[11px] text-zinc-400">Years playing competitively</span>
+                      <label className="min-w-0 space-y-2">
+                        <span className={conciseProfileLabelClass}>Competitive years</span>
                         <Input
-                          className="h-8 text-xs"
+                          className={conciseProfileInputClass}
                           type="number"
                           min={0}
                           max={100}
@@ -1013,18 +1640,17 @@ export function PlayerProfileSection({
                       </label>
                     </div>
                   </section>}
-                  {wizardStep === 2 && setupDraft && <section className="space-y-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">Team details</p>
-                    <div className="grid grid-cols-2 gap-2">
+                  {wizardStep === 4 && setupDraft && <section className="space-y-2">
+                    <div className="grid grid-cols-1 gap-4">
                       <FormField
                         control={form.control}
                         name="teamName"
                         render={({ field }) => (
-                          <FormItem className="space-y-1">
-                            <FormLabel className="text-[11px] text-zinc-400">Team name</FormLabel>
+                          <FormItem className="space-y-2">
+                            <FormLabel className={conciseProfileLabelClass}>Team name</FormLabel>
                             <FormControl>
                               <Input
-                                className="h-8 text-xs"
+                                className={conciseProfileInputClass}
                                 placeholder="Team name"
                                 maxLength={120}
                                 {...field}
@@ -1038,13 +1664,13 @@ export function PlayerProfileSection({
                           </FormItem>
                         )}
                       />
-                      <label className="min-w-0 space-y-1">
-                        <span className="text-[11px] text-zinc-400">Current team role</span>
+                      <label className="min-w-0 space-y-2">
+                        <span className={conciseProfileLabelClass}>Current team role</span>
                         <Select
                           value={setupDraft.teamRole}
                           onValueChange={(value) => updateSetupDraft("teamRole", value)}
                         >
-                          <SelectTrigger className="h-8 text-xs" data-testid="select-team-role">
+                          <SelectTrigger className={conciseProfileSelectClass} data-testid="select-team-role">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -1054,18 +1680,56 @@ export function PlayerProfileSection({
                           </SelectContent>
                         </Select>
                       </label>
+                      <label className="min-w-0 space-y-2">
+                        <span className={conciseProfileLabelClass}>Team type</span>
+                        <Select
+                          value={setupDraft.teamType || "none"}
+                          onValueChange={(value) => updateSetupDraft("teamType", value === "none" ? null : value)}
+                        >
+                          <SelectTrigger className={conciseProfileSelectClass} data-testid="select-team-type">
+                            <SelectValue placeholder="Choose team type" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">Not set</SelectItem>
+                            {playerSetupTeamTypeOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      </label>
+                      <FormField
+                        control={form.control}
+                        name="competitiveBasketball"
+                        render={({ field }) => (
+                          <FormItem className="space-y-2">
+                            <FormLabel className={conciseProfileLabelClass}>Do you play competitive basketball?</FormLabel>
+                            <Select
+                              value={field.value == null ? "none" : field.value ? "yes" : "no"}
+                              onValueChange={(value) => field.onChange(value === "none" ? null : value === "yes")}
+                            >
+                              <FormControl>
+                                <SelectTrigger className={conciseProfileSelectClass} data-testid="select-competitive-basketball">
+                                  <SelectValue placeholder="Choose one" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="none">Not set</SelectItem>
+                                <SelectItem value="yes">Yes</SelectItem>
+                                <SelectItem value="no">No</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </FormItem>
+                        )}
+                      />
                     </div>
                   </section>}
-                  {wizardStep === 4 && <section className="space-y-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">About</p>
+                  {wizardStep === 6 && <section className="space-y-2">
                     <FormField
                       control={form.control}
                       name="headline"
                       render={({ field }) => (
-                        <FormItem className="space-y-1">
-                          <FormLabel className="text-[11px] text-zinc-400">Headline</FormLabel>
+                        <FormItem className="space-y-2">
+                          <FormLabel className={conciseProfileLabelClass}>Headline</FormLabel>
                           <FormControl>
-                            <Input className="h-8 text-xs" placeholder="A quick introduction" {...field} />
+                            <Input className={conciseProfileInputClass} placeholder="A quick introduction" {...field} />
                           </FormControl>
                         </FormItem>
                       )}
@@ -1074,12 +1738,12 @@ export function PlayerProfileSection({
                       control={form.control}
                       name="bio"
                       render={({ field }) => (
-                        <FormItem className="space-y-1">
-                          <FormLabel className="text-[11px] text-zinc-400">Bio</FormLabel>
+                        <FormItem className="space-y-2">
+                          <FormLabel className={conciseProfileLabelClass}>Bio</FormLabel>
                           <FormControl>
                             <Textarea
-                              rows={2}
-                              className="min-h-[52px] resize-y text-xs"
+                              rows={3}
+                              className={`${conciseProfileInputClass} min-h-[110px] resize-y rounded-[28px] py-4`}
                               placeholder="A few lines about your game and goals"
                               {...field}
                             />
@@ -1087,16 +1751,180 @@ export function PlayerProfileSection({
                         </FormItem>
                       )}
                     />
-                  </section>}
-                  {wizardStep === 5 && <section className="space-y-2">
-                    <div>
-                      <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
-                        <BarChart3 className="h-3.5 w-3.5 text-orange-400" />
-                        Card stats
-                      </p>
-                      <p className="mt-1 text-[10px] text-zinc-500">Choose up to 3 to show on the back of your player card.</p>
+                    <div className="space-y-2">
+                      <p className={conciseProfileLabelClass}>Basketball lifestyle</p>
+                      <div className="flex flex-wrap gap-2">
+                        {basketballLifestyleOptions.map((option) => {
+                          const selected = form.watch("basketballLifestyle").includes(option.value);
+                          return (
+                            <button
+                              key={option.value}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() => {
+                                const selectedValues = form.getValues("basketballLifestyle");
+                                form.setValue(
+                                  "basketballLifestyle",
+                                  selected
+                                    ? selectedValues.filter((value) => value !== option.value)
+                                    : [...selectedValues, option.value],
+                                  { shouldDirty: true },
+                                );
+                              }}
+                              className={`rounded-full border px-4 py-2 text-[11px] font-semibold transition ${
+                                selected
+                                  ? "border-orange-400 bg-orange-500/15 text-orange-100"
+                                  : "border-zinc-700 bg-zinc-950 text-zinc-400 hover:border-orange-400/60"
+                              }`}
+                              data-testid={`button-basketball-lifestyle-${option.value}`}
+                            >
+                              {option.label}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                    <div className="grid grid-cols-4 gap-1.5">
+                    <FormField
+                      control={form.control}
+                      name="playr1Moment"
+                      render={({ field }) => (
+                        <FormItem className="space-y-2">
+                          <FormLabel className={conciseProfileLabelClass}>PLAYR1 moment</FormLabel>
+                          <FormControl>
+                            <Textarea
+                              rows={2}
+                              maxLength={500}
+                              className={`${conciseProfileInputClass} min-h-[88px] resize-y rounded-[28px] py-4`}
+                              {...field}
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                  </section>}
+                  {wizardStep === 7 && <section className="space-y-4">
+                    <FormField
+                      control={form.control}
+                      name="slug"
+                      render={({ field }) => (
+                        <FormItem className="space-y-2">
+                          <FormLabel className={conciseProfileLabelClass}>Profile URL</FormLabel>
+                          <FormControl>
+                            <Input
+                              className={conciseProfileInputClass}
+                              placeholder="your-player-name"
+                              data-testid="input-slug"
+                              {...field}
+                              onChange={(event) => field.onChange(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="highlightVideoUrl"
+                      render={({ field }) => (
+                        <FormItem className="space-y-2">
+                          <FormLabel className={conciseProfileLabelClass}>Highlight video</FormLabel>
+                          <FormControl>
+                            <Input className={conciseProfileInputClass} placeholder="Paste video link" data-testid="input-highlight-video" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <div className="grid grid-cols-2 gap-3">
+                      {([
+                        ["socialTwitter", "Twitter / X", "@handle"],
+                        ["socialInstagram", "Instagram", "@handle"],
+                        ["socialTiktok", "TikTok", "@handle"],
+                        ["socialYoutube", "YouTube", "Channel URL"],
+                      ] as const).map(([name, label, placeholder]) => (
+                        <FormField
+                          key={name}
+                          control={form.control}
+                          name={name}
+                          render={({ field }) => (
+                            <FormItem className="min-w-0 space-y-2">
+                              <FormLabel className={`${conciseProfileLabelClass} text-[9px]`}>{label}</FormLabel>
+                              <FormControl>
+                                <Input className={conciseProfileInputClass} placeholder={placeholder} data-testid={`input-${name}`} {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      ))}
+                    </div>
+                  </section>}
+                  {wizardStep === 8 && <section className="space-y-3">
+                    <FormField
+                      control={form.control}
+                      name="isPublic"
+                      render={({ field }) => (
+                        <FormItem className="flex min-h-[58px] items-center justify-between gap-4 rounded-2xl border border-white/15 bg-white/[0.04] px-4 py-3">
+                          <FormLabel className={`${conciseProfileLabelClass} cursor-pointer`}>Public profile</FormLabel>
+                          <FormControl>
+                            <Switch checked={field.value} onCheckedChange={field.onChange} data-testid="switch-is-public" />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                    <p className={`${conciseProfileLabelClass} pt-2`}>Public profile sections</p>
+                    {profileVisibilityFields.map(([name, label]) => (
+                      <FormField
+                        key={name}
+                        control={form.control}
+                        name={name}
+                        render={({ field }) => (
+                          <FormItem className="flex min-h-[58px] items-center justify-between gap-4 rounded-2xl border border-white/15 bg-white/[0.04] px-4 py-3">
+                            <FormLabel className={`${conciseProfileLabelClass} cursor-pointer`}>{label}</FormLabel>
+                            <FormControl>
+                              <Switch checked={field.value} onCheckedChange={field.onChange} data-testid={`switch-${name}`} />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                    ))}
+                  </section>}
+                  {wizardStep === 9 && <section className="space-y-3">
+                    {FRIEND_ACTIVITY_TYPES.map((type) => (
+                      <label
+                        key={type}
+                        className="flex min-h-[58px] items-center justify-between gap-4 rounded-2xl border border-white/15 bg-white/[0.04] px-4 py-3"
+                      >
+                        <span className={conciseProfileLabelClass}>{activityVisibilityLabels[type]}</span>
+                        <Switch
+                          checked={activityVisibilityDraft[type] !== false}
+                          onCheckedChange={(checked) => setActivityVisibilityDraft((current) => ({ ...current, [type]: checked }))}
+                          aria-label={`Share ${activityVisibilityLabels[type].toLowerCase()} with your circle`}
+                          data-testid={`switch-activity-${type}`}
+                        />
+                      </label>
+                    ))}
+                  </section>}
+                  {wizardStep === 10 && <section className="space-y-3">
+                    {cardVisibilityFields.map(([name, label]) => (
+                      <FormField
+                        key={name}
+                        control={form.control}
+                        name={name}
+                        render={({ field }) => (
+                          <FormItem className="flex min-h-[58px] items-center justify-between gap-4 rounded-2xl border border-white/15 bg-white/[0.04] px-4 py-3">
+                            <FormLabel className={`${conciseProfileLabelClass} cursor-pointer`}>{label}</FormLabel>
+                            <FormControl>
+                              <Switch checked={field.value} onCheckedChange={field.onChange} data-testid={`switch-${name}`} />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                    ))}
+                  </section>}
+                  {wizardStep === 11 && <section className="space-y-3">
+                    <p className={conciseProfileLabelClass}>Player card stats</p>
+                    <div className="grid grid-cols-3 gap-2">
                       {PLAYER_CARD_CAREER_STAT_KEYS.map((key) => {
                         const selectedStats = form.watch("cardCareerStats") || [];
                         const selected = selectedStats.includes(key);
@@ -1110,16 +1938,16 @@ export function PlayerProfileSection({
                             onClick={() => {
                               const current = form.getValues("cardCareerStats") || [];
                               const next = current.includes(key)
-                                ? current.filter((stat) => stat !== key)
+                                ? current.length > 1 ? current.filter((stat) => stat !== key) : current
                                 : current.length < 3
                                   ? [...current, key]
                                   : current;
                               form.setValue("cardCareerStats", next, { shouldDirty: true, shouldValidate: true });
                             }}
-                            className={`rounded-md border px-2 py-1.5 text-[10px] font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                            className={`rounded-full border px-3 py-2 text-[10px] font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${
                               selected
-                                ? "border-orange-400 bg-orange-500/15 text-orange-200"
-                                : "border-zinc-700 bg-zinc-950 text-zinc-400 hover:border-zinc-500"
+                                ? "border-orange-400 bg-orange-500/15 text-orange-100"
+                                : "border-zinc-700 bg-zinc-950 text-zinc-400 hover:border-orange-400/60"
                             }`}
                             data-testid={`button-card-stat-${key}`}
                           >
@@ -1128,27 +1956,60 @@ export function PlayerProfileSection({
                         );
                       })}
                     </div>
+                    <p className={`${conciseProfileLabelClass} pt-3`}>Profile summary stats</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {PROFILE_DISPLAY_STAT_KEYS.map((key) => {
+                        const selectedStats = form.watch("displayStats") || [];
+                        const selected = selectedStats.includes(key);
+                        const atLimit = selectedStats.length >= 3;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            aria-pressed={selected}
+                            disabled={!selected && atLimit}
+                            onClick={() => {
+                              const current = form.getValues("displayStats") || [];
+                              const next = current.includes(key)
+                                ? current.length > 1 ? current.filter((stat) => stat !== key) : current
+                                : current.length < 3
+                                  ? [...current, key]
+                                  : current;
+                              form.setValue("displayStats", next, { shouldDirty: true, shouldValidate: true });
+                            }}
+                            className={`rounded-full border px-3 py-2 text-[10px] font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                              selected
+                                ? "border-orange-400 bg-orange-500/15 text-orange-100"
+                                : "border-zinc-700 bg-zinc-950 text-zinc-400 hover:border-orange-400/60"
+                            }`}
+                            data-testid={`button-summary-stat-${key}`}
+                          >
+                            {profileDisplayStatLabels[key]}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </section>}
                 </>
               )}
 
-          {(!concise || wizardStep === 2) && <Card className={concise ? "contents" : undefined}>
-            <CardHeader className={concise ? "px-0 pb-0 pt-0" : undefined}>
+          {(!concise || wizardStep === 4) && <Card className={concise ? "contents" : undefined}>
+            <CardHeader className={concise ? "hidden" : undefined}>
               <CardTitle className={`flex items-center gap-2 ${concise ? "text-xs" : "text-lg"}`}>
                 <MapPin className={concise ? "h-4 w-4 text-orange-400" : "h-5 w-5"} />
                 Location
               </CardTitle>
             </CardHeader>
-            <CardContent className={concise ? "space-y-2 p-0" : "space-y-4"}>
+            <CardContent className={concise ? "space-y-4 p-0" : "space-y-4"}>
               <FormField
                 control={form.control}
                 name="country"
                 render={({ field }) => (
-                  <FormItem className={concise ? "space-y-1" : undefined}>
-                    <FormLabel className={concise ? "text-[11px] text-zinc-400" : undefined}>Country</FormLabel>
+                  <FormItem className={concise ? "space-y-2" : undefined}>
+                    <FormLabel className={concise ? conciseProfileLabelClass : undefined}>Country</FormLabel>
                     <Select onValueChange={v => { field.onChange(v); form.setValue("state", ""); }} value={field.value || "USA"}>
                       <FormControl>
-                        <SelectTrigger className={concise ? "h-8 text-xs" : undefined} data-testid="select-country">
+                        <SelectTrigger className={concise ? conciseProfileSelectClass : undefined} data-testid="select-country">
                           <SelectValue placeholder="Select country" />
                         </SelectTrigger>
                       </FormControl>
@@ -1162,15 +2023,15 @@ export function PlayerProfileSection({
                   </FormItem>
                 )}
               />
-              <div className={`grid grid-cols-2 ${concise ? "gap-2" : "gap-4"}`}>
+              <div className={`grid grid-cols-2 ${concise ? "gap-3" : "gap-4"}`}>
                 <FormField
                   control={form.control}
                   name="city"
                   render={({ field }) => (
-                    <FormItem className={concise ? "space-y-1" : undefined}>
-                      <FormLabel className={concise ? "text-[11px] text-zinc-400" : undefined}>City</FormLabel>
+                    <FormItem className={concise ? "space-y-2" : undefined}>
+                      <FormLabel className={concise ? conciseProfileLabelClass : undefined}>City</FormLabel>
                       <FormControl>
-                        <Input className={concise ? "h-8 text-xs" : undefined} placeholder="Your city" data-testid="input-city" {...field} />
+                        <Input className={concise ? conciseProfileInputClass : undefined} placeholder="Your city" data-testid="input-city" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -1182,14 +2043,14 @@ export function PlayerProfileSection({
                   render={({ field }) => {
                     const countryVal = form.watch("country") || "USA";
                     return (
-                      <FormItem className={concise ? "space-y-1" : undefined}>
-                        <FormLabel className={concise ? "text-[11px] text-zinc-400" : undefined}>
+                      <FormItem className={concise ? "space-y-2" : undefined}>
+                        <FormLabel className={concise ? conciseProfileLabelClass : undefined}>
                           {countryVal === "USA" ? "State" : countryVal === "CAN" ? "Province" : "Region / Province"}
                         </FormLabel>
                         {countryVal === "USA" ? (
                           <Select onValueChange={field.onChange} value={field.value}>
                             <FormControl>
-                              <SelectTrigger className={concise ? "h-8 text-xs" : undefined} data-testid="select-state">
+                              <SelectTrigger className={concise ? conciseProfileSelectClass : undefined} data-testid="select-state">
                                 <SelectValue placeholder="Select state" />
                               </SelectTrigger>
                             </FormControl>
@@ -1202,7 +2063,7 @@ export function PlayerProfileSection({
                         ) : countryVal === "CAN" ? (
                           <Select onValueChange={field.onChange} value={field.value}>
                             <FormControl>
-                              <SelectTrigger className={concise ? "h-8 text-xs" : undefined} data-testid="select-province">
+                              <SelectTrigger className={concise ? conciseProfileSelectClass : undefined} data-testid="select-province">
                                 <SelectValue placeholder="Select province" />
                               </SelectTrigger>
                             </FormControl>
@@ -1214,7 +2075,7 @@ export function PlayerProfileSection({
                           </Select>
                         ) : (
                           <FormControl>
-                            <Input className={concise ? "h-8 text-xs" : undefined} placeholder="Region / Province (optional)" data-testid="input-region" {...field} />
+                            <Input className={concise ? conciseProfileInputClass : undefined} placeholder="Region / Province (optional)" data-testid="input-region" {...field} />
                           </FormControl>
                         )}
                         <FormMessage />
@@ -1222,31 +2083,143 @@ export function PlayerProfileSection({
                     );
                   }}
                 />
+                {concise && (
+                  <FormField
+                    control={form.control}
+                    name="zipCode"
+                    render={({ field }) => (
+                      <FormItem className="space-y-2">
+                        <FormLabel className={conciseProfileLabelClass}>Postal code</FormLabel>
+                        <FormControl>
+                          <Input className={conciseProfileInputClass} placeholder="Postal code" data-testid="input-profile-postal-code" {...field} />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                )}
               </div>
             </CardContent>
           </Card>}
 
-          {(!concise || wizardStep === 3) && <Card className={concise ? "contents" : undefined}>
-            <CardHeader className={concise ? "px-0 pb-0 pt-0" : undefined}>
+          {(!concise || wizardStep === 5) && <Card className={concise ? "contents" : undefined}>
+            <CardHeader className={concise ? "hidden" : undefined}>
               <CardTitle className={`flex items-center gap-2 ${concise ? "text-xs" : "text-lg"}`}>
                 <Ruler className={concise ? "h-4 w-4 text-orange-400" : "h-5 w-5"} />
                 Physical Attributes
               </CardTitle>
             </CardHeader>
-            <CardContent className={concise ? "space-y-2 p-0" : "space-y-4"}>
+            <CardContent className={concise ? "space-y-4 p-0" : "space-y-4"}>
+              {concise && (
+                <FormField
+                  control={form.control}
+                  name="age"
+                  render={({ field }) => (
+                    <FormItem className="space-y-2">
+                      <FormLabel className={conciseProfileLabelClass}>Age</FormLabel>
+                      <FormControl>
+                        <Input
+                          className={conciseProfileInputClass}
+                          type="number"
+                          min={0}
+                          max={120}
+                          placeholder="Age"
+                          value={field.value || ""}
+                          onChange={(event) => field.onChange(Number(event.target.value) || 0)}
+                          data-testid="input-player-age"
+                        />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+              )}
+              {concise && (
+                <div className="grid grid-cols-2 gap-3">
+                  <FormField
+                    control={form.control}
+                    name="birthMonth"
+                    render={({ field }) => (
+                      <FormItem className="space-y-2">
+                        <FormLabel className={conciseProfileLabelClass}>Birth month</FormLabel>
+                        <Select
+                          value={field.value ? String(field.value) : "none"}
+                          onValueChange={(value) => field.onChange(value === "none" ? null : Number(value))}
+                        >
+                          <FormControl>
+                            <SelectTrigger className={conciseProfileSelectClass} data-testid="select-birth-month">
+                              <SelectValue placeholder="Month" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="none">Not set</SelectItem>
+                            {monthNames.map((month, index) => (
+                              <SelectItem key={month} value={String(index + 1)}>{month}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="birthYear"
+                    render={({ field }) => (
+                      <FormItem className="space-y-2">
+                        <FormLabel className={conciseProfileLabelClass}>Birth year</FormLabel>
+                        <Select
+                          value={field.value ? String(field.value) : "none"}
+                          onValueChange={(value) => field.onChange(value === "none" ? null : Number(value))}
+                        >
+                          <FormControl>
+                            <SelectTrigger className={conciseProfileSelectClass} data-testid="select-birth-year">
+                              <SelectValue placeholder="Year" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="none">Not set</SelectItem>
+                            {Array.from({ length: Math.max(1, new Date().getFullYear() - 1939) }, (_, index) => new Date().getFullYear() - index).map((year) => (
+                              <SelectItem key={year} value={String(year)}>{year}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              )}
+              {concise && (
+                <FormField
+                  control={form.control}
+                  name="parentEmail"
+                  render={({ field }) => (
+                    <FormItem className="space-y-2">
+                      <FormLabel className={conciseProfileLabelClass}>Parent or guardian email</FormLabel>
+                      <FormControl>
+                        <Input
+                          className={conciseProfileInputClass}
+                          type="email"
+                          autoComplete="email"
+                          maxLength={254}
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
               <div className={`grid grid-cols-2 ${concise ? "gap-2" : "gap-4"}`}>
                 <FormField
                   control={form.control}
                   name="heightFeet"
                   render={({ field }) => (
-                    <FormItem className={concise ? "space-y-1" : undefined}>
-                      <FormLabel className={concise ? "text-[11px] text-zinc-400" : undefined}>Height (ft)</FormLabel>
+                    <FormItem className={concise ? "space-y-2" : undefined}>
+                      <FormLabel className={concise ? conciseProfileLabelClass : undefined}>Height (ft)</FormLabel>
                       <FormControl>
                         <Select
                           value={field.value ? String(field.value) : ""}
                           onValueChange={(val) => field.onChange(parseInt(val) || 0)}
                         >
-                          <SelectTrigger className={concise ? "h-8 text-xs" : undefined} data-testid="select-height-feet">
+                          <SelectTrigger className={concise ? conciseProfileSelectClass : undefined} data-testid="select-height-feet">
                             <SelectValue placeholder="Feet" />
                           </SelectTrigger>
                           <SelectContent>
@@ -1266,14 +2239,14 @@ export function PlayerProfileSection({
                   control={form.control}
                   name="heightInches"
                   render={({ field }) => (
-                    <FormItem className={concise ? "space-y-1" : undefined}>
-                      <FormLabel className={concise ? "text-[11px] text-zinc-400" : undefined}>Height (in)</FormLabel>
+                    <FormItem className={concise ? "space-y-2" : undefined}>
+                      <FormLabel className={concise ? conciseProfileLabelClass : undefined}>Height (in)</FormLabel>
                       <FormControl>
                         <Select
                           value={field.value !== undefined ? String(field.value) : ""}
                           onValueChange={(val) => field.onChange(parseInt(val))}
                         >
-                          <SelectTrigger className={concise ? "h-8 text-xs" : undefined} data-testid="select-height-inches">
+                          <SelectTrigger className={concise ? conciseProfileSelectClass : undefined} data-testid="select-height-inches">
                             <SelectValue placeholder="Inches" />
                           </SelectTrigger>
                           <SelectContent>
@@ -1296,11 +2269,11 @@ export function PlayerProfileSection({
                   control={form.control}
                   name="weight"
                   render={({ field }) => (
-                    <FormItem className={concise ? "space-y-1" : undefined}>
-                      <FormLabel className={concise ? "text-[11px] text-zinc-400" : undefined}>Weight (lbs)</FormLabel>
+                    <FormItem className={concise ? "space-y-2" : undefined}>
+                      <FormLabel className={concise ? conciseProfileLabelClass : undefined}>Weight (lbs)</FormLabel>
                       <FormControl>
                         <Input
-                          className={concise ? "h-8 text-xs" : undefined}
+                          className={concise ? conciseProfileInputClass : undefined}
                           type="number"
                           placeholder="175"
                           data-testid="input-weight"
@@ -1316,11 +2289,11 @@ export function PlayerProfileSection({
                   control={form.control}
                   name="wingspan"
                   render={({ field }) => (
-                    <FormItem className={concise ? "space-y-1" : undefined}>
-                      <FormLabel className={concise ? "text-[11px] text-zinc-400" : undefined}>Wingspan</FormLabel>
+                    <FormItem className={concise ? "space-y-2" : undefined}>
+                      <FormLabel className={concise ? conciseProfileLabelClass : undefined}>Wingspan</FormLabel>
                       <FormControl>
                         <Input
-                          className={concise ? "h-8 text-xs" : undefined}
+                          className={concise ? conciseProfileInputClass : undefined}
                           placeholder={`6'8"`}
                           data-testid="input-wingspan"
                           {...field}
@@ -1334,23 +2307,23 @@ export function PlayerProfileSection({
             </CardContent>
           </Card>}
 
-          {(!concise || wizardStep === 3) && <Card className={concise ? "contents" : undefined}>
-            <CardHeader className={concise ? "px-0 pb-0 pt-0" : undefined}>
+          {(!concise || wizardStep === 5) && <Card className={concise ? "contents" : undefined}>
+            <CardHeader className={concise ? "hidden" : undefined}>
               <CardTitle className={`flex items-center gap-2 ${concise ? "text-xs" : "text-lg"}`}>
                 <GraduationCap className={concise ? "h-4 w-4 text-orange-400" : "h-5 w-5"} />
                 Academics
               </CardTitle>
             </CardHeader>
-            <CardContent className={concise ? "space-y-2 p-0" : "space-y-4"}>
+            <CardContent className={concise ? "space-y-4 p-0" : "space-y-4"}>
               <FormField
                 control={form.control}
                 name="gradeLevel"
                 render={({ field }) => (
-                  <FormItem className={concise ? "space-y-1" : undefined}>
-                    <FormLabel className={concise ? "text-[11px] text-zinc-400" : undefined}>Grade / year</FormLabel>
+                  <FormItem className={concise ? "space-y-2" : undefined}>
+                    <FormLabel className={concise ? conciseProfileLabelClass : undefined}>Grade / year</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value || ""}>
                       <FormControl>
-                        <SelectTrigger className={concise ? "h-8 text-xs" : undefined} data-testid="select-grade-level">
+                        <SelectTrigger className={concise ? conciseProfileSelectClass : undefined} data-testid="select-grade-level">
                           <SelectValue placeholder="Select grade" />
                         </SelectTrigger>
                       </FormControl>
@@ -1358,6 +2331,7 @@ export function PlayerProfileSection({
                         {GRADE_LEVELS.map((grade) => (
                           <SelectItem key={grade} value={grade}>{gradeLabels[grade] || grade}</SelectItem>
                         ))}
+                        <SelectItem value="not-applicable">Not in school</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -1368,11 +2342,11 @@ export function PlayerProfileSection({
                 control={form.control}
                 name="schoolName"
                 render={({ field }) => (
-                  <FormItem className={concise ? "space-y-1" : undefined}>
-                    <FormLabel className={concise ? "text-[11px] text-zinc-400" : undefined}>{concise ? "School" : "School Name"}</FormLabel>
+                  <FormItem className={concise ? "space-y-2" : undefined}>
+                    <FormLabel className={concise ? conciseProfileLabelClass : undefined}>{concise ? "School" : "School Name"}</FormLabel>
                     <FormControl>
                       <Input
-                        className={concise ? "h-8 text-xs" : undefined}
+                        className={concise ? conciseProfileInputClass : undefined}
                         placeholder="e.g., Lincoln High School"
                         data-testid="input-school-name"
                         {...field}
@@ -1382,19 +2356,19 @@ export function PlayerProfileSection({
                   </FormItem>
                 )}
               />
-              <div className={`grid grid-cols-2 ${concise ? "gap-3" : "gap-4"}`}>
+                <div className={`grid grid-cols-2 ${concise ? "gap-3" : "gap-4"}`}>
                 <FormField
                   control={form.control}
                   name="gradYear"
                   render={({ field }) => (
-                      <FormItem className={concise ? "space-y-1" : undefined}>
-                        <FormLabel className={concise ? "text-[11px] text-zinc-400" : undefined}>Graduation Year</FormLabel>
+                        <FormItem className={concise ? "space-y-2" : undefined}>
+                          <FormLabel className={concise ? conciseProfileLabelClass : undefined}>Graduation Year</FormLabel>
                       <FormControl>
                         <Select
                           value={field.value ? String(field.value) : ""}
                           onValueChange={(val) => field.onChange(parseInt(val) || 0)}
                         >
-                          <SelectTrigger className={concise ? "h-8 text-xs" : undefined} data-testid="select-grad-year">
+                          <SelectTrigger className={concise ? conciseProfileSelectClass : undefined} data-testid="select-grad-year">
                             <SelectValue placeholder="Year" />
                           </SelectTrigger>
                           <SelectContent>
@@ -1414,11 +2388,11 @@ export function PlayerProfileSection({
                   control={form.control}
                   name="gpa"
                   render={({ field }) => (
-                    <FormItem className={concise ? "space-y-1" : undefined}>
-                      <FormLabel className={concise ? "text-[11px] text-zinc-400" : undefined}>GPA</FormLabel>
+                    <FormItem className={concise ? "space-y-2" : undefined}>
+                      <FormLabel className={concise ? conciseProfileLabelClass : undefined}>GPA</FormLabel>
                       <FormControl>
                         <Input
-                          className={concise ? "h-8 text-xs" : undefined}
+                          className={concise ? conciseProfileInputClass : undefined}
                           placeholder="3.5"
                           data-testid="input-gpa"
                           {...field}
@@ -1675,25 +2649,26 @@ export function PlayerProfileSection({
             </CardContent>
           </Card>}
 
-          {!concise && userSeasons.length > 0 && (
-            <Card>
-              <CardHeader>
+          {(!concise || wizardStep === 8) && userSeasons.length > 0 && (
+            <Card className={concise ? "contents" : undefined}>
+              <CardHeader className={concise ? "hidden" : undefined}>
                 <CardTitle className="text-lg flex items-center gap-2">
                   <Calendar className="h-5 w-5" />
                   Season Visibility
                 </CardTitle>
                 <CardDescription>Choose which seasons appear on your public profile</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-3">
+              <CardContent className={concise ? "space-y-2 p-0 pt-4" : "space-y-3"}>
+                {concise && <p className={conciseProfileLabelClass}>Season visibility</p>}
                 {userSeasons.map((season) => (
                   <div
                     key={season.id}
-                    className="flex items-center justify-between gap-4"
+                    className={`flex items-center justify-between gap-4 ${concise ? "rounded-2xl border border-white/15 bg-white/[0.04] px-4 py-3" : ""}`}
                     data-testid={`season-visibility-${season.id}`}
                   >
                     <div className="space-y-0.5">
-                      <div className="text-sm font-medium">{season.name}</div>
-                      <div className="text-xs text-muted-foreground">
+                      <div className={concise ? "text-sm font-semibold text-white" : "text-sm font-medium"}>{season.name}</div>
+                      <div className={concise ? "text-xs text-zinc-400" : "text-xs text-muted-foreground"}>
                         {season.teamName && `${season.teamName} - `}{season.year}
                       </div>
                     </div>
@@ -1711,33 +2686,30 @@ export function PlayerProfileSection({
           )}
 
           {concise ? (
-            <div className="flex items-center justify-between gap-3 pt-1">
-              <div className="flex items-center gap-2">
-                {wizardStep > 0 && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="border-zinc-700 bg-zinc-950 text-zinc-300 hover:bg-zinc-800"
-                    onClick={() => setWizardStep(wizardStep - 1)}
-                    disabled={saveMutation.isPending}
-                    data-testid="button-profile-step-back"
-                  >
-                    Back
-                  </Button>
-                )}
-              </div>
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="auth-pill-input h-[58px] justify-center gap-2 rounded-full px-4 text-[15px] font-semibold text-[#f5f2eb] hover:bg-white/[0.06] disabled:opacity-40"
+                onClick={() => setWizardStep(Math.max(0, wizardStep - 1))}
+                disabled={wizardStep === 0 || saveMutation.isPending}
+                data-testid="button-profile-step-back"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back
+              </Button>
               <Button
                 type="button"
                 onClick={wizardStep < conciseProfileSteps.length - 1
                   ? () => setWizardStep(wizardStep + 1)
                   : () => void form.handleSubmit(onSubmit)()}
                 disabled={saveMutation.isPending || isCareerProfileLoading}
-                className="bg-orange-500 font-bold text-white shadow-[0_0_18px_rgba(249,115,22,0.2)] hover:bg-orange-600"
+                className="h-[58px] justify-center gap-2 rounded-full border border-orange-300/70 bg-[#F77818] px-5 text-[15px] font-bold text-black shadow-[0_0_20px_rgba(247,120,24,0.25)] hover:bg-[#ff8a2a]"
                 data-testid={wizardStep === conciseProfileSteps.length - 1 ? "button-save-profile" : "button-profile-step-next"}
               >
                 {wizardStep === conciseProfileSteps.length - 1 ? (
-                  <><Save className="mr-1 h-4 w-4" />{saveMutation.isPending ? "Saving..." : "Save"}</>
-                ) : "Next"}
+                  <><Save className="h-4 w-4" />{saveMutation.isPending ? "Saving..." : "Save profile"}</>
+                ) : <>Continue <ArrowRight className="h-4 w-4" /></>}
               </Button>
             </div>
           ) : (
@@ -1763,31 +2735,18 @@ export default function PlayerProfilePage() {
   const search = useSearch();
   const searchParams = new URLSearchParams(search.replace(/^\?/, ""));
   const requestedReturnTo = searchParams.get("returnTo");
-  const returnTo = ["/hub", "/profile", "/profile-hub"].includes(requestedReturnTo ?? "")
+  const returnTo = ["/hub", "/profile", "/profile-hub", "/career"].includes(requestedReturnTo ?? "")
     ? requestedReturnTo!
     : "/hub";
 
   return (
-    <div className="p-4 sm:p-6 max-w-3xl mx-auto pb-24">
-      <header className="mb-6">
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => setLocation(returnTo)}
-          className="-ml-2 mb-2 gap-2 text-zinc-400 hover:bg-zinc-900 hover:text-white"
-          data-testid="button-back-edit-profile"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back
-        </Button>
-        <h1 className="text-xl sm:text-2xl font-bold" data-testid="text-page-title">
+    <main className="mx-auto min-h-full w-full max-w-[520px] bg-black px-5 py-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] text-[#f5f2eb]">
+      <header className="mb-5">
+        <h1 className="font-heading text-2xl font-bold uppercase tracking-wide text-white" data-testid="text-page-title">
           Edit Profile
         </h1>
-        <p className="text-sm text-muted-foreground">
-          Update your player details and profile card in one six-step flow.
-        </p>
       </header>
       <PlayerProfileSection concise onSaved={() => setLocation(returnTo)} />
-    </div>
+    </main>
   );
 }
