@@ -2570,9 +2570,18 @@ export function BaseballCard({
   const maxW = Math.max(stageW, frontW, backW);
   const maxH = Math.max(frontH, backH);
   const glassFrameStyle = {
-    border: "2px solid transparent",
-    background: "linear-gradient(#050505, #050505) padding-box, linear-gradient(135deg, rgba(255, 221, 196, 0.92), rgba(247, 120, 24, 0.76) 30%, rgba(247, 120, 24, 0.32) 66%, rgba(255, 173, 116, 0.9)) border-box",
-    boxShadow: "0 0 20px rgba(247, 120, 24, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.08)",
+    border: "3px solid transparent",
+    background: "linear-gradient(#050505, #050505) padding-box, linear-gradient(135deg, rgba(255, 231, 214, 0.96), rgba(247, 120, 24, 0.96) 24%, rgba(247, 120, 24, 0.78) 68%, rgba(255, 192, 150, 0.96)) border-box",
+    boxShadow: "0 0 13px rgba(247, 120, 24, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.38), inset 0 0 0 1px rgba(255, 255, 255, 0.10)",
+    backdropFilter: "blur(8px)",
+    WebkitBackdropFilter: "blur(8px)",
+  };
+  const jerseyNumberGlassStyle = {
+    width: 34,
+    height: 34,
+    border: "1px solid transparent",
+    background: "linear-gradient(rgba(247, 120, 24, 0.82), rgba(247, 120, 24, 0.62)) padding-box, linear-gradient(135deg, rgba(255, 231, 214, 0.98), rgba(247, 120, 24, 0.98) 58%, rgba(255, 192, 150, 0.94)) border-box",
+    boxShadow: "0 0 12px rgba(247, 120, 24, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.45)",
     backdropFilter: "blur(8px)",
     WebkitBackdropFilter: "blur(8px)",
   };
@@ -2623,8 +2632,8 @@ export function BaseballCard({
 
             {profile.jerseyNumber != null && (
               <div
-                className="absolute left-0 top-0 flex items-center justify-center shadow-[0_0_12px_rgba(247,120,24,0.42)]"
-                style={{ width: 34, height: 34, backgroundColor: "#F77818" }}
+                className="absolute left-0 top-0 flex items-center justify-center rounded-br-md"
+                style={jerseyNumberGlassStyle}
               >
                 <span className="font-heading text-base leading-none text-black">
                   {profile.jerseyNumber}
