@@ -48,10 +48,12 @@ describe("Coach P starter flows", () => {
 
   it("keeps the playing-time prompt grounded in player evidence and required plan sections", () => {
     assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /Never infer starting status, coach opinions/i);
-    assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /Practice: exactly 3 behaviors/i);
-    assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /Bench: exactly 2 behaviors/i);
+    assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /at most 2 short bullets/i);
+    assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /exactly 3 simple priorities total/i);
     assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /15–20 minute skill block/i);
     assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /The Conversation/i);
+    assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /exactly one action, in one sentence/i);
+    assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /if you give me more minutes/i);
     assert.match(COACH_P_PLAYING_TIME_INSTRUCTIONS, /If the player's age is under 14/i);
   });
 
