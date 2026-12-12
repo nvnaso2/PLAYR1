@@ -13,6 +13,8 @@ import { Slider } from "@/components/ui/slider";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Form,
   FormControl,
@@ -62,6 +64,9 @@ import {
   MapPin,
   List,
   X,
+  CalendarDays,
+  ChevronDown,
+  Clock3,
 } from "lucide-react";
 import {
   BASKETBALL_POSITIONS,
@@ -234,21 +239,29 @@ const aspirationLabels: Record<string, string> = {
 };
 
 const playerSetupSeriousnessOptions = ["Casual Hobby", "Serious Hobby", "Major Priority", "My Biggest Goal"];
-const playerSetupFrequencyOptions = [
-  "Never",
-  "Rarely",
-  "1 to 2 Times a Week",
-  "3 to 4 Times a Week",
-  "5 to 6 Times a Week",
-  "Daily",
-];
 const playerSetupTeamTypeOptions = ["School", "Club / AAU", "Recreation", "Intramural", "No current team"];
 const playerPrimaryReasonOptions = [
-  { value: "game-stats", label: "Track game stats" },
-  { value: "skill-development", label: "Develop my skills" },
-  { value: "find-trainer", label: "Find a trainer" },
-  { value: "find-team", label: "Find a team" },
+  { value: "game-stats", label: "Track Game Stats" },
+  { value: "shooting-stats", label: "Track Shooting Stats" },
+  { value: "drills-workouts", label: "Find Drills & Workouts" },
+  { value: "shooting-cohort", label: "Shooting Cohort" },
+  { value: "coach-p", label: "Coach P" },
 ];
+const legacyPrimaryReasonLabels: Record<string, string> = {
+  "skill-development": "Develop my skills",
+  "find-trainer": "Find a trainer",
+  "find-team": "Find a team",
+  "track game stats": "Track Game Stats",
+  "develop my skills": "Develop my skills",
+  "find a trainer": "Find a trainer",
+  "find a team": "Find a team",
+};
+
+function getLegacyPrimaryReasonLabel(value: string | null | undefined) {
+  if (!value || playerPrimaryReasonOptions.some((option) => option.value === value)) return null;
+  const legacyLabel = legacyPrimaryReasonLabels[value] ?? legacyPrimaryReasonLabels[value.toLowerCase()] ?? value;
+  return `Previously selected: ${legacyLabel}`;
+}
 const basketballLifestyleOptions = [
   { value: "solo-grinder", label: "Solo Grinder" },
   { value: "team-player", label: "Team Player" },
@@ -361,6 +374,8 @@ export function PlayerProfileSection({
   const [autosaveStatus, setAutosaveStatus] = useState<"idle" | "saved" | "unsaved" | "saving" | "error">("idle");
   const [wizardStep, setWizardStep] = useState(0);
   const [isPageJumpOpen, setIsPageJumpOpen] = useState(false);
+  const [nextSessionCalendarOpen, setNextSessionCalendarOpen] = useState(false);
+  const [nextSessionTime, setNextSessionTime] = useState("17:00");
   const autosaveBaselineRef = useRef<string | null>(null);
   const latestAutosaveFingerprintRef = useRef<string | null>(null);
   const autosaveTimerRef = useRef<number | null>(null);
@@ -411,6 +426,11 @@ export function PlayerProfileSection({
     enabled: concise,
   });
   const [setupDraft, setSetupDraft] = useState<PlayerSetupAnswers | null>(null);
+  useEffect(() => {
+    const localDateTime = toLocalDateTimeInput(setupDraft?.nextSession);
+    setNextSessionTime(localDateTime ? localDateTime.slice(11, 16) : "17:00");
+  }, [setupDraft?.nextSession]);
+
   function updateSetupDraft<K extends keyof PlayerSetupAnswers>(
     key: K,
     value: PlayerSetupAnswers[K],
@@ -1225,8 +1245,8 @@ export function PlayerProfileSection({
                             <FormItem className="col-span-2 space-y-1">
                               <FormLabel className={conciseProfileLabelClass}>Main reason for using PLAYR1</FormLabel>
                               <Select
-                                value={field.value || "none"}
-                                onValueChange={(value) => field.onChange(value === "none" ? null : value)}
+                                value={field.value ?? ""}
+                                onValueChange={field.onChange}
                               >
                                 <FormControl>
                                   <SelectTrigger className={conciseProfileSelectClass} data-testid="select-primary-reason">
@@ -1234,7 +1254,11 @@ export function PlayerProfileSection({
                                   </SelectTrigger>
                                 </FormControl>
                                 <SelectContent>
-                                  <SelectItem value="none">Not set</SelectItem>
+                                  {getLegacyPrimaryReasonLabel(field.value) && (
+                                    <SelectItem value={field.value!} disabled>
+                                      {getLegacyPrimaryReasonLabel(field.value)}
+                                    </SelectItem>
+                                  )}
                                   {playerPrimaryReasonOptions.map((option) => (
                                     <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
                                   ))}
@@ -1468,19 +1492,111 @@ export function PlayerProfileSection({
                         </SelectContent>
                       </Select>
                     </label>
-                    <label className="min-w-0 space-y-1">
-                      <span className={conciseProfileLabelClass}>Next planned training</span>
-                      <Input
-                        className={conciseProfileInputClass}
-                        type="datetime-local"
-                        value={toLocalDateTimeInput(setupDraft.nextSession)}
-                        onChange={(event) => {
-                          const date = event.target.value ? new Date(event.target.value) : null;
-                          updateSetupDraft("nextSession", date && !Number.isNaN(date.getTime()) ? date.toISOString() : null);
-                        }}
-                        data-testid="input-next-session"
-                      />
-                    </label>
+                    <div className="min-w-0 space-y-1">
+                      <span id="label-next-session" className={conciseProfileLabelClass}>Next planned training</span>
+                      <Popover open={nextSessionCalendarOpen} onOpenChange={setNextSessionCalendarOpen}>
+                        <PopoverTrigger asChild>
+                          <button
+                            type="button"
+                            aria-labelledby="label-next-session"
+                            className={`${conciseProfileInputClass} flex w-full items-center justify-between gap-2 text-left`}
+                            data-testid="button-next-session-calendar"
+                          >
+                            <span className="flex min-w-0 items-center gap-2">
+                              <CalendarDays className="h-4 w-4 shrink-0 text-orange-400" />
+                              <span className={`truncate ${setupDraft.nextSession ? "text-white" : "text-zinc-500"}`}>
+                                {setupDraft.nextSession && !Number.isNaN(new Date(setupDraft.nextSession).getTime())
+                                  ? new Date(setupDraft.nextSession).toLocaleString(undefined, {
+                                      weekday: "short",
+                                      month: "short",
+                                      day: "numeric",
+                                      hour: "numeric",
+                                      minute: "2-digit",
+                                    })
+                                  : "Choose date and time"}
+                              </span>
+                            </span>
+                            <ChevronDown className={`h-4 w-4 shrink-0 text-zinc-500 transition-transform ${nextSessionCalendarOpen ? "rotate-180" : ""}`} />
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent
+                          align="start"
+                          side="bottom"
+                          sideOffset={8}
+                          className="w-[min(21rem,calc(100vw-2.5rem))] border border-white/10 bg-zinc-950/95 p-3 text-zinc-100 shadow-[0_16px_50px_rgba(0,0,0,0.7)] backdrop-blur-xl"
+                        >
+                          <div className="mb-1 flex items-center gap-2 px-1 text-[10px] font-bold uppercase tracking-[0.18em] text-orange-300">
+                            <CalendarDays className="h-3.5 w-3.5" /> Pick your next session
+                          </div>
+                          <Calendar
+                            mode="single"
+                            selected={setupDraft.nextSession && !Number.isNaN(new Date(setupDraft.nextSession).getTime())
+                              ? new Date(setupDraft.nextSession)
+                              : undefined}
+                            onSelect={(date) => {
+                              if (!date) return;
+                              const [hours, minutes] = nextSessionTime.split(":").map(Number);
+                              const selectedDate = new Date(date);
+                              selectedDate.setHours(hours, minutes, 0, 0);
+                              updateSetupDraft("nextSession", selectedDate.toISOString());
+                            }}
+                            disabled={{ before: new Date(new Date().setHours(0, 0, 0, 0)) }}
+                            initialFocus
+                            className="mx-auto"
+                            classNames={{
+                              caption_label: "text-sm font-semibold text-white",
+                              head_cell: "text-zinc-500 rounded-md w-9 font-medium text-[0.7rem]",
+                              day: "h-9 w-9 rounded-full p-0 font-normal text-zinc-300 hover:bg-orange-500/15 hover:text-white",
+                              day_selected: "bg-orange-500 text-black hover:bg-orange-400 hover:text-black focus:bg-orange-500 focus:text-black",
+                              day_today: "border border-orange-400/60 text-orange-300",
+                              day_disabled: "text-zinc-700 opacity-40",
+                              nav_button: "h-8 w-8 border border-white/10 bg-white/[0.03] p-0 text-zinc-300 hover:bg-white/10 hover:opacity-100",
+                            }}
+                            data-testid="calendar-next-session"
+                          />
+                          <div className="flex items-center justify-between gap-3 border-t border-white/10 px-1 pt-3">
+                            <span className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                              <Clock3 className="h-3.5 w-3.5 text-orange-400" /> Time
+                            </span>
+                            <input
+                              type="time"
+                              value={nextSessionTime}
+                              onChange={(event) => {
+                                const time = event.currentTarget.value;
+                                setNextSessionTime(time);
+                                if (!setupDraft.nextSession) return;
+                                const date = new Date(setupDraft.nextSession);
+                                if (Number.isNaN(date.getTime())) return;
+                                const [hours, minutes] = time.split(":").map(Number);
+                                date.setHours(hours, minutes, 0, 0);
+                                updateSetupDraft("nextSession", date.toISOString());
+                              }}
+                              aria-label="Next planned training time"
+                              className="h-9 rounded-full border border-orange-500/25 bg-black/70 px-3 text-sm text-white outline-none [color-scheme:dark] focus:border-orange-400"
+                              data-testid="input-next-session-time"
+                            />
+                          </div>
+                          <div className="mt-3 flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => updateSetupDraft("nextSession", null)}
+                              className="h-8 rounded-lg px-2 text-xs font-medium text-zinc-400 transition hover:bg-white/5 hover:text-white"
+                              data-testid="button-clear-next-session"
+                            >
+                              Clear date
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setNextSessionCalendarOpen(false)}
+                              className="h-8 rounded-lg border border-white/10 bg-white/[0.06] px-3 text-xs font-semibold text-white transition hover:border-orange-400/40 hover:bg-white/10"
+                              data-testid="button-done-next-session"
+                            >
+                              Done
+                            </button>
+                          </div>
+                        </PopoverContent>
+                      </Popover>
+                    </div>
                     <label className="min-w-0 space-y-1">
                       <span className={conciseProfileLabelClass}>How seriously do you train?</span>
                       <Select
@@ -1496,21 +1612,6 @@ export function PlayerProfileSection({
                         </SelectContent>
                       </Select>
                     </label>
-                    <label className="min-w-0 space-y-1">
-                      <span className={conciseProfileLabelClass}>Current training frequency</span>
-                      <Select
-                        value={setupDraft.trainingFrequency || "none"}
-                        onValueChange={(value) => updateSetupDraft("trainingFrequency", value === "none" ? null : value)}
-                      >
-                        <SelectTrigger className={conciseProfileSelectClass} data-testid="select-current-training-frequency">
-                          <SelectValue placeholder="Choose frequency" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">Not set</SelectItem>
-                          {playerSetupFrequencyOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                    </label>
                     <FormField
                       control={form.control}
                       name="preferredWorkoutLoggingMode"
@@ -1518,16 +1619,15 @@ export function PlayerProfileSection({
                         <FormItem className="col-span-2 space-y-1">
                           <FormLabel className={conciseProfileLabelClass}>Workout logging preference</FormLabel>
                           <Select
-                            value={field.value || "none"}
-                            onValueChange={(value) => field.onChange(value === "none" ? null : value)}
+                            value={field.value ?? ""}
+                            onValueChange={field.onChange}
                           >
                             <FormControl>
                               <SelectTrigger className={conciseProfileSelectClass} data-testid="select-workout-logging-mode">
-                                <SelectValue placeholder="Use app default" />
+                                <SelectValue placeholder="Not set" />
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent>
-                              <SelectItem value="none">Use app default</SelectItem>
                               <SelectItem value="complete">Quick Complete</SelectItem>
                               <SelectItem value="track">Track Stats</SelectItem>
                             </SelectContent>

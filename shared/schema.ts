@@ -129,7 +129,7 @@ export const careerProfiles = pgTable("career_profiles", {
   trainerTeamName: varchar("trainer_team_name"),
   
   // Primary reason for using the app
-  primaryReason: varchar("primary_reason"), // "game-stats", "skill-development", "find-trainer", "find-team"
+  primaryReason: varchar("primary_reason"), // Current goals plus legacy values preserved for existing profiles
   
   // Onboarding teams (JSON array of team objects with in-season flags)
   onboardingTeams: text("onboarding_teams"), // JSON string: [{name, type, inSeason, seasonStartMonth?}]
