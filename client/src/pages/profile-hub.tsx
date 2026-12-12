@@ -6,7 +6,7 @@ import { BaseballCard, StatsTab } from "@/pages/career";
 import { useProUpgrade } from "@/components/pro-upgrade-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowLeft, Fingerprint, Target, Trophy, Settings, Pencil, Crown } from "lucide-react";
+import { X, Fingerprint, Target, Trophy, Settings, Pencil, Crown } from "lucide-react";
 import { ProfileCardShareButton } from "@/components/profile-card-share-button";
 import { Playr1Tools } from "@/components/hub/playr1-tools";
 import { nativeFetch } from "@/lib/queryClient";
@@ -251,20 +251,26 @@ export default function ProfileHubPage(props: any = {}) {
 export function CareerStatsPage() {
   const [, navigate] = useLocation();
   return (
-    <main className="mx-auto min-h-full w-full min-w-0 max-w-7xl space-y-5 overflow-x-clip bg-[#090909] p-4 text-zinc-100 sm:space-y-6 sm:p-6">
-      <header className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-black uppercase tracking-wide text-white sm:text-3xl" data-testid="text-career-stats-title">
-          Career Stats
-        </h1>
+    <main className="mx-auto min-h-full w-full min-w-0 max-w-6xl space-y-5 overflow-x-clip bg-[#080808] px-3 pb-8 pt-4 text-zinc-100 sm:space-y-6 sm:px-6 sm:pt-6">
+      <header className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Player profile</p>
+          <h1 className="mt-1 text-2xl font-black uppercase tracking-wide text-white sm:text-3xl" data-testid="text-career-stats-title">
+            Career Stats
+          </h1>
+          <p className="mt-1 text-xs text-zinc-400 sm:text-sm">Every season. Every game. One clear view.</p>
+        </div>
         <Button
           type="button"
-          variant="outline"
+          size="icon"
+          variant="ghost"
           onClick={() => navigate("/profile-hub")}
-          className="h-9 shrink-0 border-zinc-800 bg-transparent px-3 text-xs text-zinc-300 hover:border-orange-500/40 hover:bg-orange-500/10 hover:text-orange-300"
+          aria-label="Close Career Stats"
+          title="Close"
+          className="h-10 w-10 shrink-0 rounded-full border border-white/15 bg-white/[0.04] text-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,.12)] backdrop-blur-xl transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white focus-visible:ring-2 focus-visible:ring-white/30"
           data-testid="button-back-to-profile"
         >
-          <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-          Profile
+          <X className="h-4 w-4" />
         </Button>
       </header>
       <StatsTab />
