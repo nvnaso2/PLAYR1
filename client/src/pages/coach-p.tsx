@@ -1264,6 +1264,7 @@ export default function CoachPPage() {
       setThinkingStage(null);
       const streamingConversationId = streamingConversationIdRef.current;
       const cancelled = cancelledChatRequestRef.current || isCoachPRequestCancelled(error);
+      const quotaExceeded = error.message.includes("COACH_P_LIMIT_REACHED");
       const pendingEdit = pendingEditRef.current;
       if (pendingEdit) {
         setMessages(pendingEdit.messages);
@@ -1271,7 +1272,13 @@ export default function CoachPPage() {
         setDraft(pendingEdit.draft);
         pendingEditRef.current = null;
       } else {
-        setMessages((previous) => removeTrailingCoachPAssistantDraft(previous));
+        setMessages((previous) => {
+          const cleanMessages = removeTrailingCoachPAssistantDraft(previous);
+          const lastMessage = cleanMessages.at(-1);
+          return quotaExceeded && lastMessage?.role === "user" && lastMessage.content === request.message
+            ? cleanMessages.slice(0, -1)
+            : cleanMessages;
+        });
       }
       if (!request.conversationId && streamingConversationId && getActiveCoachPConversationId() === streamingConversationId) {
         setActiveCoachPConversationId(null);
@@ -1283,7 +1290,7 @@ export default function CoachPPage() {
         setLimitReached(false);
         return;
       }
-      if (error.message.includes("COACH_P_LIMIT_REACHED")) {
+      if (quotaExceeded) {
         setLimitReached(true);
         setErrorMessage("You’ve used your 3 Coach P questions this month.");
         openProOffer("unlimited Coach P");

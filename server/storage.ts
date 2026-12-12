@@ -4906,7 +4906,10 @@ export class DatabaseStorage {
   async replaceCoachPConversationTail(
     conversationId: string,
     fromIndex: number,
-    replacementMessages: [InsertCoachPMessage, InsertCoachPMessage],
+    replacementMessages: [
+      Omit<InsertCoachPMessage, "role"> & { role: "user" },
+      Omit<InsertCoachPMessage, "role"> & { role: "assistant" },
+    ],
   ): Promise<void> {
     await db.transaction(async (tx) => {
       const existingMessages = await tx.select({

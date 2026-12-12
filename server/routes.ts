@@ -2320,9 +2320,14 @@ Start now with a warm one-line greeting that briefly references something specif
       }
       const previousMessages = editedHistoryPrefix ?? storedMessages;
       const persistCoachPTurn = async (
-        userMessage: Parameters<typeof storage.createCoachPMessage>[0],
-        assistantMessage: Parameters<typeof storage.createCoachPMessage>[0],
+        userMessage: Omit<Parameters<typeof storage.createCoachPMessage>[0], "role"> & { role: "user" },
+        assistantMessage: Omit<Parameters<typeof storage.createCoachPMessage>[0], "role"> & { role: "assistant" },
       ) => {
+        if (streamAbortController.signal.aborted) {
+          const cancellationError = new Error("Coach P generation was cancelled.");
+          cancellationError.name = "AbortError";
+          throw cancellationError;
+        }
         if (!conversation) return;
         if (editFromMessageIndex !== undefined) {
           await storage.replaceCoachPConversationTail(conversation.id, editFromMessageIndex, [userMessage, assistantMessage]);
