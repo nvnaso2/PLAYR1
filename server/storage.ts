@@ -4903,6 +4903,36 @@ export class DatabaseStorage {
     return message;
   }
 
+  async replaceCoachPConversationTail(
+    conversationId: string,
+    fromIndex: number,
+    replacementMessages: [InsertCoachPMessage, InsertCoachPMessage],
+  ): Promise<void> {
+    await db.transaction(async (tx) => {
+      const existingMessages = await tx.select({
+        id: coachPMessages.id,
+        role: coachPMessages.role,
+      }).from(coachPMessages)
+        .where(eq(coachPMessages.conversationId, conversationId))
+        .orderBy(asc(coachPMessages.createdAt));
+      if (!Number.isInteger(fromIndex) || existingMessages[fromIndex]?.role !== "user") {
+        throw new Error("The Coach P message to edit no longer exists.");
+      }
+      const idsToReplace = existingMessages.slice(fromIndex).map((message) => message.id);
+      await tx.delete(coachPMessages)
+        .where(and(eq(coachPMessages.conversationId, conversationId), inArray(coachPMessages.id, idsToReplace)));
+      await tx.insert(coachPMessages).values(replacementMessages);
+      await tx.update(coachPConversations)
+        .set({
+          messageCount: fromIndex + replacementMessages.length,
+          summary: null,
+          summaryUpdatedAt: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(coachPConversations.id, conversationId));
+    });
+  }
+
   async recordCoachPRequest(data: InsertCoachPRequest): Promise<CoachPRequest> {
     const [request] = await db.insert(coachPRequests).values(data).returning();
     return request;

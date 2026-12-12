@@ -4,9 +4,16 @@ import { Keyboard } from "@capacitor/keyboard";
 import { useProUpgrade } from "@/components/pro-upgrade-dialog";
 import { useLocation, useSearch } from "wouter";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowUp, Check, ChevronLeft, ChevronRight, Loader2, Menu, MessageSquarePlus, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
+import { ArrowUp, Check, ChevronLeft, ChevronRight, Loader2, Menu, MessageSquarePlus, Pencil, Pin, PinOff, Square, Trash2 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { countSavedWorkouts, getSavedWorkoutLimit, isAtSavedWorkoutLimit } from "@shared/workout-limits";
+import {
+  getCoachPQuotaLabel,
+  getCoachPSendDecision,
+  isCoachPRequestCancelled,
+  removeTrailingCoachPAssistantDraft,
+  replaceCoachPEditedTurn,
+} from "@shared/coach-p-chat-controls";
 import { CoachPIcon } from "@/components/coach-p-icon";
 import {
   getCurrentStarterPrompts,
@@ -871,11 +878,15 @@ function MessageBubble({
   drills,
   conversationId,
   isStreaming,
+  messageIndex,
+  onEdit,
 }: {
   message: ChatMessage;
   drills: Drill[];
   conversationId: string | null;
   isStreaming: boolean;
+  messageIndex: number;
+  onEdit: () => void;
 }) {
   const isUser = message.role === "user";
   if (!isUser) {
@@ -899,8 +910,21 @@ function MessageBubble({
   }
   return (
     <div className="flex justify-end py-1">
-      <div className="max-w-[88%] rounded-2xl rounded-tr-md bg-gradient-to-br from-orange-400 to-orange-600 px-4 py-3 text-[15px] font-medium leading-7 text-zinc-950 shadow-[0_8px_28px_rgba(249,115,22,0.18)]">
-        <p className="whitespace-pre-wrap">{message.content}</p>
+      <div className="flex max-w-[88%] flex-col items-end gap-1">
+        <div className="rounded-2xl rounded-tr-md bg-gradient-to-br from-orange-400 to-orange-600 px-4 py-3 text-[15px] font-medium leading-7 text-zinc-950 shadow-[0_8px_28px_rgba(249,115,22,0.18)]">
+          <p className="whitespace-pre-wrap">{message.content}</p>
+        </div>
+        <button
+          type="button"
+          onClick={onEdit}
+          disabled={isStreaming}
+          className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-semibold text-zinc-500 transition-colors hover:bg-white/[0.05] hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300/70 disabled:cursor-not-allowed disabled:opacity-40"
+          aria-label={`Edit your message ${messageIndex + 1}`}
+          data-testid={`button-coach-p-edit-${messageIndex}`}
+        >
+          <Pencil className="h-3 w-3" aria-hidden="true" />
+          Edit
+        </button>
       </div>
     </div>
   );
@@ -933,6 +957,7 @@ export default function CoachPPage() {
   const { openProOffer } = useProUpgrade();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
+  const [editingMessageIndex, setEditingMessageIndex] = useState<number | null>(null);
   const [composerFocused, setComposerFocused] = useState(false);
   const [usage, setUsage] = useState<CoachPUsage | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -966,6 +991,10 @@ export default function CoachPPage() {
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const assistantStreamStartedRef = useRef(false);
   const streamingConversationIdRef = useRef<string | null>(null);
+  const activeChatAbortControllerRef = useRef<AbortController | null>(null);
+  const cancelledChatRequestRef = useRef(false);
+  const pendingEditRef = useRef<{ messageIndex: number; messages: ChatMessage[]; draft: string } | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (hasAssignedOpeningQuestion.current) return;
@@ -1080,11 +1109,13 @@ export default function CoachPPage() {
 
   const currentUsage = usage ?? subscription?.coachP ?? null;
   const isUnlimited = subscription?.plan === "pro" || (subscription?.plan as string | undefined) === "pro-infinity" || currentUsage?.limit === null;
+  const quotaLabel = getCoachPQuotaLabel(currentUsage);
   const canSend = projectBuilderMode || isUnlimited || currentUsage?.remaining == null || currentUsage.remaining > 0;
   const chatMutation = useMutation({
     mutationFn: async (request: {
       message: string;
       conversationId: string | null;
+      editFromMessageIndex?: number;
       projectBuilder?: boolean;
       projectBuilderAction?: "start" | "answer";
       workoutBuilder?: boolean;
@@ -1093,83 +1124,103 @@ export default function CoachPPage() {
       profileInsight?: boolean;
       profileInsightContext?: CoachPProfileInsightContext;
     }): Promise<CoachPStreamResult> => {
-      const response = await apiRequest("POST", "/api/coach-p/chat", request);
-      const reader = response.body?.getReader();
-      if (!reader) throw new Error("Coach P streaming is unavailable.");
+      const controller = new AbortController();
+      activeChatAbortControllerRef.current = controller;
+      try {
+        const response = await apiRequest("POST", "/api/coach-p/chat", request, { signal: controller.signal });
+        const reader = response.body?.getReader();
+        if (!reader) throw new Error("Coach P streaming is unavailable.");
 
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let streamedMessage = "";
-      let result: CoachPStreamResult | null = null;
-      let assistantMessageAdded = false;
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let streamedMessage = "";
+        let result: CoachPStreamResult | null = null;
+        let assistantMessageAdded = false;
 
-      const appendAssistantText = (text: string) => {
-        streamedMessage += text;
-        if (!assistantMessageAdded) {
-          assistantMessageAdded = true;
-          assistantStreamStartedRef.current = true;
-          setMessages((previous) => [...previous, { role: "assistant", content: "" }]);
-        }
-        pendingAssistantTextRef.current += text;
-        pumpAssistantText();
-      };
-
-      const handleFrame = (frame: string) => {
-        const lines = frame.split("\n");
-        const event = lines.find((line) => line.startsWith("event:"))?.slice(6).trim() ?? "message";
-        const data = lines.filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trim()).join("\n");
-        if (!data) return;
-        const payload = JSON.parse(data) as {
-          stage?: string;
-          text?: string;
-          message?: string;
-          coachP?: CoachPUsage;
-          conversationId?: string;
-          projectReady?: boolean;
-          projectPrompt?: ProjectBuilderPrompt | null;
-          workoutPreview?: CoachPWorkoutPreview | null;
-          workoutIntake?: CoachPWorkoutIntake | null;
-          profileWorkoutBuilder?: boolean;
+        const appendAssistantText = (text: string) => {
+          streamedMessage += text;
+          if (!assistantMessageAdded) {
+            assistantMessageAdded = true;
+            assistantStreamStartedRef.current = true;
+            setMessages((previous) => [...previous, { role: "assistant", content: "" }]);
+          }
+          pendingAssistantTextRef.current += text;
+          pumpAssistantText();
         };
-        if (event === "conversation" && payload.conversationId) {
-          streamingConversationIdRef.current = payload.conversationId;
-          setConversationId(payload.conversationId);
-          setActiveCoachPConversationId(payload.conversationId);
-        } else if (event === "status" && payload.stage) {
-          setThinkingStage(payload.stage);
-        } else if (event === "delta" && payload.text) {
-          appendAssistantText(payload.text);
-        } else if (event === "done" && payload.message && payload.coachP && payload.conversationId) {
-          result = {
-            message: payload.message,
-            coachP: payload.coachP,
-            conversationId: payload.conversationId,
-            projectReady: payload.projectReady,
-            projectPrompt: payload.projectPrompt,
-            workoutPreview: payload.workoutPreview,
-            workoutIntake: payload.workoutIntake,
-            profileWorkoutBuilder: payload.profileWorkoutBuilder,
-          };
-          setThinkingStage(null);
-        } else if (event === "error") {
-          throw new Error(payload.message || "Coach P is unavailable right now.");
-        }
-      };
 
-      while (true) {
-        const { value, done } = await reader.read();
-        buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
-        const frames = buffer.split("\n\n");
-        buffer = frames.pop() ?? "";
-        frames.forEach(handleFrame);
-        if (done) break;
+        const handleFrame = (frame: string) => {
+          const lines = frame.split("\n");
+          const event = lines.find((line) => line.startsWith("event:"))?.slice(6).trim() ?? "message";
+          const data = lines.filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trim()).join("\n");
+          if (!data) return;
+          const payload = JSON.parse(data) as {
+            stage?: string;
+            text?: string;
+            message?: string;
+            coachP?: CoachPUsage;
+            conversationId?: string;
+            projectReady?: boolean;
+            projectPrompt?: ProjectBuilderPrompt | null;
+            workoutPreview?: CoachPWorkoutPreview | null;
+            workoutIntake?: CoachPWorkoutIntake | null;
+            profileWorkoutBuilder?: boolean;
+          };
+          if (event === "conversation" && payload.conversationId) {
+            streamingConversationIdRef.current = payload.conversationId;
+            setConversationId(payload.conversationId);
+            setActiveCoachPConversationId(payload.conversationId);
+          } else if (event === "status" && payload.stage) {
+            setThinkingStage(payload.stage);
+          } else if (event === "delta" && payload.text) {
+            appendAssistantText(payload.text);
+          } else if (event === "done" && payload.message && payload.coachP && payload.conversationId) {
+            result = {
+              message: payload.message,
+              coachP: payload.coachP,
+              conversationId: payload.conversationId,
+              projectReady: payload.projectReady,
+              projectPrompt: payload.projectPrompt,
+              workoutPreview: payload.workoutPreview,
+              workoutIntake: payload.workoutIntake,
+              profileWorkoutBuilder: payload.profileWorkoutBuilder,
+            };
+            if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+            typingTimerRef.current = null;
+            pendingAssistantTextRef.current = "";
+            assistantStreamStartedRef.current = true;
+            setMessages((previous) => {
+              const last = previous[previous.length - 1];
+              if (last?.role === "assistant") {
+                return [...previous.slice(0, -1), { ...last, content: payload.message! }];
+              }
+              return [...previous, { role: "assistant", content: payload.message! }];
+            });
+            setThinkingStage(null);
+          } else if (event === "error") {
+            throw new Error(payload.message || "Coach P is unavailable right now.");
+          }
+        };
+
+        while (true) {
+          const { value, done } = await reader.read();
+          buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
+          const frames = buffer.split("\n\n");
+          buffer = frames.pop() ?? "";
+          frames.forEach(handleFrame);
+          if (done) break;
+        }
+        if (buffer.trim()) handleFrame(buffer);
+        if (!result) throw new Error(streamedMessage ? "Coach P response ended early." : "Coach P returned no coaching response.");
+        await waitForAssistantText();
+        return result;
+      } finally {
+        if (activeChatAbortControllerRef.current === controller) activeChatAbortControllerRef.current = null;
       }
-      if (buffer.trim()) handleFrame(buffer);
-      if (!result) throw new Error(streamedMessage ? "Coach P response ended early." : "Coach P returned no coaching response.");
-      await waitForAssistantText();
-      return result;
     },
     onSuccess: (data) => {
+      pendingEditRef.current = null;
+      setEditingMessageIndex(null);
+      cancelledChatRequestRef.current = false;
       setUsage(data.coachP);
       setConversationId(data.conversationId);
       setActiveCoachPConversationId(data.conversationId);
@@ -1208,18 +1259,35 @@ export default function CoachPPage() {
       assistantStreamStartedRef.current = false;
       requestAnimationFrame(() => scrollToBottom("smooth"));
     },
-    onError: (error: Error) => {
+    onError: (error: Error, request) => {
       stopTyping();
       setThinkingStage(null);
       const streamingConversationId = streamingConversationIdRef.current;
-      if (streamingConversationId && getActiveCoachPConversationId() === streamingConversationId) {
+      const cancelled = cancelledChatRequestRef.current || isCoachPRequestCancelled(error);
+      const pendingEdit = pendingEditRef.current;
+      if (pendingEdit) {
+        setMessages(pendingEdit.messages);
+        setEditingMessageIndex(pendingEdit.messageIndex);
+        setDraft(pendingEdit.draft);
+        pendingEditRef.current = null;
+      } else {
+        setMessages((previous) => removeTrailingCoachPAssistantDraft(previous));
+      }
+      if (!request.conversationId && streamingConversationId && getActiveCoachPConversationId() === streamingConversationId) {
         setActiveCoachPConversationId(null);
       }
       streamingConversationIdRef.current = null;
-      setMessages((previous) => previous[previous.length - 1]?.role === "assistant" ? previous.slice(0, -1) : previous);
+      if (cancelled) {
+        cancelledChatRequestRef.current = false;
+        setErrorMessage(null);
+        setLimitReached(false);
+        return;
+      }
       if (error.message.includes("COACH_P_LIMIT_REACHED")) {
         setLimitReached(true);
         setErrorMessage("You’ve used your 3 Coach P questions this month.");
+        openProOffer("unlimited Coach P");
+        void queryClient.invalidateQueries({ queryKey: ["/api/billing/subscription"] });
       } else {
         setErrorMessage("Coach P couldn’t answer that right now. Try sending it again.");
       }
@@ -1292,15 +1360,41 @@ export default function CoachPPage() {
     },
   ) => {
     const content = value.trim();
-    const displayContent = options?.displayContent?.trim() || content;
-    const isProjectBuilder = options?.projectBuilder ?? projectBuilderMode;
-    const isWorkoutBuilder = options?.workoutBuilder ?? workoutBuilderMode;
-    if (!content || chatMutation.isPending || (!isProjectBuilder && !profileInsightMode && !canSend)) return;
+    const isEditing = editingMessageIndex !== null;
+    const messageIndex = editingMessageIndex;
+    const displayContent = isEditing ? content : options?.displayContent?.trim() || content;
+    const isProjectBuilder = isEditing ? false : options?.projectBuilder ?? projectBuilderMode;
+    const isWorkoutBuilder = isEditing ? false : options?.workoutBuilder ?? workoutBuilderMode;
+    if (!content || chatMutation.isPending) return;
+    if (getCoachPSendDecision(currentUsage, !isEditing && (isProjectBuilder || profileInsightMode)) === "upgrade") {
+      openProOffer("unlimited Coach P");
+      return;
+    }
+    const nextHistory = isEditing && messageIndex !== null
+      ? replaceCoachPEditedTurn(messages, messageIndex, displayContent)
+      : [...messages, { role: "user" as const, content: displayContent }];
+    if (!nextHistory) return;
+    if (isEditing && messageIndex !== null) {
+      pendingEditRef.current = { messageIndex, messages, draft: content };
+    }
     shouldFollowAssistantRef.current = true;
-    const nextHistory = [...messages, { role: "user" as const, content: displayContent }];
     setMessages(nextHistory);
-    if (isProjectBuilder) setProjectBuilderMode(true);
-    if (isWorkoutBuilder) setWorkoutBuilderMode(true);
+    if (isEditing) {
+      setProjectBuilderMode(false);
+      setProjectPrompt(null);
+      setWorkoutBuilderMode(false);
+      setProfileInsightMode(false);
+      setActiveProfileInsightContext(null);
+      setWelcomeWorkoutMode(false);
+      setWorkoutIntake(null);
+      setWorkoutAnswers(null);
+      setWorkoutPreview(null);
+      setSavedWorkoutId(null);
+      setProfileWorkoutBuilder(false);
+    } else {
+      if (isProjectBuilder) setProjectBuilderMode(true);
+      if (isWorkoutBuilder) setWorkoutBuilderMode(true);
+    }
     setDraft("");
     setErrorMessage(null);
     setLimitReached(false);
@@ -1312,16 +1406,45 @@ export default function CoachPPage() {
     chatMutation.mutate({
       message: content,
       conversationId,
-      projectBuilder: isProjectBuilder,
-      projectBuilderAction: options?.projectBuilderAction ?? (isProjectBuilder ? "answer" : undefined),
-      workoutBuilder: isWorkoutBuilder,
-      welcomeWorkout: options?.welcomeWorkout,
-      workoutAnswers: options?.workoutAnswers,
-      profileInsight: options?.profileInsight,
-      profileInsightContext: options?.profileInsightContext
-        ?? (profileInsightMode ? activeProfileInsightContext ?? undefined : undefined),
+      editFromMessageIndex: isEditing ? messageIndex ?? undefined : undefined,
+      projectBuilder: isEditing ? false : isProjectBuilder,
+      projectBuilderAction: isEditing ? undefined : options?.projectBuilderAction ?? (isProjectBuilder ? "answer" : undefined),
+      workoutBuilder: isEditing ? false : isWorkoutBuilder,
+      welcomeWorkout: isEditing ? false : options?.welcomeWorkout,
+      workoutAnswers: isEditing ? undefined : options?.workoutAnswers,
+      profileInsight: isEditing ? false : options?.profileInsight,
+      profileInsightContext: isEditing
+        ? undefined
+        : options?.profileInsightContext ?? (profileInsightMode ? activeProfileInsightContext ?? undefined : undefined),
     });
     requestAnimationFrame(() => scrollToBottom("smooth"));
+  };
+
+  const stopGeneration = () => {
+    const controller = activeChatAbortControllerRef.current;
+    if (!controller) return;
+    cancelledChatRequestRef.current = true;
+    controller.abort();
+    stopTyping();
+    setThinkingStage(null);
+    setMessages((previous) => removeTrailingCoachPAssistantDraft(previous));
+  };
+
+  const beginEditingMessage = (messageIndex: number, content: string) => {
+    if (chatMutation.isPending) return;
+    setEditingMessageIndex(messageIndex);
+    setDraft(content);
+    setErrorMessage(null);
+    setLimitReached(false);
+    requestAnimationFrame(() => composerRef.current?.focus());
+  };
+
+  const cancelEditingMessage = () => {
+    if (chatMutation.isPending) return;
+    setEditingMessageIndex(null);
+    setDraft("");
+    setErrorMessage(null);
+    setLimitReached(false);
   };
 
   const submitWorkoutIntake = (answers: CoachPWorkoutAnswers) => {
@@ -1343,6 +1466,8 @@ export default function CoachPPage() {
   const startNewConversation = () => {
     if (chatMutation.isPending) return;
     stopTyping();
+    pendingEditRef.current = null;
+    setEditingMessageIndex(null);
     setActiveCoachPConversationId(null);
     shouldFollowAssistantRef.current = true;
     setConversationId(null);
@@ -1383,6 +1508,8 @@ export default function CoachPPage() {
       setActiveCoachPConversationId(data.conversation.id);
       streamingConversationIdRef.current = null;
       shouldFollowAssistantRef.current = true;
+      pendingEditRef.current = null;
+      setEditingMessageIndex(null);
       setMessages(data.messages);
       if (data.messages.length === 0) {
         setErrorMessage("Coach P is still finishing this reply. Reopen this chat in a moment.");
@@ -1773,6 +1900,15 @@ export default function CoachPPage() {
             </div>
           </SheetContent>
         </Sheet>
+        {quotaLabel && (
+          <span
+            className="ml-auto min-w-[3.25rem] rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-right font-mono text-xs font-semibold tabular-nums text-zinc-300"
+            aria-label={`${currentUsage?.used ?? 0} of ${currentUsage?.limit ?? 0} Coach P messages used`}
+            data-testid="text-coach-p-usage"
+          >
+            {quotaLabel}
+          </span>
+        )}
       </header>
 
       <main className="mx-auto flex min-h-0 min-w-0 flex-1 w-full max-w-3xl flex-col px-3 sm:px-6">
@@ -1867,6 +2003,8 @@ export default function CoachPPage() {
                     drills={availableCoachDrills}
                     conversationId={conversationId}
                     isStreaming={chatMutation.isPending}
+                    messageIndex={index}
+                    onEdit={() => beginEditingMessage(index, message.content)}
                   />
                 ))}
                 {workoutIntake && !workoutPreview && !chatMutation.isPending && (
@@ -1976,9 +2114,24 @@ export default function CoachPPage() {
         )}
 
         <div className="z-30 shrink-0 bg-[#080808] pb-9 pt-2">
+          {editingMessageIndex !== null && (
+            <div className="mb-2 flex items-center justify-between gap-3 rounded-xl border border-orange-500/20 bg-orange-500/[0.06] px-3 py-2 text-xs text-orange-100/90">
+              <span>Editing this message will replace the conversation after it.</span>
+              <button
+                type="button"
+                onClick={cancelEditingMessage}
+                className="shrink-0 rounded-full px-2 py-1 font-semibold text-zinc-300 transition-colors hover:bg-white/[0.07] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300/70"
+                disabled={chatMutation.isPending}
+                data-testid="button-coach-p-cancel-edit"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
           <div className="relative flex min-h-[48px] items-center gap-2 rounded-[24px] border border-[#BA622B] bg-[#080808] px-2.5 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,.07),inset_0_0_0_1px_rgba(186,98,43,.12),0_0_18px_rgba(186,98,43,.2),0_8px_28px_rgba(0,0,0,.36)] backdrop-blur-2xl transition-[border-color,box-shadow] focus-within:border-[#D47A3C] focus-within:ring-2 focus-within:ring-[#BA622B]/45">
             <div className="flex min-w-0 flex-1 items-center">
               <Textarea
+                ref={composerRef}
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
                 onFocus={() => setComposerFocused(true)}
@@ -1989,25 +2142,41 @@ export default function CoachPPage() {
                     sendMessage(draft);
                   }
                 }}
-                placeholder={projectBuilderMode ? "Or type your own answer..." : profileInsightMode ? "Answer Coach P’s question..." : canSend ? "Ask Coach P anything about your game..." : "Monthly limit reached — type here after upgrading"}
+                placeholder={editingMessageIndex !== null ? "Edit your message..." : projectBuilderMode ? "Or type your own answer..." : profileInsightMode ? "Answer Coach P’s question..." : canSend ? "Ask Coach P anything about your game..." : "Monthly limit reached — send to view Pro options"}
                 disabled={chatMutation.isPending}
                 className="min-h-[34px] max-h-28 resize-none rounded-none border-0 bg-transparent px-2 py-1.5 text-[15px] text-zinc-100 placeholder:text-zinc-500 focus-visible:ring-0"
                 data-testid="textarea-coach-p"
               />
             </div>
-              <Button
-                size="icon"
-                onClick={() => sendMessage(draft)}
-                disabled={!draft.trim() || (!canSend && !profileInsightMode) || chatMutation.isPending}
-                 className={`h-9 w-9 shrink-0 rounded-full border transition-all ${
-                   draft.trim() && (canSend || profileInsightMode) && !chatMutation.isPending
+              {chatMutation.isPending ? (
+                <Button
+                  type="button"
+                  size="icon"
+                  onClick={stopGeneration}
+                  aria-label="Stop Coach P response"
+                  title="Stop response"
+                  className="h-9 w-9 shrink-0 rounded-full border border-white/30 bg-white/[0.08] text-white shadow-[inset_0_1px_1px_rgba(255,255,255,.14)] transition-colors hover:bg-white/[0.16] focus-visible:ring-2 focus-visible:ring-white/70"
+                  data-testid="button-stop-coach-p"
+                >
+                  <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="icon"
+                  onClick={() => sendMessage(draft)}
+                  disabled={!draft.trim()}
+                  aria-label={editingMessageIndex !== null ? "Resend edited Coach P message" : "Send message to Coach P"}
+                  className={`h-9 w-9 shrink-0 rounded-full border transition-all ${
+                    draft.trim()
                       ? "border-orange-100 bg-gradient-to-br from-orange-200 via-orange-400 to-orange-600 text-white shadow-[inset_0_1px_2px_rgba(255,255,255,.72),0_3px_12px_rgba(249,115,22,.32)] hover:brightness-110"
-                       : "cursor-not-allowed border-white/80 bg-gradient-to-br from-white via-zinc-200 to-zinc-500 text-zinc-950 shadow-[inset_0_1px_2px_rgba(255,255,255,.9),0_0_12px_rgba(255,255,255,.38)]"
+                      : "cursor-not-allowed border-white/80 bg-gradient-to-br from-white via-zinc-200 to-zinc-500 text-zinc-950 shadow-[inset_0_1px_2px_rgba(255,255,255,.9),0_0_12px_rgba(255,255,255,.38)]"
                   } disabled:!opacity-100`}
-                data-testid="button-send-coach-p"
-              >
-                {chatMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUp className="w-4 h-4" />}
-              </Button>
+                  data-testid="button-send-coach-p"
+                >
+                  <ArrowUp className="h-4 w-4" />
+                </Button>
+              )}
           </div>
           <p className="mt-1 hidden text-center text-[10px] tracking-wide text-zinc-700 sm:block">Shift + Enter for a new line</p>
         </div>

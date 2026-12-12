@@ -8,6 +8,7 @@ import { storage } from "./storage";
 import { DAY_TWO_RANGE_WORKOUT_ID, ensureDayTwoRangeWorkout, ensureDayFiveGameLikeWorkout } from "./seed";
 import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
 import { FREE_SAVED_WORKOUT_LIMIT } from "@shared/workout-limits";
+import { getCoachPEditPrefix } from "@shared/coach-p-chat-controls";
 import { getLockedCourseDays } from "@shared/course-access";
 import { calculateWeeklyTrainingGoalStreak, getWeeklyTrainingTarget } from "@shared/training-goal-streak";
 import { DRILL_TAG_CATALOG_IDS } from "../shared/drill-tag-catalog";
@@ -1986,6 +1987,7 @@ Start now with a warm one-line greeting that briefly references something specif
   app.post("/api/coach-p/chat", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     const userId = req.user!.claims.sub;
     const welcomeWorkoutConversationTitle = "My first Coach P workout";
+    const streamAbortController = new AbortController();
     let charged = false;
     let projectBuilderRequest = false;
     let conversationId: string | null = null;
@@ -1993,8 +1995,12 @@ Start now with a warm one-line greeting that briefly references something specif
     let requestContextMode: CoachPContextMode | null = null;
     const requestStartedAt = Date.now();
     const timings: Record<string, number> = {};
+    req.on("aborted", () => streamAbortController.abort());
+    res.on("close", () => {
+      if (!res.writableEnded) streamAbortController.abort();
+    });
     const sendSse = (event: string, data: unknown) => {
-      if (!res.writableEnded) {
+      if (!res.writableEnded && !res.destroyed) {
         res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
         res.flush?.();
       }
@@ -2013,6 +2019,7 @@ Start now with a warm one-line greeting that briefly references something specif
         workoutBuilder: z.boolean().optional(),
         welcomeWorkout: z.boolean().optional(),
         profileInsight: z.boolean().optional(),
+        editFromMessageIndex: z.number().int().min(0).max(10000).optional(),
         profileInsightContext: z.object({
           profile: z.object({
             currentSituation: z.string().max(120),
@@ -2044,6 +2051,12 @@ Start now with a warm one-line greeting that briefly references something specif
         }).optional(),
       }).safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ message: "Send a valid Coach P message." });
+      if (parsed.data.editFromMessageIndex !== undefined && !parsed.data.conversationId) {
+        return res.status(400).json({ message: "Choose a saved Coach P message to edit." });
+      }
+      if (parsed.data.editFromMessageIndex !== undefined && parsed.data.projectBuilder === true) {
+        return res.status(400).json({ message: "Project Builder messages cannot be edited through this action." });
+      }
       let workoutAnswers: CoachPWorkoutAnswers | null = null;
       if (parsed.data.workoutAnswers) {
         try {
@@ -2297,7 +2310,30 @@ Start now with a warm one-line greeting that briefly references something specif
         });
         conversationId = conversation.id;
       }
-      const previousMessages = conversation ? await storage.getCoachPMessages(conversation.id) : [];
+      const storedMessages = conversation ? await storage.getCoachPMessages(conversation.id) : [];
+      const editFromMessageIndex = parsed.data.editFromMessageIndex;
+      const editedHistoryPrefix = editFromMessageIndex === undefined
+        ? null
+        : getCoachPEditPrefix(storedMessages, editFromMessageIndex);
+      if (editFromMessageIndex !== undefined && !editedHistoryPrefix) {
+        return res.status(400).json({ message: "Choose one of your player messages to edit." });
+      }
+      const previousMessages = editedHistoryPrefix ?? storedMessages;
+      const persistCoachPTurn = async (
+        userMessage: Parameters<typeof storage.createCoachPMessage>[0],
+        assistantMessage: Parameters<typeof storage.createCoachPMessage>[0],
+      ) => {
+        if (!conversation) return;
+        if (editFromMessageIndex !== undefined) {
+          await storage.replaceCoachPConversationTail(conversation.id, editFromMessageIndex, [userMessage, assistantMessage]);
+          return;
+        }
+        await storage.createCoachPMessage(userMessage);
+        await storage.createCoachPMessage(assistantMessage);
+        await storage.updateCoachPConversation(conversation.id, userId, {
+          messageCount: previousMessages.length + 2,
+        });
+      };
       const isWelcomeWorkoutConversation = welcomeWorkoutStartRequest
         || conversation?.title === welcomeWorkoutConversationTitle;
       const priorProfileInsightMessages = previousMessages.filter(
@@ -2351,7 +2387,9 @@ Start now with a warm one-line greeting that briefly references something specif
       const rollingContext = journalEntry
         ? journalMessages
         : [
-            conversation?.summary ? `ROLLING COACHING MEMORY:\n${conversation.summary}` : "",
+            editFromMessageIndex === undefined && conversation?.summary
+              ? `ROLLING COACHING MEMORY:\n${conversation.summary}`
+              : "",
             ...previousMessages.slice(-8).map(message => ({ role: message.role, content: message.content })),
             { role: "user" as const, content: lastUserMessage.content },
           ].filter(Boolean);
@@ -2914,31 +2952,30 @@ PLAYER PROFILE DETAILS
         });
         const intakeMessage = intake.intro;
         const storedIntakeMessage = formatCoachPWorkoutIntake(intake);
-        await storage.createCoachPMessage({
-          conversationId: conversation.id,
-          role: "user",
-          content: lastUserMessage.content,
-          model: null,
-          contextMode: "workout",
-          promptTokens: null,
-          completionTokens: null,
-          totalTokens: null,
-          latencyMs: null,
-        });
-        await storage.createCoachPMessage({
-          conversationId: conversation.id,
-          role: "assistant",
-          content: storedIntakeMessage,
-          model: "workout-intake",
-          contextMode: "workout",
-          promptTokens: null,
-          completionTokens: null,
-          totalTokens: null,
-          latencyMs: Date.now() - requestStartedAt,
-        });
-        await storage.updateCoachPConversation(conversation.id, userId, {
-          messageCount: previousMessages.length + 2,
-        });
+        await persistCoachPTurn(
+          {
+            conversationId: conversation.id,
+            role: "user",
+            content: lastUserMessage.content,
+            model: null,
+            contextMode: "workout",
+            promptTokens: null,
+            completionTokens: null,
+            totalTokens: null,
+            latencyMs: null,
+          },
+          {
+            conversationId: conversation.id,
+            role: "assistant",
+            content: storedIntakeMessage,
+            model: "workout-intake",
+            contextMode: "workout",
+            promptTokens: null,
+            completionTokens: null,
+            totalTokens: null,
+            latencyMs: Date.now() - requestStartedAt,
+          },
+        );
         await storage.recordCoachPRequest({
           userId,
           conversationId: conversation.id,
@@ -3102,32 +3139,31 @@ COACHING RULES:
           );
           timings.model = 0;
           timings.total = Date.now() - requestStartedAt;
-          await storage.createCoachPMessage({
-            conversationId: conversation.id,
-            role: "user",
-            content: lastUserMessage.content,
-            model: null,
-            contextMode: "workout",
-            promptTokens: null,
-            completionTokens: null,
-            totalTokens: null,
-            latencyMs: null,
-          });
-          await storage.createCoachPMessage({
-            conversationId: conversation.id,
-            role: "assistant",
-            content: built.response,
-            workoutPreview: built.workout,
-            model: requestModel,
-            contextMode: "workout",
-            promptTokens: null,
-            completionTokens: null,
-            totalTokens: null,
-            latencyMs: 0,
-          });
-          await storage.updateCoachPConversation(conversation.id, userId, {
-            messageCount: previousMessages.length + 2,
-          });
+          await persistCoachPTurn(
+            {
+              conversationId: conversation.id,
+              role: "user",
+              content: lastUserMessage.content,
+              model: null,
+              contextMode: "workout",
+              promptTokens: null,
+              completionTokens: null,
+              totalTokens: null,
+              latencyMs: null,
+            },
+            {
+              conversationId: conversation.id,
+              role: "assistant",
+              content: built.response,
+              workoutPreview: built.workout,
+              model: requestModel,
+              contextMode: "workout",
+              promptTokens: null,
+              completionTokens: null,
+              totalTokens: null,
+              latencyMs: 0,
+            },
+          );
           await storage.recordCoachPRequest({
             userId,
             conversationId: conversation.id,
@@ -3269,31 +3305,30 @@ ${JSON.stringify(catalogForPrompt)}
         timings.total = Date.now() - requestStartedAt;
         const costs = getCoachPCost(model, tokenUsage);
         if (conversation) {
-          await storage.createCoachPMessage({
-            conversationId: conversation.id,
-            role: "user",
-            content: lastUserMessage.content,
-            model: null,
-            contextMode,
-            promptTokens: null,
-            completionTokens: null,
-            totalTokens: null,
-            latencyMs: null,
-          });
-          await storage.createCoachPMessage({
-            conversationId: conversation.id,
-            role: "assistant",
-            content: storedMessage,
-            model,
-            contextMode,
-            promptTokens: tokenUsage?.prompt_tokens ?? null,
-            completionTokens: tokenUsage?.completion_tokens ?? null,
-            totalTokens: tokenUsage?.total_tokens ?? null,
-            latencyMs: timings.model,
-          });
-          await storage.updateCoachPConversation(conversation.id, userId, {
-            messageCount: previousMessages.length + 2,
-          });
+          await persistCoachPTurn(
+            {
+              conversationId: conversation.id,
+              role: "user",
+              content: lastUserMessage.content,
+              model: null,
+              contextMode,
+              promptTokens: null,
+              completionTokens: null,
+              totalTokens: null,
+              latencyMs: null,
+            },
+            {
+              conversationId: conversation.id,
+              role: "assistant",
+              content: storedMessage,
+              model,
+              contextMode,
+              promptTokens: tokenUsage?.prompt_tokens ?? null,
+              completionTokens: tokenUsage?.completion_tokens ?? null,
+              totalTokens: tokenUsage?.total_tokens ?? null,
+              latencyMs: timings.model,
+            },
+          );
         }
         await storage.recordCoachPRequest({
           userId,
@@ -3329,6 +3364,11 @@ ${JSON.stringify(catalogForPrompt)}
         apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
         baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
       });
+      if (streamAbortController.signal.aborted) {
+        const cancellationError = new Error("Coach P generation was cancelled.");
+        cancellationError.name = "AbortError";
+        throw cancellationError;
+      }
       const completion = await openai.chat.completions.create({
         model,
         messages: [
@@ -3341,7 +3381,7 @@ ${JSON.stringify(catalogForPrompt)}
         reasoning_effort: "low",
         stream: true,
         stream_options: { include_usage: true },
-      });
+      }, { signal: streamAbortController.signal });
       requestModel = model;
       let message = "";
       for await (const chunk of completion) {
@@ -3377,32 +3417,30 @@ ${JSON.stringify(catalogForPrompt)}
       timings.total = Date.now() - requestStartedAt;
       const costs = getCoachPCost(model, tokenUsage);
       if (conversation) {
-        await storage.createCoachPMessage({
-          conversationId: conversation.id,
-          role: "user",
-          content: lastUserMessage.content,
-          model: null,
-          contextMode,
-          promptTokens: null,
-          completionTokens: null,
-          totalTokens: null,
-          latencyMs: null,
-        });
-        await storage.createCoachPMessage({
-          conversationId: conversation.id,
-          role: "assistant",
-          content: message,
-          model,
-          contextMode,
-          promptTokens: tokenUsage?.prompt_tokens ?? null,
-          completionTokens: tokenUsage?.completion_tokens ?? null,
-          totalTokens: tokenUsage?.total_tokens ?? null,
-          latencyMs: timings.model,
-        });
-        const totalMessageCount = previousMessages.length + 2;
-        await storage.updateCoachPConversation(conversation.id, userId, {
-          messageCount: totalMessageCount,
-        });
+        await persistCoachPTurn(
+          {
+            conversationId: conversation.id,
+            role: "user",
+            content: lastUserMessage.content,
+            model: null,
+            contextMode,
+            promptTokens: null,
+            completionTokens: null,
+            totalTokens: null,
+            latencyMs: null,
+          },
+          {
+            conversationId: conversation.id,
+            role: "assistant",
+            content: message,
+            model,
+            contextMode,
+            promptTokens: tokenUsage?.prompt_tokens ?? null,
+            completionTokens: tokenUsage?.completion_tokens ?? null,
+            totalTokens: tokenUsage?.total_tokens ?? null,
+            latencyMs: timings.model,
+          },
+        );
       }
       await storage.recordCoachPRequest({
         userId,
@@ -3442,6 +3480,8 @@ ${JSON.stringify(catalogForPrompt)}
       res.end();
       if (conversation) void refreshCoachPSummary(userId, conversation.id);
     } catch (error) {
+      const cancelled = streamAbortController.signal.aborted
+        || (error instanceof Error && error.name === "AbortError");
       if (charged) await refundCoachPQuestion(userId).catch((refundError) => console.error("Coach P quota refund failed:", refundError));
       await storage.recordCoachPRequest({
         userId,
@@ -3450,12 +3490,15 @@ ${JSON.stringify(catalogForPrompt)}
         status: "error",
         model: requestModel,
         contextMode: requestContextMode,
-        errorMessage: error instanceof Error ? error.message.slice(0, 500) : "Coach P request failed",
+        errorMessage: cancelled
+          ? "Player stopped Coach P generation."
+          : error instanceof Error ? error.message.slice(0, 500) : "Coach P request failed",
         contextMs: timings.context,
         promptMs: timings.prompt,
         modelMs: timings.model,
         totalMs: Date.now() - requestStartedAt,
       }).catch((analyticsError) => console.error("Coach P error analytics failed:", analyticsError));
+      if (cancelled || req.aborted || res.destroyed) return;
       console.error("Error generating Coach P response:", error);
       if (res.headersSent) {
         sendSse("error", { message: "Coach P is unavailable right now. Please try again." });
