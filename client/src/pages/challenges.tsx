@@ -10,6 +10,7 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import PersonalRecordsSection from "@/components/personal-records-section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -374,6 +375,8 @@ export default function ChallengesPage() {
           )}
         </section>
       )}
+
+      <PersonalRecordsSection />
 
       <Dialog
         open={createOpen}
