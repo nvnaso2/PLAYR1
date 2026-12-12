@@ -2745,20 +2745,13 @@ type CareerStats = {
   }>;
 };
 
+type StatsDetailSelection =
+  | { type: "season"; season: Season }
+  | { type: "game"; game: Game };
+
 function fmtPct(made: number, attempted: number): string {
   if (attempted === 0) return "-";
   return ((made / attempted) * 100).toFixed(1) + "%";
-}
-
-const SEASON_LOG_EXPANDED_STORAGE_KEY = "playr1:stats:season-log-expanded-v2";
-
-function readSeasonLogExpandedPreference(): boolean {
-  if (typeof window === "undefined") return true;
-  try {
-    return window.localStorage.getItem(SEASON_LOG_EXPANDED_STORAGE_KEY) === "true";
-  } catch {
-    return false;
-  }
 }
 
 function StatsViewToggle({
@@ -2805,8 +2798,6 @@ function StatsOverviewCard({
   statsView,
   onStatsViewChange,
   selectedSeasonId,
-  isManaging,
-  onToggleManagement,
   onScopeChange,
   onSeasonChange,
   seasonGames,
@@ -2816,13 +2807,9 @@ function StatsOverviewCard({
   onImportStats,
   onShareCareer,
   showPageHeaderActions,
-  onShareGame,
-  onEditGame,
-  onDeleteGame,
-  onToggleSeasonActive,
-  onEditSeason,
+  onViewSeason,
+  onViewGame,
   onShareSeason,
-  onDeleteSeason,
 }: {
   careerStats?: CareerStats;
   seasons: Season[];
@@ -2830,8 +2817,6 @@ function StatsOverviewCard({
   statsView: "averages" | "totals";
   onStatsViewChange: (view: "averages" | "totals") => void;
   selectedSeasonId: string;
-  isManaging: boolean;
-  onToggleManagement: () => void;
   onScopeChange: (scope: "career" | "season") => void;
   onSeasonChange: (seasonId: string) => void;
   seasonGames?: Game[];
@@ -2841,24 +2826,10 @@ function StatsOverviewCard({
   onImportStats: () => void;
   onShareCareer: () => void;
   showPageHeaderActions: boolean;
-  onShareGame: (gameId: string) => void;
-  onEditGame: (game: Game) => void;
-  onDeleteGame: (gameId: string) => void;
-  onToggleSeasonActive: (season: Season) => void;
-  onEditSeason: (season: Season) => void;
+  onViewSeason: (season: Season) => void;
+  onViewGame: (game: Game) => void;
   onShareSeason: (seasonId: string) => void;
-  onDeleteSeason: (seasonId: string) => void;
 }) {
-  const [seasonLogExpanded, setSeasonLogExpanded] = useState(readSeasonLogExpandedPreference);
-  const toggleSeasonLog = () => {
-    const nextExpanded = !seasonLogExpanded;
-    setSeasonLogExpanded(nextExpanded);
-    try {
-      window.localStorage.setItem(SEASON_LOG_EXPANDED_STORAGE_KEY, String(nextExpanded));
-    } catch {
-      // Keep the toggle usable in browsers that block local storage.
-    }
-  };
   const selectedSeason = seasons.find((season) => season.id === selectedSeasonId);
   const seasonStats = careerStats?.seasonBreakdown?.find((season) => season.seasonId === selectedSeasonId);
   const seasonLog = [...seasons].sort((a, b) => {
@@ -2914,9 +2885,12 @@ function StatsOverviewCard({
 
   return (
     <section
-      className="space-y-5 p-0 text-zinc-100 sm:space-y-6"
+      className={showPageHeaderActions
+        ? "flex min-h-0 flex-1 flex-col overflow-hidden text-zinc-100"
+        : "space-y-5 p-0 text-zinc-100 sm:space-y-6"}
       data-testid="career-stats-overview"
     >
+      <div className={`shrink-0 ${showPageHeaderActions ? "space-y-4" : "space-y-5"}`}>
         <div className="flex min-w-0 items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500">Your performance</p>
@@ -2925,13 +2899,13 @@ function StatsOverviewCard({
                   value={statsScope === "season" && selectedSeasonId ? selectedSeasonId : "career"}
                   onValueChange={(value) => value === "career" ? onScopeChange("career") : onSeasonChange(value)}
                 >
-                  <SelectTrigger className="h-9 w-[132px] rounded-lg border-white/15 bg-[#111] text-sm font-semibold text-white min-[380px]:w-[160px] sm:w-[220px] lg:w-[240px]" data-testid="select-stats-season" aria-label="Choose career or season stats">
+                  <SelectTrigger className="h-9 w-[132px] rounded-lg border-white/15 bg-white/[0.055] text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.07)] backdrop-blur-xl min-[380px]:w-[160px] sm:w-[220px] lg:w-[240px]" data-testid="select-stats-season" aria-label="Choose career or season stats">
                     <SelectValue placeholder="Choose stats" />
                   </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="career">Career overview</SelectItem>
+                  <SelectContent className="border border-white/15 bg-black/80 text-zinc-100 shadow-[0_16px_48px_rgba(0,0,0,.7)] backdrop-blur-2xl">
+                    <SelectItem value="career" className="focus:bg-white/[0.09] focus:text-white">Career overview</SelectItem>
                     {seasons.map((season) => (
-                      <SelectItem key={season.id} value={season.id}>{season.name} · {season.year}</SelectItem>
+                      <SelectItem key={season.id} value={season.id} className="focus:bg-white/[0.09] focus:text-white">{season.name} · {season.year}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -3028,162 +3002,262 @@ function StatsOverviewCard({
             ))}
           </div>
         )}
+        </div>
         {statsScope === "career" && (
-          <section aria-labelledby="stats-season-log-heading" className="border-t border-white/10 pt-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div>
-                  <h3 id="stats-season-log-heading" className="text-sm font-bold text-zinc-200">Season history</h3>
-                  <p className="mt-0.5 text-[10px] text-zinc-600">{seasons.length} {seasons.length === 1 ? "season" : "seasons"}</p>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={toggleSeasonLog}
-                  className="h-8 rounded-md px-2 text-[11px] text-zinc-400 hover:bg-white/[0.06] hover:text-white"
-                  aria-expanded={seasonLogExpanded}
-                  aria-controls="stats-season-log-content"
-                  aria-label={`${seasonLogExpanded ? "Hide" : "Show"} season log`}
-                  data-testid="button-toggle-season-log"
-                >
-                  {seasonLogExpanded ? "Hide history" : "View history"}
-                  <ChevronDown className={`ml-1 h-3.5 w-3.5 transition-transform ${seasonLogExpanded ? "rotate-180" : ""}`} />
-                </Button>
-              </div>
-            </div>
-            <div id="stats-season-log-content" hidden={!seasonLogExpanded}>
-            <div className="mb-3 mt-3 flex justify-end gap-2">
-              {isManaging && (
-              <Button type="button" size="sm" variant="outline" onClick={onImportStats} className="h-8 rounded-md border-white/15 px-3 text-[11px] text-zinc-300 hover:bg-white/[0.06] hover:text-white" data-testid="button-import-csv-overview">
-                  <Upload className="mr-1.5 h-3.5 w-3.5" />Import
-                </Button>
-              )}
-              <Button type="button" size="sm" variant="outline" onClick={onToggleManagement} className="h-8 rounded-md border-white/15 px-3 text-[11px] text-zinc-300 hover:bg-white/[0.06] hover:text-white" aria-pressed={isManaging} data-testid="button-toggle-stats-management">
-                {isManaging ? "Done" : "Manage"}
+          <section aria-label="Season list" className={showPageHeaderActions ? "flex min-h-0 flex-1 flex-col border-t border-white/10 pt-2" : "border-t border-white/10 pt-4"}>
+            <div className="flex shrink-0 justify-end pb-2">
+              <Button type="button" size="sm" variant="outline" onClick={onImportStats} className="h-8 rounded-lg border-white/15 px-3 text-[11px] text-zinc-300 hover:bg-white/[0.06] hover:text-white" data-testid="button-import-csv-overview">
+                <Upload className="mr-1.5 h-3.5 w-3.5" />Import
               </Button>
             </div>
             {seasonLog.length > 0 ? (
-                <div className="divide-y divide-white/10">
+              <div className={`${showPageHeaderActions ? "min-h-0 flex-1 overflow-y-auto overscroll-contain" : ""} divide-y divide-white/10 pr-1`}>
                 {seasonLog.map((season) => {
                   const seasonSummary = careerStats?.seasonBreakdown?.find((entry) => entry.seasonId === season.id);
                   const isActive = season.isActive !== false;
                   return (
-                    <article key={season.id} className="flex flex-wrap items-center justify-between gap-2 py-3" data-testid={`season-log-${season.id}`}>
-                      <button
-                        type="button"
-                        className="min-w-0 flex-1 text-left"
-                        onClick={() => onSeasonChange(season.id)}
-                        aria-label={`View ${season.name} game log`}
-                        data-testid={`button-view-season-${season.id}`}
-                      >
+                    <button
+                      key={season.id}
+                      type="button"
+                      className="flex w-full items-center justify-between gap-3 py-3 text-left transition hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500"
+                      onClick={() => onViewSeason(season)}
+                      aria-label={`View ${season.name} season details`}
+                      data-testid={`button-view-season-${season.id}`}
+                    >
+                      <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className="truncate text-xs font-semibold text-zinc-200">{season.name}</span>
+                          <span className="truncate text-sm font-semibold text-white">{season.name}</span>
                           <span className={`text-[9px] font-bold uppercase tracking-wide ${isActive ? "text-orange-400" : "text-zinc-500"}`}>{isActive ? "Active" : "Completed"}</span>
                         </span>
-                        <span className="mt-0.5 block truncate text-[10px] text-zinc-600">
+                        <span className="mt-0.5 block truncate text-xs text-zinc-500">
                           {season.year}{season.teamName ? ` · ${season.teamName}` : ""} · {seasonSummary?.gamesPlayed ?? 0} games
                         </span>
-                      </button>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <Button type="button" size="sm" variant="ghost" onClick={() => onSeasonChange(season.id)} className="h-8 rounded-md px-2 text-[10px] text-zinc-300 hover:bg-white/[0.06] hover:text-white" data-testid={`button-open-season-${season.id}`}>
-                          Open <ChevronRight className="ml-0.5 h-3.5 w-3.5" />
-                        </Button>
-                        {isManaging && (
-                          <>
-                            <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => onToggleSeasonActive(season)} title={isActive ? "Mark as completed" : "Mark as active"} aria-label={isActive ? `Mark ${season.name} as completed` : `Mark ${season.name} as active`} data-testid={`button-toggle-season-${season.id}`}>
-                              {isActive ? <CheckCircle className="h-4 w-4 text-emerald-400" /> : <Circle className="h-4 w-4 text-zinc-500" />}
-                            </Button>
-                            <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => onEditSeason(season)} title="Edit season" aria-label={`Edit ${season.name}`} data-testid={`button-edit-season-${season.id}`}>
-                              <Pencil className="h-3.5 w-3.5 text-zinc-400" />
-                            </Button>
-                            <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => onShareSeason(season.id)} title="Share season stats" aria-label={`Share ${season.name} stats`} data-testid={`button-share-season-${season.id}`}>
-                              <Share2 className="h-3.5 w-3.5 text-zinc-400" />
-                            </Button>
-                            <Button type="button" size="icon" variant="ghost" className="h-7 w-7 hover:text-red-300" onClick={() => onDeleteSeason(season.id)} title="Delete season" aria-label={`Delete ${season.name}`} data-testid={`button-delete-season-${season.id}`}>
-                              <Trash2 className="h-3.5 w-3.5 text-zinc-400" />
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    </article>
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span className="block text-sm font-bold tabular-nums text-orange-400">{seasonSummary?.avgPoints?.toFixed(1) ?? "0.0"} PPG</span>
+                        <span className="block text-[10px] text-zinc-500">{seasonSummary?.wins ?? 0}-{seasonSummary?.losses ?? 0}</span>
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />
+                    </button>
                   );
                 })}
               </div>
             ) : (
               <p className="border-y border-white/10 px-3 py-6 text-center text-sm text-zinc-400">
-                No seasons yet. Use <span className="font-semibold text-white">New Season</span> to start tracking.
+                No seasons yet. Use <span className="font-semibold text-white">+ Season</span> to start tracking.
               </p>
             )}
-            </div>
           </section>
         )}
         {statsScope === "season" && selectedSeason && (
-          <section aria-labelledby="stats-game-log-heading" className="border-t border-white/10 pt-4">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 id="stats-game-log-heading" className="text-sm font-bold text-zinc-200">Game results</h3>
-                <p className="mt-0.5 text-[10px] text-zinc-600">{selectedSeason.name} · {seasonGames?.length ?? 0} games</p>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <Button type="button" size="sm" variant="outline" onClick={onToggleManagement} className="h-8 rounded-md border-white/15 px-3 text-[11px] text-zinc-300 hover:bg-white/[0.06] hover:text-white" aria-pressed={isManaging} data-testid="button-toggle-stats-management">
-                  {isManaging ? "Done" : "Manage"}
-                </Button>
-                {isManaging && (
-                  <div className="flex items-center gap-0.5 border-l border-white/[0.08] pl-1">
-                    <Button type="button" size="icon" variant="ghost" className="h-8 w-8" onClick={() => onToggleSeasonActive(selectedSeason)} title={selectedSeason.isActive === false ? "Mark as active" : "Mark as completed"} aria-label={selectedSeason.isActive === false ? "Mark this season as active" : "Mark this season as completed"} data-testid={`button-toggle-season-${selectedSeason.id}`}>
-                      {selectedSeason.isActive === false ? <Circle className="h-4 w-4 text-zinc-500" /> : <CheckCircle className="h-4 w-4 text-emerald-400" />}
-                    </Button>
-                    <Button type="button" size="icon" variant="ghost" className="h-8 w-8" onClick={() => onEditSeason(selectedSeason)} title="Edit season" aria-label={`Edit ${selectedSeason.name}`} data-testid={`button-edit-season-${selectedSeason.id}`}>
-                      <Pencil className="h-3.5 w-3.5 text-zinc-400" />
-                    </Button>
-                    <Button type="button" size="icon" variant="ghost" className="h-8 w-8" onClick={() => onShareSeason(selectedSeason.id)} title="Share season stats" aria-label={`Share ${selectedSeason.name} stats`} data-testid={`button-share-season-${selectedSeason.id}`}>
-                      <Share2 className="h-3.5 w-3.5 text-zinc-400" />
-                    </Button>
-                    <Button type="button" size="icon" variant="ghost" className="h-8 w-8 hover:text-red-300" onClick={() => onDeleteSeason(selectedSeason.id)} title="Delete season" aria-label={`Delete ${selectedSeason.name}`} data-testid={`button-delete-season-${selectedSeason.id}`}>
-                      <Trash2 className="h-3.5 w-3.5 text-zinc-400" />
-                    </Button>
-                  </div>
-                )}
-              </div>
-            </div>
+          <section aria-label={`Games in ${selectedSeason.name}`} className={showPageHeaderActions ? "flex min-h-0 flex-1 flex-col border-t border-white/10 pt-3" : "border-t border-white/10 pt-4"}>
             {seasonGamesLoading ? (
-              <div className="space-y-2" aria-label="Loading game log">
+              <div className={`${showPageHeaderActions ? "min-h-0 flex-1 overflow-y-auto" : ""} space-y-2`} aria-label="Loading game log">
                 <Skeleton className="h-12 rounded-none bg-white/[0.04]" />
                 <Skeleton className="h-12 rounded-none bg-white/[0.04]" />
               </div>
             ) : seasonGames && seasonGames.length > 0 ? (
-              <div className="max-h-[420px] divide-y divide-white/10 overflow-y-auto pr-1">
+              <div className={`${showPageHeaderActions ? "min-h-0 flex-1 overflow-y-auto overscroll-contain" : ""} divide-y divide-white/10 pr-1`}>
                 {seasonGames.map((game) => {
-                  const date = game.gameDate ? new Date(new Date(game.gameDate).toISOString().split("T")[0] + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "—";
+                  const date = game.gameDate ? new Date(new Date(game.gameDate).toISOString().split("T")[0] + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "—";
                   return (
-                    <article key={game.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-3" data-testid={`game-overview-${game.id}`}>
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-zinc-200">{game.isHome ? "vs" : "@"} {game.opponent || "TBD"}</p>
-                        <p className="mt-0.5 text-[10px] text-zinc-600">{date}{game.result ? ` · ${game.result} ${game.teamScore}-${game.opponentScore}` : ""}</p>
-                      </div>
-                      <p className="text-right text-[10px] font-bold tabular-nums text-zinc-300 sm:text-xs"><span className="text-orange-400">{game.points}</span> PTS<span className="ml-1.5 text-zinc-500">{game.rebounds} REB · {game.assists} AST · {game.steals} STL · {game.blocks} BLK</span></p>
-                      <div className="col-span-2 flex justify-end gap-1">
-                        <Button type="button" size="icon" variant="ghost" className="h-7 w-7 text-zinc-500 hover:text-zinc-100" aria-label={`Share stats for ${game.opponent || "game"} on ${date}`} title="Share game stats" onClick={() => onShareGame(game.id)} data-testid={`button-share-game-overview-${game.id}`}><Share2 className="h-3.5 w-3.5" /></Button>
-                        {isManaging && (
-                          <>
-                            <Button type="button" size="icon" variant="ghost" className="h-7 w-7 text-zinc-500 hover:text-zinc-100" aria-label={`Edit game against ${game.opponent || "opponent"}`} title="Edit game" onClick={() => onEditGame(game)} data-testid={`button-edit-game-overview-${game.id}`}><Pencil className="h-3.5 w-3.5" /></Button>
-                            <Button type="button" size="icon" variant="ghost" className="h-7 w-7 text-zinc-500 hover:text-red-300" aria-label={`Delete game against ${game.opponent || "opponent"}`} title="Delete game" onClick={() => onDeleteGame(game.id)} data-testid={`button-delete-game-overview-${game.id}`}><Trash2 className="h-3.5 w-3.5" /></Button>
-                          </>
-                        )}
-                      </div>
-                    </article>
+                    <button
+                      key={game.id}
+                      type="button"
+                      className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 py-3 text-left transition hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500"
+                      onClick={() => onViewGame(game)}
+                      aria-label={`View game against ${game.opponent || "opponent"} on ${date}`}
+                      data-testid={`game-overview-${game.id}`}
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold text-white">{game.isHome ? "vs" : "@"} {game.opponent || "TBD"}</span>
+                        <span className="mt-0.5 block truncate text-[10px] text-zinc-500">{date}{game.result ? ` · ${game.result} ${game.teamScore}-${game.opponentScore}` : ""}</span>
+                      </span>
+                      <span className="text-right text-xs font-bold tabular-nums text-zinc-300">
+                        <span className="text-orange-400">{game.points}</span> PTS
+                        <span className="mt-0.5 block text-[10px] font-medium text-zinc-500">{game.rebounds} REB · {game.assists} AST</span>
+                      </span>
+                      <ChevronRight className="h-4 w-4 text-zinc-500" aria-hidden="true" />
+                    </button>
                   );
                 })}
               </div>
             ) : (
-              <p className="border-y border-white/10 px-3 py-5 text-center text-sm text-zinc-400">
-                No game results yet. Use <span className="font-semibold text-white">Add Game Results</span> to log the first one.
+              <p className="border-y border-white/10 px-3 py-6 text-center text-sm text-zinc-400">
+                No game results yet. Use <span className="font-semibold text-white">+ Game</span> to log the first one.
               </p>
             )}
           </section>
         )}
     </section>
+  );
+}
+
+function StatsDetailDialog({
+  detail,
+  careerStats,
+  onClose,
+  onEditSeason,
+  onEditGame,
+  onShareSeason,
+  onShareGame,
+  onDeleteSeason,
+  onDeleteGame,
+  onToggleSeasonActive,
+}: {
+  detail: StatsDetailSelection | null;
+  careerStats?: CareerStats;
+  onClose: () => void;
+  onEditSeason: (season: Season) => void;
+  onEditGame: (game: Game) => void;
+  onShareSeason: (seasonId: string) => void;
+  onShareGame: (gameId: string) => void;
+  onDeleteSeason: (seasonId: string) => void;
+  onDeleteGame: (gameId: string) => void;
+  onToggleSeasonActive: (season: Season) => void;
+}) {
+  const seasonSummary = detail?.type === "season"
+    ? careerStats?.seasonBreakdown?.find((season) => season.seasonId === detail.season.id)
+    : undefined;
+  const gameDate = detail?.type === "game" && detail.game.gameDate
+    ? new Date(new Date(detail.game.gameDate).toISOString().split("T")[0] + "T12:00:00")
+      .toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" })
+    : "Date not set";
+  const glassCard = "rounded-xl border border-white/[0.09] bg-white/[0.045] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,.06)] backdrop-blur-xl";
+
+  return (
+    <Dialog open={!!detail} onOpenChange={(open) => !open && onClose()}>
+      {detail && (
+        <DialogContent className="max-h-[88dvh] max-w-lg overflow-y-auto rounded-3xl border border-white/15 bg-black/80 p-5 text-zinc-100 shadow-[0_28px_100px_rgba(0,0,0,.75)] backdrop-blur-2xl sm:p-6">
+          {detail.type === "season" ? (
+            <>
+              <DialogHeader>
+                <DialogTitle className="font-display text-2xl font-black uppercase text-white">{detail.season.name}</DialogTitle>
+                <DialogDescription className="text-zinc-400">
+                  {[detail.season.year, detail.season.teamName, detail.season.isActive === false ? "Completed" : "Active"].filter(Boolean).join(" · ")}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {[
+                  { label: "Games", value: seasonSummary?.gamesPlayed ?? 0 },
+                  { label: "Record", value: `${seasonSummary?.wins ?? 0}-${seasonSummary?.losses ?? 0}` },
+                  { label: "PPG", value: seasonSummary?.avgPoints?.toFixed(1) ?? "0.0" },
+                  { label: "RPG", value: seasonSummary?.avgRebounds?.toFixed(1) ?? "0.0" },
+                  { label: "APG", value: seasonSummary?.avgAssists?.toFixed(1) ?? "0.0" },
+                  { label: "SPG", value: seasonSummary?.avgSteals?.toFixed(1) ?? "0.0" },
+                  { label: "BPG", value: seasonSummary?.avgBlocks?.toFixed(1) ?? "0.0" },
+                  { label: "PTS", value: seasonSummary?.totalPoints ?? 0 },
+                  { label: "REB", value: seasonSummary?.totalRebounds ?? 0 },
+                  { label: "AST", value: seasonSummary?.totalAssists ?? 0 },
+                  { label: "STL", value: seasonSummary?.totalSteals ?? 0 },
+                  { label: "BLK", value: seasonSummary?.totalBlocks ?? 0 },
+                  { label: "FG%", value: fmtPct(seasonSummary?.totalFgMade ?? 0, seasonSummary?.totalFgAttempted ?? 0) },
+                  { label: "3PT%", value: fmtPct(seasonSummary?.totalThreePtMade ?? 0, seasonSummary?.totalThreePtAttempted ?? 0) },
+                  { label: "FT%", value: fmtPct(seasonSummary?.totalFtMade ?? 0, seasonSummary?.totalFtAttempted ?? 0) },
+                ].map((item) => (
+                  <div key={item.label} className={glassCard}>
+                    <p className="font-display text-lg font-black tabular-nums text-white">{item.value}</p>
+                    <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">{item.label}</p>
+                  </div>
+                ))}
+              </div>
+              {detail.season.teamGoal && (
+                <div className={glassCard}>
+                  <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">Season goal</p>
+                  <p className="mt-1 text-sm text-zinc-200">{detail.season.teamGoal}</p>
+                </div>
+              )}
+              <div className="flex flex-wrap justify-end gap-2 border-t border-white/10 pt-4">
+                <Button type="button" variant="ghost" size="sm" onClick={() => onToggleSeasonActive(detail.season)} className="text-zinc-300 hover:bg-white/[0.08] hover:text-white">
+                  {detail.season.isActive === false ? "Mark active" : "Mark completed"}
+                </Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => onShareSeason(detail.season.id)} className="text-zinc-300 hover:bg-white/[0.08] hover:text-white">
+                  <Share2 className="mr-1.5 h-3.5 w-3.5" />Share
+                </Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => onDeleteSeason(detail.season.id)} className="text-red-300 hover:bg-red-500/10 hover:text-red-200">
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />Delete
+                </Button>
+                <Button type="button" size="sm" onClick={() => onEditSeason(detail.season)} className="rounded-lg bg-orange-600 font-bold text-black hover:bg-orange-500" data-testid="button-edit-season-detail">
+                  <Pencil className="mr-1.5 h-3.5 w-3.5" />Edit season
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle className="font-display text-2xl font-black uppercase text-white">
+                  {detail.game.isHome ? "vs" : "@"} {detail.game.opponent || "TBD"}
+                </DialogTitle>
+                <DialogDescription className="text-zinc-400">
+                  {gameDate}{detail.game.result ? ` · ${detail.game.result === "W" ? "Win" : "Loss"}` : ""}
+                </DialogDescription>
+              </DialogHeader>
+              <div className={`${glassCard} flex items-center justify-between gap-4`}>
+                <div>
+                  <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">Final score</p>
+                  <p className="mt-1 text-xl font-black tabular-nums text-white">
+                    {detail.game.teamScore ?? "—"} <span className="text-zinc-600">—</span> {detail.game.opponentScore ?? "—"}
+                  </p>
+                </div>
+                {detail.game.result && (
+                  <span className={`rounded-full border px-3 py-1 text-xs font-black ${detail.game.result === "W" ? "border-orange-400/30 bg-orange-500/10 text-orange-300" : "border-white/10 bg-white/[0.04] text-zinc-300"}`}>
+                    {detail.game.result === "W" ? "WIN" : "LOSS"}
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {[
+                  { label: "Points", value: detail.game.points ?? 0 },
+                  { label: "Rebounds", value: detail.game.rebounds ?? 0 },
+                  { label: "Assists", value: detail.game.assists ?? 0 },
+                  { label: "Steals", value: detail.game.steals ?? 0 },
+                  { label: "Blocks", value: detail.game.blocks ?? 0 },
+                  { label: "Turnovers", value: detail.game.turnovers ?? 0 },
+                  { label: "Fouls", value: detail.game.fouls ?? 0 },
+                  { label: "Minutes", value: detail.game.minutesPlayed ?? 0 },
+                  { label: "Off. rebounds", value: detail.game.offensiveRebounds ?? 0 },
+                  { label: "Def. rebounds", value: detail.game.defensiveRebounds ?? 0 },
+                ].map((item) => (
+                  <div key={item.label} className={glassCard}>
+                    <p className="font-display text-lg font-black tabular-nums text-white">{item.value}</p>
+                    <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.1em] text-zinc-500">{item.label}</p>
+                  </div>
+                ))}
+              </div>
+              <div className={`${glassCard} grid grid-cols-3 divide-x divide-white/10`}>
+                {[
+                  { label: "FG", made: detail.game.fgMade ?? 0, attempts: detail.game.fgAttempted ?? 0 },
+                  { label: "3PT", made: detail.game.threePtMade ?? 0, attempts: detail.game.threePtAttempted ?? 0 },
+                  { label: "FT", made: detail.game.ftMade ?? 0, attempts: detail.game.ftAttempted ?? 0 },
+                ].map((item) => (
+                  <div key={item.label} className="px-2 text-center">
+                    <p className="font-bold tabular-nums text-orange-300">{fmtPct(item.made, item.attempts)}</p>
+                    <p className="mt-1 text-[9px] uppercase tracking-wide text-zinc-500">{item.label} · {item.made}/{item.attempts}</p>
+                  </div>
+                ))}
+              </div>
+              {detail.game.notes && (
+                <div className={glassCard}>
+                  <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">Notes</p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-zinc-200">{detail.game.notes}</p>
+                </div>
+              )}
+              <div className="flex justify-end gap-2 border-t border-white/10 pt-4">
+                <Button type="button" variant="ghost" size="sm" onClick={() => onShareGame(detail.game.id)} className="text-zinc-300 hover:bg-white/[0.08] hover:text-white">
+                  <Share2 className="mr-1.5 h-3.5 w-3.5" />Share
+                </Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => onDeleteGame(detail.game.id)} className="text-red-300 hover:bg-red-500/10 hover:text-red-200">
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />Delete
+                </Button>
+                <Button type="button" size="sm" onClick={() => onEditGame(detail.game)} className="rounded-lg bg-orange-600 font-bold text-black hover:bg-orange-500" data-testid="button-edit-game-detail">
+                  <Pencil className="mr-1.5 h-3.5 w-3.5" />Edit game
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      )}
+    </Dialog>
   );
 }
 
@@ -3215,7 +3289,7 @@ export function StatsTab({
   const [statsScope, setStatsScope] = useState<"career" | "season">("career");
   const [statsView, setStatsView] = useState<"averages" | "totals">("averages");
   const [statsSeasonId, setStatsSeasonId] = useState<string>("");
-  const [isManaging, setIsManaging] = useState(false);
+  const [statsDetail, setStatsDetail] = useState<StatsDetailSelection | null>(null);
   const [showSeasonDialog, setShowSeasonDialog] = useState(false);
   const [editingSeason, setEditingSeason] = useState<Season | null>(null);
   const [showGameDialog, setShowGameDialog] = useState(false);
@@ -3255,7 +3329,7 @@ export function StatsTab({
     }
   };
   const pageHeader = showPageHeader ? (
-    <header className="flex items-center justify-between gap-4">
+    <header className="flex shrink-0 items-center justify-between gap-4">
       <h1 className="text-2xl font-black uppercase tracking-wide text-white sm:text-3xl" data-testid="text-career-stats-title">
         Career Stats
       </h1>
@@ -3513,16 +3587,16 @@ export function StatsTab({
 
   if (seasonsLoading) {
     return (
-      <div className="space-y-6">
+      <div className={showPageHeader ? "flex min-h-0 flex-1 flex-col gap-3" : "space-y-6"}>
         {pageHeader}
-        <Skeleton className="h-32 w-full" />
-        <Skeleton className="h-48 w-full" />
+        <Skeleton className="h-32 w-full shrink-0" />
+        <Skeleton className="h-48 w-full min-h-0 flex-1" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className={showPageHeader ? "flex min-h-0 flex-1 flex-col gap-3" : "space-y-6"}>
       {pageHeader}
       {postJournalGameId && (
         <Card className="border-primary/25 bg-primary/5">
@@ -3545,8 +3619,6 @@ export function StatsTab({
         statsView={statsView}
         onStatsViewChange={setStatsView}
         selectedSeasonId={statsSeasonId}
-        isManaging={isManaging}
-        onToggleManagement={() => setIsManaging((current) => !current)}
         onScopeChange={(scope) => {
           setStatsScope(scope);
           if (scope === "season" && !statsSeasonId) {
@@ -3576,24 +3648,44 @@ export function StatsTab({
         onImportStats={() => setShowCsvImport(true)}
         onShareCareer={() => setShowCareerShareDialog(true)}
         showPageHeaderActions={showPageHeader}
-        onShareGame={setShareGameId}
-        onEditGame={(game) => openGameDialog(game)}
-        onDeleteGame={(gameId) => {
-          if (confirm('Delete this game?')) {
-            deleteGameMutation.mutate(gameId);
-          }
-        }}
-        onToggleSeasonActive={(season) => toggleSeasonActiveMutation.mutate({ id: season.id, isActive: season.isActive === false })}
-        onEditSeason={(season) => openSeasonDialog(season)}
+        onViewSeason={(season) => setStatsDetail({ type: "season", season })}
+        onViewGame={(game) => setStatsDetail({ type: "game", game })}
         onShareSeason={(seasonId) => {
           setShareSeasonId(seasonId);
           setShowSeasonShareDialog(true);
         }}
+      />
+
+      <StatsDetailDialog
+        detail={statsDetail}
+        careerStats={careerStats}
+        onClose={() => setStatsDetail(null)}
+        onEditSeason={(season) => {
+          setStatsDetail(null);
+          openSeasonDialog(season);
+        }}
+        onEditGame={(game) => {
+          setStatsDetail(null);
+          openGameDialog(game);
+        }}
+        onShareSeason={(seasonId) => {
+          setShareSeasonId(seasonId);
+          setShowSeasonShareDialog(true);
+        }}
+        onShareGame={setShareGameId}
         onDeleteSeason={(seasonId) => {
           if (confirm("Delete this season and all its games?")) {
+            setStatsDetail(null);
             deleteSeasonMutation.mutate(seasonId);
           }
         }}
+        onDeleteGame={(gameId) => {
+          if (confirm("Delete this game?")) {
+            setStatsDetail(null);
+            deleteGameMutation.mutate(gameId);
+          }
+        }}
+        onToggleSeasonActive={(season) => toggleSeasonActiveMutation.mutate({ id: season.id, isActive: season.isActive === false })}
       />
 
       <Dialog open={showSeasonDialog} onOpenChange={(open) => {

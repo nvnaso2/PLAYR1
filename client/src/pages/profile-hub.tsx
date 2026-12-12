@@ -251,7 +251,7 @@ export default function ProfileHubPage(props: any = {}) {
 export function CareerStatsPage() {
   const [, navigate] = useLocation();
   return (
-    <main className="mx-auto min-h-full w-full min-w-0 max-w-6xl space-y-5 overflow-x-clip bg-[#080808] px-3 pb-8 pt-4 text-zinc-100 sm:space-y-6 sm:px-6 sm:pt-6">
+    <main className="mx-auto flex h-full min-h-0 w-full min-w-0 max-w-6xl flex-col overflow-hidden bg-[#080808] px-3 pb-2 pt-4 text-zinc-100 sm:px-6 sm:pt-5">
       <StatsTab showPageHeader onClose={() => navigate("/profile-hub")} />
     </main>
   );
