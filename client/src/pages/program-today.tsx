@@ -238,16 +238,16 @@ export default function ProgramTodayPage() {
   if (isCourse && lockedDays.includes(day)) {
     return (
       <div className="mx-auto flex min-h-[70vh] max-w-2xl items-center justify-center px-4 py-12">
-        <Card className="w-full border-amber-400/25 bg-zinc-950">
+        <Card className="w-full border-[#f26a1b]/25 bg-zinc-950">
           <CardContent className="p-8 text-center">
-            <LockKeyhole className="mx-auto h-10 w-10 text-amber-300" />
-            <p className="mt-5 text-xs font-bold uppercase tracking-[0.18em] text-amber-200">PLAYR1 Pro</p>
+            <LockKeyhole className="mx-auto h-10 w-10 text-[#f26a1b]" />
+            <p className="mt-5 text-xs font-bold uppercase tracking-[0.18em] text-[#f26a1b]">PLAYR1 Pro</p>
             <h1 className="mt-2 text-2xl font-bold">Unlock Day {day}</h1>
             <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
               Day 1 is free to try. Upgrade to continue through the rest of this course.
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Button onClick={() => openProOffer("full programs and courses")} className="bg-amber-400 text-black hover:bg-amber-300">
+              <Button onClick={() => openProOffer("full programs and courses")} className="bg-[#f26a1b] text-black hover:bg-[#ff7a2f]">
                 View Pro options
               </Button>
               <Link href={`${contentBase}/${slug}`}>

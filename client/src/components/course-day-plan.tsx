@@ -49,6 +49,7 @@ export function CourseDayPlan({
   enrollmentId?: string | null;
 }) {
   const dayCount = Math.max(0, totalDays);
+  const lockedAccent = "#f26a1b";
   const days = useMemo(() => Array.from({ length: dayCount }, (_, index) => index + 1), [dayCount]);
   const [selectedDay, setSelectedDay] = useState(() => currentDay && currentDay >= 1 && currentDay <= dayCount ? currentDay : 1);
   const [videoStarted, setVideoStarted] = useState(false);
@@ -120,18 +121,21 @@ export function CourseDayPlan({
               <li key={day} className="flex-1">
                 <button
                   type="button"
-                  onClick={() => setSelectedDay(day)}
+                  onClick={() => {
+                    setSelectedDay(day);
+                    if (locked) onUpgrade?.();
+                  }}
                   aria-label={`Day ${day}${locked ? ", locked" : ""}${isComplete ? ", completed" : ""}`}
                   aria-current={active ? "step" : undefined}
                   className={`relative flex min-h-12 w-full min-w-[2.4rem] items-center justify-center gap-1.5 border-r border-white/15 px-2 text-xs font-bold transition last:border-r-0 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
                     active ? "text-white" : "text-zinc-500 hover:text-zinc-200"
                   }`}
-                  style={active ? { backgroundColor: `${accent}22` } : undefined}
+                  style={active ? { backgroundColor: `${locked ? lockedAccent : accent}22` } : undefined}
                   data-testid={`button-course-day-${day}`}
                 >
                   <span>{day}</span>
-                  {locked ? <LockKeyhole className="h-3 w-3" /> : isComplete ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> : null}
-                  {active && <span className="absolute inset-x-0 bottom-0 h-0.5" style={{ backgroundColor: accent }} />}
+                  {locked ? <LockKeyhole className="h-3 w-3 text-[#f26a1b]" /> : isComplete ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> : null}
+                  {active && <span className="absolute inset-x-0 bottom-0 h-0.5" style={{ backgroundColor: locked ? lockedAccent : accent }} />}
                 </button>
               </li>
             );
@@ -159,17 +163,24 @@ export function CourseDayPlan({
           <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
             <div className="relative aspect-video max-h-[27dvh] w-full shrink-0 overflow-hidden bg-black">
               {isLocked ? (
-                <>
+                <button
+                  type="button"
+                  onClick={onUpgrade}
+                  disabled={!onUpgrade}
+                  aria-label={`Unlock Day ${selectedDay} lesson with Pro`}
+                  className="group absolute inset-0 block h-full w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#f26a1b]"
+                  data-testid={`button-course-lesson-${selectedDay}`}
+                >
                   {courseCoverImageUrl ? (
                     <img src={courseCoverImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover opacity-70" />
                   ) : (
-                    <span className="absolute inset-0" style={{ background: `linear-gradient(135deg, ${accent}99, #111 80%)` }} />
+                    <span className="absolute inset-0" style={{ background: `linear-gradient(135deg, ${lockedAccent}99, #111 80%)` }} />
                   )}
                   <div className="absolute inset-0 bg-black/35" />
-                  <div className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-white">
-                    <LockKeyhole className="h-3.5 w-3.5 text-orange-300" /> Day {selectedDay} preview · locked
-                  </div>
-                </>
+                  <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-white">
+                    <LockKeyhole className="h-3.5 w-3.5 text-[#f26a1b]" /> Day {selectedDay} preview · locked
+                  </span>
+                </button>
               ) : videoUrl && videoStarted ? (
                 <iframe
                   src={videoUrl}
@@ -203,7 +214,6 @@ export function CourseDayPlan({
 
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               <h2 className="font-heading text-xl font-black uppercase sm:text-2xl">{lesson?.title ?? `Day ${selectedDay}`}</h2>
-              {isLocked && <span className="text-xs font-bold uppercase tracking-wide text-amber-300">Preview only</span>}
               {isCurrent && <span className="text-xs font-bold uppercase tracking-wide text-orange-400">Current day</span>}
               {complete && <span className="text-xs font-bold uppercase tracking-wide text-emerald-400">Complete</span>}
               {scheduledDate && !Number.isNaN(scheduledDate.getTime()) && (
@@ -213,7 +223,7 @@ export function CourseDayPlan({
                 </span>
               )}
               {isLocked && onUpgrade && (
-                <button type="button" onClick={onUpgrade} className="ml-auto text-xs font-bold text-orange-300 underline-offset-4 hover:underline">
+                <button type="button" onClick={onUpgrade} className="ml-auto text-xs font-bold text-[#f26a1b] underline-offset-4 hover:underline">
                   Unlock with Pro
                 </button>
               )}
@@ -222,10 +232,9 @@ export function CourseDayPlan({
             {workout && (
               <button
                 type="button"
-                onClick={() => setWorkoutOpen(true)}
-                disabled={isLocked}
-                aria-label={isLocked ? `Day ${selectedDay} workout preview, locked` : `Preview Day ${selectedDay} workout`}
-                className={`flex min-h-[88px] w-full shrink-0 items-center gap-3 overflow-hidden rounded-xl border border-zinc-300 bg-[#f6f6f4] p-2 text-left text-zinc-950 shadow-[0_8px_24px_rgba(0,0,0,.25)] transition ${isLocked ? "cursor-not-allowed opacity-75" : "hover:-translate-y-0.5"}`}
+                onClick={() => isLocked ? onUpgrade?.() : setWorkoutOpen(true)}
+                aria-label={isLocked ? `Unlock Day ${selectedDay} workout with Pro` : `Preview Day ${selectedDay} workout`}
+                className={`flex min-h-[88px] w-full shrink-0 items-center gap-3 overflow-hidden rounded-xl border border-zinc-300 bg-[#f6f6f4] p-2 text-left text-zinc-950 shadow-[0_8px_24px_rgba(0,0,0,.25)] transition hover:-translate-y-0.5 ${isLocked ? "cursor-pointer opacity-75" : ""}`}
                 data-testid={`button-course-workout-${selectedDay}`}
               >
                 <span className="flex min-w-0 flex-1 flex-col items-start justify-center pl-1">
@@ -234,7 +243,7 @@ export function CourseDayPlan({
                     Day {selectedDay} workout{workoutMinutes ? ` · ${workoutMinutes} min` : ""}
                   </span>
                   <span className="mt-2 inline-flex min-h-7 items-center gap-2 rounded-md bg-zinc-950 px-3 text-[10px] font-black uppercase text-white">
-                    {isLocked ? <LockKeyhole className="h-3.5 w-3.5 text-orange-300" /> : <Dumbbell className="h-3.5 w-3.5" />}
+                    {isLocked ? <LockKeyhole className="h-3.5 w-3.5 text-[#f26a1b]" /> : <Dumbbell className="h-3.5 w-3.5" />}
                     {isLocked ? "Locked preview" : "Preview workout"}
                   </span>
                 </span>

@@ -145,12 +145,12 @@ export default function ProgramDetailPage() {
           <main className="min-h-0 flex-1 overflow-hidden">
 
             {isLocked && (
-              <Card className="border-amber-500/40 bg-amber-500/5" data-testid="card-program-locked">
+              <Card className="border-[#f26a1b]/40 bg-[#f26a1b]/[0.05]" data-testid="card-program-locked">
                 <CardContent className="p-6 text-center">
-                  <Lock className="mx-auto mb-3 h-8 w-8 text-amber-400" />
+                  <Lock className="mx-auto mb-3 h-8 w-8 text-[#f26a1b]" />
                   <h2 className="text-xl font-bold">Full course is part of PLAYR1 Pro</h2>
                   <p className="mt-2 text-muted-foreground">Day 1 is available free. Upgrade for the full day-by-day plan.</p>
-                  <Button className="mt-5 bg-amber-500 text-black hover:bg-amber-400" onClick={() => openProOffer("full programs and courses")}>
+                  <Button className="mt-5 bg-[#f26a1b] text-black hover:bg-[#ff7a2f]" onClick={() => openProOffer("full programs and courses")}>
                     View Pro options
                   </Button>
                 </CardContent>

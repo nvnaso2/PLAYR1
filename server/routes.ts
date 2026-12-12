@@ -8,6 +8,7 @@ import { storage } from "./storage";
 import { DAY_TWO_RANGE_WORKOUT_ID, ensureDayTwoRangeWorkout, ensureDayFiveGameLikeWorkout } from "./seed";
 import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
 import { FREE_SAVED_WORKOUT_LIMIT } from "@shared/workout-limits";
+import { getLockedCourseDays } from "@shared/course-access";
 import { calculateWeeklyTrainingGoalStreak, getWeeklyTrainingTarget } from "@shared/training-goal-streak";
 import { DRILL_TAG_CATALOG_IDS } from "../shared/drill-tag-catalog";
 import {
@@ -14480,9 +14481,7 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
             ? completions.filter((completion) => previewSafeItemIds.has(completion.programItemId))
             : completions,
         isLocked,
-        lockedDays: isCourse && !hasFullCourseAccess
-          ? Array.from({ length: Math.max(0, program.lengthDays - 1) }, (_, index) => index + 2)
-          : [],
+        lockedDays: isCourse ? getLockedCourseDays(program.lengthDays, hasFullCourseAccess) : [],
       });
     } catch (err) {
       console.error("Error getting program:", err);
