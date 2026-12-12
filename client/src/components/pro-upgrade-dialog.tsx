@@ -109,21 +109,32 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
                   </DialogTitle>
                 </div>
                 {!isLoading && !isError && subscription && (
-                  <div className="flex shrink-0 flex-col items-end gap-2 text-right">
-                    <Badge className={isPro
-                      ? "h-9 min-w-[112px] rounded-full border border-orange-400/80 bg-gradient-to-br from-orange-600 via-orange-500 to-orange-700 px-3 text-[11px] font-black text-zinc-950 shadow-[0_0_16px_rgba(194,65,12,0.3)] hover:brightness-110"
-                      : "h-9 min-w-[112px] rounded-full border border-orange-400/80 bg-gradient-to-br from-orange-600 via-orange-500 to-orange-700 px-3 text-[11px] font-black text-zinc-950 shadow-[0_0_16px_rgba(194,65,12,0.3)] hover:brightness-110"}
-                    >{currentPlan}</Badge>
-                    {!isPro && (
+                  <div className="shrink-0">
+                    {isPro ? (
+                      <Badge className="inline-flex h-10 min-w-[120px] items-center gap-2 rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-3 text-[11px] font-black tracking-[0.04em] text-zinc-950 shadow-[0_0_18px_rgba(249,115,22,0.35)] hover:brightness-110">
+                        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-orange-400/60 bg-[#150b06] text-orange-300">
+                          <Crown className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                        {currentPlan}
+                      </Badge>
+                    ) : (
                       <Button
                         type="button"
                         onClick={() => checkout.mutate("month")}
                         disabled={checkout.isPending}
-                        className="h-9 min-w-[112px] rounded-full border border-orange-400/80 bg-gradient-to-br from-orange-600 via-orange-500 to-orange-700 px-3 text-[11px] font-black text-zinc-950 shadow-[0_0_16px_rgba(194,65,12,0.3)] transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808]"
+                        aria-label="Free plan. Upgrade to PLAYR1 Pro."
+                        className="h-9 min-w-[164px] rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-3 text-[11px] font-black tracking-[0.04em] text-zinc-950 shadow-[0_0_18px_rgba(249,115,22,0.35)] transition hover:brightness-110 hover:shadow-[0_0_24px_rgba(249,115,22,0.5)] focus-visible:ring-2 focus-visible:ring-orange-200/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] sm:h-10 sm:px-4"
                       >
                         {checkout.isPending
-                          ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-label="Opening checkout" />
-                          : <><Crown className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Upgrade</>}
+                          ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Opening checkout" />
+                          : (
+                            <>
+                              <span className="mr-1.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border border-orange-400/60 bg-[#150b06] text-orange-300">
+                                <Crown className="h-3.5 w-3.5" aria-hidden="true" />
+                              </span>
+                              <span>Free <span className="mx-0.5 opacity-50">·</span> Upgrade</span>
+                            </>
+                          )}
                       </Button>
                     )}
                   </div>
