@@ -2872,12 +2872,12 @@ function StatsOverviewCard({
 
   return (
     <section
-      className="space-y-5 rounded-3xl border border-white/10 bg-white/[0.035] p-4 text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,.07),0_20px_70px_rgba(0,0,0,.24)] backdrop-blur-xl sm:p-6"
+      className="space-y-5 p-0 text-zinc-100 sm:space-y-6"
       data-testid="career-stats-overview"
     >
         <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/[0.05] text-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,.12)]">
+            <div className="grid h-8 w-8 shrink-0 place-items-center text-orange-400">
               <BarChart className="h-4 w-4" aria-hidden="true" />
             </div>
             <div className="min-w-0 flex-1">
@@ -2887,7 +2887,7 @@ function StatsOverviewCard({
                   value={statsScope === "season" && selectedSeasonId ? selectedSeasonId : "career"}
                   onValueChange={(value) => value === "career" ? onScopeChange("career") : onSeasonChange(value)}
                 >
-                  <SelectTrigger className="h-9 w-full max-w-[240px] border-white/15 bg-white/[0.04] text-sm font-semibold text-white backdrop-blur-xl" data-testid="select-stats-season" aria-label="Choose career or season stats">
+                  <SelectTrigger className="h-9 w-full max-w-[240px] rounded-lg border-white/15 bg-[#111] text-sm font-semibold text-white" data-testid="select-stats-season" aria-label="Choose career or season stats">
                     <SelectValue placeholder="Choose stats" />
                   </SelectTrigger>
                   <SelectContent>
@@ -2904,7 +2904,7 @@ function StatsOverviewCard({
             <Button
               type="button"
               onClick={onLogGame}
-              className="h-11 min-w-0 whitespace-nowrap rounded-full border border-[#D47A3C]/70 bg-[#BA622B] px-2 text-[10px] font-bold text-white shadow-[0_8px_24px_rgba(186,98,43,.22)] transition hover:bg-[#D47A3C] focus-visible:ring-2 focus-visible:ring-[#D47A3C]/70 sm:px-4 sm:text-xs"
+              className="h-11 min-w-0 whitespace-nowrap rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-3 text-[10px] font-black tracking-[0.04em] text-zinc-950 shadow-[0_0_18px_rgba(249,115,22,0.35)] transition hover:brightness-110 hover:shadow-[0_0_24px_rgba(249,115,22,0.5)] focus-visible:ring-2 focus-visible:ring-orange-200/80 sm:px-4 sm:text-xs"
               data-testid="button-add-game-overview"
             >
               <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
@@ -2914,7 +2914,7 @@ function StatsOverviewCard({
               type="button"
               variant="outline"
               onClick={onCreateSeason}
-              className="h-11 min-w-0 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.035] px-2 text-[10px] font-semibold text-zinc-200 backdrop-blur-xl transition hover:border-white/25 hover:bg-white/[0.08] hover:text-white sm:px-4 sm:text-xs"
+              className="h-11 min-w-0 whitespace-nowrap rounded-xl border border-white/15 bg-[#111] px-3 text-[10px] font-semibold text-zinc-200 transition hover:border-white/25 hover:bg-[#191919] hover:text-white sm:px-4 sm:text-xs"
               data-testid="button-add-season-log"
             >
               <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
@@ -2932,9 +2932,9 @@ function StatsOverviewCard({
               {statsScope === "career" ? "Across every season" : `${selectedSeason?.year ?? ""}${selectedSeason?.teamName ? ` · ${selectedSeason.teamName}` : ""}`}
             </p>
           </div>
-          <div className="grid shrink-0 grid-cols-2 rounded-full border border-white/10 bg-black/30 p-1" role="group" aria-label="Choose stat display">
-            <Button type="button" size="sm" variant="ghost" onClick={() => setStatsView("averages")} aria-pressed={statsView === "averages"} className={`h-8 rounded-full px-3 text-[11px] ${statsView === "averages" ? "bg-white/[0.12] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.14)]" : "text-zinc-500 hover:text-white"}`} data-testid="btn-stats-averages">Per game</Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setStatsView("totals")} aria-pressed={statsView === "totals"} className={`h-8 rounded-full px-3 text-[11px] ${statsView === "totals" ? "bg-white/[0.12] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.14)]" : "text-zinc-500 hover:text-white"}`} data-testid="btn-stats-totals">Totals</Button>
+          <div className="grid shrink-0 grid-cols-2 gap-3" role="group" aria-label="Choose stat display">
+            <Button type="button" size="sm" variant="ghost" onClick={() => setStatsView("averages")} aria-pressed={statsView === "averages"} className={`h-8 rounded-none border-b-2 px-2 text-[11px] ${statsView === "averages" ? "border-orange-500 text-white" : "border-transparent text-zinc-500 hover:text-white"}`} data-testid="btn-stats-averages">Per game</Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setStatsView("totals")} aria-pressed={statsView === "totals"} className={`h-8 rounded-none border-b-2 px-2 text-[11px] ${statsView === "totals" ? "border-orange-500 text-white" : "border-transparent text-zinc-500 hover:text-white"}`} data-testid="btn-stats-totals">Totals</Button>
           </div>
         </div>
 
@@ -2943,9 +2943,9 @@ function StatsOverviewCard({
             { label: "Games", value: totals.games, tone: "text-white" },
             { label: "Wins", value: totals.wins, tone: "text-white" },
             { label: "Losses", value: totals.losses, tone: "text-zinc-400" },
-            { label: "Win rate", value: recordCount ? `${((totals.wins / recordCount) * 100).toFixed(0)}%` : "—", tone: "text-[#D47A3C]" },
+            { label: "Win rate", value: recordCount ? `${((totals.wins / recordCount) * 100).toFixed(0)}%` : "—", tone: "text-orange-400" },
           ].map((item) => (
-            <div key={item.label} className="rounded-2xl border border-white/[0.08] bg-white/[0.035] px-2 py-3 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.06)]">
+            <div key={item.label} className="px-2 py-3 text-center">
               <p className={`font-display text-xl font-black leading-none tabular-nums sm:text-2xl ${item.tone}`}>{item.value}</p>
               <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">{item.label}</p>
             </div>
@@ -2953,8 +2953,8 @@ function StatsOverviewCard({
         </div>
         <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
           {statItems.map((item) => (
-            <div key={item.label} className="rounded-2xl border border-white/[0.08] bg-white/[0.035] px-1.5 py-3 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.06)] sm:py-4">
-              <p className={`font-display text-lg font-black leading-none tabular-nums sm:text-2xl ${item.highlight ? "text-[#D47A3C]" : "text-zinc-100"}`}>{item.value}</p>
+            <div key={item.label} className="px-1.5 py-3 text-center sm:py-4">
+              <p className={`font-display text-lg font-black leading-none tabular-nums sm:text-2xl ${item.highlight ? "text-orange-400" : "text-zinc-100"}`}>{item.value}</p>
               <p className="mt-1.5 text-[9px] font-bold uppercase tracking-[0.12em] text-zinc-500">{item.label}</p>
             </div>
           ))}
@@ -2966,7 +2966,7 @@ function StatsOverviewCard({
               size="sm"
               variant="outline"
               onClick={onShareCareer}
-              className="h-8 rounded-full border border-white/15 bg-white/[0.035] px-3 text-[11px] font-semibold text-zinc-300 backdrop-blur-xl hover:bg-white/[0.08] hover:text-white"
+              className="h-8 rounded-md px-2 text-[11px] font-semibold text-zinc-400 hover:bg-white/[0.06] hover:text-white"
               data-testid="button-share-career-story"
             >
               <Share2 className="mr-1.5 h-3.5 w-3.5" />
@@ -2978,7 +2978,7 @@ function StatsOverviewCard({
               size="sm"
               variant="outline"
               onClick={() => onShareSeason(selectedSeason.id)}
-              className="h-8 rounded-full border border-white/15 bg-white/[0.035] px-3 text-[11px] font-semibold text-zinc-300 backdrop-blur-xl hover:bg-white/[0.08] hover:text-white"
+              className="h-8 rounded-md px-2 text-[11px] font-semibold text-zinc-400 hover:bg-white/[0.06] hover:text-white"
               data-testid={`button-share-selected-season-${selectedSeason.id}`}
             >
               <Share2 className="mr-1.5 h-3.5 w-3.5" />
@@ -2987,14 +2987,14 @@ function StatsOverviewCard({
           ) : null}
         </div>
         {hasShootingData && (
-          <div className="grid grid-cols-3 divide-x divide-white/[0.09] rounded-2xl border border-white/[0.08] bg-white/[0.035] py-3 shadow-[inset_0_1px_0_rgba(255,255,255,.06)]">
+          <div className="grid grid-cols-3 divide-x divide-white/[0.12] border-y border-white/[0.12] py-3">
             {[
               { label: "FG", value: fmtPct(totals.fgMade, totals.fgAttempted), detail: `${totals.fgMade}/${totals.fgAttempted}` },
               { label: "3PT", value: fmtPct(totals.threeMade, totals.threeAttempted), detail: `${totals.threeMade}/${totals.threeAttempted}` },
               { label: "FT", value: fmtPct(totals.ftMade, totals.ftAttempted), detail: `${totals.ftMade}/${totals.ftAttempted}` },
             ].map((item) => (
               <div key={item.label} className="text-center">
-                <p className="text-sm font-bold tabular-nums text-[#D47A3C]">{item.value}</p>
+                <p className="text-sm font-bold tabular-nums text-orange-400">{item.value}</p>
                 <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-wider text-zinc-600">{item.label} · {item.detail}</p>
               </div>
             ))}
@@ -3013,7 +3013,7 @@ function StatsOverviewCard({
                   size="sm"
                   variant="ghost"
                   onClick={toggleSeasonLog}
-                  className="h-8 rounded-full border border-white/10 bg-white/[0.035] px-3 text-[11px] text-zinc-300 hover:bg-white/[0.08] hover:text-white"
+                  className="h-8 rounded-md px-2 text-[11px] text-zinc-400 hover:bg-white/[0.06] hover:text-white"
                   aria-expanded={seasonLogExpanded}
                   aria-controls="stats-season-log-content"
                   aria-label={`${seasonLogExpanded ? "Hide" : "Show"} season log`}
@@ -3027,21 +3027,21 @@ function StatsOverviewCard({
             <div id="stats-season-log-content" hidden={!seasonLogExpanded}>
             <div className="mb-3 mt-3 flex justify-end gap-2">
               {isManaging && (
-                <Button type="button" size="sm" variant="outline" onClick={onImportStats} className="h-8 rounded-full border-white/10 bg-white/[0.035] px-3 text-[11px] text-zinc-300 hover:bg-white/[0.08] hover:text-white" data-testid="button-import-csv-overview">
+              <Button type="button" size="sm" variant="outline" onClick={onImportStats} className="h-8 rounded-md border-white/15 px-3 text-[11px] text-zinc-300 hover:bg-white/[0.06] hover:text-white" data-testid="button-import-csv-overview">
                   <Upload className="mr-1.5 h-3.5 w-3.5" />Import
                 </Button>
               )}
-              <Button type="button" size="sm" variant="outline" onClick={onToggleManagement} className="h-8 rounded-full border-white/10 bg-white/[0.035] px-3 text-[11px] text-zinc-300 hover:bg-white/[0.08] hover:text-white" aria-pressed={isManaging} data-testid="button-toggle-stats-management">
+              <Button type="button" size="sm" variant="outline" onClick={onToggleManagement} className="h-8 rounded-md border-white/15 px-3 text-[11px] text-zinc-300 hover:bg-white/[0.06] hover:text-white" aria-pressed={isManaging} data-testid="button-toggle-stats-management">
                 {isManaging ? "Done" : "Manage"}
               </Button>
             </div>
             {seasonLog.length > 0 ? (
-              <div className="space-y-2">
+                <div className="divide-y divide-white/10">
                 {seasonLog.map((season) => {
                   const seasonSummary = careerStats?.seasonBreakdown?.find((entry) => entry.seasonId === season.id);
                   const isActive = season.isActive !== false;
                   return (
-                    <article key={season.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.035] px-3.5 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,.05)]" data-testid={`season-log-${season.id}`}>
+                    <article key={season.id} className="flex flex-wrap items-center justify-between gap-2 py-3" data-testid={`season-log-${season.id}`}>
                       <button
                         type="button"
                         className="min-w-0 flex-1 text-left"
@@ -3051,14 +3051,14 @@ function StatsOverviewCard({
                       >
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span className="truncate text-xs font-semibold text-zinc-200">{season.name}</span>
-                          <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${isActive ? "border border-[#D47A3C]/30 bg-[#BA622B]/15 text-[#E1A174]" : "border border-white/10 bg-white/[0.05] text-zinc-500"}`}>{isActive ? "Active" : "Completed"}</span>
+                          <span className={`text-[9px] font-bold uppercase tracking-wide ${isActive ? "text-orange-400" : "text-zinc-500"}`}>{isActive ? "Active" : "Completed"}</span>
                         </span>
                         <span className="mt-0.5 block truncate text-[10px] text-zinc-600">
                           {season.year}{season.teamName ? ` · ${season.teamName}` : ""} · {seasonSummary?.gamesPlayed ?? 0} games
                         </span>
                       </button>
                       <div className="flex shrink-0 items-center gap-1">
-                        <Button type="button" size="sm" variant="ghost" onClick={() => onSeasonChange(season.id)} className="h-8 rounded-full border border-white/10 bg-white/[0.035] px-3 text-[10px] text-zinc-300 hover:bg-white/[0.08] hover:text-white" data-testid={`button-open-season-${season.id}`}>
+                        <Button type="button" size="sm" variant="ghost" onClick={() => onSeasonChange(season.id)} className="h-8 rounded-md px-2 text-[10px] text-zinc-300 hover:bg-white/[0.06] hover:text-white" data-testid={`button-open-season-${season.id}`}>
                           Open <ChevronRight className="ml-0.5 h-3.5 w-3.5" />
                         </Button>
                         {isManaging && (
@@ -3083,7 +3083,7 @@ function StatsOverviewCard({
                 })}
               </div>
             ) : (
-              <p className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-3 py-6 text-center text-sm text-zinc-400">
+              <p className="border-y border-white/10 px-3 py-6 text-center text-sm text-zinc-400">
                 No seasons yet. Use <span className="font-semibold text-white">New Season</span> to start tracking.
               </p>
             )}
@@ -3098,7 +3098,7 @@ function StatsOverviewCard({
                 <p className="mt-0.5 text-[10px] text-zinc-600">{selectedSeason.name} · {seasonGames?.length ?? 0} games</p>
               </div>
               <div className="flex items-center gap-1.5">
-                <Button type="button" size="sm" variant="outline" onClick={onToggleManagement} className="h-8 rounded-full border-white/10 bg-white/[0.035] px-3 text-[11px] text-zinc-300 hover:bg-white/[0.08] hover:text-white" aria-pressed={isManaging} data-testid="button-toggle-stats-management">
+                <Button type="button" size="sm" variant="outline" onClick={onToggleManagement} className="h-8 rounded-md border-white/15 px-3 text-[11px] text-zinc-300 hover:bg-white/[0.06] hover:text-white" aria-pressed={isManaging} data-testid="button-toggle-stats-management">
                   {isManaging ? "Done" : "Manage"}
                 </Button>
                 {isManaging && (
@@ -3121,20 +3121,20 @@ function StatsOverviewCard({
             </div>
             {seasonGamesLoading ? (
               <div className="space-y-2" aria-label="Loading game log">
-                <Skeleton className="h-14 rounded-2xl bg-white/[0.06]" />
-                <Skeleton className="h-14 rounded-2xl bg-white/[0.06]" />
+                <Skeleton className="h-12 rounded-none bg-white/[0.04]" />
+                <Skeleton className="h-12 rounded-none bg-white/[0.04]" />
               </div>
             ) : seasonGames && seasonGames.length > 0 ? (
-              <div className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
+              <div className="max-h-[420px] divide-y divide-white/10 overflow-y-auto pr-1">
                 {seasonGames.map((game) => {
                   const date = game.gameDate ? new Date(new Date(game.gameDate).toISOString().split("T")[0] + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "—";
                   return (
-                    <article key={game.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-2xl border border-white/[0.08] bg-white/[0.035] px-3.5 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,.05)]" data-testid={`game-overview-${game.id}`}>
+                    <article key={game.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-3" data-testid={`game-overview-${game.id}`}>
                       <div className="min-w-0">
                         <p className="truncate text-xs font-semibold text-zinc-200">{game.isHome ? "vs" : "@"} {game.opponent || "TBD"}</p>
                         <p className="mt-0.5 text-[10px] text-zinc-600">{date}{game.result ? ` · ${game.result} ${game.teamScore}-${game.opponentScore}` : ""}</p>
                       </div>
-                      <p className="text-right text-[10px] font-bold tabular-nums text-zinc-300 sm:text-xs"><span className="text-[#D47A3C]">{game.points}</span> PTS<span className="ml-1.5 text-zinc-500">{game.rebounds} REB · {game.assists} AST · {game.steals} STL · {game.blocks} BLK</span></p>
+                      <p className="text-right text-[10px] font-bold tabular-nums text-zinc-300 sm:text-xs"><span className="text-orange-400">{game.points}</span> PTS<span className="ml-1.5 text-zinc-500">{game.rebounds} REB · {game.assists} AST · {game.steals} STL · {game.blocks} BLK</span></p>
                       <div className="col-span-2 flex justify-end gap-1">
                         <Button type="button" size="icon" variant="ghost" className="h-7 w-7 text-zinc-500 hover:text-zinc-100" aria-label={`Share stats for ${game.opponent || "game"} on ${date}`} title="Share game stats" onClick={() => onShareGame(game.id)} data-testid={`button-share-game-overview-${game.id}`}><Share2 className="h-3.5 w-3.5" /></Button>
                         {isManaging && (
@@ -3149,7 +3149,7 @@ function StatsOverviewCard({
                 })}
               </div>
             ) : (
-              <p className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-3 py-5 text-center text-sm text-zinc-400">
+              <p className="border-y border-white/10 px-3 py-5 text-center text-sm text-zinc-400">
                 No game results yet. Use <span className="font-semibold text-white">Add Game Results</span> to log the first one.
               </p>
             )}
@@ -3515,7 +3515,7 @@ export function StatsTab() {
         setShowSeasonDialog(open);
         if (!open) { setEditingSeason(null); seasonForm.reset(); }
       }}>
-            <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-3xl border border-white/15 bg-[#0A0A0A]/95 p-5 text-zinc-100 shadow-[0_28px_100px_rgba(0,0,0,.75)] backdrop-blur-2xl sm:p-6">
+            <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-3xl border border-white/15 bg-[#0A0A0A] p-5 text-zinc-100 shadow-[0_28px_100px_rgba(0,0,0,.75)] sm:p-6">
               <DialogHeader>
                 <DialogTitle>{editingSeason ? "Edit Season" : "Create New Season"}</DialogTitle>
                 <DialogDescription>
@@ -3632,7 +3632,7 @@ export function StatsTab() {
                   />
                   <Button 
                     type="submit" 
-                    className="w-full rounded-full border border-[#D47A3C]/70 bg-[#BA622B] font-bold text-white hover:bg-[#D47A3C]"
+                    className="w-full rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 font-black tracking-[0.04em] text-zinc-950 shadow-[0_0_18px_rgba(249,115,22,0.35)] transition hover:brightness-110 hover:shadow-[0_0_24px_rgba(249,115,22,0.5)]"
                     disabled={createSeasonMutation.isPending || updateSeasonMutation.isPending}
                     data-testid="button-submit-season"
                   >
@@ -3652,7 +3652,7 @@ export function StatsTab() {
           gameForm.reset();
         }
       }}>
-        <DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto rounded-3xl border border-white/15 bg-[#0A0A0A]/95 p-5 text-zinc-100 shadow-[0_28px_100px_rgba(0,0,0,.75)] backdrop-blur-2xl sm:p-6">
+        <DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto rounded-3xl border border-white/15 bg-[#0A0A0A] p-5 text-zinc-100 shadow-[0_28px_100px_rgba(0,0,0,.75)] sm:p-6">
           <DialogHeader>
             <DialogTitle>{editingGame ? 'Edit Game Results' : 'Add Game Results'}</DialogTitle>
             <DialogDescription className="text-zinc-400">
@@ -3968,7 +3968,7 @@ export function StatsTab() {
 
               <Button 
                 type="submit" 
-                className="w-full rounded-full border border-[#D47A3C]/70 bg-[#BA622B] font-bold text-white hover:bg-[#D47A3C]"
+                className="w-full rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 font-black tracking-[0.04em] text-zinc-950 shadow-[0_0_18px_rgba(249,115,22,0.35)] transition hover:brightness-110 hover:shadow-[0_0_24px_rgba(249,115,22,0.5)]"
                 disabled={createGameMutation.isPending || updateGameMutation.isPending}
                 data-testid="button-submit-game"
               >
