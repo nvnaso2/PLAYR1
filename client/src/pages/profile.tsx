@@ -70,7 +70,7 @@ export default function ProfilePage() {
           <Button asChild size="sm" className="h-10 border border-orange-400/80 bg-[#11100f] px-4 text-xs font-extrabold text-orange-100 shadow-[0_0_12px_rgba(249,115,22,0.18)] hover:bg-[#1b1510] hover:text-white" data-testid="button-edit-profile">
             <Link href="/profile/edit?returnTo=%2Fprofile"><Pencil className="mr-1.5 h-3.5 w-3.5" />Edit Profile</Link>
           </Button>
-          <Button type="button" size="sm" onClick={() => openProOffer()} className="h-10 rounded-full border border-orange-200/60 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-4 text-xs font-black text-zinc-950 shadow-[0_0_16px_rgba(249,115,22,0.28)] hover:brightness-110" data-testid="button-playr1-pro">
+          <Button type="button" size="sm" onClick={() => openProOffer()} className="h-10 rounded-xl border border-orange-300/35 bg-orange-400/10 px-3 text-xs font-extrabold text-orange-100 shadow-[inset_0_1px_rgba(255,255,255,0.08)] backdrop-blur-md hover:border-orange-200/60 hover:bg-orange-400/15 focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] sm:px-4" data-testid="button-playr1-pro">
             <Crown className="mr-1.5 h-3.5 w-3.5" />PLAYR1 Pro
           </Button>
         </div>
