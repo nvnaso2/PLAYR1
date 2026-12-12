@@ -3325,19 +3325,21 @@ function StatsDetailDialog({
                   {gameDate}{detail.game.result ? ` · ${detail.game.result === "W" ? "Win" : "Loss"}` : ""}
                 </DialogDescription>
               </DialogHeader>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                onClick={() => !readOnly && onEditGame(detail.game)}
-                disabled={readOnly}
-                aria-label={readOnly ? "Use your saved stats to edit this game" : "Edit game stats"}
-                title={readOnly ? "Switch to your saved stats to edit" : "Edit game stats"}
-                className="absolute right-12 top-4 z-10 h-8 w-8 rounded-full border border-white/20 bg-white/[0.08] p-0 text-white hover:bg-white/[0.14] hover:text-white"
-                data-testid="button-edit-game-detail"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </Button>
+              <div className="-mb-1 flex justify-end">
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => !readOnly && onEditGame(detail.game)}
+                  disabled={readOnly}
+                  aria-label={readOnly ? "Use your saved stats to edit this game" : "Edit game stats"}
+                  title={readOnly ? "Switch to your saved stats to edit" : "Edit game stats"}
+                  className="h-8 w-8 rounded-full border border-white/20 bg-white/[0.08] p-0 text-white hover:bg-white/[0.14] hover:text-white"
+                  data-testid="button-edit-game-detail"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+              </div>
               <div className={`${glassCard} flex items-center justify-between gap-4`}>
                 <div>
                   <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">Final score</p>
