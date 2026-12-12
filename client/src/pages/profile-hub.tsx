@@ -159,10 +159,10 @@ export default function ProfileHubPage(props: any = {}) {
             size="sm"
             onClick={() => !dayFivePreview && openProOffer()}
             disabled={dayFivePreview}
-            className="h-9 min-w-[112px] rounded-full border border-amber-200/45 bg-[#11100f]/75 px-3 text-[11px] font-extrabold tracking-[0.04em] text-amber-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_4px_14px_rgba(0,0,0,0.24)] backdrop-blur-md transition-colors hover:border-amber-100/70 hover:bg-[#191613]/90 hover:text-white focus-visible:ring-2 focus-visible:ring-amber-200/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] sm:h-10 sm:px-4"
+            className="h-12 min-w-[128px] rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-4 text-sm font-black text-zinc-950 shadow-[0_0_18px_rgba(249,115,22,0.35)] transition hover:brightness-110 hover:shadow-[0_0_24px_rgba(249,115,22,0.5)] focus-visible:ring-2 focus-visible:ring-orange-200/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] min-[390px]:min-w-[160px]"
             data-testid="button-playr1-pro"
           >
-            <Crown aria-hidden="true" className="mr-1.5 h-3.5 w-3.5 shrink-0 text-amber-200" />
+            <Crown aria-hidden="true" className="mr-1.5 h-4 w-4 shrink-0 text-zinc-950" />
             PLAYR1 Pro
           </Button>}
       </div>
