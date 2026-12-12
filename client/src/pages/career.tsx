@@ -3252,12 +3252,12 @@ function StatsDetailDialog({
     ? new Date(new Date(detail.game.gameDate).toISOString().split("T")[0] + "T12:00:00")
       .toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" })
     : "Date not set";
-  const glassCard = "rounded-xl border border-white/[0.09] bg-white/[0.045] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,.06)] backdrop-blur-xl";
+  const glassCard = "rounded-xl border border-white/[0.09] bg-white/[0.045] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,.06)] backdrop-blur-xl";
 
   return (
     <Dialog open={!!detail} onOpenChange={(open) => !open && onClose()}>
       {detail && (
-        <DialogContent className="max-h-[88dvh] max-w-lg overflow-y-auto rounded-3xl border border-white/15 bg-black/80 p-5 text-zinc-100 shadow-[0_28px_100px_rgba(0,0,0,.75)] backdrop-blur-2xl sm:p-6">
+        <DialogContent className={`max-w-lg rounded-3xl border border-white/15 bg-black/80 text-zinc-100 shadow-[0_28px_100px_rgba(0,0,0,.75)] backdrop-blur-2xl ${detail.type === "game" ? "max-h-[calc(100dvh-1rem)] gap-2 overflow-hidden p-3 sm:p-4" : "max-h-[88dvh] overflow-y-auto p-5 sm:p-6"}`}>
           {detail.type === "season" ? (
             <>
               <DialogHeader>
@@ -3318,27 +3318,26 @@ function StatsDetailDialog({
           ) : (
             <>
               <DialogHeader>
-                <DialogTitle className="font-display text-2xl font-black uppercase text-white">
+                <DialogTitle className="font-display text-xl font-black uppercase text-white">
                   {detail.game.isHome ? "vs" : "@"} {detail.game.opponent || "TBD"}
                 </DialogTitle>
                 <DialogDescription className="text-zinc-400">
                   {gameDate}{detail.game.result ? ` · ${detail.game.result === "W" ? "Win" : "Loss"}` : ""}
                 </DialogDescription>
               </DialogHeader>
-              {!readOnly && (
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  onClick={() => onEditGame(detail.game)}
-                  aria-label="Edit game stats"
-                  title="Edit game stats"
-                  className="absolute right-12 top-4 h-8 w-8 rounded-full border border-white/15 bg-white/[0.04] p-0 text-white/85 hover:bg-white/[0.1] hover:text-white"
-                  data-testid="button-edit-game-detail"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </Button>
-              )}
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                onClick={() => !readOnly && onEditGame(detail.game)}
+                disabled={readOnly}
+                aria-label={readOnly ? "Use your saved stats to edit this game" : "Edit game stats"}
+                title={readOnly ? "Switch to your saved stats to edit" : "Edit game stats"}
+                className="absolute right-12 top-4 z-10 h-8 w-8 rounded-full border border-white/20 bg-white/[0.08] p-0 text-white hover:bg-white/[0.14] hover:text-white"
+                data-testid="button-edit-game-detail"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
               <div className={`${glassCard} flex items-center justify-between gap-4`}>
                 <div>
                   <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">Final score</p>
@@ -3352,22 +3351,22 @@ function StatsDetailDialog({
                   </span>
                 )}
               </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
                 {[
-                  { label: "Points", value: detail.game.points ?? 0 },
-                  { label: "Rebounds", value: detail.game.rebounds ?? 0 },
-                  { label: "Assists", value: detail.game.assists ?? 0 },
-                  { label: "Steals", value: detail.game.steals ?? 0 },
-                  { label: "Blocks", value: detail.game.blocks ?? 0 },
-                  { label: "Turnovers", value: detail.game.turnovers ?? 0 },
-                  { label: "Fouls", value: detail.game.fouls ?? 0 },
-                  { label: "Minutes", value: detail.game.minutesPlayed ?? 0 },
-                  { label: "Off. rebounds", value: detail.game.offensiveRebounds ?? 0 },
-                  { label: "Def. rebounds", value: detail.game.defensiveRebounds ?? 0 },
+                  { label: "PTS", value: detail.game.points ?? 0 },
+                  { label: "REB", value: detail.game.rebounds ?? 0 },
+                  { label: "AST", value: detail.game.assists ?? 0 },
+                  { label: "STL", value: detail.game.steals ?? 0 },
+                  { label: "BLK", value: detail.game.blocks ?? 0 },
+                  { label: "TO", value: detail.game.turnovers ?? 0 },
+                  { label: "PF", value: detail.game.fouls ?? 0 },
+                  { label: "MIN", value: detail.game.minutesPlayed ?? 0 },
+                  { label: "OREB", value: detail.game.offensiveRebounds ?? 0 },
+                  { label: "DREB", value: detail.game.defensiveRebounds ?? 0 },
                 ].map((item) => (
                   <div key={item.label} className={glassCard}>
-                    <p className="font-display text-lg font-black tabular-nums text-white">{item.value}</p>
-                    <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.1em] text-zinc-500">{item.label}</p>
+                    <p className="font-display text-base font-black tabular-nums text-white">{item.value}</p>
+                    <p className="mt-0.5 text-[8px] font-bold uppercase tracking-wide text-zinc-500">{item.label}</p>
                   </div>
                 ))}
               </div>
@@ -3385,14 +3384,14 @@ function StatsDetailDialog({
               </div>
               {detail.game.notes && (
                 <div className={glassCard}>
-                  <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">Notes</p>
-                  <p className="mt-1 whitespace-pre-wrap text-sm text-zinc-200">{detail.game.notes}</p>
+                  <p className="text-[8px] font-bold uppercase tracking-[0.14em] text-zinc-500">Notes</p>
+                  <p className="mt-0.5 max-h-8 overflow-hidden whitespace-pre-wrap text-xs leading-4 text-zinc-200">{detail.game.notes}</p>
                 </div>
               )}
               {readOnly ? (
-                <p className="border-t border-white/10 pt-4 text-right text-xs text-zinc-500">Sample preview only. No records are saved.</p>
+                <p className="border-t border-white/10 pt-2 text-right text-[10px] text-zinc-500">Sample preview only. No records are saved.</p>
               ) : (
-              <div className="flex justify-end gap-2 border-t border-white/10 pt-4">
+              <div className="flex justify-end gap-2 border-t border-white/10 pt-2">
                 <Button type="button" variant="ghost" size="sm" onClick={() => onShareGame(detail.game.id)} className="text-zinc-300 hover:bg-white/[0.08] hover:text-white">
                   <Share2 className="mr-1.5 h-3.5 w-3.5" />Share
                 </Button>
