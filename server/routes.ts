@@ -487,24 +487,6 @@ export async function registerRoutes(
   function fireActivity(userId: string, activityType: FriendActivityType, title: string, description?: string, metadata?: Record<string, unknown>) {
     storage.logFriendActivity({ userId, activityType, title, description: description ?? null, metadata: metadata ?? null })
       .catch(err => console.error("[FriendActivity]", activityType, err));
-    void (async () => {
-      const friendRows = await db.select({
-        requesterId: friendships.requesterId,
-        addresseeId: friendships.addresseeId,
-      }).from(friendships).where(and(
-        eq(friendships.status, "accepted"),
-        or(eq(friendships.requesterId, userId), eq(friendships.addresseeId, userId)),
-      ));
-      const friendIds = new Set(friendRows.map((row) =>
-        row.requesterId === userId ? row.addresseeId : row.requesterId,
-      ));
-      const actorName = await getDisplayNameForUser(userId);
-      await Promise.all([...friendIds].map((friendId) => sendPushNotification(friendId, {
-        title: `${actorName} is active on PLAYR1`,
-        body: `${title}${description ? `: ${description}` : ""}`.substring(0, 180),
-        url: "/community",
-      }, "friendActivity").catch(() => {})));
-    })().catch(err => console.error("[FriendActivityPush]", activityType, err));
   }
 
   const STREAK_MILESTONES = new Set([3, 7, 14, 30, 50, 100, 200, 365]);
@@ -4259,11 +4241,6 @@ ${JSON.stringify(catalogForPrompt)}
     }
     try {
       const application = await submitShootingCohortApplication(req.user.claims.sub, parsed.data);
-      sendPushToAdmins({
-        title: "New shooting cohort application",
-        body: application.status === "active" ? "A player has joined the cohort." : "A player joined the shooting cohort waitlist.",
-        url: "/admin/support-messages",
-      }, "adminInbox").catch(() => {});
       res.status(201).json({ application });
     } catch (error) {
       if (error instanceof ShootingCohortError) {
@@ -4450,11 +4427,6 @@ ${JSON.stringify(catalogForPrompt)}
         return res.status(403).json({ message: "Active cohort members only." });
       }
       const submission = await createShootingCohortVideoSubmission(userId, parsed.data);
-      sendPushToAdmins({
-        title: "New player film clip",
-        body: "A cohort player submitted a clip for review.",
-        url: "/admin/shooting-cohort",
-      }, "adminInbox").catch(() => {});
       res.status(201).json({ id: submission.id });
     } catch (error) {
       console.error("Error saving shooting cohort video:", error);
@@ -4623,7 +4595,7 @@ ${JSON.stringify(catalogForPrompt)}
         title: "New film review clip",
         body: clip.title,
         url: "/shooting-cohort",
-      }, "support").catch(() => {});
+      }, "cohortMessages").catch(() => {});
       res.status(201).json({ id: clip.id, cohortWeek: clip.cohortWeek, createdAt: clip.createdAt });
     } catch (error) {
       if (error instanceof ShootingCohortError) return res.status(error.statusCode).json({ message: error.message });
@@ -4669,7 +4641,7 @@ ${JSON.stringify(catalogForPrompt)}
           title: "Your shooting cohort invitation is ready",
           body: "Open the Shooting Cohort to accept your place.",
           url: "/shooting-cohort",
-        }, "messages").catch(() => {});
+        }, "cohortMessages").catch(() => {});
       }
       res.json({ application: result.application });
     } catch (error) {
@@ -4688,7 +4660,7 @@ ${JSON.stringify(catalogForPrompt)}
         title: "Your shooting cohort invitation is ready",
         body: "Open Talk Through Your Game to accept your place in the cohort.",
         url: "/shooting-cohort",
-      }, "messages").catch(() => {});
+      }, "cohortMessages").catch(() => {});
       res.json({ application });
     } catch (error) {
       if (error instanceof ShootingCohortError) {
@@ -4729,13 +4701,6 @@ ${JSON.stringify(catalogForPrompt)}
         });
       }
       const requesterName = await getDisplayNameForUser(userId);
-      if (result.video) {
-        sendPushToAdmins({
-          title: "New player film clip",
-          body: `${requesterName} included a clip for review.`,
-          url: "/admin/shooting-cohort",
-        }, "adminInbox").catch(() => {});
-      }
       sendPushToAdmins({
         title: "New custom workout request",
         body: `${requesterName} requested a custom workout: ${result.request.improvementFocus.substring(0, 120)}`,
@@ -4915,11 +4880,13 @@ ${JSON.stringify(catalogForPrompt)}
         drills: parsed.data.drills,
         notes: parsed.data.notes || null,
       });
-      sendPushNotification(request.userId, {
-        title: "Your custom workout is ready",
-        body: "Your PLAYR1 custom workout is ready to start.",
-        url: `/log?workoutId=${encodeURIComponent(result.workout.id)}`,
-      }, "drills").catch(() => {});
+      if (cohortMember) {
+        sendPushNotification(request.userId, {
+          title: "A Shooting Cohort workout is ready",
+          body: "Your PLAYR1 custom workout is ready to start.",
+          url: `/log?workoutId=${encodeURIComponent(result.workout.id)}`,
+        }, "cohortWorkouts").catch(() => {});
+      }
       res.status(201).json(result);
     } catch (error) {
       console.error("Error assigning custom workout:", error);
@@ -4979,11 +4946,13 @@ ${JSON.stringify(catalogForPrompt)}
         drills: parsed.data.drills,
         notes: parsed.data.notes || null,
       });
-      sendPushNotification(player.id, {
-        title: "A custom workout is ready",
-        body: "A PLAYR1 custom workout was built for you and is ready to start.",
-        url: `/log?workoutId=${encodeURIComponent(result.workout.id)}`,
-      }, "drills").catch(() => {});
+      if (cohortMember) {
+        sendPushNotification(player.id, {
+          title: "A Shooting Cohort workout is ready",
+          body: "A PLAYR1 custom workout was built for you and is ready to start.",
+          url: `/log?workoutId=${encodeURIComponent(result.workout.id)}`,
+        }, "cohortWorkouts").catch(() => {});
+      }
       res.status(201).json(result);
     } catch (error) {
       console.error("Error creating direct custom workout:", error);
@@ -5266,7 +5235,7 @@ ${JSON.stringify(catalogForPrompt)}
         title: "Your cohort workouts are ready",
         body: `${result.length} workouts are ready for your training week.`,
         url: "/log",
-      }, "drills").catch(() => {});
+      }, "cohortWorkouts").catch(() => {});
       res.status(201).json({ assignments: result, count: result.length });
     } catch (error) {
       console.error("Error creating cohort workouts by practice day:", error);
@@ -9779,12 +9748,6 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
         status: "assigned"
       });
       if (assignedTo) {
-        const drill = await storage.getDrillById(drillId);
-        const trainerName = await getDisplayNameForUser(userId);
-        let pushTarget = assignedTo;
-        const [tp] = await db.select({ linkedUserId: trainerPlayers.linkedUserId }).from(trainerPlayers).where(eq(trainerPlayers.id, assignedTo));
-        if (tp?.linkedUserId) pushTarget = tp.linkedUserId;
-        sendPushNotification(pushTarget, { title: "New Drill Assigned", body: `${trainerName} assigned you: ${drill?.title || "a new drill"}`, url: "/my-trainer" }, "drills").catch(() => {});
       }
       res.status(201).json(assignment);
     } catch (error) {
@@ -10506,11 +10469,12 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
         isRead: false,
       });
       const senderName = await getDisplayNameForUser(playerId);
+      const isCohortMember = await hasActiveShootingCohortMembership(playerId);
       sendPushNotification(recipient.id, {
-        title: "New PLAYR1 Support Message",
+        title: isCohortMember ? "New Shooting Cohort Message" : "New PLAYR1 Support Message",
         body: `${senderName}: ${parsed.data.content.substring(0, 100)}`,
-        url: "/admin/support-messages",
-      }, "adminInbox").catch(() => {});
+        url: isCohortMember ? "/admin/shooting-cohort" : "/admin/support-messages",
+      }, isCohortMember ? "adminCohortMessages" : "adminInbox").catch(() => {});
       res.status(201).json(message);
     } catch (error) {
       console.error("Error sending support message:", error);
@@ -10633,11 +10597,13 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
         isRead: false,
       });
       const isYoutubeClip = Boolean(parsed.data.attachmentUrl && getShootingCohortYouTubeVideoId(parsed.data.attachmentUrl));
-      sendPushNotification(req.params.playerId, {
-        title: isYoutubeClip ? "New film review clip" : "New PLAYR1 Support Reply",
-        body: `${recipient.displayName}: ${(parsed.data.content || parsed.data.attachmentTitle || "Shared a video").substring(0, 100)}`,
-        url: isYoutubeClip ? "/shooting-cohort" : "/contact",
-      }, "support").catch(() => {});
+      if (cohortMember) {
+        sendPushNotification(req.params.playerId, {
+          title: isYoutubeClip ? "New film review clip" : "New Shooting Cohort Message",
+          body: `${recipient.displayName}: ${(parsed.data.content || parsed.data.attachmentTitle || "Shared a video").substring(0, 100)}`,
+          url: "/shooting-cohort",
+        }, "cohortMessages").catch(() => {});
+      }
       res.status(201).json(message);
     } catch (error) {
       console.error("Error sending support reply:", error);
@@ -10679,8 +10645,6 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
         content,
         teamId: teamId || null,
       });
-      const senderName = await getDisplayNameForUser(userId);
-      sendPushNotification(receiverId, { title: "New Message", body: `${senderName}: ${content.substring(0, 100)}`, url: "/chat" }, "messages").catch(() => {});
       res.status(201).json(message);
     } catch (error) {
       console.error("Error sending message:", error);
@@ -10822,13 +10786,6 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
         senderId: userId,
         content,
       });
-
-      const senderName = await getDisplayNameForUser(userId);
-      for (const m of members) {
-        if (m.userId !== userId) {
-          sendPushNotification(m.userId, { title: "New Message", body: `${senderName}: ${content.substring(0, 100)}`, url: "/chat" }, "messages").catch(() => {});
-        }
-      }
 
       res.status(201).json(message);
     } catch (error) {
@@ -12229,9 +12186,6 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
         const emailData = await getSessionEmailData(session);
         sendSessionRequestedEmail(trainerEmail, { ...emailData, requesterRole: "player" }).catch(() => {});
       }
-      const reqName = await getDisplayNameForUser(playerId);
-      sendPushNotification(trainerProfile.userId, { title: "Session Request", body: `${reqName} requested a training session`, url: "/trainer/schedule" }, "sessions").catch(() => {});
-
       res.status(201).json(session);
     } catch (error: any) {
       res.status(500).json({ message: error.message });
@@ -12307,8 +12261,6 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
           const emailData = await getSessionEmailData(session);
           sendSessionRequestedEmail(playerEmail, { ...emailData, requesterRole: "trainer" }).catch(() => {});
         }
-        const tName = await getDisplayNameForUser(trainerId);
-        sendPushNotification(playerId, { title: "Session Request", body: `${tName} wants to schedule a training session`, url: "/my-trainer" }, "sessions").catch(() => {});
       }
       res.status(201).json(sessions);
     } catch (error: any) {
@@ -12468,9 +12420,6 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
         const confirmedBy = await getDisplayNameForUser(userId);
         sendSessionConfirmedEmail(otherEmail, { ...emailData, confirmedBy }).catch(() => {});
       }
-      const confirmerName = await getDisplayNameForUser(userId);
-      sendPushNotification(otherUserId, { title: "Session Confirmed", body: `Your session with ${confirmerName} has been confirmed`, url: userId === session.trainerId ? "/my-trainer" : "/trainer/schedule" }, "sessions").catch(() => {});
-
       res.json(updated);
     } catch (error: any) {
       res.status(500).json({ message: error.message });
@@ -12495,9 +12444,6 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
         const emailData = await getSessionEmailData(updated);
         sendSessionDeclinedEmail(playerEmail, { ...emailData, declineReason: declineReason || undefined }).catch(() => {});
       }
-      const declinerName = await getDisplayNameForUser(trainerId);
-      sendPushNotification(session.playerId, { title: "Session Declined", body: `${declinerName} declined your session request`, url: "/my-trainer" }, "sessions").catch(() => {});
-
       res.json(updated);
     } catch (error: any) {
       res.status(500).json({ message: error.message });
@@ -12524,9 +12470,6 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
         const cancelledBy = await getDisplayNameForUser(userId);
         sendSessionCancelledEmail(otherEmail, { ...emailData, cancelledBy }).catch(() => {});
       }
-      const cancellerName = await getDisplayNameForUser(userId);
-      sendPushNotification(otherUserId, { title: "Session Cancelled", body: `${cancellerName} cancelled the training session`, url: userId === session.trainerId ? "/my-trainer" : "/trainer/schedule" }, "sessions").catch(() => {});
-
       res.json(updated);
     } catch (error: any) {
       res.status(500).json({ message: error.message });
@@ -12619,9 +12562,6 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
           oldEndTime: session.endTime,
         }).catch(() => {});
       }
-      const reschName = await getDisplayNameForUser(userId);
-      sendPushNotification(otherUserId, { title: "Session Rescheduled", body: `${reschName} wants to reschedule your session`, url: userId === session.trainerId ? "/my-trainer" : "/trainer/schedule" }, "sessions").catch(() => {});
-
       res.json(updated);
     } catch (error: any) {
       res.status(500).json({ message: error.message });
@@ -13278,8 +13218,6 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       }
 
       const conn = await storage.createConnection({ playerId, trainerId, initiatedBy, requesterUserId: userId, status: "pending" });
-      const connName = await getDisplayNameForUser(userId);
-      sendPushNotification(targetUserId, { title: "Connection Request", body: `${connName} wants to connect with you`, url: "/connect" }, "connections").catch(() => {});
       res.status(201).json(conn);
     } catch (error) {
       console.error("Error creating connection:", error);
@@ -13385,9 +13323,6 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       if (!isRecipient) return res.status(403).json({ message: "Not authorized to accept this connection" });
 
       const conn = await storage.updateConnectionStatus(req.params.id, "accepted");
-      const acceptorName = await getDisplayNameForUser(userId);
-      const requesterId = existing.requesterUserId || (existing.initiatedBy === "player" ? existing.playerId : existing.trainerId);
-      sendPushNotification(requesterId, { title: "Connection Accepted", body: `${acceptorName} accepted your connection request`, url: "/connect" }, "connections").catch(() => {});
 
       // ── Auto-sync: add the player to the trainer's roster ──────────────────
       try {
@@ -14789,6 +14724,13 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
         } as any),
       );
       invalidateCoachPCache("programs");
+      if (program.contentType === "course" && program.isPublished) {
+        sendPushToPlayers({
+          title: "New course published",
+          body: `${program.title} is now available in PLAYR1.`,
+          url: `/courses/${encodeURIComponent(program.slug)}`,
+        }, "courses").catch(() => {});
+      }
       res.status(201).json(program);
     } catch (err: any) {
       if (err instanceof z.ZodError) return res.status(400).json({ message: "Invalid body", errors: err.errors });
@@ -14816,23 +14758,23 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
           storage.updateProgram(ctx.program.id, { ...patch, slug }),
         );
         invalidateCoachPCache("programs");
-        if (!wasPublished && patch.isPublished === true) {
+        if (!wasPublished && patch.isPublished === true && (updated?.contentType ?? ctx.program.contentType) === "course") {
           sendPushToPlayers({
-            title: "New training program",
-            body: `${updated?.title || ctx.program.title} is now available in PLAYR1`,
-            url: `/programs/${updated?.slug || ctx.program.slug}`,
-          }, "programs").catch(() => {});
+            title: "New course published",
+            body: `${updated?.title || ctx.program.title} is now available in PLAYR1.`,
+            url: `/courses/${encodeURIComponent(updated?.slug || ctx.program.slug)}`,
+          }, "courses").catch(() => {});
         }
         return res.json(updated);
       }
       const updated = await storage.updateProgram(ctx.program.id, patch);
       invalidateCoachPCache("programs");
-      if (!wasPublished && patch.isPublished === true) {
+      if (!wasPublished && patch.isPublished === true && (updated?.contentType ?? ctx.program.contentType) === "course") {
         sendPushToPlayers({
-          title: "New training program",
-          body: `${updated?.title || ctx.program.title} is now available in PLAYR1`,
-          url: `/programs/${updated?.slug || ctx.program.slug}`,
-        }, "programs").catch(() => {});
+          title: "New course published",
+          body: `${updated?.title || ctx.program.title} is now available in PLAYR1.`,
+          url: `/courses/${encodeURIComponent(updated?.slug || ctx.program.slug)}`,
+        }, "courses").catch(() => {});
       }
       res.json(updated);
     } catch (err: any) {
@@ -17064,20 +17006,6 @@ Return ONLY valid JSON. Use 3-5 phases, 3-6 milestones, and 1 clear next action.
       res.json(result);
       fireActivity(userId, "three_point_challenge_score", `Logged a 3-point challenge score`,
         `${challenge.title} · score: ${score}`, { score, challengeSlug: req.params.slug });
-      void (async () => {
-        const participants = await db.select({ userId: streakChallengeParticipants.userId })
-          .from(streakChallengeParticipants)
-          .where(eq(streakChallengeParticipants.challengeId, challenge.id));
-        const actorName = await getDisplayNameForUser(userId);
-        await Promise.all(participants
-          .map((participant) => participant.userId)
-          .filter((participantId) => participantId !== userId)
-          .map((participantId) => sendPushNotification(participantId, {
-            title: "Challenge update",
-            body: `${actorName} logged a score of ${score} in ${challenge.title}`,
-            url: `/streak-challenges/${req.params.slug}`,
-          }, "challengeUpdates").catch(() => {})));
-      })().catch(() => {});
     } catch (err) {
       console.error("[streak] attempt:", err);
       res.status(500).json({ message: "Failed to log attempt" });
@@ -17292,12 +17220,6 @@ Return ONLY valid JSON. Use 3-5 phases, 3-6 milestones, and 1 clear next action.
       if (!addresseeId) return res.status(400).json({ message: "addresseeId required" });
       if (addresseeId === userId) return res.status(400).json({ message: "Cannot friend yourself" });
       const friendship = await storage.sendFriendRequest(userId, addresseeId);
-      const requesterName = await getDisplayNameForUser(userId);
-      sendPushNotification(addresseeId, {
-        title: "Friend Invite",
-        body: `${requesterName} wants to be your friend`,
-        url: "/community",
-      }, "connections").catch(() => {});
       res.json(friendship);
     } catch (err: any) {
       res.status(err?.message?.includes("follow this player") ? 400 : 500).json({ message: err?.message || "Failed to send friend request" });
@@ -17505,12 +17427,6 @@ Return ONLY valid JSON. Use 3-5 phases, 3-6 milestones, and 1 clear next action.
       const { userId: invitedUserId } = req.body;
       if (!invitedUserId) return res.status(400).json({ message: "userId required" });
       const member = await storage.inviteToGroupChallenge(req.params.id, invitedUserId);
-      const inviterName = await getDisplayNameForUser(userId);
-      sendPushNotification(invitedUserId, {
-        title: "Challenge Invite",
-        body: `${inviterName} invited you to ${challenge.name}`,
-        url: "/community?tab=challenges",
-      }, "challengeInvites").catch(() => {});
       res.json(member);
     } catch (err) {
       res.status(500).json({ message: "Failed to invite" });

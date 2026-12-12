@@ -2012,23 +2012,17 @@ export const nativePushTokens = pgTable("native_push_tokens", {
 export type NativePushToken = typeof nativePushTokens.$inferSelect;
 
 export const NOTIFICATION_CATEGORIES = [
-  "messages",
-  "support",
-  "sessions",
-  "drills",
-  "connections",
-  "challengeInvites",
-  "challengeUpdates",
-  "friendActivity",
-  "programs",
+  "cohortMessages",
+  "cohortWorkouts",
+  "courses",
   "weeklySummary",
   "streakReminders",
   "trainingSuggestions",
   "adminInbox",
   "adminCustomWorkouts",
-  "adminCommunity",
   "adminFeedback",
   "adminWeeklyDigest",
+  "adminCohortMessages",
 ] as const;
 export type NotificationCategory = typeof NOTIFICATION_CATEGORIES[number];
 export type NotificationCategoryPreferences = Partial<Record<NotificationCategory, boolean>>;

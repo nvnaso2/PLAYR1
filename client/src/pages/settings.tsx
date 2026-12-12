@@ -73,24 +73,19 @@ function PushNotificationToggle() {
 }
 
 const PLAYER_NOTIFICATION_GROUPS = [
-  ["connections", "Friend and connection invites"],
-  ["challengeInvites", "Challenge invitations"],
-  ["challengeUpdates", "Challenge updates"],
-  ["messages", "Direct and group messages"],
-  ["support", "PLAYR1 support messages"],
-  ["drills", "Workouts and drills sent by PLAYR1"],
-  ["programs", "New published programs"],
-  ["friendActivity", "Friend community activity"],
+  ["cohortMessages", "Messages from PLAYR1 Shooting Cohort"],
+  ["cohortWorkouts", "Workouts and drills from PLAYR1 Shooting Cohort"],
+  ["courses", "New course published"],
   ["weeklySummary", "Weekly completed-work summary"],
   ["streakReminders", "Streak continuation reminders"],
   ["trainingSuggestions", "Suggested drill and workout reminders"],
 ] as const;
 
 const ADMIN_NOTIFICATION_GROUPS = [
-  ["adminInbox", "Player inbox messages"],
+  ["adminInbox", "PLAYR1 player support inbox"],
   ["adminCustomWorkouts", "Custom workout requests"],
-  ["adminCommunity", "Community 3-pointer activity"],
   ["adminFeedback", "New feedback posts"],
+  ["adminCohortMessages", "Player messages in Shooting Cohort"],
   ["adminWeeklyDigest", "Weekly growth, usage, subscription, and revenue summary"],
 ] as const;
 

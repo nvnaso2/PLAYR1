@@ -24,34 +24,57 @@ export type PushDeliveryResult = "sent" | "not_configured" | "disabled" | "no_su
 export type { NotificationCategory };
 
 export const NOTIFICATION_CATEGORY_LABELS: Record<NotificationCategory, string> = {
-  messages: "Direct and group messages",
-  support: "PLAYR1 support messages",
-  sessions: "Training session updates",
-  drills: "Workout and drill assignments",
-  connections: "Friend and connection invites",
-  challengeInvites: "Challenge invitations",
-  challengeUpdates: "Challenge progress and updates",
-  friendActivity: "Friend activity",
-  programs: "New programs",
-  weeklySummary: "Weekly progress summary",
-  streakReminders: "Streak reminders",
-  trainingSuggestions: "Suggested drills and workouts",
-  adminInbox: "Player inbox messages",
+  cohortMessages: "Messages from PLAYR1 Shooting Cohort",
+  cohortWorkouts: "Workouts and Drills from PLAYR1 Shooting Cohort",
+  courses: "New Course Published",
+  weeklySummary: "Weekly Completed Work Summary",
+  streakReminders: "Streak Continuation Reminders",
+  trainingSuggestions: "Suggested Drill and Workout Reminders",
+  adminInbox: "Player support inbox messages",
   adminCustomWorkouts: "Custom workout requests",
-  adminCommunity: "Community and 3-pointer activity",
-  adminFeedback: "New feedback posts",
-  adminWeeklyDigest: "Weekly admin digest",
+  adminFeedback: "Feedback posts",
+  adminWeeklyDigest: "Weekly admin summary",
+  adminCohortMessages: "Player messages in Shooting Cohort",
 };
 
 export const DEFAULT_NOTIFICATION_CATEGORIES: NotificationCategoryPreferences = Object.fromEntries(
   NOTIFICATION_CATEGORIES.map((category) => [category, true]),
 ) as NotificationCategoryPreferences;
 
+const LEGACY_NOTIFICATION_CATEGORY_MAPPINGS: Partial<Record<NotificationCategory, readonly string[]>> = {
+  cohortMessages: ["messages"],
+  cohortWorkouts: ["drills"],
+  courses: ["programs"],
+  adminCohortMessages: ["messages"],
+};
+
+export function normalizeNotificationCategories(value: unknown): NotificationCategoryPreferences {
+  const stored = value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+  const normalized = { ...DEFAULT_NOTIFICATION_CATEGORIES };
+
+  for (const category of NOTIFICATION_CATEGORIES) {
+    if (typeof stored[category] === "boolean") {
+      normalized[category] = stored[category] as boolean;
+      continue;
+    }
+    for (const legacyCategory of LEGACY_NOTIFICATION_CATEGORY_MAPPINGS[category] ?? []) {
+      if (typeof stored[legacyCategory] === "boolean") {
+        normalized[category] = stored[legacyCategory] as boolean;
+        break;
+      }
+    }
+  }
+
+  return normalized;
+}
+
 export async function getNotificationPreferences(userId: string) {
   const [row] = await db.select().from(notificationPreferences).where(eq(notificationPreferences.userId, userId));
   return {
     pushEnabled: row?.pushEnabled ?? true,
-    categories: { ...DEFAULT_NOTIFICATION_CATEGORIES, ...(row?.categories ?? {}) },
+    categories: normalizeNotificationCategories(row?.categories),
     onboardingPromptSeen: row?.onboardingPromptSeen ?? false,
   };
 }
@@ -61,7 +84,7 @@ export async function saveNotificationPreferences(
   values: { pushEnabled?: boolean; categories?: NotificationCategoryPreferences; onboardingPromptSeen?: boolean },
 ) {
   const current = await getNotificationPreferences(userId);
-  const categories = { ...current.categories, ...(values.categories ?? {}) };
+  const categories = normalizeNotificationCategories({ ...current.categories, ...(values.categories ?? {}) });
   const [row] = await db.insert(notificationPreferences).values({
     userId,
     pushEnabled: values.pushEnabled ?? current.pushEnabled,
@@ -71,14 +94,14 @@ export async function saveNotificationPreferences(
     target: notificationPreferences.userId,
     set: {
       ...(values.pushEnabled === undefined ? {} : { pushEnabled: values.pushEnabled }),
-      ...(values.categories === undefined ? {} : { categories }),
+      categories,
       ...(values.onboardingPromptSeen === undefined ? {} : { onboardingPromptSeen: values.onboardingPromptSeen }),
       updatedAt: new Date(),
     },
   }).returning();
   return {
     pushEnabled: row.pushEnabled,
-    categories: { ...DEFAULT_NOTIFICATION_CATEGORIES, ...(row.categories ?? {}) },
+    categories: normalizeNotificationCategories(row.categories),
     onboardingPromptSeen: row.onboardingPromptSeen,
   };
 }
@@ -86,7 +109,7 @@ export async function saveNotificationPreferences(
 export async function sendPushNotification(
   userId: string,
   payload: PushPayload,
-  category?: NotificationCategory,
+  category: NotificationCategory,
   options?: { ignorePreferences?: boolean },
 ): Promise<PushDeliveryResult> {
   if (!vapidPublicKey || !vapidPrivateKey) {
