@@ -99,7 +99,7 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="mb-2 flex items-center gap-2.5">
-                    <span className="grid h-9 w-9 place-items-center rounded-full border border-orange-500/40 bg-orange-600/10 text-orange-500">
+                    <span className="grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-white/[0.06] text-white/90 shadow-[inset_0_1px_0_rgba(255,255,255,.16),0_6px_20px_rgba(0,0,0,.2)] backdrop-blur-xl">
                       <Crown className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-300">PLAYR1 Pro</span>
