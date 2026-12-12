@@ -2902,11 +2902,14 @@ function StatsOverviewCard({
               </div>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-2 lg:flex lg:shrink-0">
+        </div>
+
+        <div className="flex flex-col gap-3 border-t border-white/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="grid grid-cols-2 gap-2 sm:flex">
             <Button
               type="button"
               onClick={onLogGame}
-              className="h-11 min-w-0 whitespace-nowrap rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-3 text-[10px] font-black tracking-[0.04em] text-zinc-950 shadow-[0_0_18px_rgba(249,115,22,0.35)] transition hover:brightness-110 hover:shadow-[0_0_24px_rgba(249,115,22,0.5)] focus-visible:ring-2 focus-visible:ring-orange-200/80 sm:px-4 sm:text-xs"
+              className="h-10 min-w-0 whitespace-nowrap rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-3 text-[10px] font-black tracking-[0.04em] text-zinc-950 shadow-[0_0_18px_rgba(249,115,22,0.35)] transition hover:brightness-110 hover:shadow-[0_0_24px_rgba(249,115,22,0.5)] focus-visible:ring-2 focus-visible:ring-orange-200/80 sm:px-4 sm:text-xs"
               data-testid="button-add-game-overview"
             >
               <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
@@ -2916,27 +2919,16 @@ function StatsOverviewCard({
               type="button"
               variant="outline"
               onClick={onCreateSeason}
-              className="h-11 min-w-0 whitespace-nowrap rounded-xl border border-white/15 bg-[#111] px-3 text-[10px] font-semibold text-zinc-200 transition hover:border-white/25 hover:bg-[#191919] hover:text-white sm:px-4 sm:text-xs"
+              className="h-10 min-w-0 whitespace-nowrap rounded-xl border border-white/15 bg-[#111] px-3 text-[10px] font-semibold text-zinc-200 transition hover:border-white/25 hover:bg-[#191919] hover:text-white sm:px-4 sm:text-xs"
               data-testid="button-add-season-log"
             >
               <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
               New Season
             </Button>
           </div>
-        </div>
-
-        <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-4">
-          <div className="min-w-0">
-            <h2 className="truncate text-sm font-bold text-white">
-              {statsScope === "career" ? "Career stats" : selectedSeason?.name || "Season stats"}
-            </h2>
-            <p className="mt-0.5 text-[11px] text-zinc-500">
-              {statsScope === "career" ? "Across every season" : `${selectedSeason?.year ?? ""}${selectedSeason?.teamName ? ` · ${selectedSeason.teamName}` : ""}`}
-            </p>
-          </div>
-          <div className="grid shrink-0 grid-cols-2 gap-3" role="group" aria-label="Choose stat display">
-            <Button type="button" size="sm" variant="ghost" onClick={() => setStatsView("averages")} aria-pressed={statsView === "averages"} className={`h-8 rounded-none border-b-2 px-2 text-[11px] ${statsView === "averages" ? "border-orange-500 text-white" : "border-transparent text-zinc-500 hover:text-white"}`} data-testid="btn-stats-averages">Per game</Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setStatsView("totals")} aria-pressed={statsView === "totals"} className={`h-8 rounded-none border-b-2 px-2 text-[11px] ${statsView === "totals" ? "border-orange-500 text-white" : "border-transparent text-zinc-500 hover:text-white"}`} data-testid="btn-stats-totals">Totals</Button>
+          <div className="inline-flex self-end rounded-lg border border-white/10 bg-black/30 p-0.5 sm:self-auto" role="group" aria-label="Choose stat display">
+            <Button type="button" size="sm" variant="ghost" onClick={() => setStatsView("averages")} aria-pressed={statsView === "averages"} className={`h-8 rounded-md px-2.5 text-[10px] font-bold transition sm:px-3 sm:text-[11px] ${statsView === "averages" ? "bg-orange-500 text-black" : "text-zinc-400 hover:text-white"}`} data-testid="btn-stats-averages">Per game</Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setStatsView("totals")} aria-pressed={statsView === "totals"} className={`h-8 rounded-md px-2.5 text-[10px] font-bold transition sm:px-3 sm:text-[11px] ${statsView === "totals" ? "bg-orange-500 text-black" : "text-zinc-400 hover:text-white"}`} data-testid="btn-stats-totals">Totals</Button>
           </div>
         </div>
 
@@ -2945,7 +2937,7 @@ function StatsOverviewCard({
             { label: "Games", value: totals.games, tone: "text-white" },
             { label: "Wins", value: totals.wins, tone: "text-white" },
             { label: "Losses", value: totals.losses, tone: "text-zinc-400" },
-            { label: "Win rate", value: recordCount ? `${((totals.wins / recordCount) * 100).toFixed(0)}%` : "—", tone: "text-orange-400" },
+            { label: "Win rate", value: recordCount ? `${((totals.wins / recordCount) * 100).toFixed(0)}%` : "—", tone: "text-orange-500" },
           ].map((item) => (
             <div key={item.label} className="rounded-2xl border border-white/[0.08] bg-white/[0.035] px-2 py-3 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.06)] backdrop-blur-xl">
               <p className={`font-display text-xl font-black leading-none tabular-nums sm:text-2xl ${item.tone}`}>{item.value}</p>
@@ -2956,7 +2948,7 @@ function StatsOverviewCard({
         <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
           {statItems.map((item) => (
             <div key={item.label} className="rounded-2xl border border-white/[0.08] bg-white/[0.035] px-1.5 py-3 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.06)] backdrop-blur-xl sm:py-4">
-              <p className={`font-display text-lg font-black leading-none tabular-nums sm:text-2xl ${item.highlight ? "text-orange-400" : "text-zinc-100"}`}>{item.value}</p>
+              <p className={`font-display text-lg font-black leading-none tabular-nums sm:text-2xl ${item.highlight ? "text-orange-500" : "text-zinc-100"}`}>{item.value}</p>
               <p className="mt-1.5 text-[9px] font-bold uppercase tracking-[0.12em] text-zinc-500">{item.label}</p>
             </div>
           ))}
@@ -2996,7 +2988,7 @@ function StatsOverviewCard({
               { label: "FT", value: fmtPct(totals.ftMade, totals.ftAttempted), detail: `${totals.ftMade}/${totals.ftAttempted}` },
             ].map((item) => (
               <div key={item.label} className="text-center">
-                <p className="text-sm font-bold tabular-nums text-orange-400">{item.value}</p>
+                <p className="text-sm font-bold tabular-nums text-orange-500">{item.value}</p>
                 <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-wider text-zinc-600">{item.label} · {item.detail}</p>
               </div>
             ))}
