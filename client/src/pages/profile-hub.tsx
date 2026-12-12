@@ -6,7 +6,7 @@ import { BaseballCard, StatsTab } from "@/pages/career";
 import { useProUpgrade } from "@/components/pro-upgrade-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { X, Fingerprint, Target, Trophy, Settings, Pencil, Crown } from "lucide-react";
+import { Fingerprint, Target, Trophy, Settings, Pencil, Crown } from "lucide-react";
 import { ProfileCardShareButton } from "@/components/profile-card-share-button";
 import { Playr1Tools } from "@/components/hub/playr1-tools";
 import { nativeFetch } from "@/lib/queryClient";
@@ -252,26 +252,7 @@ export function CareerStatsPage() {
   const [, navigate] = useLocation();
   return (
     <main className="mx-auto min-h-full w-full min-w-0 max-w-6xl space-y-5 overflow-x-clip bg-[#080808] px-3 pb-8 pt-4 text-zinc-100 sm:space-y-6 sm:px-6 sm:pt-6">
-      <header className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-black uppercase tracking-wide text-white sm:text-3xl" data-testid="text-career-stats-title">
-            Career Stats
-          </h1>
-        </div>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          onClick={() => navigate("/profile-hub")}
-          aria-label="Close Career Stats"
-          title="Close"
-          className="h-8 w-8 shrink-0 rounded-full border border-white/15 bg-white/[0.04] p-0 text-white/85 transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white focus-visible:ring-2 focus-visible:ring-white/30"
-          data-testid="button-back-to-profile"
-        >
-          <X className="h-3.5 w-3.5" />
-        </Button>
-      </header>
-      <StatsTab />
+      <StatsTab showPageHeader onClose={() => navigate("/profile-hub")} />
     </main>
   );
 }

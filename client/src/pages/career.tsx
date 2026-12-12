@@ -2776,6 +2776,7 @@ function StatsOverviewCard({
   onLogGame,
   onImportStats,
   onShareCareer,
+  showPageHeaderActions,
   onShareGame,
   onEditGame,
   onDeleteGame,
@@ -2798,6 +2799,7 @@ function StatsOverviewCard({
   onLogGame: () => void;
   onImportStats: () => void;
   onShareCareer: () => void;
+  showPageHeaderActions: boolean;
   onShareGame: (gameId: string) => void;
   onEditGame: (game: Game) => void;
   onDeleteGame: (gameId: string) => void;
@@ -2877,7 +2879,7 @@ function StatsOverviewCard({
     >
         <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="grid h-8 w-8 shrink-0 place-items-center text-orange-400">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/[0.05] text-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,.12)] backdrop-blur-xl">
               <BarChart className="h-4 w-4" aria-hidden="true" />
             </div>
             <div className="min-w-0 flex-1">
@@ -2945,7 +2947,7 @@ function StatsOverviewCard({
             { label: "Losses", value: totals.losses, tone: "text-zinc-400" },
             { label: "Win rate", value: recordCount ? `${((totals.wins / recordCount) * 100).toFixed(0)}%` : "—", tone: "text-orange-400" },
           ].map((item) => (
-            <div key={item.label} className="px-2 py-3 text-center">
+            <div key={item.label} className="rounded-2xl border border-white/[0.08] bg-white/[0.035] px-2 py-3 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.06)] backdrop-blur-xl">
               <p className={`font-display text-xl font-black leading-none tabular-nums sm:text-2xl ${item.tone}`}>{item.value}</p>
               <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">{item.label}</p>
             </div>
@@ -2953,13 +2955,13 @@ function StatsOverviewCard({
         </div>
         <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
           {statItems.map((item) => (
-            <div key={item.label} className="px-1.5 py-3 text-center sm:py-4">
+            <div key={item.label} className="rounded-2xl border border-white/[0.08] bg-white/[0.035] px-1.5 py-3 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.06)] backdrop-blur-xl sm:py-4">
               <p className={`font-display text-lg font-black leading-none tabular-nums sm:text-2xl ${item.highlight ? "text-orange-400" : "text-zinc-100"}`}>{item.value}</p>
               <p className="mt-1.5 text-[9px] font-bold uppercase tracking-[0.12em] text-zinc-500">{item.label}</p>
             </div>
           ))}
         </div>
-        <div className="flex justify-end">
+        {!showPageHeaderActions && <div className="flex justify-end">
           {statsScope === "career" ? (
             <Button
               type="button"
@@ -2985,9 +2987,9 @@ function StatsOverviewCard({
               Share season story
             </Button>
           ) : null}
-        </div>
+        </div>}
         {hasShootingData && (
-          <div className="grid grid-cols-3 divide-x divide-white/[0.12] border-y border-white/[0.12] py-3">
+          <div className="grid grid-cols-3 divide-x divide-white/[0.09] rounded-2xl border border-white/[0.08] bg-white/[0.035] py-3 shadow-[inset_0_1px_0_rgba(255,255,255,.06)] backdrop-blur-xl">
             {[
               { label: "FG", value: fmtPct(totals.fgMade, totals.fgAttempted), detail: `${totals.fgMade}/${totals.fgAttempted}` },
               { label: "3PT", value: fmtPct(totals.threeMade, totals.threeAttempted), detail: `${totals.threeMade}/${totals.threeAttempted}` },
@@ -3159,7 +3161,13 @@ function StatsOverviewCard({
   );
 }
 
-export function StatsTab() {
+export function StatsTab({
+  showPageHeader = false,
+  onClose,
+}: {
+  showPageHeader?: boolean;
+  onClose?: () => void;
+} = {}) {
   const { toast } = useToast();
   const { user } = useAuth();
   const [, setLocation] = useLocation();
@@ -3210,6 +3218,48 @@ export function StatsTab() {
     const season = seasons.find((entry) => entry.isActive !== false) ?? seasons[0];
     setStatsSeasonId(season.id);
   }, [statsSeasonId, seasons, seasonsLoading]);
+
+  const openCurrentStatsShare = () => {
+    if (statsScope === "season" && statsSeasonId) {
+      setShareSeasonId(statsSeasonId);
+      setShowSeasonShareDialog(true);
+    } else {
+      setShowCareerShareDialog(true);
+    }
+  };
+  const pageHeader = showPageHeader ? (
+    <header className="flex items-center justify-between gap-4">
+      <h1 className="text-2xl font-black uppercase tracking-wide text-white sm:text-3xl" data-testid="text-career-stats-title">
+        Career Stats
+      </h1>
+      <div className="flex shrink-0 items-center gap-2">
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          onClick={openCurrentStatsShare}
+          aria-label={statsScope === "season" ? "Share season stats" : "Share career stats"}
+          title={statsScope === "season" ? "Share season stats" : "Share career stats"}
+          className="h-8 w-8 rounded-full border border-white/15 bg-white/[0.04] p-0 text-white/85 transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white focus-visible:ring-2 focus-visible:ring-white/30"
+          data-testid="button-share-current-stats"
+        >
+          <Share2 className="h-3.5 w-3.5" />
+        </Button>
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          onClick={onClose}
+          aria-label="Close Career Stats"
+          title="Close"
+          className="h-8 w-8 rounded-full border border-white/15 bg-white/[0.04] p-0 text-white/85 transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white focus-visible:ring-2 focus-visible:ring-white/30"
+          data-testid="button-back-to-profile"
+        >
+          <X className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+    </header>
+  ) : null;
 
   const seasonForm = useForm<SeasonFormData>({
     resolver: zodResolver(seasonSchema),
@@ -3434,6 +3484,7 @@ export function StatsTab() {
   if (seasonsLoading) {
     return (
       <div className="space-y-6">
+        {pageHeader}
         <Skeleton className="h-32 w-full" />
         <Skeleton className="h-48 w-full" />
       </div>
@@ -3442,6 +3493,7 @@ export function StatsTab() {
 
   return (
     <div className="space-y-6">
+      {pageHeader}
       {postJournalGameId && (
         <Card className="border-primary/25 bg-primary/5">
           <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center gap-3">
@@ -3491,6 +3543,7 @@ export function StatsTab() {
         }}
         onImportStats={() => setShowCsvImport(true)}
         onShareCareer={() => setShowCareerShareDialog(true)}
+        showPageHeaderActions={showPageHeader}
         onShareGame={setShareGameId}
         onEditGame={(game) => openGameDialog(game)}
         onDeleteGame={(gameId) => {
