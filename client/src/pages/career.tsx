@@ -94,6 +94,7 @@ import {
   MessageSquare,
   Fingerprint,
   Bell,
+  Info,
 } from "lucide-react";
 import type { CareerProfile, UserAchievement, CareerAchievement, Challenge, UserChallenge, PersonalRecord, TeamAward, Season, Game, InsertTeamAward, InsertChallenge, PlayerProfile, PlayerCardCareerStatKey } from "@shared/schema";
 import { insertTeamAwardSchema, insertChallengeSchema } from "@shared/schema";
@@ -2749,6 +2750,113 @@ type StatsDetailSelection =
   | { type: "season"; season: Season }
   | { type: "game"; game: Game };
 
+const SAMPLE_STATS_SEASON: Season = {
+  id: "sample-stats-season",
+  userId: "sample-preview",
+  name: "Eagles Varsity",
+  teamName: "Eagles",
+  seasonType: "high-school",
+  year: "2025–26",
+  startDate: new Date("2025-11-01T12:00:00"),
+  endDate: null,
+  teamGoal: "Win the conference and improve our team defense.",
+  isActive: true,
+  isPublicProfile: false,
+  createdAt: new Date("2025-11-01T12:00:00"),
+  updatedAt: new Date("2026-02-01T12:00:00"),
+};
+
+const SAMPLE_GAME_LINES = [
+  { opponent: "Eastview", date: "2025-12-02", home: true, result: "W", teamScore: 68, opponentScore: 57, points: 18, rebounds: 6, assists: 4, steals: 2, blocks: 1, turnovers: 2, fouls: 1, minutes: 28, fgMade: 7, fgAttempted: 14, threeMade: 2, threeAttempted: 5, ftMade: 2, ftAttempted: 3 },
+  { opponent: "North Ridge", date: "2025-12-06", home: false, result: "W", teamScore: 72, opponentScore: 64, points: 24, rebounds: 8, assists: 5, steals: 1, blocks: 1, turnovers: 3, fouls: 2, minutes: 31, fgMade: 8, fgAttempted: 17, threeMade: 3, threeAttempted: 7, ftMade: 5, ftAttempted: 6 },
+  { opponent: "Central Catholic", date: "2025-12-12", home: true, result: "W", teamScore: 61, opponentScore: 55, points: 15, rebounds: 4, assists: 3, steals: 2, blocks: 0, turnovers: 1, fouls: 2, minutes: 24, fgMade: 6, fgAttempted: 12, threeMade: 1, threeAttempted: 4, ftMade: 2, ftAttempted: 2 },
+  { opponent: "Westfield", date: "2025-12-19", home: false, result: "W", teamScore: 75, opponentScore: 69, points: 21, rebounds: 7, assists: 4, steals: 1, blocks: 1, turnovers: 2, fouls: 3, minutes: 30, fgMade: 9, fgAttempted: 18, threeMade: 3, threeAttempted: 8, ftMade: 0, ftAttempted: 0 },
+  { opponent: "Lakewood", date: "2026-01-04", home: true, result: "W", teamScore: 81, opponentScore: 73, points: 27, rebounds: 5, assists: 6, steals: 3, blocks: 1, turnovers: 2, fouls: 1, minutes: 32, fgMade: 10, fgAttempted: 19, threeMade: 4, threeAttempted: 9, ftMade: 3, ftAttempted: 4 },
+  { opponent: "Summit Prep", date: "2026-01-10", home: false, result: "W", teamScore: 66, opponentScore: 62, points: 16, rebounds: 6, assists: 2, steals: 1, blocks: 1, turnovers: 4, fouls: 2, minutes: 26, fgMade: 5, fgAttempted: 11, threeMade: 1, threeAttempted: 4, ftMade: 5, ftAttempted: 6 },
+  { opponent: "Pinecrest", date: "2026-01-18", home: true, result: "L", teamScore: 63, opponentScore: 70, points: 20, rebounds: 9, assists: 5, steals: 2, blocks: 0, turnovers: 3, fouls: 3, minutes: 33, fgMade: 8, fgAttempted: 16, threeMade: 3, threeAttempted: 7, ftMade: 1, ftAttempted: 2 },
+  { opponent: "Brookside", date: "2026-01-25", home: false, result: "L", teamScore: 58, opponentScore: 65, points: 11, rebounds: 3, assists: 3, steals: 0, blocks: 1, turnovers: 2, fouls: 2, minutes: 22, fgMade: 4, fgAttempted: 9, threeMade: 1, threeAttempted: 3, ftMade: 2, ftAttempted: 3 },
+] as const;
+
+const SAMPLE_STATS_GAMES: Game[] = SAMPLE_GAME_LINES.map((line, index) => ({
+  id: `sample-stats-game-${index + 1}`,
+  seasonId: SAMPLE_STATS_SEASON.id,
+  userId: SAMPLE_STATS_SEASON.userId,
+  gameDate: new Date(`${line.date}T12:00:00`),
+  tipoffTime: "19:00",
+  eventType: "game",
+  opponent: line.opponent,
+  isHome: line.home,
+  result: line.result,
+  teamScore: line.teamScore,
+  opponentScore: line.opponentScore,
+  points: line.points,
+  rebounds: line.rebounds,
+  assists: line.assists,
+  steals: line.steals,
+  blocks: line.blocks,
+  turnovers: line.turnovers,
+  fouls: line.fouls,
+  fgMade: line.fgMade,
+  fgAttempted: line.fgAttempted,
+  threePtMade: line.threeMade,
+  threePtAttempted: line.threeAttempted,
+  ftMade: line.ftMade,
+  ftAttempted: line.ftAttempted,
+  offensiveRebounds: Math.max(1, Math.floor(line.rebounds / 3)),
+  defensiveRebounds: line.rebounds - Math.max(1, Math.floor(line.rebounds / 3)),
+  minutesPlayed: line.minutes,
+  notes: index === 4 ? "Stayed aggressive attacking closeouts." : null,
+  createdAt: new Date(`${line.date}T12:00:00`),
+  updatedAt: new Date(`${line.date}T12:00:00`),
+}));
+
+const SAMPLE_STATS_CAREER: CareerStats = {
+  totalGames: 8,
+  totalPoints: 152,
+  totalRebounds: 48,
+  totalAssists: 32,
+  totalSteals: 12,
+  totalBlocks: 6,
+  totalFgMade: 57,
+  totalFgAttempted: 116,
+  totalThreePtMade: 18,
+  totalThreePtAttempted: 47,
+  totalFtMade: 20,
+  totalFtAttempted: 26,
+  wins: 6,
+  losses: 2,
+  avgPoints: 19,
+  avgRebounds: 6,
+  avgAssists: 4,
+  avgSteals: 1.5,
+  avgBlocks: 0.75,
+  seasonBreakdown: [{
+    seasonId: SAMPLE_STATS_SEASON.id,
+    seasonName: SAMPLE_STATS_SEASON.name,
+    seasonType: SAMPLE_STATS_SEASON.seasonType,
+    year: SAMPLE_STATS_SEASON.year,
+    gamesPlayed: 8,
+    avgPoints: 19,
+    avgRebounds: 6,
+    avgAssists: 4,
+    avgSteals: 1.5,
+    avgBlocks: 0.75,
+    totalPoints: 152,
+    totalRebounds: 48,
+    totalAssists: 32,
+    totalSteals: 12,
+    totalBlocks: 6,
+    totalFgMade: 57,
+    totalFgAttempted: 116,
+    totalThreePtMade: 18,
+    totalThreePtAttempted: 47,
+    totalFtMade: 20,
+    totalFtAttempted: 26,
+    wins: 6,
+    losses: 2,
+  }],
+};
+
 function fmtPct(made: number, attempted: number): string {
   if (attempted === 0) return "-";
   return ((made / attempted) * 100).toFixed(1) + "%";
@@ -2807,6 +2915,7 @@ function StatsOverviewCard({
   onImportStats,
   onShareCareer,
   showPageHeaderActions,
+  isSamplePreview,
   onViewSeason,
   onViewGame,
   onShareSeason,
@@ -2826,6 +2935,7 @@ function StatsOverviewCard({
   onImportStats: () => void;
   onShareCareer: () => void;
   showPageHeaderActions: boolean;
+  isSamplePreview: boolean;
   onViewSeason: (season: Season) => void;
   onViewGame: (game: Game) => void;
   onShareSeason: (seasonId: string) => void;
@@ -2867,7 +2977,7 @@ function StatsOverviewCard({
     wins: seasonStats?.wins ?? 0,
     losses: seasonStats?.losses ?? 0,
   };
-  const statItems = statsView === "averages" ? [
+  const coreStatItems = statsView === "averages" ? [
     { label: "PPG", value: totals.games ? (totals.points / totals.games).toFixed(1) : "0.0", highlight: true },
     { label: "RPG", value: totals.games ? (totals.rebounds / totals.games).toFixed(1) : "0.0" },
     { label: "APG", value: totals.games ? (totals.assists / totals.games).toFixed(1) : "0.0" },
@@ -2880,7 +2990,13 @@ function StatsOverviewCard({
     { label: "STL", value: totals.steals.toString() },
     { label: "BLK", value: totals.blocks.toString() },
   ];
-  const hasShootingData = totals.fgAttempted > 0 || totals.threeAttempted > 0 || totals.ftAttempted > 0;
+  const shootingStatItems = [
+    { label: "FG%", value: fmtPct(totals.fgMade, totals.fgAttempted) },
+    { label: "3PT%", value: fmtPct(totals.threeMade, totals.threeAttempted) },
+    { label: "FT%", value: fmtPct(totals.ftMade, totals.ftAttempted) },
+    { label: "3PM/G", value: totals.games ? (totals.threeMade / totals.games).toFixed(1) : "0.0" },
+    { label: "FTM/G", value: totals.games ? (totals.ftMade / totals.games).toFixed(1) : "0.0" },
+  ];
   const recordCount = totals.wins + totals.losses;
 
   return (
@@ -2915,6 +3031,7 @@ function StatsOverviewCard({
               <Button
                 type="button"
                 onClick={onLogGame}
+                disabled={isSamplePreview}
                 className="h-8 min-w-[64px] whitespace-nowrap rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-2 text-[10px] font-black tracking-[0.04em] text-zinc-950 shadow-[0_0_12px_rgba(249,115,22,0.3)] transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-orange-200/80"
                 data-testid="button-add-game-overview"
               >
@@ -2925,6 +3042,7 @@ function StatsOverviewCard({
                 type="button"
                 variant="outline"
                 onClick={onCreateSeason}
+                disabled={isSamplePreview}
                 className="h-8 min-w-[72px] whitespace-nowrap rounded-lg border border-white/15 bg-[#111] px-2 text-[10px] font-semibold text-zinc-200 transition hover:border-white/25 hover:bg-[#191919] hover:text-white"
                 data-testid="button-add-season-log"
               >
@@ -2954,10 +3072,18 @@ function StatsOverviewCard({
           ))}
         </div>
         <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
-          {statItems.map((item) => (
+          {coreStatItems.map((item) => (
             <div key={item.label} className="rounded-2xl border border-white/[0.08] bg-white/[0.035] px-1.5 py-3 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.06)] backdrop-blur-xl sm:py-4">
               <p className={`font-display text-lg font-black leading-none tabular-nums sm:text-2xl ${item.highlight ? "text-orange-500" : "text-zinc-100"}`}>{item.value}</p>
               <p className="mt-1.5 text-[9px] font-bold uppercase tracking-[0.12em] text-zinc-500">{item.label}</p>
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-5 gap-1.5 sm:gap-2" aria-label="Shooting stats">
+          {shootingStatItems.map((item) => (
+            <div key={item.label} className="rounded-2xl border border-white/[0.08] bg-white/[0.035] px-1.5 py-2.5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.06)] backdrop-blur-xl sm:py-3">
+              <p className="font-display text-base font-black leading-none tabular-nums text-orange-400 sm:text-xl">{item.value}</p>
+              <p className="mt-1.5 text-[8px] font-bold uppercase tracking-[0.08em] text-zinc-500 sm:text-[9px] sm:tracking-[0.12em]">{item.label}</p>
             </div>
           ))}
         </div>
@@ -2988,25 +3114,11 @@ function StatsOverviewCard({
             </Button>
           ) : null}
         </div>}
-        {hasShootingData && (
-          <div className="grid grid-cols-3 divide-x divide-white/[0.09] rounded-2xl border border-white/[0.08] bg-white/[0.035] py-3 shadow-[inset_0_1px_0_rgba(255,255,255,.06)] backdrop-blur-xl">
-            {[
-              { label: "FG", value: fmtPct(totals.fgMade, totals.fgAttempted), detail: `${totals.fgMade}/${totals.fgAttempted}` },
-              { label: "3PT", value: fmtPct(totals.threeMade, totals.threeAttempted), detail: `${totals.threeMade}/${totals.threeAttempted}` },
-              { label: "FT", value: fmtPct(totals.ftMade, totals.ftAttempted), detail: `${totals.ftMade}/${totals.ftAttempted}` },
-            ].map((item) => (
-              <div key={item.label} className="text-center">
-                <p className="text-sm font-bold tabular-nums text-orange-500">{item.value}</p>
-                <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-wider text-zinc-600">{item.label} · {item.detail}</p>
-              </div>
-            ))}
-          </div>
-        )}
         </div>
         {statsScope === "career" && (
           <section aria-label="Season list" className={showPageHeaderActions ? "flex min-h-0 flex-1 flex-col border-t border-white/10 pt-2" : "border-t border-white/10 pt-4"}>
             <div className="flex shrink-0 justify-end pb-2">
-              <Button type="button" size="sm" variant="outline" onClick={onImportStats} className="h-8 rounded-lg border-white/15 px-3 text-[11px] text-zinc-300 hover:bg-white/[0.06] hover:text-white" data-testid="button-import-csv-overview">
+              <Button type="button" size="sm" variant="outline" onClick={onImportStats} disabled={isSamplePreview} className="h-8 rounded-lg border-white/15 px-3 text-[11px] text-zinc-300 hover:bg-white/[0.06] hover:text-white" data-testid="button-import-csv-overview">
                 <Upload className="mr-1.5 h-3.5 w-3.5" />Import
               </Button>
             </div>
@@ -3016,29 +3128,42 @@ function StatsOverviewCard({
                   const seasonSummary = careerStats?.seasonBreakdown?.find((entry) => entry.seasonId === season.id);
                   const isActive = season.isActive !== false;
                   return (
-                    <button
-                      key={season.id}
-                      type="button"
-                      className="flex w-full items-center justify-between gap-3 py-3 text-left transition hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500"
-                      onClick={() => onViewSeason(season)}
-                      aria-label={`View ${season.name} season details`}
-                      data-testid={`button-view-season-${season.id}`}
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className="truncate text-sm font-semibold text-white">{season.name}</span>
-                          <span className={`text-[9px] font-bold uppercase tracking-wide ${isActive ? "text-orange-400" : "text-zinc-500"}`}>{isActive ? "Active" : "Completed"}</span>
+                    <div key={season.id} className="flex items-center gap-1 border-b border-white/[0.06]">
+                      <button
+                        type="button"
+                        className="flex min-w-0 flex-1 items-center justify-between gap-3 py-3 text-left transition hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500"
+                        onClick={() => onSeasonChange(season.id)}
+                        aria-label={`Show games for ${season.name}`}
+                        data-testid={`button-view-season-${season.id}`}
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="truncate text-sm font-semibold text-white">{season.name}</span>
+                            <span className={`text-[9px] font-bold uppercase tracking-wide ${isActive ? "text-orange-400" : "text-zinc-500"}`}>{isActive ? "Active" : "Completed"}</span>
+                          </span>
+                          <span className="mt-0.5 block truncate text-xs text-zinc-500">
+                            {season.year}{season.teamName ? ` · ${season.teamName}` : ""} · {seasonSummary?.gamesPlayed ?? 0} games
+                          </span>
                         </span>
-                        <span className="mt-0.5 block truncate text-xs text-zinc-500">
-                          {season.year}{season.teamName ? ` · ${season.teamName}` : ""} · {seasonSummary?.gamesPlayed ?? 0} games
+                        <span className="shrink-0 text-right">
+                          <span className="block text-sm font-bold tabular-nums text-orange-400">{seasonSummary?.avgPoints?.toFixed(1) ?? "0.0"} PPG</span>
+                          <span className="block text-[10px] text-zinc-500">{seasonSummary?.wins ?? 0}-{seasonSummary?.losses ?? 0}</span>
                         </span>
-                      </span>
-                      <span className="shrink-0 text-right">
-                        <span className="block text-sm font-bold tabular-nums text-orange-400">{seasonSummary?.avgPoints?.toFixed(1) ?? "0.0"} PPG</span>
-                        <span className="block text-[10px] text-zinc-500">{seasonSummary?.wins ?? 0}-{seasonSummary?.losses ?? 0}</span>
-                      </span>
-                      <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />
-                    </button>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />
+                      </button>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="h-8 w-8 shrink-0 rounded-full text-zinc-500 hover:bg-white/[0.08] hover:text-white"
+                        onClick={() => onViewSeason(season)}
+                        aria-label={`View ${season.name} breakdown`}
+                        title="Season breakdown"
+                        data-testid={`button-season-details-${season.id}`}
+                      >
+                        <Info className="h-4 w-4" />
+                      </Button>
+                    </div>
                   );
                 })}
               </div>
@@ -3104,6 +3229,7 @@ function StatsDetailDialog({
   onDeleteSeason,
   onDeleteGame,
   onToggleSeasonActive,
+  readOnly = false,
 }: {
   detail: StatsDetailSelection | null;
   careerStats?: CareerStats;
@@ -3115,6 +3241,7 @@ function StatsDetailDialog({
   onDeleteSeason: (seasonId: string) => void;
   onDeleteGame: (gameId: string) => void;
   onToggleSeasonActive: (season: Season) => void;
+  readOnly?: boolean;
 }) {
   const seasonSummary = detail?.type === "season"
     ? careerStats?.seasonBreakdown?.find((season) => season.seasonId === detail.season.id)
@@ -3167,6 +3294,9 @@ function StatsDetailDialog({
                   <p className="mt-1 text-sm text-zinc-200">{detail.season.teamGoal}</p>
                 </div>
               )}
+              {readOnly ? (
+                <p className="border-t border-white/10 pt-4 text-right text-xs text-zinc-500">Sample preview only. No records are saved.</p>
+              ) : (
               <div className="flex flex-wrap justify-end gap-2 border-t border-white/10 pt-4">
                 <Button type="button" variant="ghost" size="sm" onClick={() => onToggleSeasonActive(detail.season)} className="text-zinc-300 hover:bg-white/[0.08] hover:text-white">
                   {detail.season.isActive === false ? "Mark active" : "Mark completed"}
@@ -3181,6 +3311,7 @@ function StatsDetailDialog({
                   <Pencil className="mr-1.5 h-3.5 w-3.5" />Edit season
                 </Button>
               </div>
+              )}
             </>
           ) : (
             <>
@@ -3242,6 +3373,9 @@ function StatsDetailDialog({
                   <p className="mt-1 whitespace-pre-wrap text-sm text-zinc-200">{detail.game.notes}</p>
                 </div>
               )}
+              {readOnly ? (
+                <p className="border-t border-white/10 pt-4 text-right text-xs text-zinc-500">Sample preview only. No records are saved.</p>
+              ) : (
               <div className="flex justify-end gap-2 border-t border-white/10 pt-4">
                 <Button type="button" variant="ghost" size="sm" onClick={() => onShareGame(detail.game.id)} className="text-zinc-300 hover:bg-white/[0.08] hover:text-white">
                   <Share2 className="mr-1.5 h-3.5 w-3.5" />Share
@@ -3253,6 +3387,7 @@ function StatsDetailDialog({
                   <Pencil className="mr-1.5 h-3.5 w-3.5" />Edit game
                 </Button>
               </div>
+              )}
             </>
           )}
         </DialogContent>
@@ -3288,7 +3423,10 @@ export function StatsTab({
   };
   const [statsScope, setStatsScope] = useState<"career" | "season">("career");
   const [statsView, setStatsView] = useState<"averages" | "totals">("averages");
-  const [statsSeasonId, setStatsSeasonId] = useState<string>("");
+  const [statsSeasonId, setStatsSeasonId] = useState<string>(
+    showPageHeader && import.meta.env.DEV ? SAMPLE_STATS_SEASON.id : "",
+  );
+  const [showSampleData, setShowSampleData] = useState(showPageHeader && import.meta.env.DEV);
   const [statsDetail, setStatsDetail] = useState<StatsDetailSelection | null>(null);
   const [showSeasonDialog, setShowSeasonDialog] = useState(false);
   const [editingSeason, setEditingSeason] = useState<Season | null>(null);
@@ -3320,6 +3458,21 @@ export function StatsTab({
     setStatsSeasonId(season.id);
   }, [statsSeasonId, seasons, seasonsLoading]);
 
+  const displayedSeasons = showSampleData ? [SAMPLE_STATS_SEASON] : seasons;
+  const displayedCareerStats = showSampleData ? SAMPLE_STATS_CAREER : careerStats;
+  const displayedSeasonGames = showSampleData
+    ? (statsSeasonId === SAMPLE_STATS_SEASON.id ? SAMPLE_STATS_GAMES : [])
+    : statsSeasonGames;
+  const displayedSeasonGamesLoading = showSampleData ? false : statsSeasonGamesLoading;
+  const toggleSampleData = () => {
+    const next = !showSampleData;
+    setShowSampleData(next);
+    setStatsDetail(null);
+    setStatsScope("career");
+    const realSeason = seasons.find((season) => season.isActive !== false) ?? seasons[0];
+    setStatsSeasonId(next ? SAMPLE_STATS_SEASON.id : realSeason?.id ?? "");
+  };
+
   const openCurrentStatsShare = () => {
     if (statsScope === "season" && statsSeasonId) {
       setShareSeasonId(statsSeasonId);
@@ -3330,9 +3483,23 @@ export function StatsTab({
   };
   const pageHeader = showPageHeader ? (
     <header className="flex shrink-0 items-center justify-between gap-4">
-      <h1 className="text-2xl font-black uppercase tracking-wide text-white sm:text-3xl" data-testid="text-career-stats-title">
-        Career Stats
-      </h1>
+      <div className="min-w-0">
+        <h1 className="text-2xl font-black uppercase tracking-wide text-white sm:text-3xl" data-testid="text-career-stats-title">
+          Career Stats
+        </h1>
+        {import.meta.env.DEV && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={toggleSampleData}
+            className="mt-0.5 h-6 px-2 text-[9px] text-zinc-500 hover:bg-white/[0.06] hover:text-white"
+            data-testid="button-toggle-sample-stats"
+          >
+            {showSampleData ? "Sample preview · Use my stats" : "Preview sample stats"}
+          </Button>
+        )}
+      </div>
       <div className="flex shrink-0 flex-col items-end gap-1.5">
         <div className="flex items-center gap-2">
           <Button
@@ -3342,6 +3509,7 @@ export function StatsTab({
             onClick={openCurrentStatsShare}
             aria-label={statsScope === "season" ? "Share season stats" : "Share career stats"}
             title={statsScope === "season" ? "Share season stats" : "Share career stats"}
+            disabled={showSampleData}
             className="h-8 w-8 rounded-full border border-white/15 bg-white/[0.04] p-0 text-white/85 transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white focus-visible:ring-2 focus-visible:ring-white/30"
             data-testid="button-share-current-stats"
           >
@@ -3613,16 +3781,17 @@ export function StatsTab({
         </Card>
       )}
       <StatsOverviewCard
-        careerStats={careerStats}
-        seasons={seasons}
+        careerStats={displayedCareerStats}
+        seasons={displayedSeasons}
         statsScope={statsScope}
         statsView={statsView}
         onStatsViewChange={setStatsView}
         selectedSeasonId={statsSeasonId}
+        isSamplePreview={showSampleData}
         onScopeChange={(scope) => {
           setStatsScope(scope);
           if (scope === "season" && !statsSeasonId) {
-            const season = seasons.find((entry) => entry.isActive !== false) ?? seasons[0];
+            const season = displayedSeasons.find((entry) => entry.isActive !== false) ?? displayedSeasons[0];
             if (season) {
               setStatsSeasonId(season.id);
             }
@@ -3632,8 +3801,8 @@ export function StatsTab({
           setStatsSeasonId(seasonId);
           setStatsScope("season");
         }}
-        seasonGames={statsSeasonGames}
-        seasonGamesLoading={statsSeasonGamesLoading}
+        seasonGames={displayedSeasonGames}
+        seasonGamesLoading={displayedSeasonGamesLoading}
         onCreateSeason={() => openSeasonDialog()}
         onLogGame={() => {
           const targetSeason = statsScope === "season"
@@ -3658,7 +3827,8 @@ export function StatsTab({
 
       <StatsDetailDialog
         detail={statsDetail}
-        careerStats={careerStats}
+        careerStats={displayedCareerStats}
+        readOnly={showSampleData}
         onClose={() => setStatsDetail(null)}
         onEditSeason={(season) => {
           setStatsDetail(null);
