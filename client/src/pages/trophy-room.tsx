@@ -29,7 +29,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 
 type AutomaticRecord = {
   title: string;
-  value: number;
+  value: number | null;
   unit: string;
   detail: string;
   achievedAt: string | null;
@@ -138,7 +138,7 @@ function RecordRow({
   finish,
 }: {
   title: string;
-  value: number;
+  value: number | null;
   unit: string;
   detail: string;
   achievedAt: string | null;
@@ -147,7 +147,7 @@ function RecordRow({
 }) {
   const date = formatDate(achievedAt);
   const palette = TROPHY_FINISHES[finish] || TROPHY_FINISHES.gold;
-  const displayValue = unit === "%" ? Number(value).toFixed(1) : formatValue(value);
+  const displayValue = value === null ? "—" : unit === "%" ? Number(value).toFixed(1) : formatValue(value);
   return (
     <article className="flex items-center gap-3 border-b border-white/[0.08] py-3 last:border-b-0" data-testid={`automatic-record-${kind}-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>
       <span
@@ -167,7 +167,7 @@ function RecordRow({
       </div>
       <div className="shrink-0 text-right">
         <p className="font-display text-lg font-black tabular-nums" style={{ color: palette.stops[1] }}>
-          {displayValue}<span className="ml-0.5 text-[9px] font-bold" style={{ color: palette.stops[1] }}>{unit === "%" ? "%" : ` ${unit}`}</span>
+          {displayValue}{value !== null && <span className="ml-0.5 text-[9px] font-bold" style={{ color: palette.stops[1] }}>{unit === "%" ? "%" : ` ${unit}`}</span>}
         </p>
       </div>
     </article>
@@ -242,16 +242,16 @@ export default function TrophyRoomPage() {
   };
 
   return (
-    <main className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col overflow-hidden px-4 pt-4 text-zinc-100 sm:px-6 sm:pt-6" data-testid="page-trophy-room">
-      <header className="mb-4 flex shrink-0 items-center justify-between gap-4">
+    <main className="mx-auto min-h-full max-w-5xl space-y-4 px-4 pb-3 pt-4 text-zinc-100 sm:px-6 sm:pt-6" data-testid="page-trophy-room">
+      <header className="flex items-center justify-between gap-4">
         <h1 className="font-display text-2xl font-black tracking-tight sm:text-3xl" data-testid="text-trophy-room-title">Trophy Room</h1>
         <Button asChild type="button" size="icon" variant="ghost" className="h-9 w-9 rounded-full border border-white/15 bg-white/[0.04] text-white/85 hover:bg-white/[0.1] hover:text-white" aria-label="Close Trophy Room" title="Close">
           <Link href="/profile-hub"><X className="h-4 w-4" /></Link>
         </Button>
       </header>
 
-      <Tabs defaultValue="awards" className="flex min-h-0 flex-1 flex-col gap-3">
-        <TabsList className="h-auto w-full shrink-0 justify-start gap-2 rounded-none border-b border-white/10 bg-transparent p-0 text-zinc-500">
+      <Tabs defaultValue="awards" className="space-y-3">
+        <TabsList className="h-auto w-full justify-start gap-2 rounded-none border-b border-white/10 bg-transparent p-0 text-zinc-500">
           <TabsTrigger value="awards" className="rounded-none border-b-2 border-transparent bg-transparent px-4 py-3 text-xs font-bold uppercase tracking-[0.14em] text-zinc-500 shadow-none data-[state=active]:border-orange-500 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none" data-testid="tab-trophy-awards">
             Awards
           </TabsTrigger>
@@ -260,9 +260,9 @@ export default function TrophyRoomPage() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="awards" className="mt-0 flex min-h-0 flex-1 flex-col overflow-hidden focus-visible:outline-none">
-          <section aria-labelledby="trophy-awards-heading" className="flex h-full min-h-0 flex-col">
-            <div className="mb-2 flex shrink-0 flex-wrap items-end justify-between gap-3">
+        <TabsContent value="awards" className="mt-0 focus-visible:outline-none">
+          <section aria-labelledby="trophy-awards-heading" className="space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 id="trophy-awards-heading" className="text-lg font-black">Awards</h2>
                 <p className="mt-0.5 text-[10px] text-zinc-500">{awards.length} {awards.length === 1 ? "award" : "awards"}</p>
@@ -277,13 +277,13 @@ export default function TrophyRoomPage() {
               </Button>
             </div>
             {awardsLoading ? (
-              <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-y-auto overscroll-contain pr-1">
+              <div className="max-h-[calc(100dvh-22rem)] divide-y divide-white/10 overflow-y-auto overscroll-contain pr-1">
                 {[0, 1, 2].map((index) => <Skeleton key={index} className="h-20 rounded-none bg-white/[0.03]" />)}
               </div>
             ) : awardsError ? (
               <p className="py-4 text-sm text-red-200">Awards couldn’t load. Refresh to try again.</p>
             ) : awards.length > 0 ? (
-              <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-y-auto overscroll-contain pr-1">
+              <div className="max-h-[calc(100dvh-22rem)] divide-y divide-white/10 overflow-y-auto overscroll-contain pr-1">
                 {awards.map((award) => {
                   const finish = (award.icon || "gold") as TrophyFinish;
                   const palette = TROPHY_FINISHES[finish] || TROPHY_FINISHES.gold;
@@ -343,9 +343,9 @@ export default function TrophyRoomPage() {
           </section>
         </TabsContent>
 
-        <TabsContent value="records" className="mt-0 flex min-h-0 flex-1 flex-col overflow-hidden focus-visible:outline-none">
-          <section aria-labelledby="trophy-records-heading" className="flex h-full min-h-0 flex-col">
-            <div className="mb-2 flex shrink-0 flex-wrap items-end justify-between gap-3">
+        <TabsContent value="records" className="mt-0 focus-visible:outline-none">
+          <section aria-labelledby="trophy-records-heading" className="space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 id="trophy-records-heading" className="text-lg font-black">Game &amp; Season Bests</h2>
               </div>
@@ -354,13 +354,13 @@ export default function TrophyRoomPage() {
               </span>
             </div>
             {automaticRecordsLoading ? (
-              <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-y-auto overscroll-contain pr-1">
+              <div className="max-h-[calc(100dvh-22rem)] divide-y divide-white/10 overflow-y-auto overscroll-contain pr-1">
                 {[0, 1, 2].map((index) => <Skeleton key={index} className="h-16 rounded-none bg-white/[0.03]" />)}
               </div>
             ) : automaticRecordsError ? (
               <p className="py-4 text-sm text-red-200">Game and season records couldn’t load. Refresh to try again.</p>
             ) : automaticRecords && [...automaticRecords.gameRecords, ...automaticRecords.seasonRecords].length > 0 ? (
-              <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-y-auto overscroll-contain pr-1">
+              <div className="max-h-[calc(100dvh-22rem)] divide-y divide-white/10 overflow-y-auto overscroll-contain pr-1">
                 {automaticRecords.gameRecords.map((record) => (
                   <RecordRow key={`game-${record.title}`} {...record} kind="game" />
                 ))}

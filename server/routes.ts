@@ -7898,9 +7898,9 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
         { key: "freeThrows", gameKey: "ftMade", label: "Free Throws", unit: "FTM", finish: "gold" },
       ];
       const shootingRateDefinitions = [
-        { key: "fgPct", label: "Field Goal %", madeKey: "fgMade", attemptedKey: "fgAttempted", finish: "orange" },
-        { key: "threePtPct", label: "3-Point %", madeKey: "threePtMade", attemptedKey: "threePtAttempted", finish: "ice" },
-        { key: "ftPct", label: "Free Throw %", madeKey: "ftMade", attemptedKey: "ftAttempted", finish: "silver" },
+        { key: "fgPct", label: "FG%", madeKey: "fgMade", attemptedKey: "fgAttempted", finish: "orange" },
+        { key: "threePtPct", label: "3PT%", madeKey: "threePtMade", attemptedKey: "threePtAttempted", finish: "ice" },
+        { key: "ftPct", label: "FT%", madeKey: "ftMade", attemptedKey: "ftAttempted", finish: "silver" },
       ];
       const bestGameRecords = new Map<string, any>();
       const bestSeasonRecords = new Map<string, any>();
@@ -7990,8 +7990,28 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       }
 
       res.json({
-        gameRecords: [...statDefinitions, ...shootingRateDefinitions].flatMap((stat) => bestGameRecords.has(stat.key) ? [bestGameRecords.get(stat.key)] : []),
-        seasonRecords: [...statDefinitions, ...shootingRateDefinitions].flatMap((stat) => bestSeasonRecords.has(stat.key) ? [bestSeasonRecords.get(stat.key)] : []),
+        gameRecords: [
+          ...statDefinitions.flatMap((stat) => bestGameRecords.has(stat.key) ? [bestGameRecords.get(stat.key)] : []),
+          ...shootingRateDefinitions.map((stat) => bestGameRecords.get(stat.key) || {
+            title: `Best ${stat.label} in a Game`,
+            value: null,
+            unit: "%",
+            detail: "No attempts recorded",
+            achievedAt: null,
+            finish: stat.finish,
+          }),
+        ],
+        seasonRecords: [
+          ...statDefinitions.flatMap((stat) => bestSeasonRecords.has(stat.key) ? [bestSeasonRecords.get(stat.key)] : []),
+          ...shootingRateDefinitions.map((stat) => bestSeasonRecords.get(stat.key) || {
+            title: `Best ${stat.label} in a Season`,
+            value: null,
+            unit: "%",
+            detail: "No attempts recorded",
+            achievedAt: null,
+            finish: stat.finish,
+          }),
+        ],
       });
     } catch (error) {
       console.error("Error building Trophy Room records:", error);
