@@ -177,6 +177,12 @@ export const careerProfiles = pgTable("career_profiles", {
   updatedAt: timestamp("updated_at").defaultNow()
 });
 
+export const trophyRoomRecordPreferences = pgTable("trophy_room_record_preferences", {
+  userId: varchar("user_id").primaryKey(),
+  selectedRecordKeys: text("selected_record_keys").array().notNull().default(sql`ARRAY['game.points', 'game.threes_made', 'season.fg_pct']::text[]`),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 // Career achievements - unlockable badges/milestones
 export const careerAchievements = pgTable("career_achievements", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

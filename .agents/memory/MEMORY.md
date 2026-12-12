@@ -66,3 +66,4 @@
 - [Drill catalog consolidation](drill-catalog-consolidation.md) — choose the canonical drill, transfer content and all references, verify no source links remain, then delete merged records
 - [Dynamic workout covers](workout-covers.md) — compose every workout card from its current drill list and workout-specific targets, rather than stored generated art
 - [PLAYR1 visual direction](playr1-visual-direction.md) — use clean, simple mobile references for hierarchy and spacing without copying another app or losing PLAYR1 identity
+- [Trophy Room record customization](trophy-room-record-customization.md) — keep three requested records as the default and let players save any available game or season stat selection

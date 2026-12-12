@@ -2,14 +2,22 @@ import { useId, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import {
+  Check,
   Medal,
   Pencil,
   Plus,
+  Search,
   Trash2,
   Trophy,
   X,
 } from "lucide-react";
 import type { TeamAward } from "@shared/schema";
+import {
+  DEFAULT_TROPHY_RECORD_KEYS,
+  TROPHY_RECORD_CATALOG,
+  type TrophyRecordFinish,
+  type TrophyRecordScope,
+} from "@shared/trophy-room-records";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,7 +36,9 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
 type AutomaticRecord = {
+  key: string;
   title: string;
+  scope: TrophyRecordScope;
   value: number | null;
   unit: string;
   detail: string;
@@ -37,11 +47,10 @@ type AutomaticRecord = {
 };
 
 type AutomaticRecordGroups = {
-  gameRecords: AutomaticRecord[];
-  seasonRecords: AutomaticRecord[];
+  records: AutomaticRecord[];
 };
 
-type TrophyFinish = "gold" | "silver" | "bronze" | "orange" | "ice";
+type TrophyFinish = TrophyRecordFinish;
 
 const TROPHY_FINISHES: Record<TrophyFinish, {
   label: string;
@@ -177,6 +186,9 @@ function RecordRow({
 export default function TrophyRoomPage() {
   const { toast } = useToast();
   const [awardDialogOpen, setAwardDialogOpen] = useState(false);
+  const [recordDialogOpen, setRecordDialogOpen] = useState(false);
+  const [draftRecordKeys, setDraftRecordKeys] = useState<string[]>([]);
+  const [recordSearch, setRecordSearch] = useState("");
   const [editingAward, setEditingAward] = useState<TeamAward | null>(null);
   const [awardForm, setAwardForm] = useState<AwardForm>(emptyAwardForm);
 
@@ -185,6 +197,16 @@ export default function TrophyRoomPage() {
   });
   const { data: automaticRecords, isLoading: automaticRecordsLoading, isError: automaticRecordsError } = useQuery<AutomaticRecordGroups>({
     queryKey: ["/api/trophy-room/automatic-records"],
+  });
+  const { data: recordSelection, isLoading: recordSelectionLoading } = useQuery<{ selectedRecordKeys: string[] }>({
+    queryKey: ["/api/trophy-room/record-selection"],
+  });
+
+  const selectedRecordKeys = recordSelection?.selectedRecordKeys ?? [...DEFAULT_TROPHY_RECORD_KEYS];
+  const recordByKey = new Map((automaticRecords?.records ?? []).map((record) => [record.key, record]));
+  const selectedRecords = selectedRecordKeys.flatMap((key) => {
+    const record = recordByKey.get(key);
+    return record ? [record] : [];
   });
 
   const saveAwardMutation = useMutation({
@@ -221,6 +243,31 @@ export default function TrophyRoomPage() {
     onError: () => toast({ title: "Couldn't remove award", variant: "destructive" }),
   });
 
+  const saveRecordSelectionMutation = useMutation({
+    mutationFn: async (selectedKeys: string[]) => {
+      const response = await apiRequest("PUT", "/api/trophy-room/record-selection", { selectedRecordKeys: selectedKeys });
+      return response.json() as Promise<{ selectedRecordKeys: string[] }>;
+    },
+    onSuccess: (savedSelection) => {
+      queryClient.setQueryData(["/api/trophy-room/record-selection"], savedSelection);
+      setRecordDialogOpen(false);
+      toast({ title: "Records updated", description: "Your selected records are saved." });
+    },
+    onError: () => toast({ title: "Couldn't save records", variant: "destructive" }),
+  });
+
+  const openRecordManager = () => {
+    setDraftRecordKeys([...selectedRecordKeys]);
+    setRecordSearch("");
+    setRecordDialogOpen(true);
+  };
+
+  const toggleDraftRecord = (key: string) => {
+    setDraftRecordKeys((current) => current.includes(key)
+      ? current.filter((selectedKey) => selectedKey !== key)
+      : [...current, key]);
+  };
+
   const openNewAward = () => {
     setEditingAward(null);
     setAwardForm(emptyAwardForm());
@@ -239,6 +286,40 @@ export default function TrophyRoomPage() {
       icon: award.icon || "gold",
     });
     setAwardDialogOpen(true);
+  };
+
+  const renderRecordOptions = (scope: TrophyRecordScope) => {
+    const search = recordSearch.trim().toLowerCase();
+    const options = TROPHY_RECORD_CATALOG.filter((record) =>
+      record.scope === scope && (!search || record.title.toLowerCase().includes(search)),
+    );
+
+    if (options.length === 0) {
+      return <p className="py-8 text-center text-sm text-zinc-500">No matching records.</p>;
+    }
+
+    return (
+      <div className="max-h-[55dvh] divide-y divide-white/[0.08] overflow-y-auto overscroll-contain pr-1">
+        {options.map((record) => {
+          const selected = draftRecordKeys.includes(record.key);
+          return (
+            <button
+              key={record.key}
+              type="button"
+              onClick={() => toggleDraftRecord(record.key)}
+              className="flex w-full items-center justify-between gap-4 py-3 text-left transition hover:bg-white/[0.035]"
+              aria-pressed={selected}
+              data-testid={`toggle-trophy-record-${record.key.replace(/[^a-z0-9]+/gi, "-")}`}
+            >
+              <span className="min-w-0 text-sm font-medium text-zinc-200">{record.title}</span>
+              <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border ${selected ? "border-white/25 bg-white/[0.08] text-white" : "border-white/10 bg-transparent text-zinc-500"}`}>
+                {selected ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    );
   };
 
   return (
@@ -349,9 +430,18 @@ export default function TrophyRoomPage() {
               <div>
                 <h2 id="trophy-records-heading" className="text-lg font-black">Game &amp; Season Bests</h2>
               </div>
-              <span className="text-[10px] font-semibold text-zinc-500">
-                {automaticRecords ? automaticRecords.gameRecords.length + automaticRecords.seasonRecords.length : 0} records
-              </span>
+              <div className="flex items-center gap-3">
+                <span className="text-[10px] font-semibold text-zinc-500">{selectedRecordKeys.length} selected</span>
+                <Button
+                  type="button"
+                  disabled={recordSelectionLoading}
+                  onClick={openRecordManager}
+                  className="h-9 rounded-full border border-white/15 bg-white/[0.055] px-4 text-xs font-bold text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,.08)] backdrop-blur-xl transition hover:border-white/25 hover:bg-white/[0.1] disabled:opacity-50"
+                  data-testid="button-add-trophy-records"
+                >
+                  <Plus className="mr-1.5 h-4 w-4 text-orange-500" /> Add Records
+                </Button>
+              </div>
             </div>
             {automaticRecordsLoading ? (
               <div className="max-h-[calc(100dvh-22rem)] divide-y divide-white/10 overflow-y-auto overscroll-contain pr-1">
@@ -359,23 +449,82 @@ export default function TrophyRoomPage() {
               </div>
             ) : automaticRecordsError ? (
               <p className="py-4 text-sm text-red-200">Game and season records couldn’t load. Refresh to try again.</p>
-            ) : automaticRecords && [...automaticRecords.gameRecords, ...automaticRecords.seasonRecords].length > 0 ? (
+            ) : selectedRecords.length > 0 ? (
               <div className="max-h-[calc(100dvh-22rem)] divide-y divide-white/10 overflow-y-auto overscroll-contain pr-1">
-                {automaticRecords.gameRecords.map((record) => (
-                  <RecordRow key={`game-${record.title}`} {...record} kind="game" />
-                ))}
-                {automaticRecords.seasonRecords.map((record) => (
-                  <RecordRow key={`season-${record.title}`} {...record} kind="season" />
+                {selectedRecords.map((record) => (
+                  <RecordRow
+                    key={record.key}
+                    title={record.title}
+                    value={record.value}
+                    unit={record.unit}
+                    detail={record.detail}
+                    achievedAt={record.achievedAt}
+                    finish={record.finish}
+                    kind={record.scope}
+                  />
                 ))}
               </div>
             ) : (
-              <p className="border-y border-white/10 py-5 text-sm text-zinc-500">
-                Your career highs will appear here after you log games.
-              </p>
+              <p className="border-y border-white/10 py-5 text-sm text-zinc-500">No records selected. Use Add Records to choose what appears here.</p>
             )}
           </section>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={recordDialogOpen} onOpenChange={setRecordDialogOpen}>
+        <DialogContent className="max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-lg overflow-hidden rounded-3xl border border-white/15 bg-black/75 p-4 text-zinc-100 shadow-[0_28px_100px_rgba(0,0,0,.72)] backdrop-blur-2xl sm:p-6">
+          <DialogHeader>
+            <DialogTitle>Choose Your Records</DialogTitle>
+            <DialogDescription className="text-zinc-400">
+              Add or remove the records shown in your Trophy Room.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+            <Input
+              value={recordSearch}
+              onChange={(event) => setRecordSearch(event.target.value)}
+              placeholder="Search every record"
+              aria-label="Search records"
+              className="border-white/10 bg-white/[0.04] pl-9 text-zinc-100 placeholder:text-zinc-500 focus-visible:border-white/25 focus-visible:ring-white/25 focus-visible:ring-offset-0"
+              data-testid="input-search-trophy-records"
+            />
+          </div>
+          <Tabs defaultValue="game" className="min-h-0">
+            <TabsList className="h-auto w-full justify-start gap-2 rounded-none border-b border-white/10 bg-transparent p-0">
+              <TabsTrigger value="game" className="rounded-none border-b-2 border-transparent bg-transparent px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-zinc-500 shadow-none data-[state=active]:border-orange-500 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none">
+                Game
+              </TabsTrigger>
+              <TabsTrigger value="season" className="rounded-none border-b-2 border-transparent bg-transparent px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-zinc-500 shadow-none data-[state=active]:border-orange-500 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none">
+                Season
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="game" className="mt-0 focus-visible:outline-none">
+              {renderRecordOptions("game")}
+            </TabsContent>
+            <TabsContent value="season" className="mt-0 focus-visible:outline-none">
+              {renderRecordOptions("season")}
+            </TabsContent>
+          </Tabs>
+          <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-3">
+            <span className="text-xs text-zinc-500">{draftRecordKeys.length} selected</span>
+            <div className="flex gap-2">
+              <Button type="button" variant="ghost" className="rounded-full text-zinc-400 hover:bg-white/[0.06] hover:text-white" onClick={() => setRecordDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                disabled={saveRecordSelectionMutation.isPending}
+                onClick={() => saveRecordSelectionMutation.mutate(draftRecordKeys)}
+                className="rounded-full border border-white/15 bg-white/[0.08] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.08)] hover:bg-white/[0.14]"
+                data-testid="button-save-trophy-record-selection"
+              >
+                {saveRecordSelectionMutation.isPending ? "Saving..." : "Save Records"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={awardDialogOpen} onOpenChange={(open) => {
         setAwardDialogOpen(open);

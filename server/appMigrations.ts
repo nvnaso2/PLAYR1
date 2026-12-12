@@ -52,6 +52,11 @@ export async function runApplicationMigrations(): Promise<void> {
        ALTER TABLE games ADD COLUMN IF NOT EXISTS tipoff_time varchar;
        ALTER TABLE games ADD COLUMN IF NOT EXISTS event_type varchar DEFAULT 'game';
        ALTER TABLE career_profiles ADD COLUMN IF NOT EXISTS competitive_basketball boolean;
+       CREATE TABLE IF NOT EXISTS trophy_room_record_preferences (
+         user_id varchar PRIMARY KEY,
+         selected_record_keys text[] NOT NULL DEFAULT ARRAY['game.points', 'game.threes_made', 'season.fg_pct']::text[],
+         updated_at timestamp NOT NULL DEFAULT now()
+       );
       CREATE TABLE IF NOT EXISTS player_setup_profiles (
         user_id varchar PRIMARY KEY,
         answers jsonb NOT NULL DEFAULT '{}'::jsonb,

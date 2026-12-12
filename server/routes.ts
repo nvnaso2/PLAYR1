@@ -19,6 +19,13 @@ import {
 } from "@shared/workout-story-data";
 import { buildRecentShotHeatmapBaselines } from "@shared/shot-heatmap";
 import { getWorkoutShareScope, resolveWorkoutShareSessionId } from "./workout-share-scope";
+import {
+  DEFAULT_TROPHY_RECORD_KEYS,
+  TROPHY_RECORD_CATALOG,
+  TROPHY_RECORD_KEY_SET,
+  type TrophyRecordDefinition,
+  type TrophyShootingRate,
+} from "@shared/trophy-room-records";
 import { setupAuth, registerAuthRoutes, isAuthenticated, optionalAuth, getAppBaseUrl, type AuthenticatedRequest } from "./auth";
 import { ObjectStorageService, registerObjectStorageRoutes, processVideoObject } from "./replit_integrations/object_storage";
 import { users } from "@shared/models/auth";
@@ -52,7 +59,7 @@ import {
 } from "./notification-routing";
 import { ensureOnboardingSchema, getDiagnosticSummary, getFixCategory, validateMicroQuizPayload } from "./onboarding";
 import { getMicroQuiz } from "@shared/micro-quizzes";
-import { insertTrainingLogSchema, insertUserVideoSchema, insertUserProfileSchema, insertDrillSchema, insertDrillMetricSchema, insertVideoLibrarySchema, insertPdfLibrarySchema, insertMetricTemplateSchema, insertCareerProfileSchema, insertChallengeSchema, insertTeamAwardSchema, insertSeasonSchema, insertGameSchema, insertPlayerProfileSchema, PROFILE_DISPLAY_STAT_KEYS, PLAYER_CARD_CAREER_STAT_KEYS, insertTrainerTeamSchema, insertDrillAssignmentSchema, insertTeamClubSchema, insertLeagueSchema, games, seasons, personalRecords, teamAwards, userProfiles, teamClubs, leagues, trainerProfiles, trainerVideos, insertTrainerVideoSchema, trainerPlayerAssignments, insertTrainingLocationSchema, insertTrainerProfileLocationSchema, trainingSessions, trainerPlayers, messages, careerProfiles, playerTrainerConnections, playerProfiles, playerSetupProfiles, drills, trainingLogs, trainingLogMetrics, feedbackComments, insertProgramSchema, insertProgramItemSchema, insertEventSchema, events, insertStatChallengeSchema, programEnrollments, coachPUsage, friendships, userFollows, analyticsEvents, leadMagnetSubmissions, shootingConfidenceRecords, streakChallengeParticipants, FRIEND_ACTIVITY_TYPES, type FriendActivityType, CUSTOM_WORKOUT_REQUEST_STATUSES, DRILL_REVIEW_STAGES, DRILL_TAG_REVIEW_NEEDS, DRILL_CATEGORIES, DIFFICULTY_LEVELS } from "@shared/schema";
+import { insertTrainingLogSchema, insertUserVideoSchema, insertUserProfileSchema, insertDrillSchema, insertDrillMetricSchema, insertVideoLibrarySchema, insertPdfLibrarySchema, insertMetricTemplateSchema, insertCareerProfileSchema, insertChallengeSchema, insertTeamAwardSchema, insertSeasonSchema, insertGameSchema, insertPlayerProfileSchema, PROFILE_DISPLAY_STAT_KEYS, PLAYER_CARD_CAREER_STAT_KEYS, insertTrainerTeamSchema, insertDrillAssignmentSchema, insertTeamClubSchema, insertLeagueSchema, games, seasons, personalRecords, teamAwards, userProfiles, teamClubs, leagues, trainerProfiles, trainerVideos, insertTrainerVideoSchema, trainerPlayerAssignments, insertTrainingLocationSchema, insertTrainerProfileLocationSchema, trainingSessions, trainerPlayers, messages, careerProfiles, trophyRoomRecordPreferences, playerTrainerConnections, playerProfiles, playerSetupProfiles, drills, trainingLogs, trainingLogMetrics, feedbackComments, insertProgramSchema, insertProgramItemSchema, insertEventSchema, events, insertStatChallengeSchema, programEnrollments, coachPUsage, friendships, userFollows, analyticsEvents, leadMagnetSubmissions, shootingConfidenceRecords, streakChallengeParticipants, FRIEND_ACTIVITY_TYPES, type FriendActivityType, CUSTOM_WORKOUT_REQUEST_STATUSES, DRILL_REVIEW_STAGES, DRILL_TAG_REVIEW_NEEDS, DRILL_CATEGORIES, DIFFICULTY_LEVELS } from "@shared/schema";
 import { getUncachableStripeClient } from "./stripeClient";
 import { WebhookHandlers } from "./webhookHandlers";
 import { JOURNAL_PROMPTS } from "@shared/journalPrompts";
@@ -7885,134 +7892,167 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
     "free-throws-in-a-row": "Consecutive Free Throws",
   };
 
+  app.get("/api/trophy-room/record-selection", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    try {
+      const [preference] = await db.select().from(trophyRoomRecordPreferences)
+        .where(eq(trophyRoomRecordPreferences.userId, req.user.claims.sub))
+        .limit(1);
+      res.json({
+        selectedRecordKeys: preference?.selectedRecordKeys ?? [...DEFAULT_TROPHY_RECORD_KEYS],
+      });
+    } catch (error) {
+      console.error("Error loading Trophy Room record selection:", error);
+      res.status(500).json({ message: "Failed to load Trophy Room record selection" });
+    }
+  });
+
+  app.put("/api/trophy-room/record-selection", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    const parsed = z.object({
+      selectedRecordKeys: z.array(z.string()).max(TROPHY_RECORD_CATALOG.length),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: "Choose valid Trophy Room record options" });
+    }
+    const selectedKeys = parsed.data.selectedRecordKeys;
+    if (
+      new Set(selectedKeys).size !== selectedKeys.length ||
+      selectedKeys.some((key) => !TROPHY_RECORD_KEY_SET.has(key))
+    ) {
+      return res.status(400).json({ message: "Choose each valid record option once" });
+    }
+
+    try {
+      const [preference] = await db.insert(trophyRoomRecordPreferences)
+        .values({ userId: req.user.claims.sub, selectedRecordKeys: selectedKeys, updatedAt: new Date() })
+        .onConflictDoUpdate({
+          target: trophyRoomRecordPreferences.userId,
+          set: { selectedRecordKeys: selectedKeys, updatedAt: new Date() },
+        })
+        .returning();
+      res.json({ selectedRecordKeys: preference.selectedRecordKeys });
+    } catch (error) {
+      console.error("Error saving Trophy Room record selection:", error);
+      res.status(500).json({ message: "Failed to save Trophy Room record selection" });
+    }
+  });
+
   app.get("/api/trophy-room/automatic-records", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user.claims.sub;
-      const statDefinitions = [
-        { key: "points", gameKey: "points", label: "Points", unit: "PTS", finish: "gold" },
-        { key: "rebounds", gameKey: "rebounds", label: "Rebounds", unit: "REB", finish: "silver" },
-        { key: "assists", gameKey: "assists", label: "Assists", unit: "AST", finish: "ice" },
-        { key: "steals", gameKey: "steals", label: "Steals", unit: "STL", finish: "bronze" },
-        { key: "blocks", gameKey: "blocks", label: "Blocks", unit: "BLK", finish: "orange" },
-        { key: "threes", gameKey: "threePtMade", label: "3-Pointers", unit: "3PM", finish: "orange" },
-        { key: "freeThrows", gameKey: "ftMade", label: "Free Throws", unit: "FTM", finish: "gold" },
-      ];
-      const shootingRateDefinitions = [
-        { key: "fgPct", label: "FG%", madeKey: "fgMade", attemptedKey: "fgAttempted", finish: "orange" },
-        { key: "threePtPct", label: "3PT%", madeKey: "threePtMade", attemptedKey: "threePtAttempted", finish: "ice" },
-        { key: "ftPct", label: "FT%", madeKey: "ftMade", attemptedKey: "ftAttempted", finish: "silver" },
-      ];
-      const bestGameRecords = new Map<string, any>();
-      const bestSeasonRecords = new Map<string, any>();
       const userSeasons = await storage.getUserSeasons(userId);
-
-      for (const season of userSeasons) {
-        const seasonGames = (await storage.getSeasonGames(season.id))
+      const seasonsWithGames = await Promise.all(userSeasons.map(async (season) => ({
+        season,
+        games: (await storage.getSeasonGames(season.id))
           .filter((game) => game.userId === userId && (!game.eventType || game.eventType === "game"))
-          .sort((a, b) => new Date(a.gameDate).getTime() - new Date(b.gameDate).getTime());
-        const seasonTotals: Record<string, number> = Object.fromEntries(statDefinitions.map((stat) => [stat.key, 0]));
-        const seasonShootingTotals: Record<string, { made: number; attempted: number }> = Object.fromEntries(
-          shootingRateDefinitions.map((stat) => [stat.key, { made: 0, attempted: 0 }]),
-        );
+          .sort((a, b) => new Date(a.gameDate).getTime() - new Date(b.gameDate).getTime()),
+      })));
+      const allGames = seasonsWithGames.flatMap(({ season, games: seasonGames }) =>
+        seasonGames.map((game) => ({ season, game })),
+      );
 
-        for (const game of seasonGames) {
-          const gameDetail = [game.opponent ? `${game.isHome ? "vs" : "@"} ${game.opponent}` : null, season.name].filter(Boolean).join(" · ");
-          for (const stat of statDefinitions) {
-            const value = Number((game as any)[stat.gameKey] ?? 0);
-            seasonTotals[stat.key] += value;
-            const current = bestGameRecords.get(stat.key);
-            if (value > 0 && (!current || value > current.value)) {
-              bestGameRecords.set(stat.key, {
-                title: `Most ${stat.label} in a Game`,
-                value,
-                unit: stat.unit,
-                detail: gameDetail,
-                achievedAt: game.gameDate,
-                finish: stat.finish,
-              });
+      const fieldValue = (game: Record<string, unknown>, field: string) => Number(game[field] ?? 0);
+      const getRate = (gamesToMeasure: Array<Record<string, unknown>>, rate: TrophyShootingRate): number | null => {
+        type ShootingTotals = {
+          fgMade: number;
+          fgAttempted: number;
+          threePtMade: number;
+          threePtAttempted: number;
+          ftMade: number;
+          ftAttempted: number;
+        };
+        const sums = gamesToMeasure.reduce<ShootingTotals>((totals, game) => ({
+          fgMade: totals.fgMade + fieldValue(game, "fgMade"),
+          fgAttempted: totals.fgAttempted + fieldValue(game, "fgAttempted"),
+          threePtMade: totals.threePtMade + fieldValue(game, "threePtMade"),
+          threePtAttempted: totals.threePtAttempted + fieldValue(game, "threePtAttempted"),
+          ftMade: totals.ftMade + fieldValue(game, "ftMade"),
+          ftAttempted: totals.ftAttempted + fieldValue(game, "ftAttempted"),
+        }), { fgMade: 0, fgAttempted: 0, threePtMade: 0, threePtAttempted: 0, ftMade: 0, ftAttempted: 0 });
+        const numerator = rate === "fg"
+          ? sums.fgMade
+          : rate === "threePt"
+            ? sums.threePtMade
+            : rate === "ft"
+              ? sums.ftMade
+              : sums.fgMade + sums.threePtMade * 0.5;
+        const denominator = rate === "fg" || rate === "effectiveFg"
+          ? sums.fgAttempted
+          : rate === "threePt"
+            ? sums.threePtAttempted
+            : sums.ftAttempted;
+        return denominator > 0 ? Number(((numerator / denominator) * 100).toFixed(1)) : null;
+      };
+      const result = TROPHY_RECORD_CATALOG.map((definition: TrophyRecordDefinition) => {
+        let value: number | null = null;
+        let detail = "";
+        let achievedAt: string | Date | null = null;
+
+        if (definition.scope === "game") {
+          for (const entry of allGames) {
+            const candidate = definition.calculation === "game-rate"
+              ? getRate([entry.game as unknown as Record<string, unknown>], definition.rate!)
+              : fieldValue(entry.game as unknown as Record<string, unknown>, definition.field!);
+            if (candidate !== null && (value === null || candidate > value)) {
+              value = candidate;
+              detail = [entry.game.opponent ? `${entry.game.isHome ? "vs" : "@"} ${entry.game.opponent}` : null, entry.season.name]
+                .filter(Boolean).join(" · ");
+              achievedAt = entry.game.gameDate;
             }
           }
-
-          for (const stat of shootingRateDefinitions) {
-            const made = Number((game as any)[stat.madeKey] ?? 0);
-            const attempted = Number((game as any)[stat.attemptedKey] ?? 0);
-            const seasonTotal = seasonShootingTotals[stat.key];
-            seasonTotal.made += made;
-            seasonTotal.attempted += attempted;
-            if (attempted <= 0) continue;
-
-            const value = Number(((made / attempted) * 100).toFixed(1));
-            const current = bestGameRecords.get(stat.key);
-            if (!current || value > current.value) {
-              bestGameRecords.set(stat.key, {
-                title: `Best ${stat.label} in a Game`,
-                value,
-                unit: "%",
-                detail: gameDetail,
-                achievedAt: game.gameDate,
-                finish: stat.finish,
-              });
+        } else {
+          for (const entry of seasonsWithGames) {
+            const seasonGames = entry.games as unknown as Array<Record<string, unknown>>;
+            let candidate: number | null = null;
+            switch (definition.calculation) {
+              case "season-total":
+                candidate = seasonGames.reduce((total, game) => total + fieldValue(game, definition.field!), 0);
+                break;
+              case "season-average":
+                candidate = seasonGames.length
+                  ? seasonGames.reduce((total, game) => total + fieldValue(game, definition.field!), 0) / seasonGames.length
+                  : null;
+                break;
+              case "season-rate":
+                candidate = getRate(seasonGames, definition.rate!);
+                break;
+              case "season-games-played":
+                candidate = seasonGames.length;
+                break;
+              case "season-wins":
+                candidate = seasonGames.filter((game) => String(game.result || "").toUpperCase() === "W").length;
+                break;
+              case "season-losses":
+                candidate = seasonGames.filter((game) => String(game.result || "").toUpperCase() === "L").length;
+                break;
+              case "season-win-rate":
+                candidate = seasonGames.length
+                  ? Number((seasonGames.filter((game) => String(game.result || "").toUpperCase() === "W").length / seasonGames.length * 100).toFixed(1))
+                  : null;
+                break;
+              default:
+                break;
+            }
+            if (candidate !== null && (value === null || candidate > value)) {
+              value = candidate;
+              detail = `${entry.season.name} · ${entry.season.year}`;
+              achievedAt = entry.season.endDate || entry.season.startDate || null;
             }
           }
         }
 
-        for (const stat of statDefinitions) {
-          const value = seasonTotals[stat.key];
-          const current = bestSeasonRecords.get(stat.key);
-          if (value > 0 && (!current || value > current.value)) {
-            bestSeasonRecords.set(stat.key, {
-              title: `Most ${stat.label} in a Season`,
-              value,
-              unit: stat.unit,
-              detail: `${season.name} · ${season.year}`,
-              achievedAt: season.endDate || season.startDate || null,
-              finish: stat.finish,
-            });
-          }
-        }
-
-        for (const stat of shootingRateDefinitions) {
-          const totals = seasonShootingTotals[stat.key];
-          if (totals.attempted <= 0) continue;
-          const value = Number(((totals.made / totals.attempted) * 100).toFixed(1));
-          const current = bestSeasonRecords.get(stat.key);
-          if (!current || value > current.value) {
-            bestSeasonRecords.set(stat.key, {
-              title: `Best ${stat.label} in a Season`,
-              value,
-              unit: "%",
-              detail: `${season.name} · ${season.year}`,
-              achievedAt: season.endDate || season.startDate || null,
-              finish: stat.finish,
-            });
-          }
-        }
-      }
-
-      res.json({
-        gameRecords: [
-          ...statDefinitions.flatMap((stat) => bestGameRecords.has(stat.key) ? [bestGameRecords.get(stat.key)] : []),
-          ...shootingRateDefinitions.map((stat) => bestGameRecords.get(stat.key) || {
-            title: `Best ${stat.label} in a Game`,
-            value: null,
-            unit: "%",
-            detail: "No attempts recorded",
-            achievedAt: null,
-            finish: stat.finish,
-          }),
-        ],
-        seasonRecords: [
-          ...statDefinitions.flatMap((stat) => bestSeasonRecords.has(stat.key) ? [bestSeasonRecords.get(stat.key)] : []),
-          ...shootingRateDefinitions.map((stat) => bestSeasonRecords.get(stat.key) || {
-            title: `Best ${stat.label} in a Season`,
-            value: null,
-            unit: "%",
-            detail: "No attempts recorded",
-            achievedAt: null,
-            finish: stat.finish,
-          }),
-        ],
+        return {
+          key: definition.key,
+          title: definition.title,
+          scope: definition.scope,
+          value,
+          unit: definition.unit,
+          detail: detail || (definition.rate ? "No attempts recorded" : "No games recorded"),
+          achievedAt,
+          finish: definition.finish,
+        };
       });
+
+      res.json({ records: result });
     } catch (error) {
       console.error("Error building Trophy Room records:", error);
       res.status(500).json({ message: "Failed to load Trophy Room records" });
