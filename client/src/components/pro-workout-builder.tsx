@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, Clock3, Shuffle, Target } from "lucide-react";
+import { ArrowRight, Clock3, LockKeyhole, Shuffle, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DrillDiagramPreview } from "@/components/drill-diagram-preview";
 import { getObjectUrl } from "@/lib/queryClient";
 import { formatWorkoutDescription } from "@/lib/workout-description";
 import { getConfirmedWorkoutBuilderDrills } from "@shared/workout-builder-catalog";
+import { isProPlan, isWorkoutBuilderDrillLocked } from "@shared/workout-limits";
 import {
   matchesWorkoutBuilderDrillTags,
   orderWorkoutBuilderDrillGroups,
@@ -56,9 +57,13 @@ function formatMinutes(seconds: number) {
 
 export function ProWorkoutBuilder({
   drills,
+  plan,
+  onUpgrade,
   onUseWorkout,
 }: {
   drills: Drill[];
+  plan?: string | null;
+  onUpgrade: () => void;
   onUseWorkout: (ids: string[]) => void;
 }) {
   const [minutes, setMinutes] = useState(30);
@@ -128,6 +133,36 @@ export function ProWorkoutBuilder({
   const activeSkills = useMemo(() => WORKOUT_BUILDER_SKILL_OPTIONS.filter((item) => skills.includes(item.value)), [skills]);
   const formatsForSkill = (skill: WorkoutBuilderSkillTag) => WORKOUT_BUILDER_FORMATS_BY_SKILL[skill];
   const estimatedWorkoutMinutes = Math.ceil(result.reduce((total, drill) => total + estimatedDrillSeconds(drill), 0) / 60);
+  const canUseWorkout = isProPlan(plan);
+  const hasLockedPreview = result.length > 1 && isWorkoutBuilderDrillLocked(plan, 1);
+  const renderDrillCard = (drill: Drill, index: number) => (
+    <article key={drill.id} className="grid grid-cols-[minmax(112px,36%)_1fr] gap-3 overflow-hidden rounded-xl bg-white p-3 shadow-md sm:grid-cols-[165px_1fr] sm:gap-5 sm:p-4">
+      <figure className="relative flex aspect-[1.08/1] items-center justify-center overflow-hidden">
+        {drill.diagramData ? (
+          <DrillDiagramPreview diagramData={drill.diagramData} className="h-full w-full" />
+        ) : drill.thumbnailUrl ? (
+          <img src={getObjectUrl(drill.thumbnailUrl)} alt="" className="h-full w-full object-contain" />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-[#f7f6f2] text-orange-600">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full border border-orange-200 bg-orange-50"><Target className="h-5 w-5" /></span>
+          </div>
+        )}
+      </figure>
+      <div className="flex min-w-0 flex-col justify-center py-1 pr-1 sm:py-2 sm:pr-2">
+        <p className="font-mono text-[10px] font-black uppercase tracking-widest text-orange-600">Drill #{index + 1}</p>
+        <h3 className="mt-0.5 font-heading text-lg font-black uppercase leading-tight tracking-[-.025em] text-zinc-950 sm:text-xl">{drill.title}</h3>
+        <p className="mt-1.5 text-xs leading-snug text-zinc-700 sm:text-sm">{formatWorkoutDescription(drill.description) || "Build your skills with focused, quality repetitions."}</p>
+        <p className="mt-2 font-heading text-sm font-black uppercase leading-none text-black sm:text-base">Total — {formatMinutes(estimatedDrillSeconds(drill))}</p>
+      </div>
+    </article>
+  );
+  const handleUseWorkout = () => {
+    if (!canUseWorkout) {
+      onUpgrade();
+      return;
+    }
+    onUseWorkout(result.map((drill) => drill.id));
+  };
 
   return (
     <main className="flex h-full min-h-0 flex-col overflow-hidden bg-black px-4 pt-6 text-white sm:px-6">
@@ -175,34 +210,47 @@ export function ProWorkoutBuilder({
               </DialogHeader>
             </header>
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-6">
-              {result.length ? result.map((drill, index) => (
-                <article key={drill.id} className="grid grid-cols-[minmax(112px,36%)_1fr] gap-3 overflow-hidden rounded-xl bg-white p-3 shadow-md sm:grid-cols-[165px_1fr] sm:gap-5 sm:p-4">
-                  <figure className="relative flex aspect-[1.08/1] items-center justify-center overflow-hidden">
-                    {drill.diagramData ? (
-                      <DrillDiagramPreview diagramData={drill.diagramData} className="h-full w-full" />
-                    ) : drill.thumbnailUrl ? (
-                      <img src={getObjectUrl(drill.thumbnailUrl)} alt="" className="h-full w-full object-contain" />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center bg-[#f7f6f2] text-orange-600">
-                        <span className="flex h-11 w-11 items-center justify-center rounded-full border border-orange-200 bg-orange-50"><Target className="h-5 w-5" /></span>
+              {result.length ? (
+                <>
+                  {renderDrillCard(result[0], 0)}
+                  {result.length > 1 && (
+                    <div
+                      className={hasLockedPreview ? "relative max-h-[360px] overflow-hidden rounded-xl" : "space-y-3"}
+                      data-testid={hasLockedPreview ? "locked-workout-builder-preview" : "unlocked-workout-builder-preview"}
+                    >
+                      <div
+                        className={`space-y-3 ${hasLockedPreview ? "pointer-events-none select-none blur-[4px]" : ""}`}
+                        aria-hidden={hasLockedPreview}
+                      >
+                        {result.slice(1).map((drill, index) => renderDrillCard(drill, index + 1))}
                       </div>
-                    )}
-                  </figure>
-                  <div className="flex min-w-0 flex-col justify-center py-1 pr-1 sm:py-2 sm:pr-2">
-                    <p className="font-mono text-[10px] font-black uppercase tracking-widest text-orange-600">Drill #{index + 1}</p>
-                    <h3 className="mt-0.5 font-heading text-lg font-black uppercase leading-tight tracking-[-.025em] text-zinc-950 sm:text-xl">{drill.title}</h3>
-                    <p className="mt-1.5 text-xs leading-snug text-zinc-700 sm:text-sm">{formatWorkoutDescription(drill.description) || "Build your skills with focused, quality repetitions."}</p>
-                    <p className="mt-2 font-heading text-sm font-black uppercase leading-none text-black sm:text-base">Total — {formatMinutes(estimatedDrillSeconds(drill))}</p>
-                  </div>
-                </article>
-              )) : <p className="rounded-xl bg-white p-5 text-center text-sm text-zinc-600 shadow-md">Try another style, or tag more drills in the library.</p>}
+                      {hasLockedPreview && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-white/20 p-4">
+                          <div className="flex flex-col items-center gap-2 rounded-xl border border-orange-500/30 bg-zinc-950/95 px-5 py-4 text-center shadow-xl">
+                            <LockKeyhole className="h-6 w-6 text-orange-400" aria-hidden="true" />
+                            <p className="font-heading text-sm font-black uppercase text-white">Unlock the full workout</p>
+                            <Button
+                              type="button"
+                              onClick={onUpgrade}
+                              className="h-9 rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-4 text-[11px] font-black tracking-[0.04em] text-zinc-950 shadow-[0_0_18px_rgba(249,115,22,0.35)] transition hover:brightness-110 hover:shadow-[0_0_24px_rgba(249,115,22,0.5)] focus-visible:ring-2 focus-visible:ring-orange-200/80 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
+                              data-testid="button-upgrade-workout-builder"
+                            >
+                              Upgrade to Pro
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              ) : <p className="rounded-xl bg-white p-5 text-center text-sm text-zinc-600 shadow-md">Try another style, or tag more drills in the library.</p>}
               {unavailable.length > 0 && <p className="rounded-lg bg-orange-50 p-3 text-center text-xs text-orange-900">No matches yet for: {unavailable.join(", ")}.</p>}
             </div>
             <DialogFooter className="flex shrink-0 flex-row items-center justify-between gap-3 bg-zinc-950 p-3 pb-[calc(env(safe-area-inset-bottom,0px)+.75rem)] text-white sm:p-4">
               <p className="min-w-0 font-heading text-sm font-black uppercase sm:text-base">{estimatedWorkoutMinutes || minutes} min · {result.length} drills</p>
               <div className="flex shrink-0 items-center gap-2">
                 <Button variant="outline" onClick={build} className="h-11 border-zinc-600 bg-transparent px-3 text-xs font-bold text-white hover:bg-zinc-800 hover:text-white sm:px-4"><Shuffle className="mr-1.5 h-4 w-4" />Another</Button>
-                {result.length > 0 && <Button onClick={() => onUseWorkout(result.map((drill) => drill.id))} className="h-12 rounded-full bg-gradient-to-r from-orange-500 to-orange-600 px-5 font-black text-black shadow-[0_0_20px_rgba(249,115,22,.45)] hover:brightness-110 sm:px-6">Use Workout <ArrowRight className="ml-1.5 h-4 w-4" /></Button>}
+                {result.length > 0 && <Button onClick={handleUseWorkout} className="h-12 rounded-full bg-gradient-to-r from-orange-500 to-orange-600 px-5 font-black text-black shadow-[0_0_20px_rgba(249,115,22,.45)] hover:brightness-110 sm:px-6" data-testid="button-use-generated-workout">Use Workout <ArrowRight className="ml-1.5 h-4 w-4" /></Button>}
               </div>
           </DialogFooter>
           </section>

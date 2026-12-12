@@ -1169,6 +1169,8 @@ export default function Drills() {
   if (showProBuilder) {
     return <ProWorkoutBuilder
       drills={adminDrills}
+      plan={subscription?.plan}
+      onUpgrade={() => openProOffer("Pro Workout Builder")}
       onUseWorkout={(ids) => {
         track("drill_library_workout_started", { mode: "track", drillCount: ids.length, source: "workout_builder" });
         const startParams = new URLSearchParams({ startDrills: ids.join(","), mode: "track" });

@@ -98,6 +98,7 @@ import {
   Check,
   Trophy,
   Crosshair,
+  Crown,
   Medal,
   Trash2,
   Globe,
@@ -3057,11 +3058,15 @@ export default function TrainingLogPage() {
                 </div>
 
                 {savedWorkoutLimitReached && (
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-500/20 bg-orange-500/[0.06] px-3 py-2">
-                    <p className="text-xs text-muted-foreground">
-                      Free includes 3 saved workouts. Remove one or upgrade for unlimited saves.
-                    </p>
-                    <Button type="button" size="sm" variant="outline" onClick={() => openProOffer("unlimited saved workouts")}>
+                  <div className="mt-2 flex">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => openProOffer("unlimited saved workouts")}
+                      className="h-9 min-w-[112px] rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-3 text-[11px] font-black tracking-[0.04em] text-zinc-950 shadow-[0_0_18px_rgba(249,115,22,0.35)] transition hover:brightness-110 hover:shadow-[0_0_24px_rgba(249,115,22,0.5)] focus-visible:ring-2 focus-visible:ring-orange-200/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] sm:h-10 sm:px-4"
+                      data-testid="button-upgrade-saved-workouts"
+                    >
+                      <Crown className="mr-1.5 h-3.5 w-3.5 shrink-0 text-zinc-950" aria-hidden="true" />
                       Upgrade to Pro
                     </Button>
                   </div>

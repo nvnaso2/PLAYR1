@@ -5,6 +5,8 @@ import {
   countSavedWorkouts,
   getSavedWorkoutLimit,
   isAtSavedWorkoutLimit,
+  isProPlan,
+  isWorkoutBuilderDrillLocked,
 } from "../shared/workout-limits";
 
 test("free accounts can save up to three workouts", () => {
@@ -19,13 +21,30 @@ test("free accounts can save up to three workouts", () => {
 
 test("Pro and Pro Infinity accounts have no saved-workout limit", () => {
   for (const plan of ["pro", "pro-infinity"]) {
+    assert.equal(isProPlan(plan), true);
     const limit = getSavedWorkoutLimit(plan);
     assert.equal(limit, null);
     assert.equal(isAtSavedWorkoutLimit(100, limit), false);
   }
 });
 
+test("Free workout previews expose the first drill and lock later drills", () => {
+  assert.equal(isWorkoutBuilderDrillLocked("free", 0), false);
+  assert.equal(isWorkoutBuilderDrillLocked("free", 1), true);
+  assert.equal(isWorkoutBuilderDrillLocked("free", 4), true);
+});
+
+test("Pro workout previews keep every drill available", () => {
+  for (const plan of ["pro", "pro-infinity"]) {
+    assert.equal(isWorkoutBuilderDrillLocked(plan, 0), false);
+    assert.equal(isWorkoutBuilderDrillLocked(plan, 1), false);
+    assert.equal(isWorkoutBuilderDrillLocked(plan, 4), false);
+  }
+});
+
 test("unknown or missing plans use the free saved-workout limit", () => {
+  assert.equal(isProPlan(undefined), false);
+  assert.equal(isProPlan("unknown"), false);
   assert.equal(getSavedWorkoutLimit(undefined), 3);
   assert.equal(getSavedWorkoutLimit("unknown"), 3);
 });
