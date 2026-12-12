@@ -2877,7 +2877,7 @@ function StatsOverviewCard({
       className="space-y-5 p-0 text-zinc-100 sm:space-y-6"
       data-testid="career-stats-overview"
     >
-        <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
             <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/[0.05] text-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,.12)] backdrop-blur-xl">
               <BarChart className="h-4 w-4" aria-hidden="true" />
@@ -2902,42 +2902,41 @@ function StatsOverviewCard({
               </div>
             </div>
           </div>
+          <div className="ml-auto flex shrink-0 flex-col items-end gap-1.5">
+            <div className="flex gap-1.5">
+              <Button
+                type="button"
+                onClick={onLogGame}
+                className="h-8 min-w-[68px] whitespace-nowrap rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-2 text-[10px] font-black tracking-[0.04em] text-zinc-950 shadow-[0_0_12px_rgba(249,115,22,0.3)] transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-orange-200/80"
+                data-testid="button-add-game-overview"
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                Game
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onCreateSeason}
+                className="h-8 min-w-[76px] whitespace-nowrap rounded-lg border border-white/15 bg-[#111] px-2 text-[10px] font-semibold text-zinc-200 transition hover:border-white/25 hover:bg-[#191919] hover:text-white"
+                data-testid="button-add-season-log"
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                Season
+              </Button>
+            </div>
+            <div className="inline-flex rounded-lg border border-white/10 bg-black/30 p-0.5" role="group" aria-label="Choose stat display">
+              <Button type="button" size="sm" variant="ghost" onClick={() => setStatsView("averages")} aria-pressed={statsView === "averages"} className={`h-7 rounded-md px-2.5 text-[10px] font-bold transition ${statsView === "averages" ? "bg-orange-500 text-black" : "text-zinc-400 hover:text-white"}`} data-testid="btn-stats-averages">Per game</Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setStatsView("totals")} aria-pressed={statsView === "totals"} className={`h-7 rounded-md px-2.5 text-[10px] font-bold transition ${statsView === "totals" ? "bg-orange-500 text-black" : "text-zinc-400 hover:text-white"}`} data-testid="btn-stats-totals">Totals</Button>
+            </div>
+          </div>
         </div>
 
-        <div className="flex flex-col gap-3 border-t border-white/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="grid grid-cols-2 gap-2 sm:flex">
-            <Button
-              type="button"
-              onClick={onLogGame}
-              className="h-10 min-w-0 whitespace-nowrap rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-3 text-[10px] font-black tracking-[0.04em] text-zinc-950 shadow-[0_0_18px_rgba(249,115,22,0.35)] transition hover:brightness-110 hover:shadow-[0_0_24px_rgba(249,115,22,0.5)] focus-visible:ring-2 focus-visible:ring-orange-200/80 sm:px-4 sm:text-xs"
-              data-testid="button-add-game-overview"
-            >
-              <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              Add Game Results
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onCreateSeason}
-              className="h-10 min-w-0 whitespace-nowrap rounded-xl border border-white/15 bg-[#111] px-3 text-[10px] font-semibold text-zinc-200 transition hover:border-white/25 hover:bg-[#191919] hover:text-white sm:px-4 sm:text-xs"
-              data-testid="button-add-season-log"
-            >
-              <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              New Season
-            </Button>
-          </div>
-          <div className="inline-flex self-end rounded-lg border border-white/10 bg-black/30 p-0.5 sm:self-auto" role="group" aria-label="Choose stat display">
-            <Button type="button" size="sm" variant="ghost" onClick={() => setStatsView("averages")} aria-pressed={statsView === "averages"} className={`h-8 rounded-md px-2.5 text-[10px] font-bold transition sm:px-3 sm:text-[11px] ${statsView === "averages" ? "bg-orange-500 text-black" : "text-zinc-400 hover:text-white"}`} data-testid="btn-stats-averages">Per game</Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setStatsView("totals")} aria-pressed={statsView === "totals"} className={`h-8 rounded-md px-2.5 text-[10px] font-bold transition sm:px-3 sm:text-[11px] ${statsView === "totals" ? "bg-orange-500 text-black" : "text-zinc-400 hover:text-white"}`} data-testid="btn-stats-totals">Totals</Button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2">
           {[
             { label: "Games", value: totals.games, tone: "text-white" },
+            { label: "Win rate", value: recordCount ? `${((totals.wins / recordCount) * 100).toFixed(0)}%` : "—", tone: "text-orange-500" },
             { label: "Wins", value: totals.wins, tone: "text-white" },
             { label: "Losses", value: totals.losses, tone: "text-zinc-400" },
-            { label: "Win rate", value: recordCount ? `${((totals.wins / recordCount) * 100).toFixed(0)}%` : "—", tone: "text-orange-500" },
           ].map((item) => (
             <div key={item.label} className="rounded-2xl border border-white/[0.08] bg-white/[0.035] px-2 py-3 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.06)] backdrop-blur-xl">
               <p className={`font-display text-xl font-black leading-none tabular-nums sm:text-2xl ${item.tone}`}>{item.value}</p>
