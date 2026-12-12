@@ -2391,14 +2391,14 @@ function PlayerCardBack({
         </div>
       </div>
 
-      <div className="mt-auto px-2.5 pb-1.5 pt-1.5">
+      <div className="mt-auto px-2.5 pb-3 pt-1.5">
         <div className="mb-1 flex items-center justify-between">
           <p className="font-heading text-[10px] uppercase tracking-[0.16em] text-white/80">Career highlights</p>
           <span className="text-[8px] font-medium text-white/55">{careerStats?.totalGames || 0} games</span>
         </div>
         <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${selectedCardStats.length}, minmax(0, 1fr))` }}>
           {selectedCardStats.map((key) => (
-            <div key={key} className="rounded-md border border-white/35 bg-gradient-to-br from-white/[0.11] via-white/[0.055] to-zinc-950/65 px-1.5 py-1.5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.18),0_5px_12px_rgba(255,255,255,.04)] backdrop-blur-md">
+            <div key={key} className="rounded-md border border-white/35 bg-gradient-to-br from-white/[0.11] via-white/[0.055] to-zinc-950/65 px-1.5 py-1.5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.18),0_5px_12px_rgba(255,255,255,.04)]">
               <p className="font-heading text-[18px] leading-none text-white">
                 {cardStatValues[key]}
               </p>
@@ -2574,7 +2574,7 @@ export function BaseballCard({
       className="cursor-pointer select-none relative"
       ref={rootRef}
       style={{
-        perspective: "1200px",
+        perspective: "1500px",
         width: maxW,
         height: maxH,
       }}
@@ -2582,22 +2582,26 @@ export function BaseballCard({
       data-testid="baseball-card"
     >
       <div
-        className="absolute"
+        className="player-card-flipper absolute"
         data-player-card-flipper
         style={{
           width: maxW,
           height: maxH,
           transformStyle: "preserve-3d",
-          transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)",
-          transition: "transform 0.6s ease",
+          WebkitTransformStyle: "preserve-3d",
+          willChange: "transform",
+          transform: isFlipped ? "translateZ(0) rotateY(180deg)" : "translateZ(0) rotateY(0deg)",
+          transition: "transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1)",
         }}
       >
         {/* FRONT - Portrait */}
         <div
-          className="player-card-liquid-frame absolute rounded-lg shadow-[0_0_12px_rgba(247,120,24,0.12)]"
+          className="player-card-face player-card-liquid-frame absolute rounded-lg shadow-[0_0_12px_rgba(247,120,24,0.12)]"
           data-player-card-face="front"
           style={{
             backfaceVisibility: "hidden",
+            WebkitBackfaceVisibility: "hidden",
+            transform: "translateZ(0)",
             width: frontW,
             height: frontH,
             left: (maxW - frontW) / 2,
@@ -2662,11 +2666,12 @@ export function BaseballCard({
 
         {/* BACK - Portrait, matching the front dimensions */}
         <div
-          className="player-card-liquid-frame absolute overflow-hidden rounded-lg shadow-[0_0_12px_rgba(247,120,24,0.12)]"
+          className="player-card-face player-card-liquid-frame absolute overflow-hidden rounded-lg shadow-[0_0_12px_rgba(247,120,24,0.12)]"
           data-player-card-face="back"
           style={{
             backfaceVisibility: "hidden",
-            transform: "rotateY(180deg)",
+            WebkitBackfaceVisibility: "hidden",
+            transform: "rotateY(180deg) translateZ(0)",
             width: backW,
             height: backH,
             top: (maxH - backH) / 2,

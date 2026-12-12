@@ -57,7 +57,6 @@ import {
   Medal,
   Video,
   ClipboardList,
-  Link as LinkIcon,
   Ruler,
   GraduationCap,
   Camera,
@@ -80,7 +79,7 @@ import {
   PROFILE_DISPLAY_STAT_KEYS,
   US_STATES,
 } from "@shared/schema";
-import type { PlayerProfile } from "@shared/schema";
+import type { PlayerCardCareerStatKey, PlayerProfile } from "@shared/schema";
 
 interface UserProfile {
   profilePhotoUrl: string | null;
@@ -283,8 +282,17 @@ const conciseProfileSteps = [
   { title: "Team & Location" },
   { title: "Physical & Academics" },
   { title: "About" },
-  { title: "Public Profile" },
 ] as const;
+
+const playerCardCareerStatLabels: Record<PlayerCardCareerStatKey, string> = {
+  ppg: "PPG",
+  rpg: "RPG",
+  apg: "APG",
+  spg: "SPG",
+  bpg: "BPG",
+  games: "GP",
+  record: "W-L",
+};
 
 const conciseProfileLabelClass = "text-[9px] font-semibold uppercase tracking-[0.12em] text-zinc-400";
 const conciseProfileInputClass = "h-10 min-w-0 rounded-xl border border-orange-500/55 bg-white/[0.035] px-3 text-sm text-white shadow-none backdrop-blur-md placeholder:text-zinc-500 focus-visible:border-orange-400 focus-visible:ring-0 focus-visible:ring-offset-0";
@@ -1813,50 +1821,59 @@ export function PlayerProfileSection({
                         })}
                       </div>
                     </div>
-                  </section>}
-                  {wizardStep === 7 && <section className="space-y-2">
-                    <div
-                      aria-label="Profile name"
-                      className="rounded-xl border border-orange-500/40 bg-white/[0.025] px-3 py-2 text-sm font-medium text-white"
-                    >
-                      {`${setupDraft?.firstName || ""} ${setupDraft?.lastName || ""}`.trim()}
-                    </div>
-                    <FormField
-                      control={form.control}
-                      name="highlightVideoUrl"
-                      render={({ field }) => (
-                        <FormItem className="space-y-1">
-                          <FormLabel className={conciseProfileLabelClass}>Highlight video</FormLabel>
-                          <FormControl>
-                            <Input className={conciseProfileInputClass} placeholder="Paste video link" data-testid="input-highlight-video" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <div className="grid grid-cols-2 gap-2">
-                      {([
-                        ["socialTwitter", "Twitter / X", "@handle"],
-                        ["socialInstagram", "Instagram", "@handle"],
-                        ["socialTiktok", "TikTok", "@handle"],
-                        ["socialYoutube", "YouTube", "Channel URL"],
-                      ] as const).map(([name, label, placeholder]) => (
-                        <FormField
-                          key={name}
-                          control={form.control}
-                          name={name}
-                          render={({ field }) => (
-                            <FormItem className="min-w-0 space-y-1">
-                              <FormLabel className={`${conciseProfileLabelClass} text-[9px]`}>{label}</FormLabel>
-                              <FormControl>
-                                <Input className={conciseProfileInputClass} placeholder={placeholder} data-testid={`input-${name}`} {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      ))}
-                    </div>
+                    <fieldset className="space-y-2 rounded-xl border border-white/10 bg-white/[0.025] p-3">
+                      <legend className={`${conciseProfileLabelClass} w-full`}>
+                        <span>Player card stats</span>
+                        <span className="text-[9px] font-medium text-zinc-500" aria-live="polite">
+                          {form.watch("cardCareerStats").length} / 3
+                        </span>
+                      </legend>
+                      <p id="player-card-stat-help" className="text-[10px] leading-tight text-zinc-500">
+                        Choose up to 3 career highlights.
+                      </p>
+                      <div className="flex flex-wrap gap-2" role="group" aria-describedby="player-card-stat-help">
+                        {PLAYER_CARD_CAREER_STAT_KEYS.map((stat) => {
+                          const selectedStats = form.watch("cardCareerStats");
+                          const selected = selectedStats.includes(stat);
+                          const disabled = (!selected && selectedStats.length >= 3)
+                            || (selected && selectedStats.length <= 1);
+                          return (
+                            <button
+                              key={stat}
+                              type="button"
+                              aria-pressed={selected}
+                              disabled={disabled}
+                              onClick={() => {
+                                if (selected) {
+                                  if (selectedStats.length <= 1) return;
+                                  form.setValue(
+                                    "cardCareerStats",
+                                    selectedStats.filter((item) => item !== stat),
+                                    { shouldDirty: true, shouldValidate: true },
+                                  );
+                                  return;
+                                }
+                                if (selectedStats.length < 3) {
+                                  form.setValue(
+                                    "cardCareerStats",
+                                    [...selectedStats, stat],
+                                    { shouldDirty: true, shouldValidate: true },
+                                  );
+                                }
+                              }}
+                              className={`rounded-full border px-3 py-1.5 text-[10px] font-bold transition ${
+                                selected
+                                  ? "border-orange-300/70 bg-white/10 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                                  : "border-white/15 bg-white/[0.025] text-zinc-400 hover:border-orange-300/50 hover:text-zinc-200"
+                              } disabled:cursor-not-allowed disabled:opacity-40`}
+                              data-testid={`button-card-stat-${stat}`}
+                            >
+                              {playerCardCareerStatLabels[stat]}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
                   </section>}
                 </>
               )}
@@ -2252,98 +2269,6 @@ export function PlayerProfileSection({
           </Card>}
             </CardContent>
           </Card>
-
-          {!concise && <Card>
-            <CardHeader>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Video className="h-5 w-5" />
-                Highlight Video
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <FormField
-                control={form.control}
-                name="highlightVideoUrl"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Highlight Video URL</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="https://youtube.com/watch?v=..."
-                        data-testid="input-highlight-video"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormDescription>YouTube, Hudl, or other video link</FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </CardContent>
-          </Card>}
-
-          {!concise && <Card>
-            <CardHeader>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <LinkIcon className="h-5 w-5" />
-                Social Media
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <FormField
-                control={form.control}
-                name="socialTwitter"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Twitter / X</FormLabel>
-                    <FormControl>
-                      <Input placeholder="@handle" data-testid="input-social-twitter" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="socialInstagram"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Instagram</FormLabel>
-                    <FormControl>
-                      <Input placeholder="@handle" data-testid="input-social-instagram" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="socialTiktok"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>TikTok</FormLabel>
-                    <FormControl>
-                      <Input placeholder="@handle" data-testid="input-social-tiktok" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="socialYoutube"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>YouTube</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Channel URL" data-testid="input-social-youtube" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </CardContent>
-          </Card>}
 
           {false && <Card>
             <CardHeader>

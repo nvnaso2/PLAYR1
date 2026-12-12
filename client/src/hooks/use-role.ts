@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useRef, createContext, useContext, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createElement } from "react";
+import { useAuth } from "@/hooks/use-auth";
 
 type StaffRole = "coach" | "trainer" | "both" | null;
 type ActiveView = "player" | "trainer";
@@ -27,9 +28,11 @@ const STORAGE_KEY = "playr1-active-view";
 export const RoleContext = createContext<RoleContextValue | null>(null);
 
 export function RoleProvider({ children }: { children: ReactNode }) {
+  const { isAuthenticated } = useAuth();
   const { data: profile, isLoading } = useQuery<CareerProfile>({
     queryKey: ["/api/career"],
     retry: false,
+    enabled: isAuthenticated,
   });
 
   const staffRole = (profile?.staffRole as StaffRole) || null;
@@ -89,7 +92,7 @@ export function RoleProvider({ children }: { children: ReactNode }) {
     activeView: resolvedView,
     setActiveView,
     canToggle: hasStaffRole && alsoPlayer,
-    isLoading,
+    isLoading: isAuthenticated && isLoading,
   };
 
   return createElement(RoleContext.Provider, { value }, children);

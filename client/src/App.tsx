@@ -48,7 +48,6 @@ const Videos = lazy(pageLoaders.videos);
 const TrophyRoom = lazy(() => import("@/pages/trophy-room"));
 const MySeason = lazy(pageLoaders.mySeason);
 const Development = lazy(pageLoaders.development);
-const PlayerPublic = lazy(pageLoaders.playerPublic);
 const PlayerCardPublic = lazy(pageLoaders.playerCardPublic);
 const PlayerProfile = lazy(() => import("@/pages/player-profile"));
 const TrainerPublic = lazy(pageLoaders.trainerPublic);
@@ -375,7 +374,7 @@ function Router() {
   const isLeadMagnetDeepLink = currentPath === "/lead-magnets" || currentPath.startsWith("/lead-magnets/");
   const isLeadMagnetAuthRoute = currentPath === "/auth" && new URLSearchParams(window.location.search).get("flow") === "lead-magnet";
   const isLoginRoute = currentPath === "/auth" || currentPath === "/app-setup";
-  const isPublicPlayerCardDeepLink = /^\/player\/[^/]+\/card\/?$/.test(currentPath);
+  const isPlayerCardDeepLink = /^\/player\/[^/]+(?:\/card)?\/?$/.test(currentPath);
 
   useEffect(() => {
     if (
@@ -415,7 +414,7 @@ function Router() {
       : <Suspense fallback={<LoadingScreen />}><LeadMagnets /></Suspense>;
   }
 
-  if (!splashDone && !isQuizDeepLink && !isLeadMagnetAuthRoute && !isLoginRoute && !isPublicPlayerCardDeepLink) {
+  if (!splashDone && !isQuizDeepLink && !isLeadMagnetAuthRoute && !isLoginRoute && !isPlayerCardDeepLink) {
     return (
       <SplashScreen
         isAuthLoading={isLoading}
@@ -427,7 +426,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/player/:slug/card">{() => <Suspense fallback={<LoadingScreen />}><PlayerCardPublic /></Suspense>}</Route>
-      <Route path="/player/:slug">{() => <Suspense fallback={<LoadingScreen />}><PlayerPublic /></Suspense>}</Route>
+      <Route path="/player/:slug">{(params) => <Redirect to={`/player/${encodeURIComponent(params.slug)}/card`} />}</Route>
       <Route path="/t/:id">{() => <Suspense fallback={<LoadingScreen />}><TrainerPublic /></Suspense>}</Route>
       <Route path="/teams/:slug">{() => <Suspense fallback={<LoadingScreen />}><TeamProfile /></Suspense>}</Route>
       <Route path="/leagues/:slug">{() => <Suspense fallback={<LoadingScreen />}><LeagueProfile /></Suspense>}</Route>

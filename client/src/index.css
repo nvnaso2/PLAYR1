@@ -405,6 +405,17 @@ input[type="number"],
   animation: playr1-card-liquid-flow 7s linear infinite;
 }
 
+.player-card-flipper {
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.player-card-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
 .player-card-jersey-tab {
   top: -3px;
   left: -3px;
