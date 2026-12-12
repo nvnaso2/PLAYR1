@@ -116,11 +116,11 @@ function NotificationCategorySettings({ isAdmin }: { isAdmin: boolean }) {
   );
 
   return (
-    <div className="min-h-0 flex-1 overflow-hidden pt-1">
+    <div className="shrink-0 pt-1">
       {isLoading || !preferences ? (
-        <div className="flex h-full items-center justify-center text-[11px] text-zinc-500">Loading…</div>
+        <div className="py-5 text-center text-[11px] text-zinc-500">Loading…</div>
       ) : (
-        <div className={`grid min-h-0 gap-x-4 ${isAdmin ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}>
+        <div className={`grid min-h-0 gap-x-4 ${isAdmin ? "grid-cols-1 gap-y-4 sm:grid-cols-2 sm:gap-y-0" : "grid-cols-1"}`}>
           {group("Player notifications", PLAYER_NOTIFICATION_GROUPS)}
           {isAdmin && group("Admin notifications", ADMIN_NOTIFICATION_GROUPS)}
         </div>
@@ -149,7 +149,7 @@ export default function SettingsPage() {
 
   return (
     <main
-      className="mx-auto flex h-full min-h-0 w-full max-w-2xl flex-col gap-2 overflow-hidden px-4 py-2 sm:px-6"
+      className="mx-auto flex h-full min-h-0 w-full max-w-2xl flex-col gap-2 overflow-y-auto px-4 py-2 sm:px-6"
       data-testid="page-settings"
     >
       <header className="flex h-9 shrink-0 items-center justify-between gap-3">
@@ -167,7 +167,7 @@ export default function SettingsPage() {
         </Button>
       </header>
 
-      <section className="flex min-h-0 flex-1 flex-col overflow-hidden text-zinc-100" data-testid="settings-notifications">
+      <section className="flex shrink-0 flex-col text-zinc-100" data-testid="settings-notifications">
         <div className="mb-1 flex h-7 shrink-0 items-center gap-2">
           <Bell className="h-4 w-4 text-orange-300" />
           <h2 className="text-sm font-bold text-white">Notifications</h2>

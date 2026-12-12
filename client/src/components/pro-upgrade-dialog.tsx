@@ -112,31 +112,56 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
       })
     : null;
   const coachPUnlimited = subscription?.coachP.limit === null;
-  const coachPUsage = subscription
-    ? coachPUnlimited
-      ? `${subscription.coachP.used} used · Unlimited${!isPro ? " on this account" : ""}`
-      : `${subscription.coachP.used} of ${subscription.coachP.limit ?? 3} used${
-          subscription.coachP.remaining === null ? "" : ` · ${subscription.coachP.remaining} remaining`
-        }`
-    : "";
-
   return (
     <ProUpgradeContext.Provider value={contextValue}>
       {children}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[min(92dvh,900px)] w-[calc(100%-1rem)] max-w-2xl overflow-y-auto border border-white/15 bg-[#0b0b0c]/95 p-0 text-zinc-100 shadow-[0_28px_100px_rgba(0,0,0,0.75)] backdrop-blur-2xl sm:w-[calc(100%-2rem)]">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[radial-gradient(ellipse_at_top,rgba(245,158,11,0.10),transparent_72%)]" />
           <div className="relative space-y-3 p-3 sm:space-y-4 sm:p-5">
             <DialogHeader className="pr-7 text-left">
-              <div className="mb-1 flex items-center gap-2">
-                <span className="grid h-7 w-7 place-items-center rounded-full border border-amber-300/30 bg-white/[0.04] text-amber-200">
-                  <Crown className="h-3.5 w-3.5" aria-hidden="true" />
-                </span>
-                <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">PLAYR1 Pro</span>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="mb-1 flex items-center gap-2">
+                    <span className="grid h-7 w-7 place-items-center rounded-full border border-orange-400/30 bg-white/[0.04] text-orange-300">
+                      <Crown className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                    <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">PLAYR1 Pro</span>
+                  </div>
+                  <DialogTitle className="font-heading text-xl font-black uppercase tracking-wide text-white sm:text-2xl">
+                    {feature ? `Pro · ${feature}` : "Free vs Pro"}
+                  </DialogTitle>
+                </div>
+                {!isLoading && !isError && subscription && (
+                  <div className="flex shrink-0 flex-col items-end gap-1 text-right">
+                    <Badge className={isPro
+                      ? "border border-orange-400/30 bg-orange-400/[0.09] text-orange-200 hover:bg-orange-400/[0.09]"
+                      : "border border-white/10 bg-white/[0.05] text-zinc-200 hover:bg-white/[0.05]"}
+                    >{currentPlan}</Badge>
+                    {statusLabel !== "Free" && (
+                      <span className="text-[10px] text-zinc-400">
+                        {statusLabel}{isPro && currentInterval ? ` · ${currentInterval}` : ""}
+                      </span>
+                    )}
+                    {!isPro && (
+                      <Button
+                        type="button"
+                        onClick={() => checkout.mutate("month")}
+                        disabled={checkout.isPending}
+                        className="h-9 min-w-[112px] rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-3 text-[11px] font-black tracking-[0.04em] text-zinc-950 shadow-[0_0_18px_rgba(249,115,22,0.35)] transition hover:brightness-110 hover:shadow-[0_0_24px_rgba(249,115,22,0.5)] focus-visible:ring-2 focus-visible:ring-orange-200/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808]"
+                      >
+                        {checkout.isPending
+                          ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-label="Opening checkout" />
+                          : <><Crown className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Upgrade</>}
+                      </Button>
+                    )}
+                    {isPro && periodEnd && (
+                      <span className="text-[9px] text-zinc-500">
+                        {subscription.cancelAtPeriodEnd ? "Through" : "Renews"} {periodEnd}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
-              <DialogTitle className="font-heading text-xl font-black uppercase tracking-wide text-white sm:text-2xl">
-                {feature ? `Pro · ${feature}` : "Free vs Pro"}
-              </DialogTitle>
               <DialogDescription className="sr-only">
                 Compare current Free and PLAYR1 Pro features.
               </DialogDescription>
@@ -171,30 +196,10 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
               </div>
             ) : (
               <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2">
-                  <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">Current</span>
-                    <Badge className={isPro
-                      ? "border border-amber-300/25 bg-amber-200/[0.08] text-amber-100 hover:bg-amber-200/[0.08]"
-                      : "border border-white/10 bg-white/[0.05] text-zinc-200 hover:bg-white/[0.05]"}
-                    >{currentPlan}</Badge>
-                    {statusLabel !== "Free" && <span className="text-[11px] text-zinc-400">{statusLabel}</span>}
-                    {isPro && currentInterval && <span className="text-[10px] text-zinc-500">{currentInterval}</span>}
-                    <span className="text-[10px] text-zinc-500">Coach P this UTC month: {coachPUsage}</span>
-                  </div>
-                  <div className="ml-auto text-right text-[10px] text-zinc-400">
-                    {isPro && periodEnd && (
-                      <p>
-                        {subscription.cancelAtPeriodEnd ? "Through" : "Renews"} <span className="text-zinc-200">{periodEnd}</span>
-                      </p>
-                    )}
-                    {isPro && subscription.cancelAtPeriodEnd && (
-                      <p className="text-amber-200">Cancellation scheduled</p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.025] shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] backdrop-blur-xl">
+                {isPro && subscription.cancelAtPeriodEnd && (
+                  <p className="text-right text-[10px] text-orange-200">Cancellation scheduled</p>
+                )}
+                <div className="-mx-3 border-y border-white/10 bg-white/[0.015] sm:-mx-5">
                   <table className="w-full table-fixed border-collapse text-left">
                     <colgroup>
                       <col className="w-[49%]" />
@@ -205,7 +210,7 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
                       <tr>
                         <th scope="col" className="px-2.5 py-2 text-[10px] font-bold uppercase tracking-[0.13em] text-zinc-400 sm:px-3">Features</th>
                         <th scope="col" className="px-1 py-2 text-center text-[10px] font-bold uppercase tracking-[0.13em] text-zinc-400">Free</th>
-                        <th scope="col" className="px-1 py-2 text-center text-[10px] font-bold uppercase tracking-[0.13em] text-amber-200">Pro</th>
+                        <th scope="col" className="px-1 py-2 text-center text-[10px] font-bold uppercase tracking-[0.13em] text-orange-300">Pro</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -231,14 +236,6 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
                   </table>
                 </div>
 
-                <p className="text-[9px] leading-relaxed text-zinc-500 sm:text-[10px]">
-                  3 standard Coach P requests / UTC month. Project discovery is quota-free.
-                </p>
-                <p className="text-[9px] leading-relaxed text-zinc-500 sm:text-[10px]">
-                  Assigned workouts do not count toward Free’s 3-save limit. Shooting Cohort membership is separate and does not unlock other Pro features.
-                  {!isPro && coachPUnlimited && " This account has unlimited Coach P only."}
-                </p>
-
                 {!isPro && (
                   <div className="rounded-xl border border-white/10 bg-white/[0.025] p-3">
                     <div className="mb-2 flex items-center justify-between gap-2">
@@ -253,7 +250,7 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
                         type="button"
                         onClick={() => checkout.mutate("month")}
                         disabled={checkout.isPending}
-                        className="h-9 bg-orange-500 px-2 text-[11px] font-bold text-zinc-950 hover:bg-orange-400 focus-visible:ring-2 focus-visible:ring-orange-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#101011]"
+                        className="h-8 rounded-full border-0 bg-gradient-to-r from-orange-600 to-orange-400 px-4 text-[11px] font-black text-zinc-950 shadow-sm hover:from-orange-500 hover:to-orange-300 focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#101011]"
                       >
                         {checkout.isPending ? "Opening…" : "Monthly · $9.99"}
                       </Button>
@@ -262,7 +259,7 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
                         variant="outline"
                         onClick={() => checkout.mutate("year")}
                         disabled={checkout.isPending}
-                        className="h-9 border-white/15 bg-white/[0.03] px-2 text-[11px] font-semibold text-zinc-100 hover:border-amber-200/40 hover:bg-white/[0.07] focus-visible:ring-2 focus-visible:ring-amber-200"
+                        className="h-9 border-white/15 bg-white/[0.03] px-2 text-[11px] font-semibold text-zinc-100 hover:border-orange-300/40 hover:bg-white/[0.07] focus-visible:ring-2 focus-visible:ring-orange-300"
                       >
                         Annual · $99.99
                       </Button>
@@ -276,7 +273,7 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
                     variant="outline"
                     onClick={() => portal.mutate()}
                     disabled={portal.isPending}
-                    className="h-9 w-full border-white/15 bg-white/[0.03] text-xs font-semibold text-zinc-100 hover:border-amber-200/40 hover:bg-white/[0.07]"
+                    className="h-9 w-full border-white/15 bg-white/[0.03] text-xs font-semibold text-zinc-100 hover:border-orange-300/40 hover:bg-white/[0.07]"
                   >
                     {portal.isPending ? "Opening subscription settings…" : "Manage subscription"}
                   </Button>
@@ -303,7 +300,7 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
 function PlanMatrixCell({ value, pro = false }: { value: PlanMatrixValue; pro?: boolean }) {
   if (typeof value === "boolean") {
     return value ? (
-      <Check className={`mx-auto h-3.5 w-3.5 ${pro ? "text-amber-200" : "text-zinc-300"}`} aria-label="Included" />
+      <Check className={`mx-auto h-3.5 w-3.5 ${pro ? "text-orange-300" : "text-zinc-300"}`} aria-label="Included" />
     ) : (
       <span className="text-xs text-zinc-600" aria-label="Not included">—</span>
     );
@@ -312,7 +309,7 @@ function PlanMatrixCell({ value, pro = false }: { value: PlanMatrixValue; pro?: 
   return (
     <span
       className={`block break-words text-[9px] font-semibold leading-tight sm:text-[10px] ${
-        pro ? "text-amber-100" : "text-zinc-300"
+        pro ? "text-orange-200" : "text-zinc-300"
       }`}
       aria-label={value === "Unlimited" ? "Unlimited" : value}
     >

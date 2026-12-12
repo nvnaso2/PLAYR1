@@ -1,4 +1,4 @@
-export type PlanMatrixValue = boolean | "3" | "Unlimited" | "Preview + Day 1" | "Full" | "Cohort" | "Pro / Cohort";
+export type PlanMatrixValue = boolean | "3" | "Unlimited" | "Basic" | "Pro";
 
 export type PlanMatrixRow = {
   id: string;
@@ -8,21 +8,15 @@ export type PlanMatrixRow = {
 };
 
 /**
- * Player-facing access comparison grounded in docs/free-pro-feature-matrix.md.
- * Keep presentation-only Hub differences out of this entitlement matrix.
+ * Compact player-facing Free vs Pro offer comparison.
  */
 export const FREE_PRO_FEATURE_MATRIX: readonly PlanMatrixRow[] = [
-  { id: "drills", feature: "Drill library & daily picks", free: true, pro: true },
-  { id: "coach-p", feature: "Standard Coach P / UTC month", free: "3", pro: "Unlimited" },
-  { id: "saved-workouts", feature: "Saved personal workouts", free: "3", pro: "Unlimited" },
-  { id: "workout-logging", feature: "Build & track workouts", free: true, pro: true },
-  { id: "profile-stats", feature: "Profile, game stats, dashboard & history", free: true, pro: true },
-  { id: "free-programs", feature: "Free programs", free: true, pro: true },
-  { id: "courses", feature: "Courses", free: "Preview + Day 1", pro: "Full" },
-  { id: "pro-programs", feature: "Pro-marked programs", free: false, pro: true },
-  { id: "journal", feature: "Journal entries", free: true, pro: true },
-  { id: "journal-coach-p", feature: "Journal Coach P", free: false, pro: true },
-  { id: "project-builder", feature: "PLAYR1 Project builder", free: true, pro: true },
-  { id: "project-coaching", feature: "Project check-ins & milestones", free: false, pro: true },
-  { id: "custom-workouts", feature: "Human-built custom workouts", free: "Cohort", pro: "Pro / Cohort" },
+  { id: "drill-library", feature: "Drill Library", free: true, pro: true },
+  { id: "track-workouts-stats", feature: "Track Workouts & Game Stats", free: true, pro: true },
+  { id: "game-insight-quizzes", feature: "Game Insight Quizzes", free: true, pro: true },
+  { id: "workout-library", feature: "Workout Library", free: "3", pro: "Unlimited" },
+  { id: "coach-p", feature: "Coach P Messages", free: "3", pro: "Unlimited" },
+  { id: "saved-workouts", feature: "Saved Workouts", free: "3", pro: "Unlimited" },
+  { id: "workout-builder", feature: "Workout Builder", free: "Basic", pro: "Pro" },
+  { id: "courses", feature: "Courses", free: false, pro: true },
 ];

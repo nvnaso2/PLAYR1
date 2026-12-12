@@ -2,39 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { FREE_PRO_FEATURE_MATRIX } from "@shared/free-pro-feature-matrix";
 
-const byId = (id: string) => FREE_PRO_FEATURE_MATRIX.find((row) => row.id === id);
-
-test("the comparison shows numeric free limits and the corresponding Pro access", () => {
-  assert.deepEqual(
-    { free: byId("coach-p")?.free, pro: byId("coach-p")?.pro },
-    { free: "3", pro: "Unlimited" },
-  );
-  assert.deepEqual(
-    { free: byId("saved-workouts")?.free, pro: byId("saved-workouts")?.pro },
-    { free: "3", pro: "Unlimited" },
-  );
-});
-
-test("courses, coaching, projects, and cohort exceptions match the access audit", () => {
-  assert.deepEqual(
-    { free: byId("courses")?.free, pro: byId("courses")?.pro },
-    { free: "Preview + Day 1", pro: "Full" },
-  );
-  assert.equal(byId("journal")?.free, true);
-  assert.equal(byId("journal-coach-p")?.free, false);
-  assert.equal(byId("journal-coach-p")?.pro, true);
-  assert.equal(byId("project-builder")?.free, true);
-  assert.equal(byId("project-coaching")?.free, false);
-  assert.equal(byId("project-coaching")?.pro, true);
-  assert.deepEqual(
-    { free: byId("custom-workouts")?.free, pro: byId("custom-workouts")?.pro },
-    { free: "Cohort", pro: "Pro / Cohort" },
-  );
-});
-
-test("the offer does not present the Hub's unverified custom-workout card as an entitlement", () => {
-  assert.equal(
-    FREE_PRO_FEATURE_MATRIX.some((row) => /Hub custom-workout card/i.test(row.feature)),
-    false,
-  );
+test("the offer contains exactly the specified Free vs Pro comparison", () => {
+  assert.deepEqual(FREE_PRO_FEATURE_MATRIX, [
+    { id: "drill-library", feature: "Drill Library", free: true, pro: true },
+    { id: "track-workouts-stats", feature: "Track Workouts & Game Stats", free: true, pro: true },
+    { id: "game-insight-quizzes", feature: "Game Insight Quizzes", free: true, pro: true },
+    { id: "workout-library", feature: "Workout Library", free: "3", pro: "Unlimited" },
+    { id: "coach-p", feature: "Coach P Messages", free: "3", pro: "Unlimited" },
+    { id: "saved-workouts", feature: "Saved Workouts", free: "3", pro: "Unlimited" },
+    { id: "workout-builder", feature: "Workout Builder", free: "Basic", pro: "Pro" },
+    { id: "courses", feature: "Courses", free: false, pro: true },
+  ]);
 });
