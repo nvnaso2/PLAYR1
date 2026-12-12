@@ -141,7 +141,7 @@ export default function ProfileHubPage(props: any = {}) {
         </div>}
       </header>
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3">
-      <div className="flex shrink-0 justify-center gap-3" aria-label="Profile editing actions">
+      <div className="flex shrink-0 items-center justify-center gap-3" aria-label="Profile editing actions">
           <Button
             type="button"
             size="sm"
@@ -159,10 +159,10 @@ export default function ProfileHubPage(props: any = {}) {
             size="sm"
             onClick={() => !dayFivePreview && openProOffer()}
             disabled={dayFivePreview}
-            className="h-12 min-w-[128px] rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-4 text-sm font-black text-zinc-950 shadow-[0_0_18px_rgba(249,115,22,0.35)] transition hover:brightness-110 hover:shadow-[0_0_24px_rgba(249,115,22,0.5)] focus-visible:ring-2 focus-visible:ring-orange-200/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] min-[390px]:min-w-[160px]"
+            className="h-9 min-w-[112px] rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-3 text-[11px] font-black tracking-[0.04em] text-zinc-950 shadow-[0_0_18px_rgba(249,115,22,0.35)] transition hover:brightness-110 hover:shadow-[0_0_24px_rgba(249,115,22,0.5)] focus-visible:ring-2 focus-visible:ring-orange-200/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] sm:h-10 sm:px-4"
             data-testid="button-playr1-pro"
           >
-            <Crown aria-hidden="true" className="mr-1.5 h-4 w-4 shrink-0 text-zinc-950" />
+            <Crown aria-hidden="true" className="mr-1.5 h-3.5 w-3.5 shrink-0 text-zinc-950" />
             PLAYR1 Pro
           </Button>}
       </div>

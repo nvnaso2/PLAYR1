@@ -66,12 +66,12 @@ export default function ProfilePage() {
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3">
-        <div className="flex shrink-0 justify-center gap-3">
+        <div className="flex shrink-0 items-center justify-center gap-3">
           <Button asChild size="sm" className="h-10 border border-orange-400/80 bg-[#11100f] px-4 text-xs font-extrabold text-orange-100 shadow-[0_0_12px_rgba(249,115,22,0.18)] hover:bg-[#1b1510] hover:text-white" data-testid="button-edit-profile">
             <Link href="/profile/edit?returnTo=%2Fprofile"><Pencil className="mr-1.5 h-3.5 w-3.5" />Edit Profile</Link>
           </Button>
-          <Button type="button" size="sm" onClick={() => openProOffer()} className="h-12 min-w-[128px] rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-4 text-sm font-black text-zinc-950 shadow-[0_0_18px_rgba(249,115,22,0.35)] transition hover:brightness-110 hover:shadow-[0_0_24px_rgba(249,115,22,0.5)] focus-visible:ring-2 focus-visible:ring-orange-200/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] min-[390px]:min-w-[160px]" data-testid="button-playr1-pro">
-            <Crown aria-hidden="true" className="mr-1.5 h-4 w-4 shrink-0 text-zinc-950" />PLAYR1 Pro
+          <Button type="button" size="sm" onClick={() => openProOffer()} className="h-9 min-w-[112px] rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-3 text-[11px] font-black tracking-[0.04em] text-zinc-950 shadow-[0_0_18px_rgba(249,115,22,0.35)] transition hover:brightness-110 hover:shadow-[0_0_24px_rgba(249,115,22,0.5)] focus-visible:ring-2 focus-visible:ring-orange-200/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] sm:h-10 sm:px-4" data-testid="button-playr1-pro">
+            <Crown aria-hidden="true" className="mr-1.5 h-3.5 w-3.5 shrink-0 text-zinc-950" />PLAYR1 Pro
           </Button>
         </div>
 
