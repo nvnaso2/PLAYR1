@@ -7889,13 +7889,18 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
     try {
       const userId = req.user.claims.sub;
       const statDefinitions = [
-        { key: "points", gameKey: "points", label: "Points", unit: "PTS" },
-        { key: "rebounds", gameKey: "rebounds", label: "Rebounds", unit: "REB" },
-        { key: "assists", gameKey: "assists", label: "Assists", unit: "AST" },
-        { key: "steals", gameKey: "steals", label: "Steals", unit: "STL" },
-        { key: "blocks", gameKey: "blocks", label: "Blocks", unit: "BLK" },
-        { key: "threes", gameKey: "threePtMade", label: "3-Pointers", unit: "3PM" },
-        { key: "freeThrows", gameKey: "ftMade", label: "Free Throws", unit: "FTM" },
+        { key: "points", gameKey: "points", label: "Points", unit: "PTS", finish: "gold" },
+        { key: "rebounds", gameKey: "rebounds", label: "Rebounds", unit: "REB", finish: "silver" },
+        { key: "assists", gameKey: "assists", label: "Assists", unit: "AST", finish: "ice" },
+        { key: "steals", gameKey: "steals", label: "Steals", unit: "STL", finish: "bronze" },
+        { key: "blocks", gameKey: "blocks", label: "Blocks", unit: "BLK", finish: "orange" },
+        { key: "threes", gameKey: "threePtMade", label: "3-Pointers", unit: "3PM", finish: "orange" },
+        { key: "freeThrows", gameKey: "ftMade", label: "Free Throws", unit: "FTM", finish: "gold" },
+      ];
+      const shootingRateDefinitions = [
+        { key: "fgPct", label: "Field Goal %", madeKey: "fgMade", attemptedKey: "fgAttempted", finish: "orange" },
+        { key: "threePtPct", label: "3-Point %", madeKey: "threePtMade", attemptedKey: "threePtAttempted", finish: "ice" },
+        { key: "ftPct", label: "Free Throw %", madeKey: "ftMade", attemptedKey: "ftAttempted", finish: "silver" },
       ];
       const bestGameRecords = new Map<string, any>();
       const bestSeasonRecords = new Map<string, any>();
@@ -7906,8 +7911,12 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
           .filter((game) => game.userId === userId && (!game.eventType || game.eventType === "game"))
           .sort((a, b) => new Date(a.gameDate).getTime() - new Date(b.gameDate).getTime());
         const seasonTotals: Record<string, number> = Object.fromEntries(statDefinitions.map((stat) => [stat.key, 0]));
+        const seasonShootingTotals: Record<string, { made: number; attempted: number }> = Object.fromEntries(
+          shootingRateDefinitions.map((stat) => [stat.key, { made: 0, attempted: 0 }]),
+        );
 
         for (const game of seasonGames) {
+          const gameDetail = [game.opponent ? `${game.isHome ? "vs" : "@"} ${game.opponent}` : null, season.name].filter(Boolean).join(" · ");
           for (const stat of statDefinitions) {
             const value = Number((game as any)[stat.gameKey] ?? 0);
             seasonTotals[stat.key] += value;
@@ -7917,8 +7926,31 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
                 title: `Most ${stat.label} in a Game`,
                 value,
                 unit: stat.unit,
-                detail: [game.opponent ? `${game.isHome ? "vs" : "@"} ${game.opponent}` : null, season.name].filter(Boolean).join(" · "),
+                detail: gameDetail,
                 achievedAt: game.gameDate,
+                finish: stat.finish,
+              });
+            }
+          }
+
+          for (const stat of shootingRateDefinitions) {
+            const made = Number((game as any)[stat.madeKey] ?? 0);
+            const attempted = Number((game as any)[stat.attemptedKey] ?? 0);
+            const seasonTotal = seasonShootingTotals[stat.key];
+            seasonTotal.made += made;
+            seasonTotal.attempted += attempted;
+            if (attempted <= 0) continue;
+
+            const value = Number(((made / attempted) * 100).toFixed(1));
+            const current = bestGameRecords.get(stat.key);
+            if (!current || value > current.value) {
+              bestGameRecords.set(stat.key, {
+                title: `Best ${stat.label} in a Game`,
+                value,
+                unit: "%",
+                detail: gameDetail,
+                achievedAt: game.gameDate,
+                finish: stat.finish,
               });
             }
           }
@@ -7934,14 +7966,32 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
               unit: stat.unit,
               detail: `${season.name} · ${season.year}`,
               achievedAt: season.endDate || season.startDate || null,
+              finish: stat.finish,
+            });
+          }
+        }
+
+        for (const stat of shootingRateDefinitions) {
+          const totals = seasonShootingTotals[stat.key];
+          if (totals.attempted <= 0) continue;
+          const value = Number(((totals.made / totals.attempted) * 100).toFixed(1));
+          const current = bestSeasonRecords.get(stat.key);
+          if (!current || value > current.value) {
+            bestSeasonRecords.set(stat.key, {
+              title: `Best ${stat.label} in a Season`,
+              value,
+              unit: "%",
+              detail: `${season.name} · ${season.year}`,
+              achievedAt: season.endDate || season.startDate || null,
+              finish: stat.finish,
             });
           }
         }
       }
 
       res.json({
-        gameRecords: statDefinitions.flatMap((stat) => bestGameRecords.has(stat.key) ? [bestGameRecords.get(stat.key)] : []),
-        seasonRecords: statDefinitions.flatMap((stat) => bestSeasonRecords.has(stat.key) ? [bestSeasonRecords.get(stat.key)] : []),
+        gameRecords: [...statDefinitions, ...shootingRateDefinitions].flatMap((stat) => bestGameRecords.has(stat.key) ? [bestGameRecords.get(stat.key)] : []),
+        seasonRecords: [...statDefinitions, ...shootingRateDefinitions].flatMap((stat) => bestSeasonRecords.has(stat.key) ? [bestSeasonRecords.get(stat.key)] : []),
       });
     } catch (error) {
       console.error("Error building Trophy Room records:", error);

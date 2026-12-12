@@ -33,6 +33,7 @@ type AutomaticRecord = {
   unit: string;
   detail: string;
   achievedAt: string | null;
+  finish: TrophyFinish;
 };
 
 type AutomaticRecordGroups = {
@@ -134,6 +135,7 @@ function RecordRow({
   detail,
   achievedAt,
   kind,
+  finish,
 }: {
   title: string;
   value: number;
@@ -141,24 +143,32 @@ function RecordRow({
   detail: string;
   achievedAt: string | null;
   kind: "game" | "season";
+  finish: TrophyFinish;
 }) {
   const date = formatDate(achievedAt);
+  const palette = TROPHY_FINISHES[finish] || TROPHY_FINISHES.gold;
+  const displayValue = unit === "%" ? Number(value).toFixed(1) : formatValue(value);
   return (
     <article className="flex items-center gap-3 border-b border-white/[0.08] py-3 last:border-b-0" data-testid={`automatic-record-${kind}-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-orange-400/30 bg-[radial-gradient(circle_at_35%_25%,rgba(255,220,170,.2),rgba(249,115,22,.08)_55%,rgba(0,0,0,.3))] text-orange-300 shadow-[inset_0_1px_0_rgba(255,255,255,.16)]">
+      <span
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border shadow-[inset_0_1px_0_rgba(255,255,255,.38)]"
+        style={{
+          borderColor: `${palette.stops[1]}99`,
+          background: `radial-gradient(circle at 34% 25%, ${palette.stops[0]}, ${palette.stops[1]} 58%, ${palette.stops[2]})`,
+          boxShadow: `0 0 14px ${palette.glow}, inset 0 1px 0 rgba(255,255,255,.38)`,
+          color: palette.dark,
+        }}
+      >
         <Medal className="h-5 w-5" />
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-xs font-bold text-zinc-100">{title}</p>
-        <p className="mt-1 truncate text-[10px] text-zinc-500">{kind === "game" ? "Single-game record" : "Season record"} · {detail}{date ? ` · ${date}` : ""}</p>
+        <p className="mt-1 truncate text-[10px] text-zinc-500">{[detail, date].filter(Boolean).join(" · ")}</p>
       </div>
       <div className="shrink-0 text-right">
-        <p className="font-display text-lg font-black tabular-nums text-orange-100">
-          {formatValue(value)} <span className="text-[9px] font-bold text-orange-300">{unit}</span>
+        <p className="font-display text-lg font-black tabular-nums" style={{ color: palette.stops[1] }}>
+          {displayValue}<span className="ml-0.5 text-[9px] font-bold" style={{ color: palette.stops[1] }}>{unit === "%" ? "%" : ` ${unit}`}</span>
         </p>
-        <Badge variant="outline" className="border-orange-400/20 bg-orange-500/[0.05] text-[8px] uppercase tracking-wider text-orange-200/70">
-          {kind === "game" ? "Game" : "Season"}
-        </Badge>
       </div>
     </article>
   );
@@ -232,16 +242,16 @@ export default function TrophyRoomPage() {
   };
 
   return (
-    <main className="mx-auto min-h-screen max-w-5xl space-y-5 px-4 pb-24 pt-5 text-zinc-100 sm:px-6 sm:pt-8" data-testid="page-trophy-room">
-      <header className="flex items-center justify-between gap-4">
+    <main className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col overflow-hidden px-4 pt-4 text-zinc-100 sm:px-6 sm:pt-6" data-testid="page-trophy-room">
+      <header className="mb-4 flex shrink-0 items-center justify-between gap-4">
         <h1 className="font-display text-2xl font-black tracking-tight sm:text-3xl" data-testid="text-trophy-room-title">Trophy Room</h1>
         <Button asChild type="button" size="icon" variant="ghost" className="h-9 w-9 rounded-full border border-white/15 bg-white/[0.04] text-white/85 hover:bg-white/[0.1] hover:text-white" aria-label="Close Trophy Room" title="Close">
           <Link href="/profile-hub"><X className="h-4 w-4" /></Link>
         </Button>
       </header>
 
-      <Tabs defaultValue="awards" className="space-y-4">
-        <TabsList className="h-auto w-full justify-start gap-2 rounded-none border-b border-white/10 bg-transparent p-0 text-zinc-500">
+      <Tabs defaultValue="awards" className="flex min-h-0 flex-1 flex-col gap-3">
+        <TabsList className="h-auto w-full shrink-0 justify-start gap-2 rounded-none border-b border-white/10 bg-transparent p-0 text-zinc-500">
           <TabsTrigger value="awards" className="rounded-none border-b-2 border-transparent bg-transparent px-4 py-3 text-xs font-bold uppercase tracking-[0.14em] text-zinc-500 shadow-none data-[state=active]:border-orange-500 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none" data-testid="tab-trophy-awards">
             Awards
           </TabsTrigger>
@@ -250,9 +260,9 @@ export default function TrophyRoomPage() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="awards" className="mt-0 focus-visible:outline-none">
-          <section aria-labelledby="trophy-awards-heading" className="space-y-3">
-            <div className="flex flex-wrap items-end justify-between gap-3">
+        <TabsContent value="awards" className="mt-0 flex min-h-0 flex-1 flex-col overflow-hidden focus-visible:outline-none">
+          <section aria-labelledby="trophy-awards-heading" className="flex h-full min-h-0 flex-col">
+            <div className="mb-2 flex shrink-0 flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 id="trophy-awards-heading" className="text-lg font-black">Awards</h2>
                 <p className="mt-0.5 text-[10px] text-zinc-500">{awards.length} {awards.length === 1 ? "award" : "awards"}</p>
@@ -260,20 +270,20 @@ export default function TrophyRoomPage() {
               <Button
                 type="button"
                 onClick={openNewAward}
-                className="h-9 rounded-full border border-orange-300/45 bg-gradient-to-br from-orange-500 via-orange-600 to-orange-800 px-4 text-xs font-black text-white shadow-[0_0_16px_rgba(194,65,12,.22)] transition hover:brightness-110"
+                className="h-9 rounded-full border border-white/15 bg-white/[0.055] px-4 text-xs font-bold text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,.08)] backdrop-blur-xl transition hover:border-white/25 hover:bg-white/[0.1]"
                 data-testid="button-create-trophy-award"
               >
-                <Plus className="mr-1.5 h-4 w-4" /> Add Award
+                <Plus className="mr-1.5 h-4 w-4 text-orange-500" /> Add Award
               </Button>
             </div>
             {awardsLoading ? (
-              <div className="divide-y divide-white/10">
+              <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-y-auto overscroll-contain pr-1">
                 {[0, 1, 2].map((index) => <Skeleton key={index} className="h-20 rounded-none bg-white/[0.03]" />)}
               </div>
             ) : awardsError ? (
               <p className="py-4 text-sm text-red-200">Awards couldn’t load. Refresh to try again.</p>
             ) : awards.length > 0 ? (
-              <div className="divide-y divide-white/10">
+              <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-y-auto overscroll-contain pr-1">
                 {awards.map((award) => {
                   const finish = (award.icon || "gold") as TrophyFinish;
                   const palette = TROPHY_FINISHES[finish] || TROPHY_FINISHES.gold;
@@ -325,33 +335,32 @@ export default function TrophyRoomPage() {
                     <p className="mt-0.5 text-xs text-zinc-500">Add honors like Team MVP, Academic Award, or a championship.</p>
                   </div>
                 </div>
-                <Button type="button" onClick={openNewAward} className="h-9 rounded-full border border-orange-300/45 bg-gradient-to-br from-orange-500 via-orange-600 to-orange-800 px-4 text-xs font-bold text-white shadow-[0_0_16px_rgba(194,65,12,.22)] transition hover:brightness-110" data-testid="button-add-first-award">
-                  <Plus className="mr-1.5 h-4 w-4" />Add an award
+                <Button type="button" onClick={openNewAward} className="h-9 rounded-full border border-white/15 bg-white/[0.055] px-4 text-xs font-bold text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,.08)] backdrop-blur-xl transition hover:border-white/25 hover:bg-white/[0.1]" data-testid="button-add-first-award">
+                  <Plus className="mr-1.5 h-4 w-4 text-orange-500" />Add an award
                 </Button>
               </div>
             )}
           </section>
         </TabsContent>
 
-        <TabsContent value="records" className="mt-0 focus-visible:outline-none">
-          <section aria-labelledby="trophy-records-heading" className="space-y-3">
-            <div className="flex flex-wrap items-end justify-between gap-3">
+        <TabsContent value="records" className="mt-0 flex min-h-0 flex-1 flex-col overflow-hidden focus-visible:outline-none">
+          <section aria-labelledby="trophy-records-heading" className="flex h-full min-h-0 flex-col">
+            <div className="mb-2 flex shrink-0 flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 id="trophy-records-heading" className="text-lg font-black">Game &amp; Season Bests</h2>
-                <p className="mt-0.5 text-[10px] text-zinc-500">Calculated from your game logs.</p>
               </div>
               <span className="text-[10px] font-semibold text-zinc-500">
                 {automaticRecords ? automaticRecords.gameRecords.length + automaticRecords.seasonRecords.length : 0} records
               </span>
             </div>
             {automaticRecordsLoading ? (
-              <div className="divide-y divide-white/10">
+              <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-y-auto overscroll-contain pr-1">
                 {[0, 1, 2].map((index) => <Skeleton key={index} className="h-16 rounded-none bg-white/[0.03]" />)}
               </div>
             ) : automaticRecordsError ? (
               <p className="py-4 text-sm text-red-200">Game and season records couldn’t load. Refresh to try again.</p>
             ) : automaticRecords && [...automaticRecords.gameRecords, ...automaticRecords.seasonRecords].length > 0 ? (
-              <div className="divide-y divide-white/10">
+              <div className="min-h-0 flex-1 divide-y divide-white/10 overflow-y-auto overscroll-contain pr-1">
                 {automaticRecords.gameRecords.map((record) => (
                   <RecordRow key={`game-${record.title}`} {...record} kind="game" />
                 ))}
@@ -361,7 +370,7 @@ export default function TrophyRoomPage() {
               </div>
             ) : (
               <p className="border-y border-white/10 py-5 text-sm text-zinc-500">
-                Log games in Stats to build automatic game and season records.
+                Your career highs will appear here after you log games.
               </p>
             )}
           </section>
@@ -375,10 +384,10 @@ export default function TrophyRoomPage() {
           setAwardForm(emptyAwardForm());
         }
       }}>
-        <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto border-white/10 bg-[#151515] text-zinc-100">
+        <DialogContent className="max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-lg overflow-y-auto rounded-3xl border border-white/15 bg-black/75 p-4 text-zinc-100 shadow-[0_28px_100px_rgba(0,0,0,.72)] backdrop-blur-2xl sm:p-6">
           <DialogHeader>
             <DialogTitle>{editingAward ? "Edit Award" : "Create an Award"}</DialogTitle>
-            <DialogDescription className="text-zinc-500">
+            <DialogDescription className="text-zinc-400">
               Add an honor and choose the finish for its Trophy Room display.
             </DialogDescription>
           </DialogHeader>
@@ -392,41 +401,49 @@ export default function TrophyRoomPage() {
           }}>
             <div className="space-y-1.5">
               <Label htmlFor="trophy-award-name">Award name</Label>
-              <Input id="trophy-award-name" value={awardForm.awardName} onChange={(event) => setAwardForm((form) => ({ ...form, awardName: event.target.value }))} placeholder="Team MVP, Academic Award, Championship..." maxLength={120} required data-testid="input-trophy-award-name" />
+              <Input id="trophy-award-name" value={awardForm.awardName} onChange={(event) => setAwardForm((form) => ({ ...form, awardName: event.target.value }))} placeholder="Team MVP, Academic Award, Championship..." maxLength={120} required className="border-white/10 bg-white/[0.04] text-zinc-100 placeholder:text-zinc-500 focus-visible:border-white/25 focus-visible:ring-white/25 focus-visible:ring-offset-0" data-testid="input-trophy-award-name" />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="trophy-award-type">Award type</Label>
-                <select id="trophy-award-type" value={awardForm.awardType} onChange={(event) => setAwardForm((form) => ({ ...form, awardType: event.target.value }))} className="h-10 w-full rounded-md border border-white/10 bg-black/30 px-3 text-sm text-zinc-200" data-testid="select-trophy-award-type">
+                <select id="trophy-award-type" value={awardForm.awardType} onChange={(event) => setAwardForm((form) => ({ ...form, awardType: event.target.value }))} className="h-10 w-full rounded-md border border-white/10 bg-white/[0.04] px-3 text-sm text-zinc-100 outline-none transition focus-visible:border-white/25 focus-visible:ring-2 focus-visible:ring-white/25" data-testid="select-trophy-award-type">
                   {AWARD_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
                 </select>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="trophy-award-issuer">Awarded by (optional)</Label>
-                <Input id="trophy-award-issuer" value={awardForm.teamName} onChange={(event) => setAwardForm((form) => ({ ...form, teamName: event.target.value }))} placeholder="Team, school, or organization" maxLength={100} data-testid="input-trophy-award-issuer" />
+                <Input id="trophy-award-issuer" value={awardForm.teamName} onChange={(event) => setAwardForm((form) => ({ ...form, teamName: event.target.value }))} placeholder="Team, school, or organization" maxLength={100} className="border-white/10 bg-white/[0.04] text-zinc-100 placeholder:text-zinc-500 focus-visible:border-white/25 focus-visible:ring-white/25 focus-visible:ring-offset-0" data-testid="input-trophy-award-issuer" />
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="trophy-award-season">Season (optional)</Label>
-                <Input id="trophy-award-season" value={awardForm.season} onChange={(event) => setAwardForm((form) => ({ ...form, season: event.target.value }))} placeholder="2025–26" maxLength={40} data-testid="input-trophy-award-season" />
+                <Input id="trophy-award-season" value={awardForm.season} onChange={(event) => setAwardForm((form) => ({ ...form, season: event.target.value }))} placeholder="2025–26" maxLength={40} className="border-white/10 bg-white/[0.04] text-zinc-100 placeholder:text-zinc-500 focus-visible:border-white/25 focus-visible:ring-white/25 focus-visible:ring-offset-0" data-testid="input-trophy-award-season" />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="trophy-award-date">Date (optional)</Label>
-                <Input id="trophy-award-date" type="date" value={awardForm.awardedAt} onChange={(event) => setAwardForm((form) => ({ ...form, awardedAt: event.target.value }))} data-testid="input-trophy-award-date" />
+                <Input id="trophy-award-date" type="date" value={awardForm.awardedAt} onChange={(event) => setAwardForm((form) => ({ ...form, awardedAt: event.target.value }))} className="border-white/10 bg-white/[0.04] text-zinc-100 [color-scheme:dark] focus-visible:border-white/25 focus-visible:ring-white/25 focus-visible:ring-offset-0" data-testid="input-trophy-award-date" />
               </div>
             </div>
             <div className="space-y-2">
               <Label>Trophy finish</Label>
               <div className="flex flex-wrap gap-2">
                 {(Object.entries(TROPHY_FINISHES) as [TrophyFinish, typeof TROPHY_FINISHES[TrophyFinish]][]).map(([finish, palette]) => (
-                  <button type="button" key={finish} onClick={() => setAwardForm((form) => ({ ...form, icon: finish }))} className={`rounded-full border px-3 py-1.5 text-[10px] font-semibold transition ${awardForm.icon === finish ? "border-orange-300/50 bg-orange-300/10 text-orange-100" : "border-white/10 text-zinc-500 hover:text-zinc-200"}`} aria-pressed={awardForm.icon === finish} data-testid={`button-trophy-finish-${finish}`}>
+                  <button
+                    type="button"
+                    key={finish}
+                    onClick={() => setAwardForm((form) => ({ ...form, icon: finish }))}
+                    className={`rounded-full border px-3 py-1.5 text-[10px] font-semibold transition ${awardForm.icon === finish ? "bg-white/[0.08] text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,.08)]" : "border-white/10 bg-white/[0.02] text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"}`}
+                    style={awardForm.icon === finish ? { borderColor: `${palette.stops[1]}99`, boxShadow: `0 0 14px ${palette.glow}, inset 0 1px 0 rgba(255,255,255,.08)` } : undefined}
+                    aria-pressed={awardForm.icon === finish}
+                    data-testid={`button-trophy-finish-${finish}`}
+                  >
                     <span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ background: palette.stops[1] }} />
                     {palette.label}
                   </button>
                 ))}
               </div>
-              <div className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-black/20 px-3 py-2">
+              <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,.05)] backdrop-blur-xl">
                 <TrophyIllustration finish={awardForm.icon} className="h-16 w-14" />
                 <p className="text-[10px] leading-relaxed text-zinc-500">
                   {Object.prototype.hasOwnProperty.call(TROPHY_FINISHES, awardForm.icon)
@@ -437,9 +454,9 @@ export default function TrophyRoomPage() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="trophy-award-description">What made it special? (optional)</Label>
-              <Textarea id="trophy-award-description" value={awardForm.description} onChange={(event) => setAwardForm((form) => ({ ...form, description: event.target.value }))} placeholder="Add a short note about the moment." maxLength={500} rows={3} data-testid="input-trophy-award-description" />
+              <Textarea id="trophy-award-description" value={awardForm.description} onChange={(event) => setAwardForm((form) => ({ ...form, description: event.target.value }))} placeholder="Add a short note about the moment." maxLength={500} rows={3} className="border-white/10 bg-white/[0.04] text-zinc-100 placeholder:text-zinc-500 focus-visible:border-white/25 focus-visible:ring-white/25 focus-visible:ring-offset-0" data-testid="input-trophy-award-description" />
             </div>
-            <Button type="submit" disabled={saveAwardMutation.isPending} className="w-full rounded-full border border-orange-300/45 bg-gradient-to-br from-orange-500 via-orange-600 to-orange-800 font-bold text-white shadow-[0_0_16px_rgba(194,65,12,.22)] transition hover:brightness-110" data-testid="button-save-trophy-award">
+            <Button type="submit" disabled={saveAwardMutation.isPending} className="w-full rounded-full border border-white/15 bg-white/[0.07] font-bold text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,.08)] backdrop-blur-xl transition hover:border-white/25 hover:bg-white/[0.12]" data-testid="button-save-trophy-award">
               {saveAwardMutation.isPending ? "Saving..." : editingAward ? "Save Changes" : "Add to Trophy Room"}
             </Button>
           </form>
