@@ -3326,8 +3326,17 @@ function StatsDetailDialog({
                 </DialogDescription>
               </DialogHeader>
               {!readOnly && (
-                <Button type="button" onClick={() => onEditGame(detail.game)} className="w-full rounded-xl bg-orange-600 font-bold text-black hover:bg-orange-500" data-testid="button-edit-game-detail">
-                  <Pencil className="mr-2 h-4 w-4" />Edit game stats
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => onEditGame(detail.game)}
+                  aria-label="Edit game stats"
+                  title="Edit game stats"
+                  className="absolute right-12 top-4 h-8 w-8 rounded-full border border-white/15 bg-white/[0.04] p-0 text-white/85 hover:bg-white/[0.1] hover:text-white"
+                  data-testid="button-edit-game-detail"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
                 </Button>
               )}
               <div className={`${glassCard} flex items-center justify-between gap-4`}>
@@ -3650,13 +3659,20 @@ export function StatsTab({
     mutationFn: async ({ id, data }: { id: string; data: GameFormData }) => {
       return apiRequest("PUT", `/api/games/${id}`, data);
     },
-    onSuccess: () => {
+    onSuccess: async (response) => {
+      const updatedGame = await response.json().catch(() => null) as Game | null;
       queryClient.invalidateQueries({ queryKey: [`/api/seasons/${statsSeasonId}/games`] });
       queryClient.invalidateQueries({ queryKey: ['/api/stats/career'] });
       setShowGameDialog(false);
       setEditingGame(null);
       gameForm.reset();
+      if (updatedGame) {
+        setStatsDetail({ type: "game", game: updatedGame });
+      }
       toast({ title: "Game updated successfully!" });
+    },
+    onError: () => {
+      toast({ title: "Game stats could not be saved. Please try again." });
     }
   });
 
@@ -3993,11 +4009,18 @@ export function StatsTab({
       </Dialog>
 
       <Dialog open={showGameDialog} onOpenChange={(open) => {
-        setShowGameDialog(open);
-        if (!open) {
-          setEditingGame(null);
-          gameForm.reset();
+        if (open) {
+          setShowGameDialog(true);
+          return;
         }
+        if (editingGame) {
+          if (!updateGameMutation.isPending) {
+            void gameForm.handleSubmit(handleCreateGame)();
+          }
+          return;
+        }
+        setShowGameDialog(false);
+        gameForm.reset();
       }}>
         <DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto rounded-3xl border border-white/15 bg-[#0A0A0A] p-5 text-zinc-100 shadow-[0_28px_100px_rgba(0,0,0,.75)] sm:p-6">
           <DialogHeader>
