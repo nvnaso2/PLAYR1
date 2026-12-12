@@ -82,7 +82,6 @@ const PLAYER_NOTIFICATION_GROUPS = [
 ] as const;
 
 const ADMIN_NOTIFICATION_GROUPS = [
-  ["adminInbox", "PLAYR1 player support inbox"],
   ["adminCustomWorkouts", "Custom workout requests"],
   ["adminFeedback", "New feedback posts"],
   ["adminCohortMessages", "Player messages in Shooting Cohort"],
@@ -101,8 +100,8 @@ function NotificationCategorySettings({ isAdmin }: { isAdmin: boolean }) {
     <div className="min-w-0">
       <p className="mb-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-500">{title}</p>
       {items.map(([key, label]) => (
-        <div key={key} className="flex h-8 items-center justify-between gap-2 border-b border-white/[0.06] px-1 last:border-0">
-          <span className="min-w-0 truncate text-[11px] leading-tight text-zinc-300">{label}</span>
+        <div key={key} className="flex h-7 items-center justify-between gap-2 border-b border-white/[0.06] px-1 last:border-0">
+          <span className="min-w-0 truncate text-[10px] leading-tight text-zinc-300">{label}</span>
           <Switch
             checked={preferences?.categories?.[key] !== false}
             onCheckedChange={(value) => updateCategory.mutate({ key, value })}
@@ -117,11 +116,11 @@ function NotificationCategorySettings({ isAdmin }: { isAdmin: boolean }) {
   );
 
   return (
-    <div className="min-h-0 flex-1 overflow-hidden">
+    <div className="min-h-0 flex-1 overflow-hidden pt-1">
       {isLoading || !preferences ? (
         <div className="flex h-full items-center justify-center text-[11px] text-zinc-500">Loading…</div>
       ) : (
-        <div className={`grid h-full min-h-0 gap-x-4 ${isAdmin ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}>
+        <div className={`grid min-h-0 gap-x-4 ${isAdmin ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}>
           {group("Player notifications", PLAYER_NOTIFICATION_GROUPS)}
           {isAdmin && group("Admin notifications", ADMIN_NOTIFICATION_GROUPS)}
         </div>
@@ -150,7 +149,7 @@ export default function SettingsPage() {
 
   return (
     <main
-      className="mx-auto flex h-full min-h-0 w-full max-w-2xl flex-col gap-3 overflow-hidden px-4 py-3 sm:px-6"
+      className="mx-auto flex h-full min-h-0 w-full max-w-2xl flex-col gap-2 overflow-hidden px-4 py-2 sm:px-6"
       data-testid="page-settings"
     >
       <header className="flex h-9 shrink-0 items-center justify-between gap-3">
@@ -168,10 +167,7 @@ export default function SettingsPage() {
         </Button>
       </header>
 
-      <section
-        className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/15 bg-white/[0.035] p-3 text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-xl"
-        data-testid="card-settings-notifications"
-      >
+      <section className="flex min-h-0 flex-1 flex-col overflow-hidden text-zinc-100" data-testid="settings-notifications">
         <div className="mb-1 flex h-7 shrink-0 items-center gap-2">
           <Bell className="h-4 w-4 text-orange-300" />
           <h2 className="text-sm font-bold text-white">Notifications</h2>

@@ -44,6 +44,10 @@ import {
   sendPushToPlayers,
   type NotificationCategory,
 } from "./push";
+import {
+  getCustomWorkoutRequestPushCategory,
+  getSupportMessagePushCategory,
+} from "./notification-routing";
 import { ensureOnboardingSchema, getDiagnosticSummary, getFixCategory, validateMicroQuizPayload } from "./onboarding";
 import { getMicroQuiz } from "@shared/micro-quizzes";
 import { insertTrainingLogSchema, insertUserVideoSchema, insertUserProfileSchema, insertDrillSchema, insertDrillMetricSchema, insertVideoLibrarySchema, insertPdfLibrarySchema, insertMetricTemplateSchema, insertCareerProfileSchema, insertChallengeSchema, insertTeamAwardSchema, insertSeasonSchema, insertGameSchema, insertPlayerProfileSchema, PROFILE_DISPLAY_STAT_KEYS, PLAYER_CARD_CAREER_STAT_KEYS, insertTrainerTeamSchema, insertDrillAssignmentSchema, insertTeamClubSchema, insertLeagueSchema, games, seasons, personalRecords, teamAwards, userProfiles, teamClubs, leagues, trainerProfiles, trainerVideos, insertTrainerVideoSchema, trainerPlayerAssignments, insertTrainingLocationSchema, insertTrainerProfileLocationSchema, trainingSessions, trainerPlayers, messages, careerProfiles, playerTrainerConnections, playerProfiles, playerSetupProfiles, drills, trainingLogs, trainingLogMetrics, feedbackComments, insertProgramSchema, insertProgramItemSchema, insertEventSchema, events, insertStatChallengeSchema, programEnrollments, coachPUsage, friendships, userFollows, analyticsEvents, leadMagnetSubmissions, shootingConfidenceRecords, streakChallengeParticipants, FRIEND_ACTIVITY_TYPES, type FriendActivityType, CUSTOM_WORKOUT_REQUEST_STATUSES, DRILL_REVIEW_STAGES, DRILL_TAG_REVIEW_NEEDS, DRILL_CATEGORIES, DIFFICULTY_LEVELS } from "@shared/schema";
@@ -4701,11 +4705,12 @@ ${JSON.stringify(catalogForPrompt)}
         });
       }
       const requesterName = await getDisplayNameForUser(userId);
-      sendPushToAdmins({
+      const notificationCategory = getCustomWorkoutRequestPushCategory("shooting-cohort");
+      if (notificationCategory) sendPushToAdmins({
         title: "New custom workout request",
         body: `${requesterName} requested a custom workout: ${result.request.improvementFocus.substring(0, 120)}`,
         url: "/admin/shooting-cohort",
-      }, "adminCustomWorkouts").catch(() => {});
+      }, notificationCategory).catch(() => {});
       res.status(201).json({ request: result.request, videoSubmissionId: result.video?.id ?? null });
     } catch (error) {
       if (error instanceof ShootingCohortError) return res.status(error.statusCode).json({ message: error.message });
@@ -4751,12 +4756,15 @@ ${JSON.stringify(catalogForPrompt)}
         ...parsed.data,
         additionalNotes: parsed.data.additionalNotes || null,
       });
-      const requesterName = await getDisplayNameForUser(userId);
-      sendPushToAdmins({
-        title: "New custom workout request",
-        body: `${requesterName} requested a custom workout: ${parsed.data.improvementFocus.substring(0, 120)}`,
-        url: "/admin",
-      }, "adminCustomWorkouts").catch(() => {});
+      const notificationCategory = getCustomWorkoutRequestPushCategory("general");
+      if (notificationCategory) {
+        const requesterName = await getDisplayNameForUser(userId);
+        sendPushToAdmins({
+          title: "New custom workout request",
+          body: `${requesterName} requested a custom workout: ${parsed.data.improvementFocus.substring(0, 120)}`,
+          url: "/admin",
+        }, notificationCategory).catch(() => {});
+      }
       res.status(201).json(request);
     } catch (error) {
       console.error("Error creating custom workout request:", error);
@@ -10468,13 +10476,16 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
         teamId: null,
         isRead: false,
       });
-      const senderName = await getDisplayNameForUser(playerId);
       const isCohortMember = await hasActiveShootingCohortMembership(playerId);
-      sendPushNotification(recipient.id, {
-        title: isCohortMember ? "New Shooting Cohort Message" : "New PLAYR1 Support Message",
-        body: `${senderName}: ${parsed.data.content.substring(0, 100)}`,
-        url: isCohortMember ? "/admin/shooting-cohort" : "/admin/support-messages",
-      }, isCohortMember ? "adminCohortMessages" : "adminInbox").catch(() => {});
+      const notificationCategory = getSupportMessagePushCategory(isCohortMember);
+      if (notificationCategory) {
+        const senderName = await getDisplayNameForUser(playerId);
+        sendPushNotification(recipient.id, {
+          title: "New Shooting Cohort Message",
+          body: `${senderName}: ${parsed.data.content.substring(0, 100)}`,
+          url: "/admin/shooting-cohort",
+        }, notificationCategory).catch(() => {});
+      }
       res.status(201).json(message);
     } catch (error) {
       console.error("Error sending support message:", error);
@@ -13670,6 +13681,18 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       if (categories !== undefined && (!categories || typeof categories !== "object" || Array.isArray(categories))) {
         return res.status(400).json({ message: "categories must be an object" });
       }
+      let timeZone: string | undefined;
+      if (req.body?.timeZone !== undefined) {
+        if (typeof req.body.timeZone !== "string" || req.body.timeZone.length > 100 || !req.body.timeZone.trim()) {
+          return res.status(400).json({ message: "timeZone must be a valid IANA time zone" });
+        }
+        try {
+          new Intl.DateTimeFormat("en-US", { timeZone: req.body.timeZone }).format(new Date());
+          timeZone = req.body.timeZone;
+        } catch {
+          return res.status(400).json({ message: "timeZone must be a valid IANA time zone" });
+        }
+      }
       const allowedCategories = new Set(Object.keys(NOTIFICATION_CATEGORY_LABELS));
       const sanitizedCategories: Partial<Record<NotificationCategory, boolean>> = {};
       for (const [key, value] of Object.entries(categories ?? {})) {
@@ -13680,6 +13703,7 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       const preferences = await saveNotificationPreferences(req.user.claims.sub, {
         pushEnabled: req.body?.pushEnabled === undefined ? undefined : Boolean(req.body.pushEnabled),
         categories: categories === undefined ? undefined : sanitizedCategories,
+        timeZone,
         onboardingPromptSeen: req.body?.onboardingPromptSeen === undefined ? undefined : Boolean(req.body.onboardingPromptSeen),
       });
       res.json(preferences);

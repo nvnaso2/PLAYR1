@@ -26,7 +26,7 @@ test("legacy opt-outs map to matching new categories without restoring old categ
   assert.equal(preferences.cohortWorkouts, false);
   assert.equal(preferences.courses, false);
   assert.equal(preferences.weeklySummary, false);
-  assert.equal(preferences.adminInbox, false);
+  assert.equal("adminInbox" in preferences, false);
   assert.equal(preferences.adminWeeklyDigest, false);
   assert.equal(preferences.streakReminders, true);
   assert.equal("messages" in preferences, false);

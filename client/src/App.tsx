@@ -370,11 +370,40 @@ function Router() {
   const [splashDone, setSplashDone] = useState(false);
   const currentPath = typeof window === "undefined" ? location : window.location.pathname;
   const leadMagnetResumeCheck = useRef<string | null>(null);
+  const notificationTimeZoneSync = useRef<string | null>(null);
   const isQuizDeepLink = currentPath === "/quiz" || currentPath.startsWith("/quiz/");
   const isLeadMagnetDeepLink = currentPath === "/lead-magnets" || currentPath.startsWith("/lead-magnets/");
   const isLeadMagnetAuthRoute = currentPath === "/auth" && new URLSearchParams(window.location.search).get("flow") === "lead-magnet";
   const isLoginRoute = currentPath === "/auth" || currentPath === "/app-setup";
   const isPlayerCardDeepLink = /^\/player\/[^/]+(?:\/card)?\/?$/.test(currentPath);
+
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id) {
+      notificationTimeZoneSync.current = null;
+      return;
+    }
+
+    const syncTimeZone = () => {
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+      const syncKey = `${user.id}:${timeZone}`;
+      if (notificationTimeZoneSync.current === syncKey) return;
+      notificationTimeZoneSync.current = syncKey;
+      apiRequest("PATCH", "/api/notifications/preferences", { timeZone }).catch(() => {
+        if (notificationTimeZoneSync.current === syncKey) notificationTimeZoneSync.current = null;
+      });
+    };
+
+    syncTimeZone();
+    window.addEventListener("focus", syncTimeZone);
+    const onVisibilityChange = () => {
+      if (!document.hidden) syncTimeZone();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("focus", syncTimeZone);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [isAuthenticated, user?.id]);
 
   useEffect(() => {
     if (

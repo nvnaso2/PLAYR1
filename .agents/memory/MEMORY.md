@@ -18,6 +18,7 @@
 - [Subscription entitlement boundary](subscription-entitlement-boundary.md) — effective plan and Stripe status are read from the users table, while Pro Infinity bypasses Stripe activity
 - [Shopify subscription access](shopify-subscription-access.md) — the generic Replit Shopify connector lacks contract scopes and cannot reliably sync Pro entitlements
 - [Training streak activity](training-streak-activity.md) — any saved workout advances the streak once per server day; daily challenge completion remains drill-specific
+- [Player notification timing](player-notification-timing.md) — schedule recaps, inactivity nudges, and Hub streak reminders by the player's saved IANA time zone
 - [Workout builder flow](workout-builder-flow.md) — Start and Create Workout both enter the Drill Library card selector before save or logging-mode choice
 - [Workout Library source and grouping](workout-library-sources.md) — hide demo/assigned rows; keep All plus focused skills, bookmark saves, and white text-only tab glow
 - [Training Log navigation](training-log-navigation.md) — keep My Challenges in Admin until its planned Profile move; show workout history as a popup with records only

@@ -1,11 +1,58 @@
 import { db } from "./db";
-import { notificationDispatches } from "@shared/schema";
-import { sql } from "drizzle-orm";
+import {
+  notificationDispatches,
+  notificationPreferences,
+  playerSetupProfiles,
+  trainingLogs,
+  userProfiles,
+} from "@shared/schema";
+import { users } from "@shared/models/auth";
+import { and, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
+import { calculateWeeklyTrainingGoalStreak, getWeeklyTrainingTarget } from "@shared/training-goal-streak";
+import {
+  getCurrentLocalWeekBounds,
+  getLocalDateKey,
+  getPreviousLocalWeekBounds,
+  getTrainingInactivityPeriodKey,
+  getHubWeeklyGoalReminder,
+  isLocalMondayNoon,
+  isLocalNoon,
+  isLocalSundayNoon,
+  isTrainingInactive,
+} from "@shared/notification-scheduling";
 import {
   getAdminUserIds,
-  getPlayerUserIds,
   sendPushNotification,
 } from "./push";
+
+type PlayerNotificationRecipient = {
+  userId: string;
+  timeZone: string;
+  createdAt: Date | null;
+};
+
+async function getPlayerNotificationRecipients(): Promise<PlayerNotificationRecipient[]> {
+  const rows = await db.select({
+    userId: users.id,
+    timeZone: notificationPreferences.timeZone,
+    createdAt: users.createdAt,
+  }).from(users)
+    .leftJoin(userProfiles, eq(userProfiles.userId, users.id))
+    .leftJoin(notificationPreferences, eq(notificationPreferences.userId, users.id))
+    .where(or(isNull(userProfiles.isAdmin), eq(userProfiles.isAdmin, false)));
+
+  return rows.map((row) => {
+    const requestedTimeZone = row.timeZone || "UTC";
+    let timeZone = "UTC";
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: requestedTimeZone });
+      timeZone = requestedTimeZone;
+    } catch {
+      // Existing preference rows may contain stale or invalid zone names.
+    }
+    return { userId: row.userId, timeZone, createdAt: row.createdAt };
+  });
+}
 
 function startOfUtcWeek(date: Date): Date {
   const result = new Date(date);
@@ -61,66 +108,101 @@ async function sendWeeklyAdminDigest(weekStart: Date, periodKey: string) {
   }));
 }
 
-async function sendWeeklyPlayerSummaries(weekStart: Date, periodKey: string) {
-  const playerIds = await getPlayerUserIds();
-  await Promise.all(playerIds.map(async (userId) => {
-    const [summary] = (await db.execute(sql`
-      SELECT COUNT(*)::int AS workouts, COALESCE(SUM(duration), 0)::int AS minutes
-      FROM training_logs
-      WHERE user_id = ${userId} AND completed_at >= ${weekStart}
-    `)).rows as any[];
-    const workouts = Number(summary?.workouts || 0);
-    const minutes = Number(summary?.minutes || 0);
-    if (workouts === 0 && minutes === 0) return;
+async function sendWeeklyPlayerSummaries(now: Date, recipients: PlayerNotificationRecipient[]) {
+  await Promise.all(recipients.filter(({ timeZone }) => isLocalMondayNoon(now, timeZone)).map(async (recipient) => {
+    const { userId, timeZone } = recipient;
+    const { periodKey, start, end } = getPreviousLocalWeekBounds(now, timeZone);
+    const logs = await db.select({
+      workoutSessionId: trainingLogs.workoutSessionId,
+      completedAt: trainingLogs.completedAt,
+      duration: trainingLogs.duration,
+    }).from(trainingLogs).where(and(
+      eq(trainingLogs.userId, userId),
+      gte(trainingLogs.completedAt, start),
+      lt(trainingLogs.completedAt, end),
+    ));
     if (!await claimDispatch(userId, "player-weekly-summary", periodKey)) return;
-    await sendPushNotification(userId, {
+
+    const workoutKeys = new Set<string>();
+    let minutes = 0;
+    for (const log of logs) {
+      if (!log.completedAt) continue;
+      workoutKeys.add(log.workoutSessionId
+        ? `session:${log.workoutSessionId}`
+        : `day:${getLocalDateKey(log.completedAt, timeZone)}`);
+      minutes += log.duration || 0;
+    }
+
+    const workouts = workoutKeys.size;
+    await sendPushNotification(userId, workouts > 0 ? {
       title: "Your PLAYR1 week",
       body: `${workouts} workout${workouts === 1 ? "" : "s"} completed · ${minutes} minute${minutes === 1 ? "" : "s"} trained`,
       url: "/progress",
+    } : {
+      title: "Let's get a workout in",
+      body: "No workouts were logged last week. Start with a quick drill today.",
+      url: "/hub",
     }, "weeklySummary");
   }));
 }
 
-async function sendReengagementReminders(now: Date, periodKey: string) {
-  const cutoff = new Date(now);
-  cutoff.setUTCDate(cutoff.getUTCDate() - 5);
-  const playerIds = await getPlayerUserIds();
-  await Promise.all(playerIds.map(async (userId) => {
+async function sendReengagementReminders(now: Date, recipients: PlayerNotificationRecipient[]) {
+  await Promise.all(recipients.filter(({ timeZone }) => isLocalNoon(now, timeZone)).map(async (recipient) => {
+    const { userId, timeZone, createdAt } = recipient;
     const [row] = (await db.execute(sql`
       SELECT MAX(completed_at) AS last_completed
       FROM training_logs
       WHERE user_id = ${userId}
     `)).rows as any[];
-    if (!row?.last_completed || new Date(row.last_completed) > cutoff) return;
+    const lastCompletedWorkout = row?.last_completed
+      ? new Date(row.last_completed)
+      : createdAt;
+    if (!isTrainingInactive(now, lastCompletedWorkout)) return;
+    const periodKey = getTrainingInactivityPeriodKey(lastCompletedWorkout!);
     if (!await claimDispatch(userId, "training-suggestion", periodKey)) return;
     await sendPushNotification(userId, {
       title: "Ready for your next rep?",
-      body: "You have not logged a workout in a few days. Pick a quick drill and keep your development moving.",
+      body: "No workout has been logged in 2 days. Pick a quick drill and get back to training.",
       url: "/hub",
     }, "trainingSuggestions");
   }));
 }
 
-async function sendStreakReminders(periodKey: string) {
-  const rows = (await db.execute(sql`
-    SELECT DISTINCT user_id
-    FROM streak_challenge_participants
-    WHERE is_daily = true
-      AND (last_attempt_date IS NULL OR last_attempt_date < CURRENT_DATE - 1)
-  `)).rows as Array<{ user_id: string }>;
-  await Promise.all(rows.map(async ({ user_id: userId }) => {
-    if (!await claimDispatch(userId, "streak-reminder", periodKey)) return;
+async function sendStreakReminders(now: Date, recipients: PlayerNotificationRecipient[]) {
+  await Promise.all(recipients.filter(({ timeZone }) => isLocalSundayNoon(now, timeZone)).map(async (recipient) => {
+    const { userId, timeZone } = recipient;
+    const { periodKey, start } = getCurrentLocalWeekBounds(now, timeZone);
+    const [setup] = await db.select({ answers: playerSetupProfiles.answers })
+      .from(playerSetupProfiles)
+      .where(eq(playerSetupProfiles.userId, userId))
+      .limit(1);
+    const logs = await db.select({
+      completedAt: trainingLogs.completedAt,
+      workoutSessionId: trainingLogs.workoutSessionId,
+    }).from(trainingLogs).where(and(
+      eq(trainingLogs.userId, userId),
+      gte(trainingLogs.completedAt, start),
+      lt(trainingLogs.completedAt, now),
+    ));
+    const goal = calculateWeeklyTrainingGoalStreak(
+      logs,
+      getWeeklyTrainingTarget(setup?.answers ?? null),
+      now,
+      timeZone,
+    );
+    const reminder = getHubWeeklyGoalReminder(goal.weeklyTarget, goal.workoutsThisWeek);
+    if (!reminder || !await claimDispatch(userId, "streak-reminder", periodKey)) return;
     await sendPushNotification(userId, {
-      title: "Keep your streak alive",
-      body: "You have a daily challenge waiting. Log today's attempt and keep building momentum.",
-      url: "/community?tab=challenges",
+      ...reminder,
+      url: "/hub",
     }, "streakReminders");
   }));
 }
 
 /**
  * The job is intentionally safe to call often. It only emits weekly work on
- * Monday morning and uses a unique dispatch row for every recipient and period.
+ * Local player reminders use each recipient's saved time zone and unique
+ * dispatch rows, while the admin digest remains on its existing UTC schedule.
  */
 export async function runNotificationJobs(now = new Date()): Promise<void> {
   const weekStart = startOfUtcWeek(now);
@@ -129,14 +211,12 @@ export async function runNotificationJobs(now = new Date()): Promise<void> {
 
   if (isDigestWindow) {
     await sendWeeklyAdminDigest(weekStart, periodKey);
-    await sendWeeklyPlayerSummaries(weekStart, periodKey);
   }
 
-  const reminderPeriod = now.toISOString().slice(0, 10);
-  if (now.getUTCHours() === 15) {
-    await Promise.all([
-      sendReengagementReminders(now, reminderPeriod),
-      sendStreakReminders(reminderPeriod),
-    ]);
-  }
+  const recipients = await getPlayerNotificationRecipients();
+  await Promise.all([
+    sendWeeklyPlayerSummaries(now, recipients),
+    sendReengagementReminders(now, recipients),
+    sendStreakReminders(now, recipients),
+  ]);
 }

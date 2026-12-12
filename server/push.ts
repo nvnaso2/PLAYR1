@@ -30,7 +30,6 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<NotificationCategory, string> 
   weeklySummary: "Weekly Completed Work Summary",
   streakReminders: "Streak Continuation Reminders",
   trainingSuggestions: "Suggested Drill and Workout Reminders",
-  adminInbox: "Player support inbox messages",
   adminCustomWorkouts: "Custom workout requests",
   adminFeedback: "Feedback posts",
   adminWeeklyDigest: "Weekly admin summary",
@@ -75,13 +74,19 @@ export async function getNotificationPreferences(userId: string) {
   return {
     pushEnabled: row?.pushEnabled ?? true,
     categories: normalizeNotificationCategories(row?.categories),
+    timeZone: row?.timeZone ?? "UTC",
     onboardingPromptSeen: row?.onboardingPromptSeen ?? false,
   };
 }
 
 export async function saveNotificationPreferences(
   userId: string,
-  values: { pushEnabled?: boolean; categories?: NotificationCategoryPreferences; onboardingPromptSeen?: boolean },
+  values: {
+    pushEnabled?: boolean;
+    categories?: NotificationCategoryPreferences;
+    timeZone?: string;
+    onboardingPromptSeen?: boolean;
+  },
 ) {
   const current = await getNotificationPreferences(userId);
   const categories = normalizeNotificationCategories({ ...current.categories, ...(values.categories ?? {}) });
@@ -89,12 +94,14 @@ export async function saveNotificationPreferences(
     userId,
     pushEnabled: values.pushEnabled ?? current.pushEnabled,
     categories,
+    timeZone: values.timeZone ?? current.timeZone,
     onboardingPromptSeen: values.onboardingPromptSeen ?? current.onboardingPromptSeen,
   }).onConflictDoUpdate({
     target: notificationPreferences.userId,
     set: {
       ...(values.pushEnabled === undefined ? {} : { pushEnabled: values.pushEnabled }),
       categories,
+      ...(values.timeZone === undefined ? {} : { timeZone: values.timeZone }),
       ...(values.onboardingPromptSeen === undefined ? {} : { onboardingPromptSeen: values.onboardingPromptSeen }),
       updatedAt: new Date(),
     },
@@ -102,6 +109,7 @@ export async function saveNotificationPreferences(
   return {
     pushEnabled: row.pushEnabled,
     categories: normalizeNotificationCategories(row.categories),
+    timeZone: row.timeZone ?? "UTC",
     onboardingPromptSeen: row.onboardingPromptSeen,
   };
 }
