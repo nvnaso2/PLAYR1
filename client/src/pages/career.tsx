@@ -2761,10 +2761,49 @@ function readSeasonLogExpandedPreference(): boolean {
   }
 }
 
+function StatsViewToggle({
+  value,
+  onChange,
+  compact = false,
+}: {
+  value: "averages" | "totals";
+  onChange: (view: "averages" | "totals") => void;
+  compact?: boolean;
+}) {
+  return (
+    <div className="inline-flex rounded-lg border border-white/10 bg-black/30 p-0.5" role="group" aria-label="Choose stat display">
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        onClick={() => onChange("averages")}
+        aria-pressed={value === "averages"}
+        className={`${compact ? "h-7 px-2.5 text-[10px]" : "h-8 px-3 text-[11px]"} rounded-md font-bold transition ${value === "averages" ? "bg-orange-500 text-black" : "text-zinc-400 hover:text-white"}`}
+        data-testid="btn-stats-averages"
+      >
+        Per game
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        onClick={() => onChange("totals")}
+        aria-pressed={value === "totals"}
+        className={`${compact ? "h-7 px-2.5 text-[10px]" : "h-8 px-3 text-[11px]"} rounded-md font-bold transition ${value === "totals" ? "bg-orange-500 text-black" : "text-zinc-400 hover:text-white"}`}
+        data-testid="btn-stats-totals"
+      >
+        Totals
+      </Button>
+    </div>
+  );
+}
+
 function StatsOverviewCard({
   careerStats,
   seasons,
   statsScope,
+  statsView,
+  onStatsViewChange,
   selectedSeasonId,
   isManaging,
   onToggleManagement,
@@ -2788,6 +2827,8 @@ function StatsOverviewCard({
   careerStats?: CareerStats;
   seasons: Season[];
   statsScope: "career" | "season";
+  statsView: "averages" | "totals";
+  onStatsViewChange: (view: "averages" | "totals") => void;
   selectedSeasonId: string;
   isManaging: boolean;
   onToggleManagement: () => void;
@@ -2808,7 +2849,6 @@ function StatsOverviewCard({
   onShareSeason: (seasonId: string) => void;
   onDeleteSeason: (seasonId: string) => void;
 }) {
-  const [statsView, setStatsView] = useState<"averages" | "totals">("averages");
   const [seasonLogExpanded, setSeasonLogExpanded] = useState(readSeasonLogExpandedPreference);
   const toggleSeasonLog = () => {
     const nextExpanded = !seasonLogExpanded;
@@ -2877,19 +2917,15 @@ function StatsOverviewCard({
       className="space-y-5 p-0 text-zinc-100 sm:space-y-6"
       data-testid="career-stats-overview"
     >
-        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/[0.05] text-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,.12)] backdrop-blur-xl">
-              <BarChart className="h-4 w-4" aria-hidden="true" />
-            </div>
-            <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 items-center justify-between gap-2">
+            <div className="min-w-0">
               <p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500">Your performance</p>
-              <div className="mt-1 flex min-w-0 items-center gap-2">
+              <div className="mt-1 flex min-w-0">
                 <Select
                   value={statsScope === "season" && selectedSeasonId ? selectedSeasonId : "career"}
                   onValueChange={(value) => value === "career" ? onScopeChange("career") : onSeasonChange(value)}
                 >
-                  <SelectTrigger className="h-9 w-full max-w-[240px] rounded-lg border-white/15 bg-[#111] text-sm font-semibold text-white" data-testid="select-stats-season" aria-label="Choose career or season stats">
+                  <SelectTrigger className="h-9 w-[132px] rounded-lg border-white/15 bg-[#111] text-sm font-semibold text-white min-[380px]:w-[160px] sm:w-[220px] lg:w-[240px]" data-testid="select-stats-season" aria-label="Choose career or season stats">
                     <SelectValue placeholder="Choose stats" />
                   </SelectTrigger>
                   <SelectContent>
@@ -2901,13 +2937,11 @@ function StatsOverviewCard({
                 </Select>
               </div>
             </div>
-          </div>
-          <div className="ml-auto flex shrink-0 flex-col items-end gap-1.5">
-            <div className="flex gap-1.5">
+          <div className="ml-auto flex shrink-0 gap-1.5">
               <Button
                 type="button"
                 onClick={onLogGame}
-                className="h-8 min-w-[68px] whitespace-nowrap rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-2 text-[10px] font-black tracking-[0.04em] text-zinc-950 shadow-[0_0_12px_rgba(249,115,22,0.3)] transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-orange-200/80"
+                className="h-8 min-w-[64px] whitespace-nowrap rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-2 text-[10px] font-black tracking-[0.04em] text-zinc-950 shadow-[0_0_12px_rgba(249,115,22,0.3)] transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-orange-200/80"
                 data-testid="button-add-game-overview"
               >
                 <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
@@ -2917,19 +2951,20 @@ function StatsOverviewCard({
                 type="button"
                 variant="outline"
                 onClick={onCreateSeason}
-                className="h-8 min-w-[76px] whitespace-nowrap rounded-lg border border-white/15 bg-[#111] px-2 text-[10px] font-semibold text-zinc-200 transition hover:border-white/25 hover:bg-[#191919] hover:text-white"
+                className="h-8 min-w-[72px] whitespace-nowrap rounded-lg border border-white/15 bg-[#111] px-2 text-[10px] font-semibold text-zinc-200 transition hover:border-white/25 hover:bg-[#191919] hover:text-white"
                 data-testid="button-add-season-log"
               >
                 <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
                 Season
               </Button>
-            </div>
-            <div className="inline-flex rounded-lg border border-white/10 bg-black/30 p-0.5" role="group" aria-label="Choose stat display">
-              <Button type="button" size="sm" variant="ghost" onClick={() => setStatsView("averages")} aria-pressed={statsView === "averages"} className={`h-7 rounded-md px-2.5 text-[10px] font-bold transition ${statsView === "averages" ? "bg-orange-500 text-black" : "text-zinc-400 hover:text-white"}`} data-testid="btn-stats-averages">Per game</Button>
-              <Button type="button" size="sm" variant="ghost" onClick={() => setStatsView("totals")} aria-pressed={statsView === "totals"} className={`h-7 rounded-md px-2.5 text-[10px] font-bold transition ${statsView === "totals" ? "bg-orange-500 text-black" : "text-zinc-400 hover:text-white"}`} data-testid="btn-stats-totals">Totals</Button>
-            </div>
           </div>
         </div>
+
+        {!showPageHeaderActions && (
+          <div className="flex justify-end">
+            <StatsViewToggle value={statsView} onChange={onStatsViewChange} compact />
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-2">
           {[
@@ -3178,6 +3213,7 @@ export function StatsTab({
     schoolName: careerProfile?.schoolName || null,
   };
   const [statsScope, setStatsScope] = useState<"career" | "season">("career");
+  const [statsView, setStatsView] = useState<"averages" | "totals">("averages");
   const [statsSeasonId, setStatsSeasonId] = useState<string>("");
   const [isManaging, setIsManaging] = useState(false);
   const [showSeasonDialog, setShowSeasonDialog] = useState(false);
@@ -3223,31 +3259,34 @@ export function StatsTab({
       <h1 className="text-2xl font-black uppercase tracking-wide text-white sm:text-3xl" data-testid="text-career-stats-title">
         Career Stats
       </h1>
-      <div className="flex shrink-0 items-center gap-2">
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          onClick={openCurrentStatsShare}
-          aria-label={statsScope === "season" ? "Share season stats" : "Share career stats"}
-          title={statsScope === "season" ? "Share season stats" : "Share career stats"}
-          className="h-8 w-8 rounded-full border border-white/15 bg-white/[0.04] p-0 text-white/85 transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white focus-visible:ring-2 focus-visible:ring-white/30"
-          data-testid="button-share-current-stats"
-        >
-          <Share2 className="h-3.5 w-3.5" />
-        </Button>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          onClick={onClose}
-          aria-label="Close Career Stats"
-          title="Close"
-          className="h-8 w-8 rounded-full border border-white/15 bg-white/[0.04] p-0 text-white/85 transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white focus-visible:ring-2 focus-visible:ring-white/30"
-          data-testid="button-back-to-profile"
-        >
-          <X className="h-3.5 w-3.5" />
-        </Button>
+      <div className="flex shrink-0 flex-col items-end gap-1.5">
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            onClick={openCurrentStatsShare}
+            aria-label={statsScope === "season" ? "Share season stats" : "Share career stats"}
+            title={statsScope === "season" ? "Share season stats" : "Share career stats"}
+            className="h-8 w-8 rounded-full border border-white/15 bg-white/[0.04] p-0 text-white/85 transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white focus-visible:ring-2 focus-visible:ring-white/30"
+            data-testid="button-share-current-stats"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            onClick={onClose}
+            aria-label="Close Career Stats"
+            title="Close"
+            className="h-8 w-8 rounded-full border border-white/15 bg-white/[0.04] p-0 text-white/85 transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white focus-visible:ring-2 focus-visible:ring-white/30"
+            data-testid="button-back-to-profile"
+          >
+            <X className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+        <StatsViewToggle value={statsView} onChange={setStatsView} compact />
       </div>
     </header>
   ) : null;
@@ -3503,6 +3542,8 @@ export function StatsTab({
         careerStats={careerStats}
         seasons={seasons}
         statsScope={statsScope}
+        statsView={statsView}
+        onStatsViewChange={setStatsView}
         selectedSeasonId={statsSeasonId}
         isManaging={isManaging}
         onToggleManagement={() => setIsManaging((current) => !current)}
