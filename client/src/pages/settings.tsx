@@ -44,7 +44,7 @@ function PushNotificationToggle() {
       <div className="flex min-h-8 items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           {isSubscribed
-            ? <Bell className="h-4 w-4 shrink-0 text-orange-300" />
+            ? <Bell className="h-4 w-4 shrink-0 text-orange-500" />
             : <BellOff className="h-4 w-4 shrink-0 text-zinc-400" />}
           <p className="truncate text-xs font-semibold text-zinc-100">Push notifications</p>
         </div>
@@ -55,7 +55,7 @@ function PushNotificationToggle() {
           disabled={isLoading || updatePreferences.isPending || !isSupported}
           className={enabled
             ? "h-8 shrink-0 rounded-full border border-white/20 bg-white/[0.04] px-3 text-[11px] font-semibold text-zinc-100 hover:bg-white/10"
-            : "h-8 shrink-0 rounded-full border border-orange-300/70 bg-orange-500 px-3 text-[11px] font-bold text-black hover:bg-orange-400"}
+            : "h-8 shrink-0 rounded-full border border-orange-700 bg-orange-600 px-3 text-[11px] font-bold text-black hover:bg-orange-500"}
           data-testid="button-push-notifications"
         >
           {isLoading || updatePreferences.isPending
@@ -107,7 +107,7 @@ function NotificationCategorySettings({ isAdmin }: { isAdmin: boolean }) {
             onCheckedChange={(value) => updateCategory.mutate({ key, value })}
             disabled={!preferences?.pushEnabled || updateCategory.isPending || isLoading || !preferences}
             aria-label={label}
-            className="scale-90"
+            className="scale-90 data-[state=checked]:bg-orange-700"
             data-testid={`switch-notification-${key}`}
           />
         </div>
@@ -169,14 +169,14 @@ export default function SettingsPage() {
 
       <section className="flex shrink-0 flex-col text-zinc-100" data-testid="settings-notifications">
         <div className="mb-1 flex h-7 shrink-0 items-center gap-2">
-          <Bell className="h-4 w-4 text-orange-300" />
+          <Bell className="h-4 w-4 text-orange-500" />
           <h2 className="text-sm font-bold text-white">Notifications</h2>
         </div>
         <PushNotificationToggle />
         <NotificationCategorySettings isAdmin={Boolean(userProfile?.isAdmin)} />
       </section>
 
-      <footer className="grid shrink-0 grid-cols-2 gap-2">
+      <footer className="mt-2 grid shrink-0 grid-cols-2 gap-2">
         <Button
           variant="outline"
           className="h-10 rounded-full border border-white/15 bg-white/[0.04] text-xs font-semibold text-zinc-100 hover:bg-white/10"
@@ -198,7 +198,7 @@ export default function SettingsPage() {
               Delete Account
             </Button>
           </AlertDialogTrigger>
-          <AlertDialogContent className="border border-white/15 bg-zinc-950/95 text-zinc-100 shadow-2xl backdrop-blur-xl">
+          <AlertDialogContent className="border border-white/15 bg-zinc-950 text-zinc-100 shadow-2xl">
             <AlertDialogHeader>
               <AlertDialogTitle>Delete your account?</AlertDialogTitle>
               <AlertDialogDescription className="space-y-3 text-zinc-400">
@@ -209,7 +209,7 @@ export default function SettingsPage() {
               </AlertDialogDescription>
             </AlertDialogHeader>
             <Input
-              className="border-white/15 bg-white/[0.04] text-zinc-100 placeholder:text-zinc-500 focus-visible:border-orange-400"
+              className="border-white/15 bg-white/[0.04] text-zinc-100 placeholder:text-zinc-500 focus-visible:border-orange-600"
               placeholder="Type DELETE to confirm"
               value={deleteConfirmText}
               onChange={e => setDeleteConfirmText(e.target.value)}

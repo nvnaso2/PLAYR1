@@ -246,6 +246,7 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
   } as React.CSSProperties;
   const isCoachChat = location.split("?")[0] === "/coach-p";
   const isOnboardingPreviewRoute = location.split("?")[0] === "/admin/onboarding-preview";
+  const isSettingsRoute = location.split("?")[0] === "/settings";
   const isOnboardingHubPreview = location.split("?")[0] === "/hub"
     && new URLSearchParams(location.split("?")[1] || "").get("preview") === "onboarding";
   const isShootingCohortRoute = location.split("?")[0] === "/shooting-cohort";
@@ -259,7 +260,9 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
         <SidebarInset className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#080808]">
           {/* Preview routes omit the regular app chrome; Coach P uses the shared shell. */}
           {!hideAppChrome && <header
-            className="sticky top-0 z-40 flex shrink-0 items-center gap-2 border-b border-zinc-800/60 bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60"
+            className={`sticky top-0 z-40 flex shrink-0 items-center gap-2 border-b border-zinc-800/60 px-4 ${
+              isSettingsRoute ? "bg-[#080808]" : "bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60"
+            }`}
             style={isNative ? {
               height: "calc(3.5rem + env(safe-area-inset-top, 0px))",
               paddingTop: "env(safe-area-inset-top, 0px)",
