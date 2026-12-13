@@ -46,6 +46,17 @@ import {
 } from "lucide-react";
 
 type ChallengeEntry = UserChallenge & { challenge: Challenge };
+type CompletedChallengeDisplay = {
+  id: string;
+  name: string;
+  category: string;
+  metric: string;
+  currentValue: number;
+  targetValue: number;
+  completedAt: string | Date | null | undefined;
+  description?: string | null;
+  isSample: boolean;
+};
 type ChallengeDraft = {
   name: string;
   description: string;
@@ -257,6 +268,7 @@ export default function ChallengesPage() {
   const [progressDrafts, setProgressDrafts] = useState<Record<string, string>>({});
   const [challengeToRemove, setChallengeToRemove] = useState<string | null>(null);
   const [selectedTab, setSelectedTab] = useState<"records" | "past">("records");
+  const [selectedCompleted, setSelectedCompleted] = useState<CompletedChallengeDisplay | null>(null);
 
   const challengesQuery = useQuery<ChallengeEntry[]>({ queryKey: challengeQueryKey });
 
@@ -326,10 +338,11 @@ export default function ChallengesPage() {
         currentValue: Number(entry.currentValue ?? entry.challenge.targetValue),
         targetValue: entry.challenge.targetValue,
         completedAt: entry.completedAt,
+        description: entry.challenge.description,
         isSample: false,
       }))
     : import.meta.env.DEV
-      ? sampleCompletedChallenges.map((entry) => ({ ...entry, isSample: true }))
+      ? sampleCompletedChallenges.map((entry) => ({ ...entry, description: null, isSample: true }))
       : [];
   const featuredChallenge = activeChallenges[0];
   const otherActiveChallenges = activeChallenges.slice(1);
@@ -432,7 +445,7 @@ export default function ChallengesPage() {
             aria-selected={selectedTab === "past"}
             aria-controls="challenge-past-panel"
             onClick={() => setSelectedTab("past")}
-            className={`relative px-4 py-2.5 text-xs font-bold uppercase tracking-[0.12em] transition-colors ${selectedTab === "past" ? "text-orange-200" : "text-zinc-500 hover:text-zinc-200"}`}
+            className={`relative px-4 py-2.5 text-xs uppercase tracking-[0.12em] transition-colors ${selectedTab === "past" ? "font-extrabold text-white" : "font-bold text-zinc-500 hover:text-zinc-200"}`}
             data-testid="tab-past-challenges"
           >
             Past Challenges
@@ -446,10 +459,6 @@ export default function ChallengesPage() {
           </div>
         ) : (
           <section className="space-y-3" role="tabpanel" id="challenge-past-panel" aria-labelledby="tab-past-challenges">
-            <div className="flex items-center justify-between pb-1">
-              <h2 className="font-heading text-lg font-bold uppercase tracking-wide text-white">Completed challenges</h2>
-              <span className="text-[10px] font-bold tabular-nums text-zinc-600">{completedForDisplay.length} cleared</span>
-            </div>
             {challengesQuery.isLoading ? (
               <div className="divide-y divide-white/[0.07]">
                 {[0, 1].map((index) => <div key={index} className="h-[68px] animate-pulse bg-white/[0.025]" />)}
@@ -461,11 +470,26 @@ export default function ChallengesPage() {
               </div>
             ) : completedForDisplay.length ? (
               <div className="max-h-[min(28dvh,300px)] divide-y divide-white/[0.07] overflow-y-auto overscroll-contain pr-1">
-                {completedForDisplay.map((entry) => {
+                {completedForDisplay.map((entry, index) => {
                   const completedDate = formatDate(entry.completedAt);
+                  const finishColor = ["gold", "silver", "bronze", "orange", "ice"][index % 5];
+                  const finishStyles: Record<string, string> = {
+                    gold: "border-amber-200/35 bg-[linear-gradient(135deg,rgba(250,204,21,.24),rgba(255,255,255,.035)_55%,rgba(0,0,0,.22))] text-amber-100",
+                    silver: "border-slate-200/35 bg-[linear-gradient(135deg,rgba(203,213,225,.24),rgba(255,255,255,.035)_55%,rgba(0,0,0,.22))] text-slate-100",
+                    bronze: "border-orange-300/35 bg-[linear-gradient(135deg,rgba(180,83,9,.3),rgba(255,255,255,.035)_55%,rgba(0,0,0,.22))] text-orange-200",
+                    orange: "border-orange-300/35 bg-[linear-gradient(135deg,rgba(249,115,22,.24),rgba(255,255,255,.035)_55%,rgba(0,0,0,.22))] text-orange-100",
+                    ice: "border-sky-200/35 bg-[linear-gradient(135deg,rgba(125,211,252,.23),rgba(255,255,255,.035)_55%,rgba(0,0,0,.22))] text-sky-100",
+                  };
                   return (
-                    <article key={entry.id} className="flex items-center gap-3 py-3.5" data-testid={`completed-challenge-${entry.id}`}>
-                      <span className="grid h-9 w-11 shrink-0 place-items-center rounded-md border border-orange-300/25 bg-[linear-gradient(135deg,rgba(249,115,22,.2),rgba(255,255,255,.025)_55%,rgba(0,0,0,.2))] text-orange-200 shadow-[inset_0_1px_0_rgba(255,255,255,.16)]">
+                    <button
+                      key={entry.id}
+                      type="button"
+                      onClick={() => setSelectedCompleted(entry)}
+                      className="group flex w-full items-center gap-3 py-3.5 text-left transition-colors hover:bg-white/[0.035] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-300/70"
+                      aria-label={`View completed challenge ${entry.name}`}
+                      data-testid={`completed-challenge-${entry.id}`}
+                    >
+                      <span className={`grid h-9 w-11 shrink-0 place-items-center rounded-md border shadow-[inset_0_1px_0_rgba(255,255,255,.16)] ${finishStyles[finishColor]}`}>
                         <Check className="h-4 w-4" />
                       </span>
                       <div className="min-w-0 flex-1">
@@ -478,10 +502,10 @@ export default function ChallengesPage() {
                           {completedDate ? ` · ${completedDate}` : ""}
                         </p>
                       </div>
-                      <p className="shrink-0 text-right font-display text-lg font-black tabular-nums text-orange-200">
-                        {entry.currentValue}<span className="ml-1 text-[9px] font-bold uppercase text-orange-300/70">{formatLabel(entry.metric)}</span>
+                      <p className="shrink-0 text-right font-display text-lg font-black tabular-nums text-white">
+                        {entry.currentValue}<span className="ml-1 text-[9px] font-bold uppercase text-white">{formatLabel(entry.metric)}</span>
                       </p>
-                    </article>
+                    </button>
                   );
                 })}
               </div>
@@ -491,6 +515,40 @@ export default function ChallengesPage() {
           </section>
         )}
       </section>
+
+      <Dialog open={!!selectedCompleted} onOpenChange={(open) => { if (!open) setSelectedCompleted(null); }}>
+        <DialogContent className="max-h-[85dvh] overflow-y-auto border border-white/15 bg-zinc-950/90 text-white shadow-2xl backdrop-blur-2xl sm:max-w-md">
+          {selectedCompleted && (
+            <>
+              <DialogHeader className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-orange-200">Challenge complete</span>
+                  {selectedCompleted.isSample && <span className="rounded-sm border border-orange-300/25 bg-orange-500/[0.08] px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wider text-orange-100">Sample · dev only</span>}
+                </div>
+                <DialogTitle className="font-heading text-2xl font-bold uppercase leading-tight tracking-wide">{selectedCompleted.name}</DialogTitle>
+                <p className="text-xs uppercase tracking-[0.15em] text-white/65">{formatLabel(selectedCompleted.category)} <span className="px-1 text-white/30">/</span> {formatLabel(selectedCompleted.metric)}</p>
+              </DialogHeader>
+              <div className="rounded-xl border border-white/10 bg-white/[0.045] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,.07)]">
+                <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/45">Completed result</p>
+                <p className="mt-1 font-display text-3xl font-black tabular-nums text-white">
+                  {selectedCompleted.currentValue}<span className="ml-2 text-xs font-bold uppercase tracking-wider text-white/75">{formatLabel(selectedCompleted.metric)}</span>
+                </p>
+                <p className="mt-1 text-xs text-white/65">Target: {selectedCompleted.targetValue} {formatLabel(selectedCompleted.metric)}</p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/45">Completed</p>
+                <p className="text-sm font-medium text-white">{formatDate(selectedCompleted.completedAt) ?? "Date unavailable"}</p>
+              </div>
+              {selectedCompleted.description && (
+                <div className="space-y-1">
+                  <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/45">About this challenge</p>
+                  <p className="text-sm leading-relaxed text-white/80">{selectedCompleted.description}</p>
+                </div>
+              )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={createOpen}
