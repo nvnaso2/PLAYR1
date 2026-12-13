@@ -120,16 +120,17 @@ function ProgressRing({ percent, value, target, metric }: {
           strokeDasharray={circumference}
           strokeDashoffset={offset}
           className="transition-[stroke-dashoffset] duration-700 ease-out"
+          style={{ filter: "drop-shadow(0 0 7px rgba(255, 112, 42, .9))" }}
         />
         <defs>
           <linearGradient id="challenge-progress-gradient" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#f27632" />
-            <stop offset="100%" stopColor="#a94618" />
+            <stop offset="0%" stopColor="#ff9a50" />
+            <stop offset="100%" stopColor="#ff5b1a" />
           </linearGradient>
         </defs>
       </svg>
       <div className="relative z-10 grid h-[8.1rem] w-[8.1rem] place-content-center rounded-full border border-white/20 bg-black/25 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.18),inset_0_0_20px_rgba(184,75,27,.13),0_0_25px_rgba(184,75,27,.12),0_8px_28px_rgba(0,0,0,.2)] backdrop-blur-md">
-        <p className="font-display text-5xl font-black leading-none tracking-tight text-white tabular-nums">{percent}<span className="text-2xl text-orange-300">%</span></p>
+        <p className="font-display text-5xl font-black leading-none tracking-tight text-white tabular-nums">{percent}<span className="text-2xl text-orange-700">%</span></p>
         <p className="mt-2 text-xs font-semibold tabular-nums text-zinc-400">{value} / {target}</p>
         <p className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-zinc-600">{formatLabel(metric)}</p>
       </div>
@@ -311,6 +312,25 @@ export default function ChallengesPage() {
   const entries = challengesQuery.data ?? [];
   const activeChallenges = entries.filter((entry) => !entry.isCompleted);
   const completedChallenges = entries.filter((entry) => entry.isCompleted);
+  const sampleCompletedChallenges = [
+    { id: "sample-free-throws", name: "Free Throw Run", category: "shooting", metric: "makes", currentValue: 25, targetValue: 25, completedAt: "2026-12-10" },
+    { id: "sample-handle", name: "Two-Ball Control", category: "ball-handling", metric: "dribbles", currentValue: 200, targetValue: 200, completedAt: "2026-12-04" },
+    { id: "sample-finishing", name: "Strong-Hand Finishes", category: "finishing", metric: "makes", currentValue: 40, targetValue: 40, completedAt: "2026-11-28" },
+  ];
+  const completedForDisplay = completedChallenges.length > 0
+    ? completedChallenges.map((entry) => ({
+        id: entry.id,
+        name: entry.challenge.name,
+        category: entry.challenge.category,
+        metric: entry.challenge.metric,
+        currentValue: Number(entry.currentValue ?? entry.challenge.targetValue),
+        targetValue: entry.challenge.targetValue,
+        completedAt: entry.completedAt,
+        isSample: false,
+      }))
+    : import.meta.env.DEV
+      ? sampleCompletedChallenges.map((entry) => ({ ...entry, isSample: true }))
+      : [];
   const featuredChallenge = activeChallenges[0];
   const otherActiveChallenges = activeChallenges.slice(1);
 
@@ -428,7 +448,7 @@ export default function ChallengesPage() {
           <section className="space-y-3" role="tabpanel" id="challenge-past-panel" aria-labelledby="tab-past-challenges">
             <div className="flex items-center justify-between pb-1">
               <h2 className="font-heading text-lg font-bold uppercase tracking-wide text-white">Completed challenges</h2>
-              <span className="text-[10px] font-bold tabular-nums text-zinc-600">{completedChallenges.length} cleared</span>
+              <span className="text-[10px] font-bold tabular-nums text-zinc-600">{completedForDisplay.length} cleared</span>
             </div>
             {challengesQuery.isLoading ? (
               <div className="divide-y divide-white/[0.07]">
@@ -439,24 +459,27 @@ export default function ChallengesPage() {
                 <p className="text-xs text-zinc-400">Completed challenges couldn’t load.</p>
                 <Button type="button" variant="ghost" onClick={() => void challengesQuery.refetch()} className="mt-2 h-8 text-xs text-orange-200 hover:bg-white/[0.06]">Try again</Button>
               </div>
-            ) : completedChallenges.length ? (
-              <div className="divide-y divide-white/[0.07]">
-                {completedChallenges.map((entry) => {
+            ) : completedForDisplay.length ? (
+              <div className="max-h-[min(28dvh,300px)] divide-y divide-white/[0.07] overflow-y-auto overscroll-contain pr-1">
+                {completedForDisplay.map((entry) => {
                   const completedDate = formatDate(entry.completedAt);
                   return (
                     <article key={entry.id} className="flex items-center gap-3 py-3.5" data-testid={`completed-challenge-${entry.id}`}>
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/[0.13] bg-white/[0.045] text-zinc-200">
+                      <span className="grid h-9 w-11 shrink-0 place-items-center rounded-md border border-orange-300/25 bg-[linear-gradient(135deg,rgba(249,115,22,.2),rgba(255,255,255,.025)_55%,rgba(0,0,0,.2))] text-orange-200 shadow-[inset_0_1px_0_rgba(255,255,255,.16)]">
                         <Check className="h-4 w-4" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-bold text-zinc-100">{entry.challenge.name}</p>
+                        <div className="flex min-w-0 items-center gap-2">
+                          <p className="truncate text-xs font-bold text-zinc-100">{entry.name}</p>
+                          {entry.isSample && <span className="shrink-0 rounded-sm border border-orange-300/20 bg-orange-500/[0.06] px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wider text-orange-200/75">Sample · dev only</span>}
+                        </div>
                         <p className="mt-1 truncate text-[9px] uppercase tracking-[0.12em] text-zinc-600">
-                          {formatLabel(entry.challenge.category)} · {formatLabel(entry.challenge.metric)}
+                          {formatLabel(entry.category)} · {formatLabel(entry.metric)}
                           {completedDate ? ` · ${completedDate}` : ""}
                         </p>
                       </div>
                       <p className="shrink-0 text-right font-display text-lg font-black tabular-nums text-orange-200">
-                        {Number(entry.currentValue ?? entry.challenge.targetValue)}<span className="ml-1 text-[9px] font-bold uppercase text-orange-300/70">{formatLabel(entry.challenge.metric)}</span>
+                        {entry.currentValue}<span className="ml-1 text-[9px] font-bold uppercase text-orange-300/70">{formatLabel(entry.metric)}</span>
                       </p>
                     </article>
                   );

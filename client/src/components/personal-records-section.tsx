@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Medal, Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import type { PersonalRecord } from "@shared/schema";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -33,10 +32,25 @@ function formatValue(value: unknown): string {
   return Number.isInteger(number) ? String(number) : String(Number(number.toFixed(2)));
 }
 
-function RecordMedal() {
+const RECORD_FINISHES = [
+  { edge: "#e6a72e", light: "#fff1a8", mid: "#8d5112", glow: "rgba(245,190,65,.16)" },
+  { edge: "#aab7c5", light: "#ffffff", mid: "#586474", glow: "rgba(203,213,225,.14)" },
+  { edge: "#b96537", light: "#ffd0a3", mid: "#67341f", glow: "rgba(199,112,65,.15)" },
+  { edge: "#f97316", light: "#ffe2bd", mid: "#8e2d0b", glow: "rgba(249,115,22,.17)" },
+  { edge: "#63bce9", light: "#e2f7ff", mid: "#275879", glow: "rgba(125,211,252,.15)" },
+] as const;
+
+function RecordPlaque({ index }: { index: number }) {
+  const finish = RECORD_FINISHES[index % RECORD_FINISHES.length];
   return (
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-orange-400/30 bg-[radial-gradient(circle_at_35%_25%,rgba(255,220,170,.2),rgba(249,115,22,.08)_55%,rgba(0,0,0,.3))] text-orange-300 shadow-[inset_0_1px_0_rgba(255,255,255,.16)]">
-      <Medal className="h-5 w-5" />
+    <span
+      aria-hidden="true"
+      className="relative flex h-9 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-black/30 shadow-[inset_0_1px_0_rgba(255,255,255,.28)]"
+      style={{ borderColor: `${finish.edge}88`, boxShadow: `0 0 12px ${finish.glow}, inset 0 1px 0 rgba(255,255,255,.28)` }}
+    >
+      <span className="absolute inset-x-1.5 top-1 h-px opacity-70" style={{ background: finish.light }} />
+      <span className="font-display text-[9px] font-black tracking-[.16em]" style={{ color: finish.edge }}>PR</span>
+      <span className="absolute inset-x-1.5 bottom-1 h-px opacity-50" style={{ background: finish.mid }} />
     </span>
   );
 }
@@ -103,10 +117,10 @@ export default function PersonalRecordsSection() {
           type="button"
           size="sm"
           onClick={() => setRecordEditor({ kind: "custom", title: "", value: "" })}
-          className="h-9 rounded-full border border-orange-300/35 bg-gradient-to-br from-orange-500 via-orange-600 to-orange-800 px-4 text-xs font-bold text-white shadow-[0_0_14px_rgba(194,65,12,.2)] transition hover:brightness-110"
+          className="h-8 rounded-full border border-orange-300/35 bg-gradient-to-br from-orange-500 via-orange-600 to-orange-800 px-3 text-[10px] font-bold text-white shadow-[0_0_14px_rgba(194,65,12,.16)] transition hover:brightness-110"
           data-testid="button-create-custom-record"
         >
-          <Plus className="mr-1.5 h-3.5 w-3.5" />Create Record
+          <Plus className="mr-1 h-3 w-3" />Create Record
         </Button>
       </div>
 
@@ -117,32 +131,30 @@ export default function PersonalRecordsSection() {
       ) : isError ? (
         <p className="py-4 text-sm text-red-200">Personal records couldn’t load. Try again later.</p>
       ) : (
-        <div className="divide-y divide-white/10">
+        <div className="max-h-[min(28dvh,300px)] divide-y divide-white/10 overflow-y-auto overscroll-contain pr-1">
           {DEFAULT_RECORDS.map((record) => {
             const saved = defaultRecordMap.get(record.metricName);
             return (
               <article key={record.key} className="flex items-center gap-3 py-3" data-testid={`default-record-${record.key}`}>
-                <RecordMedal />
+                <RecordPlaque index={DEFAULT_RECORDS.indexOf(record)} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-semibold text-zinc-100">{record.title}</p>
-                  <Badge variant="outline" className="mt-1 border-orange-400/20 bg-orange-500/[0.05] text-[8px] uppercase tracking-wider text-orange-200/70">Personal best</Badge>
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="font-display text-xl font-black tabular-nums text-orange-100">
                     {saved ? formatValue(saved.newValue) : <span className="text-sm font-semibold text-zinc-600">—</span>}
-                    {saved && <span className="ml-1 text-[9px] font-bold text-orange-300">{record.unit}</span>}
                   </p>
                 </div>
-                <Button type="button" size="sm" variant="ghost" className="h-8 shrink-0 px-2 text-[10px] text-zinc-400 hover:text-orange-100" onClick={() => openDefaultRecord(record.key, record.title)} data-testid={`button-update-default-record-${record.key}`}>
-                  {saved ? "Edit" : "Set"}
+                <Button type="button" size="icon" variant="ghost" className="h-8 w-8 shrink-0 text-zinc-400 hover:bg-white/[0.06] hover:text-orange-100" aria-label={`${saved ? "Edit" : "Set"} ${record.title}`} title={saved ? "Edit record" : "Set record"} onClick={() => openDefaultRecord(record.key, record.title)} data-testid={`button-update-default-record-${record.key}`}>
+                  <Pencil className="h-3.5 w-3.5" />
                 </Button>
               </article>
             );
           })}
 
-          {customRecords.map((record) => (
+          {customRecords.map((record, index) => (
             <article key={record.id} className="flex items-center gap-3 py-3" data-testid={`custom-record-${record.id}`}>
-              <RecordMedal />
+              <RecordPlaque index={DEFAULT_RECORDS.length + index} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-semibold text-zinc-100">{record.metricName}</p>
                 <p className="mt-1 text-[9px] uppercase tracking-wider text-zinc-500">Custom record</p>
