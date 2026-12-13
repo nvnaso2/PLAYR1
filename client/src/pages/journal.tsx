@@ -199,7 +199,7 @@ function EntryEditor({
   return (
     <div className="flex flex-1 flex-col gap-5">
       {!entry && <>
-        <div className="flex items-center justify-end gap-2 border-b border-zinc-800 pb-3">
+        <div className="flex items-center justify-between gap-2 border-b border-zinc-800 px-4 pb-3 sm:px-6">
           {onOpenArchive && <Button
             variant="outline"
             className="h-9 shrink-0 gap-2 rounded-full border-zinc-700 bg-zinc-950 px-3 text-xs font-semibold text-zinc-200 hover:border-zinc-500 hover:bg-zinc-900"
@@ -209,12 +209,14 @@ function EntryEditor({
             <BookOpen className="h-3.5 w-3.5 text-orange-400" />
             <span>Past entries</span>
           </Button>}
-          {coachAnalysisButton}
-          {onBack && <Button type="button" variant="outline" size="icon" aria-label="Close journal and return to Hub" title="Return to Hub" className="h-9 w-9 shrink-0 rounded-full border-zinc-700 bg-zinc-950 text-zinc-200 hover:border-zinc-500 hover:bg-zinc-900 hover:text-white" onClick={onBack}>
-            <X className="h-4 w-4" />
-          </Button>}
+          <div className="ml-auto flex items-center gap-2">
+            {coachAnalysisButton}
+            {onBack && <Button type="button" variant="outline" size="icon" aria-label="Close journal and return to Profile" title="Return to Profile" className="h-9 w-9 shrink-0 rounded-full border-zinc-700 bg-zinc-950 text-zinc-200 hover:border-zinc-500 hover:bg-zinc-900 hover:text-white" onClick={onBack}>
+              <X className="h-4 w-4" />
+            </Button>}
+          </div>
         </div>
-        <div>
+        <div className="px-4 sm:px-6">
           <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500" htmlFor="journal-type-select">Reflection type</label>
         <Select
           value={freeWrite ? "free-write" : type}
@@ -498,7 +500,7 @@ export default function JournalPage() {
                 type={selectedType}
                 isPro={isPro}
                 onTypeChange={setSelectedType}
-                onBack={() => navigate("/hub")}
+                onBack={() => navigate("/profile-hub")}
                 onOpenArchive={() => setShowAllEntries(true)}
                 initialSourceKind={initialSourceKind}
                 initialSourceId={initialSourceId}
