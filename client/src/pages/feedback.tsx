@@ -12,7 +12,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   ChevronUp, Plus, Trash2, MessageSquare, Lightbulb, Bug, Megaphone,
@@ -38,10 +37,10 @@ const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>
 };
 
 const CATEGORY_COLORS: Record<string, string> = {
-  "bug": "bg-red-950/40 text-red-300 border-red-500/30",
-  "feature-request": "bg-orange-950/40 text-orange-300 border-orange-500/30",
-  "suggestion": "bg-zinc-800 text-zinc-300 border-zinc-600",
-  "general": "bg-zinc-900 text-zinc-400 border-zinc-700",
+  "bug": "bg-rose-500/[0.08] text-rose-200 border-rose-300/15",
+  "feature-request": "bg-orange-500/[0.09] text-orange-200 border-orange-300/20",
+  "suggestion": "bg-white/[0.05] text-zinc-300 border-white/[0.1]",
+  "general": "bg-white/[0.035] text-zinc-400 border-white/[0.08]",
 };
 
 const STATUS_CONFIG: Record<string, {
@@ -50,47 +49,41 @@ const STATUS_CONFIG: Record<string, {
   badgeClass: string;
   btnClass: string;
   ringClass: string;
-  desc: string;
 }> = {
   "open": {
     label: "Open",
     icon: Circle,
-    badgeClass: "bg-zinc-100 text-zinc-950 border-white",
-    btnClass: "border-white bg-white/15 text-white shadow-[0_0_12px_rgba(255,255,255,0.32)] hover:bg-white/20",
-    ringClass: "ring-sky-200/80",
-    desc: "Submitted and awaiting review",
+    badgeClass: "bg-white/[0.08] text-zinc-200 border-white/15",
+    btnClass: "border-white/20 bg-white/[0.1] text-white hover:bg-white/[0.15]",
+    ringClass: "ring-white/30",
   },
   "in-review": {
     label: "In Review",
     icon: Clock,
-    badgeClass: "bg-yellow-950/40 text-yellow-300 border-yellow-500/40",
-    btnClass: "border-yellow-500/60 bg-yellow-500/10 text-yellow-300 hover:bg-yellow-500/20",
-    ringClass: "ring-yellow-400/80",
-    desc: "We're actively looking into this",
+    badgeClass: "bg-amber-400/[0.08] text-amber-200 border-amber-200/20",
+    btnClass: "border-amber-300/25 bg-amber-400/[0.08] text-amber-200 hover:bg-amber-400/[0.15]",
+    ringClass: "ring-amber-300/50",
   },
   "planned": {
     label: "Planned",
     icon: BookOpen,
-    badgeClass: "bg-blue-950/40 text-blue-300 border-blue-500/40",
-    btnClass: "border-blue-500/60 bg-blue-500/10 text-blue-300 hover:bg-blue-500/20",
-    ringClass: "ring-blue-400/80",
-    desc: "This is on our roadmap — it's coming!",
+    badgeClass: "bg-sky-400/[0.08] text-sky-200 border-sky-200/20",
+    btnClass: "border-sky-300/25 bg-sky-400/[0.08] text-sky-200 hover:bg-sky-400/[0.15]",
+    ringClass: "ring-sky-300/50",
   },
   "done": {
     label: "Done ✓",
     icon: CheckCircle2,
-    badgeClass: "bg-emerald-950/40 text-emerald-300 border-emerald-500/40",
-    btnClass: "border-emerald-500/60 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20",
-    ringClass: "ring-emerald-400/80",
-    desc: "Shipped! This is now live in the app",
+    badgeClass: "bg-emerald-400/[0.08] text-emerald-200 border-emerald-200/20",
+    btnClass: "border-emerald-300/25 bg-emerald-400/[0.08] text-emerald-200 hover:bg-emerald-400/[0.15]",
+    ringClass: "ring-emerald-300/50",
   },
   "closed": {
     label: "Closed",
     icon: XCircle,
-    badgeClass: "bg-rose-950/40 text-rose-300 border-rose-500/40",
-    btnClass: "border-rose-500/60 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20",
-    ringClass: "ring-rose-400/80",
-    desc: "Won't be implemented at this time",
+    badgeClass: "bg-rose-400/[0.08] text-rose-200 border-rose-200/20",
+    btnClass: "border-rose-300/25 bg-rose-400/[0.08] text-rose-200 hover:bg-rose-400/[0.15]",
+    ringClass: "ring-rose-300/50",
   },
 };
 
@@ -111,7 +104,7 @@ function StatusBadge({ status }: { status: string }) {
 // ─── Admin Status Picker ──────────────────────────────────────────────────────
 function AdminStatusPicker({ postId, current, onUpdate }: { postId: string; current: string; onUpdate: (val: string) => void }) {
   return (
-    <div className="-ml-1 mt-2 flex min-w-0 items-center gap-1 overflow-visible border-t border-zinc-800 pt-2">
+    <div className="mt-3 flex min-w-0 flex-wrap items-center gap-1.5 border-t border-white/[0.08] pt-3">
       <span className="mr-0.5 shrink-0 self-center text-[9px] font-semibold uppercase tracking-wider text-zinc-500">Set status:</span>
       {FEEDBACK_STATUSES.map(s => {
         const cfg = STATUS_CONFIG[s];
@@ -121,7 +114,7 @@ function AdminStatusPicker({ postId, current, onUpdate }: { postId: string; curr
           <button
             key={s}
             onClick={() => onUpdate(s)}
-             className={`flex min-h-6 shrink-0 items-center gap-0.5 rounded-full border px-1 py-0.5 text-[9px] font-medium leading-none transition-all ${isActive ? `${cfg.btnClass} ring-1 ${cfg.ringClass}` : "border-zinc-700 bg-zinc-900 text-zinc-600 hover:border-zinc-500 hover:text-zinc-300"}`}
+            className={`flex min-h-7 shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-[9px] font-semibold leading-none transition-all ${isActive ? `${cfg.btnClass} ring-1 ${cfg.ringClass}` : "border-white/[0.08] bg-white/[0.025] text-zinc-500 hover:border-white/[0.16] hover:text-zinc-300"}`}
             data-testid={`button-status-${s}-${postId}`}
           >
             <Icon className="w-3 h-3" />
@@ -170,7 +163,7 @@ function CommentThread({ postId }: { postId: string }) {
   });
 
   return (
-    <div className="mt-4 space-y-3 border-t border-zinc-800 pt-4">
+    <div className="mt-4 space-y-3 border-t border-white/[0.08] pt-4">
       {isLoading ? (
         <div className="space-y-2">
           {[1, 2].map(i => <Skeleton key={i} className="h-10 w-full rounded bg-zinc-800" />)}
@@ -178,7 +171,7 @@ function CommentThread({ postId }: { postId: string }) {
       ) : comments.length > 0 ? (
         <div className="space-y-2">
           {comments.map(c => (
-            <div key={c.id} className="flex gap-2 group" data-testid={`comment-${c.id}`}>
+            <div key={c.id} className="group flex gap-2 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3" data-testid={`comment-${c.id}`}>
               <Avatar className="mt-0.5 h-8 w-8 shrink-0">
                 <AvatarFallback className="bg-orange-500/10 text-xs text-orange-300">
                   {(c.authorName || "U").charAt(0).toUpperCase()}
@@ -193,7 +186,7 @@ function CommentThread({ postId }: { postId: string }) {
                   {(isAdmin || c.userId === user?.id) && (
                     <button
                       onClick={() => deleteMutation.mutate(c.id)}
-                      className="ml-auto h-8 w-8 rounded-md text-zinc-500 opacity-0 transition-all hover:bg-zinc-800 hover:text-red-300 group-hover:opacity-100 focus-visible:opacity-100"
+                      className="ml-auto flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 opacity-0 transition-all hover:bg-white/[0.08] hover:text-red-300 group-hover:opacity-100 focus-visible:opacity-100"
                       data-testid={`button-delete-comment-${c.id}`}
                     >
                       <Trash2 className="w-3 h-3" />
@@ -206,7 +199,7 @@ function CommentThread({ postId }: { postId: string }) {
           ))}
         </div>
       ) : (
-        <p className="py-2 text-center text-xs text-zinc-500">No comments yet. Be first to chime in!</p>
+        <p className="py-2 text-center text-xs text-zinc-500">No comments yet</p>
       )}
 
       {/* Add comment */}
@@ -216,7 +209,7 @@ function CommentThread({ postId }: { postId: string }) {
           onChange={e => setNewComment(e.target.value)}
           placeholder="Add a comment..."
           rows={2}
-          className="min-h-11 resize-none border-zinc-700 bg-zinc-900 text-sm text-zinc-100 placeholder:text-zinc-600 focus-visible:ring-orange-400"
+          className="min-h-11 resize-none rounded-2xl border-white/[0.1] bg-white/[0.04] text-sm text-zinc-100 placeholder:text-zinc-500 focus-visible:ring-orange-400"
           onKeyDown={e => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && newComment.trim()) {
               addMutation.mutate(newComment);
@@ -228,7 +221,7 @@ function CommentThread({ postId }: { postId: string }) {
           size="sm"
           onClick={() => newComment.trim() && addMutation.mutate(newComment)}
           disabled={addMutation.isPending || !newComment.trim()}
-          className="h-11 w-11 shrink-0 bg-orange-500 text-black hover:bg-orange-400"
+          className="h-11 w-11 shrink-0 rounded-full border border-orange-300/25 bg-gradient-to-br from-orange-400 via-orange-500 to-orange-700 text-black hover:brightness-110"
           data-testid={`button-submit-comment-${postId}`}
         >
           <Send className="w-3.5 h-3.5" />
@@ -315,37 +308,32 @@ export default function FeedbackPage() {
   };
 
   return (
-    <div className="min-h-full bg-[#090909] px-4 py-6 text-zinc-100 sm:px-6">
-      <div className="mx-auto max-w-4xl space-y-7">
+    <main className="min-h-[100dvh] px-4 py-5 text-zinc-100 sm:px-6 sm:py-6">
+      <div className="mx-auto max-w-4xl space-y-5 sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col items-start justify-between gap-5 border-b border-zinc-800 pb-6 sm:flex-row sm:items-end">
+      <div className="flex flex-col items-start justify-between gap-4 border-b border-white/[0.08] pb-5 sm:flex-row sm:items-end">
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-orange-400">Player voice</p>
-          <h1 className="font-heading text-3xl uppercase tracking-wide text-white sm:text-4xl" data-testid="text-feedback-title">Feedback &amp; Ideas</h1>
-          <p className="mt-1 max-w-2xl text-sm text-zinc-400">
-            Share bugs, suggest features, or vote on what matters to you. We track every submission and keep you updated.
-          </p>
+          <h1 className="font-heading text-3xl font-bold uppercase tracking-wide text-white sm:text-4xl" data-testid="text-feedback-title">Feedback &amp; Ideas</h1>
         </div>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild>
-            <Button className="min-h-11 w-full gap-2 rounded-full bg-orange-500 px-5 font-heading text-base uppercase tracking-wide text-black hover:bg-orange-400 sm:w-auto" data-testid="button-new-feedback">
+            <Button className="min-h-11 w-full gap-2 rounded-full border border-orange-300/25 bg-gradient-to-br from-orange-400 via-orange-500 to-orange-700 px-5 font-heading text-base uppercase tracking-wide text-black transition hover:brightness-110 sm:w-auto" data-testid="button-new-feedback">
               <Plus className="h-4 w-4" />
               Submit Feedback
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-h-[92vh] overflow-y-auto border-zinc-800 bg-zinc-950 text-zinc-100 sm:max-w-lg">
+          <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-3xl border border-white/15 bg-zinc-950/90 text-zinc-100 shadow-2xl backdrop-blur-2xl sm:max-w-lg">
             <DialogHeader className="pr-8">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-orange-400">Make your voice heard</p>
               <DialogTitle className="font-heading text-2xl uppercase tracking-wide text-white">Submit Feedback</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 pt-2">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold uppercase tracking-wider text-zinc-300">Category</label>
                 <Select value={newCategory} onValueChange={(v) => setNewCategory(v as FeedbackCategory)}>
-                  <SelectTrigger className="rounded-full border-zinc-700 bg-zinc-900 text-white focus:ring-orange-400" data-testid="select-feedback-category">
+                  <SelectTrigger className="h-11 rounded-full border-white/[0.1] bg-white/[0.04] text-white focus:ring-orange-400" data-testid="select-feedback-category">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="border-zinc-700 bg-zinc-900 text-white">
+                  <SelectContent className="rounded-2xl border-white/15 bg-zinc-950 text-white">
                     {FEEDBACK_CATEGORIES.map(c => (
                       <SelectItem key={c} value={c}>{CATEGORY_LABELS[c]}</SelectItem>
                     ))}
@@ -359,7 +347,7 @@ export default function FeedbackPage() {
                   onChange={e => setNewTitle(e.target.value)}
                   placeholder="Short, descriptive title"
                   maxLength={200}
-                   className="border-zinc-700 bg-zinc-900 text-white placeholder:text-zinc-600 focus-visible:ring-orange-400"
+                  className="h-11 rounded-2xl border-white/[0.1] bg-white/[0.04] text-white placeholder:text-zinc-500 focus-visible:ring-orange-400"
                    data-testid="input-feedback-title"
                 />
               </div>
@@ -370,11 +358,11 @@ export default function FeedbackPage() {
                   onChange={e => setNewContent(e.target.value)}
                   placeholder="Describe the issue or idea in detail..."
                   rows={4}
-                   className="resize-none border-zinc-700 bg-zinc-900 text-white placeholder:text-zinc-600 focus-visible:ring-orange-400"
+                  className="resize-none rounded-2xl border-white/[0.1] bg-white/[0.04] text-white placeholder:text-zinc-500 focus-visible:ring-orange-400"
                    data-testid="input-feedback-content"
                 />
               </div>
-              <Button className="min-h-11 w-full rounded-full bg-orange-500 font-heading text-base uppercase tracking-wide text-black hover:bg-orange-400" onClick={() => {
+              <Button className="min-h-11 w-full rounded-full border border-orange-300/25 bg-gradient-to-br from-orange-400 via-orange-500 to-orange-700 font-heading text-base uppercase tracking-wide text-black transition hover:brightness-110" onClick={() => {
                 if (!newTitle.trim() || !newContent.trim()) {
                   toast({ title: "Please fill in title and description", variant: "destructive" });
                   return;
@@ -388,36 +376,13 @@ export default function FeedbackPage() {
         </Dialog>
       </div>
 
-      {/* Status legend for non-admins */}
-      {!isAdmin && (
-      <Card className="border-orange-500/20 bg-orange-500/5">
-          <CardContent className="p-4">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-orange-300">How we track your feedback</p>
-            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-              {FEEDBACK_STATUSES.map(s => {
-                const cfg = STATUS_CONFIG[s];
-                const Icon = cfg.icon;
-                return (
-                  <div key={s} className="flex items-center gap-2">
-                    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${cfg.badgeClass}`}>
-                      <Icon className="w-2.5 h-2.5" />{cfg.label}
-                    </span>
-                    <span className="text-[11px] text-zinc-500">{cfg.desc}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2">
         <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-          <SelectTrigger className="min-h-11 w-full rounded-full border-zinc-700 bg-zinc-900 text-zinc-200 focus:ring-orange-400 sm:w-48" data-testid="select-filter-category">
+          <SelectTrigger className="min-h-11 w-full rounded-full border-white/[0.1] bg-white/[0.04] text-zinc-200 focus:ring-orange-400 sm:w-48" data-testid="select-filter-category">
             <SelectValue placeholder="All Categories" />
           </SelectTrigger>
-          <SelectContent className="border-zinc-700 bg-zinc-900 text-white">
+          <SelectContent className="rounded-2xl border-white/15 bg-zinc-950 text-white">
             <SelectItem value="all">All Categories</SelectItem>
             {FEEDBACK_CATEGORIES.map(c => (
               <SelectItem key={c} value={c}>{CATEGORY_LABELS[c]}</SelectItem>
@@ -425,12 +390,12 @@ export default function FeedbackPage() {
           </SelectContent>
         </Select>
 
-        <div className="flex min-h-11 overflow-hidden rounded-full border border-zinc-700 bg-zinc-900 p-0.5 text-sm">
+        <div className="flex min-h-11 overflow-hidden rounded-full border border-white/[0.1] bg-white/[0.04] p-0.5 text-sm">
           {(["top", "new"] as const).map(s => (
             <button
               key={s}
               onClick={() => setSortBy(s)}
-               className={`min-w-24 rounded-full px-3 py-1.5 font-heading uppercase tracking-wide transition-colors ${sortBy === s ? "bg-orange-500 text-black" : "text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200"}`}
+              className={`min-w-24 rounded-full px-3 py-1.5 font-heading uppercase tracking-wide transition-colors ${sortBy === s ? "bg-orange-500 text-black" : "text-zinc-500 hover:bg-white/[0.08] hover:text-zinc-200"}`}
               data-testid={`button-sort-${s}`}
             >
               {s === "top" ? "Top Voted" : "Newest"}
@@ -442,31 +407,30 @@ export default function FeedbackPage() {
       {/* List */}
       {isLoading ? (
         <div className="space-y-1.5">
-          {[1, 2, 3].map(i => <Skeleton key={i} className="h-32 w-full rounded-lg bg-zinc-900" />)}
+          {[1, 2, 3].map(i => <Skeleton key={i} className="h-32 w-full rounded-[1.35rem] border border-white/[0.08] bg-white/[0.035]" />)}
         </div>
       ) : posts.length === 0 ? (
-        <Card className="border-zinc-800 bg-zinc-900">
-          <CardContent className="py-16 text-center">
-            <Megaphone className="mx-auto mb-3 h-10 w-10 text-zinc-700" />
+        <Card className="rounded-[1.35rem] border border-white/[0.1] bg-white/[0.035] text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,.055)]">
+          <CardContent className="py-14 text-center">
+            <Megaphone className="mx-auto mb-3 h-9 w-9 text-orange-400/70" />
             <p className="font-heading text-xl uppercase tracking-wide text-white">No feedback yet</p>
-            <p className="mt-1 text-sm text-zinc-500">Be the first to submit an idea and help shape the next rep.</p>
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-1.5">
+        <div className="space-y-3">
           {posts.map(post => {
             const CatIcon = CATEGORY_ICONS[post.category] || Megaphone;
             const isExpanded = expandedComments.has(post.id);
             return (
-              <Card key={post.id} className="group border-zinc-800 bg-zinc-900 transition hover:border-zinc-600" data-testid={`card-feedback-${post.id}`}>
-                <CardContent className="p-3 sm:p-4">
+              <Card key={post.id} className="group rounded-[1.35rem] border border-white/[0.1] bg-white/[0.035] text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,.055)] backdrop-blur-xl transition-colors hover:border-white/[0.18] hover:bg-white/[0.045]" data-testid={`card-feedback-${post.id}`}>
+                <CardContent className="p-4 sm:p-5">
                   <div className="flex gap-2">
                     {/* Vote column */}
                     <div className="flex min-w-9 flex-col items-center gap-1">
                       <button
                         onClick={() => voteMutation.mutate(post.id)}
                         disabled={voteMutation.isPending}
-                        className={`flex min-h-11 min-w-10 flex-col items-center justify-center gap-0.5 rounded-full border px-1.5 py-0.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${post.hasVoted ? "border-orange-500 bg-orange-500/10 text-orange-300" : "border-zinc-700 text-zinc-500 hover:border-orange-500/50 hover:bg-orange-500/5 hover:text-orange-300"}`}
+                        className={`flex min-h-11 min-w-10 flex-col items-center justify-center gap-0.5 rounded-full border px-1.5 py-0.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${post.hasVoted ? "border-orange-400/40 bg-orange-500/15 text-orange-300" : "border-white/[0.1] bg-white/[0.025] text-zinc-500 hover:border-orange-400/40 hover:bg-orange-500/[0.08] hover:text-orange-300"}`}
                         data-testid={`button-vote-${post.id}`}
                       >
                          <ChevronUp className="h-4 w-4" />
@@ -483,7 +447,7 @@ export default function FeedbackPage() {
                         {isAdmin && (
                           <button
                             onClick={() => deleteMutation.mutate(post.id)}
-                            className="h-9 w-9 shrink-0 rounded-full text-zinc-500 opacity-0 transition-all hover:bg-zinc-800 hover:text-red-300 focus-visible:opacity-100 group-hover:opacity-100"
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-500 opacity-0 transition-all hover:bg-white/[0.08] hover:text-red-300 focus-visible:opacity-100 group-hover:opacity-100"
                             data-testid={`button-delete-${post.id}`}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -491,13 +455,13 @@ export default function FeedbackPage() {
                         )}
                       </div>
 
-                       <p className="mb-2 line-clamp-2 text-sm leading-relaxed text-zinc-300">
+                      <p className="mb-2 line-clamp-2 text-sm leading-relaxed text-zinc-300">
                         {post.content}
                       </p>
 
                       {/* Meta row */}
-                       <div className="flex flex-wrap items-center gap-2">
-                         <Badge variant="outline" className={`px-2 py-0.5 text-xs uppercase tracking-wide ${CATEGORY_COLORS[post.category]}`}>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="outline" className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${CATEGORY_COLORS[post.category]}`}>
                           <CatIcon className="w-3 h-3 mr-1" />
                           {CATEGORY_LABELS[post.category]}
                         </Badge>
@@ -505,7 +469,7 @@ export default function FeedbackPage() {
                         {/* Status — prominent for all */}
                         {!isAdmin && <StatusBadge status={post.status} />}
 
-                           <span className="ml-auto shrink-0 text-xs text-zinc-500">
+                        <span className="ml-auto shrink-0 text-[11px] text-zinc-500">
                           {post.authorName} · {new Date(post.createdAt!).toLocaleDateString()}
                         </span>
                       </div>
@@ -522,7 +486,7 @@ export default function FeedbackPage() {
                       {/* Comment toggle */}
                       <button
                         onClick={() => toggleComments(post.id)}
-                         className="mt-2 flex min-h-8 items-center gap-1 rounded-full px-2 text-xs font-semibold uppercase tracking-wider text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+                        className="mt-2 flex min-h-9 items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.025] px-3 text-xs font-semibold uppercase tracking-wider text-zinc-400 transition-colors hover:border-white/[0.14] hover:bg-white/[0.07] hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
                         data-testid={`button-toggle-comments-${post.id}`}
                       >
                         <MessageSquare className="w-3.5 h-3.5" />
@@ -540,6 +504,6 @@ export default function FeedbackPage() {
         </div>
       )}
       </div>
-    </div>
+    </main>
   );
 }
