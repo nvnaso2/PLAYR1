@@ -110,6 +110,7 @@ const routeToLoader: Record<string, keyof typeof pageLoaders> = {
   "/parent": "parentDashboard",
   "/challenge-history": "challengeHistory",
   "/challenges": "challenges",
+  "/streak-challenges/fifty-in-a-row": "streakChallenge",
   "/trainer": "trainerDashboard",
   "/trainer/roster": "trainerRoster",
   "/trainer/drills": "trainerDrills",

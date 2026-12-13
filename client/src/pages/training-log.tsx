@@ -114,7 +114,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import type { Drill, DrillDiagramData, TrainingLog, DrillMetric, MetricTemplate, Workout, WorkoutDrill, ShotLocationDB, Challenge, UserChallenge } from "@shared/schema";
-import { DRILL_CATEGORIES, DIFFICULTY_LEVELS, insertDrillSchema, insertWorkoutSchema } from "@shared/schema";
+import { CHALLENGE_CATEGORIES, CHALLENGE_METRICS, DRILL_CATEGORIES, DIFFICULTY_LEVELS, insertDrillSchema, insertWorkoutSchema } from "@shared/schema";
 import { HalfCourtMap, ShotChartButton, type ShotData } from "@/components/half-court-map";
 import { FreeShotMode, LiveShotCounter } from "@/components/free-shoot-mode";
 import { WorkoutShareDialog } from "@/components/workout-share-dialog";
@@ -272,8 +272,8 @@ export default function TrainingLogPage() {
   const [newChallenge, setNewChallenge] = useState({
     name: "",
     description: "",
-    category: "shooting" as "shooting" | "ball-handling" | "passing" | "workout",
-    metric: "makes" as "makes" | "dribbles" | "passes" | "reps" | "time" | "score",
+    category: "shooting" as typeof CHALLENGE_CATEGORIES[number],
+    metric: "makes" as typeof CHALLENGE_METRICS[number],
     goalType: "total" as "total" | "consecutive" | "timed",
     targetValue: 100,
     timeLimit: undefined as number | undefined
@@ -1955,37 +1955,19 @@ export default function TrainingLogPage() {
             const metric = userChallenge.challenge.metric;
             let metricValue = 0;
             if (metric === 'makes') metricValue = derivedMade || 0;
+            else if (metric === 'shots') metricValue = derivedAttempted || 0;
             else if (metric === 'time') metricValue = entry.duration || 0;
-            else if (metric === 'reps') {
-              const repMetrics = entry.drillMetrics.filter(dm => {
-                const n = dm.template.name.toLowerCase();
-                return n.includes('rep') || n.includes('count') || n.includes('total');
-              });
-              metricValue = repMetrics.length > 0
-                ? repMetrics.reduce((s, dm) => s + (entry.metrics[dm.metricTemplateId] || 0), 0)
-                : entry.drillMetrics.length === 1 ? Object.values(entry.metrics)[0] || 0 : 0;
-            } else if (metric === 'score') {
-              const scoreMetrics = entry.drillMetrics.filter(dm => {
-                const n = dm.template.name.toLowerCase();
-                return n.includes('score') || n.includes('point');
-              });
-              metricValue = scoreMetrics.length > 0
-                ? scoreMetrics.reduce((s, dm) => s + (entry.metrics[dm.metricTemplateId] || 0), 0)
-                : entry.drillMetrics.length === 1 ? Object.values(entry.metrics)[0] || 0 : 0;
-            } else if (metric === 'dribbles') {
+            else if (metric === 'dribbles') {
               const dribbleMetrics = entry.drillMetrics.filter(dm => {
                 const n = dm.template.name.toLowerCase();
                 return n.includes('dribble') || n.includes('handle') || n.includes('ball control');
               });
               metricValue = dribbleMetrics.reduce((s, dm) => s + (entry.metrics[dm.metricTemplateId] || 0), 0);
-            } else if (metric === 'passes') {
-              const passMetrics = entry.drillMetrics.filter(dm => {
-                const n = dm.template.name.toLowerCase();
-                return n.includes('pass') || n.includes('assist');
-              });
-              metricValue = passMetrics.reduce((s, dm) => s + (entry.metrics[dm.metricTemplateId] || 0), 0);
             }
-            if (metricValue > 0) challengeUpdates[userChallengeId] = (challengeUpdates[userChallengeId] || 0) + metricValue;
+            const countedMetricValue = Math.max(0, Math.round(metricValue));
+            if (countedMetricValue > 0) {
+              challengeUpdates[userChallengeId] = (challengeUpdates[userChallengeId] || 0) + countedMetricValue;
+            }
           }
         }
 
@@ -3278,11 +3260,12 @@ export default function TrainingLogPage() {
                         <Label>Category</Label>
                         <Select value={newChallenge.category} onValueChange={(v) => setNewChallenge({ ...newChallenge, category: v as typeof newChallenge.category })}>
                           <SelectTrigger data-testid="select-challenge-category"><SelectValue /></SelectTrigger>
-                    <SelectContent className="border-black/10 bg-white text-zinc-900">
-                            <SelectItem value="shooting">Shooting</SelectItem>
-                            <SelectItem value="ball-handling">Ball Handling</SelectItem>
-                            <SelectItem value="passing">Passing</SelectItem>
-                            <SelectItem value="workout">Workout</SelectItem>
+                          <SelectContent className="border-black/10 bg-white text-zinc-900">
+                            {CHALLENGE_CATEGORIES.map((category) => (
+                              <SelectItem key={category} value={category}>
+                                {category.replace(/-/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase())}
+                              </SelectItem>
+                            ))}
                           </SelectContent>
                         </Select>
                       </div>
@@ -3291,12 +3274,11 @@ export default function TrainingLogPage() {
                         <Select value={newChallenge.metric} onValueChange={(v) => setNewChallenge({ ...newChallenge, metric: v as typeof newChallenge.metric })}>
                           <SelectTrigger data-testid="select-challenge-metric"><SelectValue /></SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="makes">Makes</SelectItem>
-                            <SelectItem value="dribbles">Dribbles</SelectItem>
-                            <SelectItem value="passes">Passes</SelectItem>
-                            <SelectItem value="reps">Reps</SelectItem>
-                            <SelectItem value="time">Time</SelectItem>
-                            <SelectItem value="score">Score</SelectItem>
+                            {CHALLENGE_METRICS.map((metric) => (
+                              <SelectItem key={metric} value={metric}>
+                                {metric.charAt(0).toUpperCase() + metric.slice(1)}
+                              </SelectItem>
+                            ))}
                           </SelectContent>
                         </Select>
                       </div>

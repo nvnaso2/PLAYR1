@@ -2808,12 +2808,29 @@ export class DatabaseStorage {
     const [updated] = await db
       .update(userChallenges)
       .set({ isCompleted: true, completedAt: new Date() })
-      .where(eq(userChallenges.id, id))
+      .where(and(
+        eq(userChallenges.id, id),
+        sql`${userChallenges.isCompleted} IS NOT TRUE`
+      ))
       .returning();
+
+    if (!updated) {
+      const [existing] = await db.select().from(userChallenges).where(eq(userChallenges.id, id));
+      return existing;
+    }
     
     // Add XP reward if completed
     if (updated) {
       const challenge = await this.getChallengeById(updated.challengeId);
+      if (challenge) {
+        await this.createPersonalRecord({
+          userId: updated.userId,
+          metricName: challenge.name,
+          previousValue: "0.00",
+          newValue: Number(updated.currentValue ?? challenge.targetValue).toFixed(2),
+          source: "challenge",
+        });
+      }
       if (challenge?.xpReward) {
         await this.addXpToCareer(updated.userId, challenge.xpReward);
       }

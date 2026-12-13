@@ -7826,13 +7826,26 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
   app.put("/api/challenges/:id/progress", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { currentValue } = req.body;
-      const updated = await storage.updateChallengeProgress(req.params.id, currentValue);
+      const currentValue = Number(req.body?.currentValue);
+      if (!Number.isInteger(currentValue) || currentValue < 0) {
+        return res.status(400).json({ message: "Progress must be a non-negative whole number" });
+      }
+      const userChallenge = (await storage.getUserChallenges(userId))
+        .find((entry) => entry.id === req.params.id);
+      if (!userChallenge) {
+        return res.status(404).json({ message: "Challenge not found" });
+      }
+      if (userChallenge.isCompleted) {
+        return res.status(409).json({ message: "Completed challenges cannot be changed" });
+      }
+      let updated = await storage.updateChallengeProgress(req.params.id, currentValue);
       if (!updated) {
         return res.status(404).json({ message: "Challenge not found" });
       }
-      if (updated.userId !== userId) {
-        return res.status(403).json({ message: "Not authorized" });
+      if (currentValue >= userChallenge.challenge.targetValue) {
+        updated = await storage.completeChallenge(req.params.id) ?? updated;
+        fireActivity(userId, "completed_personal_challenge", "Completed a personal challenge",
+          userChallenge.challenge.name, { challengeId: userChallenge.challengeId });
       }
       res.json(updated);
     } catch (error) {
@@ -7845,21 +7858,28 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
   app.post("/api/challenges/:id/complete", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user.claims.sub;
+      const existing = (await storage.getUserChallenges(userId))
+        .find((entry) => entry.id === req.params.id);
+      if (!existing) {
+        return res.status(404).json({ message: "Challenge not found" });
+      }
+      if (Number(existing.currentValue ?? 0) < Number(existing.challenge.targetValue)) {
+        return res.status(400).json({ message: "Reach the target before completing this challenge" });
+      }
       const completed = await storage.completeChallenge(req.params.id);
       if (!completed) {
         return res.status(404).json({ message: "Challenge not found" });
       }
-      if (completed.userId !== userId) {
-        return res.status(403).json({ message: "Not authorized" });
-      }
       res.json(completed);
-      ;(async () => {
-        try {
-          const challenge = await storage.getChallengeById(completed.challengeId);
-          fireActivity(userId, "completed_personal_challenge", `Completed a personal challenge`,
-            challenge?.name ?? "a challenge", { challengeId: completed.challengeId });
-        } catch { /* non-fatal */ }
-      })();
+      if (!existing.isCompleted) {
+        ;(async () => {
+          try {
+            const challenge = await storage.getChallengeById(completed.challengeId);
+            fireActivity(userId, "completed_personal_challenge", "Completed a personal challenge",
+              challenge?.name ?? "a challenge", { challengeId: completed.challengeId });
+          } catch { /* non-fatal */ }
+        })();
+      }
     } catch (error) {
       console.error("Error completing challenge:", error);
       res.status(500).json({ message: "Failed to complete challenge" });

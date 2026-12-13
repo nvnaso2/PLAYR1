@@ -422,6 +422,21 @@ export function AppSidebar() {
                       <SidebarMenuItem>
                         <SidebarMenuButton
                           asChild
+                          isActive={location.startsWith("/streak-challenges/fifty-in-a-row")}
+                          data-testid="link-nav-active-builds-three-point-challenge"
+                          onMouseEnter={() => preloadRoute("/streak-challenges/fifty-in-a-row")}
+                          onTouchStart={() => preloadRoute("/streak-challenges/fifty-in-a-row")}
+                          onFocus={() => preloadRoute("/streak-challenges/fifty-in-a-row")}
+                        >
+                          <Link href="/streak-challenges/fifty-in-a-row?returnTo=%2Fadmin" onClick={closeSidebar}>
+                            <Target className="w-4 h-4" />
+                            <span>3 Point Challenge</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                      <SidebarMenuItem>
+                        <SidebarMenuButton
+                          asChild
                           isActive={location === "/admin/onboarding-preview"}
                           data-testid="link-nav-active-builds-onboarding-preview"
                           onMouseEnter={() => preloadRoute("/admin/onboarding-preview")}

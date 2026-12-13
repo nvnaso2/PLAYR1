@@ -125,7 +125,7 @@ export default function PersonalRecordsSection() {
           <RecordMedal />
           <div>
             <h2 id="challenge-personal-records-heading" className="font-heading text-lg font-bold uppercase tracking-wide text-white">Personal Records</h2>
-            <p className="mt-0.5 text-[10px] text-zinc-500">Your best streaks, training marks, and custom goals.</p>
+            <p className="mt-0.5 text-[10px] text-zinc-500">Challenge completions, training marks, and custom goals.</p>
           </div>
         </div>
         <Button
@@ -170,7 +170,13 @@ export default function PersonalRecordsSection() {
           })}
 
           {savedPersonalRecords.map((record) => {
-            const sourceLabel = record.source === "game" ? "Game" : record.source === "season" ? "Season" : "Training";
+            const sourceLabel = record.source === "challenge"
+              ? "Challenge"
+              : record.source === "game"
+                ? "Game"
+                : record.source === "season"
+                  ? "Season"
+                  : "Training";
             const date = formatDate(record.achievedAt);
             return (
               <article key={record.id} className="flex items-center gap-3 py-3" data-testid={`saved-personal-record-${record.id}`}>

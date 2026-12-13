@@ -206,11 +206,11 @@ export const userAchievements = pgTable("user_achievements", {
 });
 
 // Challenge categories
-export const CHALLENGE_CATEGORIES = ["shooting", "ball-handling", "passing", "workout"] as const;
+export const CHALLENGE_CATEGORIES = ["shooting", "finishing", "ball-handling"] as const;
 export type ChallengeCategory = typeof CHALLENGE_CATEGORIES[number];
 
 // Challenge metric types
-export const CHALLENGE_METRICS = ["makes", "dribbles", "passes", "reps", "time", "score"] as const;
+export const CHALLENGE_METRICS = ["makes", "dribbles", "shots", "time"] as const;
 export type ChallengeMetric = typeof CHALLENGE_METRICS[number];
 
 // Challenge goal types
