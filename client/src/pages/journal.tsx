@@ -206,7 +206,7 @@ function EntryEditor({
             onClick={onOpenArchive}
             data-testid="button-past-entries"
           >
-            <BookOpen className="h-3.5 w-3.5 text-[#c9b18f]" />
+            <BookOpen className="h-3.5 w-3.5 text-orange-500" />
             <span>Past entries</span>
           </Button>}
           {coachAnalysisButton}
@@ -255,35 +255,35 @@ function EntryEditor({
         <section className="space-y-3" aria-label="Saved reflection prompts">
           <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Saved prompt responses</p>
           {savedPrompts.map((prompt) => (
-              <div key={prompt.promptId} className="space-y-2 rounded-lg border border-[#ded4c7] bg-[#f7f3ec] p-3">
-               <p className="text-sm font-medium leading-relaxed text-[#38332d]">{prompt.question}</p>
-               <Textarea value={answers[prompt.promptId] || ""} onChange={(event) => setAnswers((current) => ({ ...current, [prompt.promptId]: event.target.value }))} placeholder="Your response (optional)" className="min-h-[84px] border-[#d2c6b6] bg-[#fffdf9] text-[#292621] placeholder:text-[#9a8d7c]" />
+              <div key={prompt.promptId} className="space-y-2 rounded-lg border border-black bg-white p-3">
+               <p className="text-sm font-medium leading-relaxed text-black">{prompt.question}</p>
+               <Textarea value={answers[prompt.promptId] || ""} onChange={(event) => setAnswers((current) => ({ ...current, [prompt.promptId]: event.target.value }))} placeholder="Your response (optional)" className="min-h-[84px] border-black bg-white text-black placeholder:text-zinc-500" />
             </div>
           ))}
         </section>
       )}
-      <div className="relative overflow-hidden rounded-xl border border-[#b9aa96] border-l-[3px] border-l-[#72563b] bg-[#fffdf9] shadow-[0_18px_48px_rgba(0,0,0,.32)]">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-7 border-r border-[#d8cbbb] bg-[#eee8de]" />
-        <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-[27px] top-0 w-px bg-[#dfd4c6]" />
-        {activePrompt && <div className="relative px-11 pb-1 pt-5 pr-5 text-[#38332d]">
-          <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#72563b]">A prompt to get started</p>
+      <div className="relative overflow-hidden rounded-xl border border-black border-l-[3px] border-l-orange-500 bg-white shadow-[0_18px_48px_rgba(0,0,0,.32)]">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-7 border-r border-black bg-white" />
+        <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-[27px] top-0 w-px bg-black/15" />
+        {activePrompt && <div className="relative px-11 pb-1 pt-5 pr-5 text-black">
+          <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-orange-600">A prompt to get started</p>
           <p className="text-sm font-medium leading-6">{activePrompt.question}</p>
         </div>}
         <label htmlFor="journal-thoughts" className="sr-only">Your thoughts</label>
-        <Textarea id="journal-thoughts" value={thoughts} onChange={(event) => setThoughts(event.target.value)} placeholder={activePrompt ? "Write your response…" : "Start anywhere…"} className="relative min-h-[330px] resize-y rounded-none border-0 bg-transparent py-5 pl-11 pr-5 text-[16px] leading-[32px] text-[#292621] placeholder:text-[#9a8d7c] shadow-none focus-visible:ring-0 sm:min-h-[390px]" style={{ backgroundImage: "repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgba(118, 99, 78, 0.14) 32px)", backgroundPosition: "0 9px" }} data-testid="textarea-journal-thoughts" />
-        {!entry && <div className="flex justify-end border-t border-[#ded4c7] px-4 py-3 pl-11">
+        <Textarea id="journal-thoughts" value={thoughts} onChange={(event) => setThoughts(event.target.value)} placeholder={activePrompt ? "Write your response…" : "Start anywhere…"} className="relative min-h-[330px] resize-y rounded-none border-0 bg-transparent py-5 pl-11 pr-5 text-[16px] leading-[32px] text-black placeholder:text-zinc-500 shadow-none focus-visible:ring-0 sm:min-h-[390px]" style={{ backgroundImage: "repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgba(0, 0, 0, 0.14) 32px)", backgroundPosition: "0 9px" }} data-testid="textarea-journal-thoughts" />
+        {!entry && <div className="flex justify-end border-t border-black px-4 py-3 pl-11">
           <Button
             size="sm"
-            className="h-8 border border-[#4c4032] bg-[#211e19] px-3 text-[11px] font-semibold tracking-wide text-[#f4efe7] shadow-sm hover:bg-[#383128]"
+            className="h-8 border border-orange-600 bg-orange-500 px-3 text-[11px] font-semibold tracking-wide text-black shadow-[0_4px_16px_rgba(249,115,22,.25)] hover:bg-orange-400"
             disabled={mutation.isPending || analysisPending || !hasReflectionContent}
             onClick={() => mutation.mutate()}
             data-testid="button-save-journal"
           >
             {mutation.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-            Save reflection <ChevronRight className="ml-1 h-3.5 w-3.5 text-[#c9b18f]" />
+            Save reflection <ChevronRight className="ml-1 h-3.5 w-3.5 text-orange-800" />
           </Button>
         </div>}
-        <span aria-hidden="true" className="absolute right-0 top-5 h-8 w-3 rounded-l-sm bg-[#72563b]" />
+        <span aria-hidden="true" className="absolute right-0 top-5 h-8 w-3 rounded-l-sm bg-orange-500" />
       </div>
       <Dialog open={analysisDialogOpen} onOpenChange={setAnalysisDialogOpen}>
         <DialogContent className="dark max-w-sm overflow-hidden rounded-2xl border border-zinc-800 bg-black p-0 text-zinc-100 shadow-2xl">
@@ -420,7 +420,7 @@ function EntryDetail({ entry, isPro, onEdit, onDelete, onClose, onAnalyzed }: { 
   return (
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">{TYPE_LABELS[entry.type as JournalType]}</h2><p className="text-sm text-muted-foreground">{formatDate(entry.createdAt, true)}</p></div><div className="flex gap-1"><Button size="icon" variant="ghost" onClick={onEdit} aria-label="Edit"><Edit3 className="w-4 h-4" /></Button><Button size="icon" variant="ghost" onClick={onDelete} aria-label="Delete"><Trash2 className="w-4 h-4" /></Button><Button size="icon" variant="ghost" onClick={onClose} aria-label="Close"><X className="w-4 h-4" /></Button></div></div>
-      <Button variant="outline" className="w-full border-[#675745] text-[#e8ddcd] hover:bg-[#29251f]" onClick={analyze} disabled={analysisPending}>{analysisPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <span className="mr-2"><CoachPMark size={16} /></span>}{entry.aiCoachFeedback ? "Refresh Coach P analysis" : "Analyze with Coach P"}{!isPro && <Badge variant="outline" className="ml-2 border-zinc-700">Pro</Badge>}</Button>
+      <Button variant="outline" className="w-full border-white/20 bg-black text-white hover:border-orange-500/60 hover:bg-zinc-950" onClick={analyze} disabled={analysisPending}>{analysisPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <span className="mr-2"><CoachPMark size={16} /></span>}{entry.aiCoachFeedback ? "Refresh Coach P analysis" : "Analyze with Coach P"}{!isPro && <Badge variant="outline" className="ml-2 border-zinc-700">Pro</Badge>}</Button>
       {entry.mood && <div className="text-sm text-muted-foreground">Mood · {MOODS[entry.mood - 1]?.label}</div>}
       <div className="space-y-4">{(entry.responses || []).map((response) => <div key={response.promptId}><p className="text-sm font-medium text-muted-foreground">{response.question}</p><p className="mt-1 text-sm leading-relaxed whitespace-pre-wrap">{response.answer}</p></div>)}{entry.thoughts && <div><p className="text-sm font-medium text-muted-foreground">Your thoughts</p><p className="mt-1 text-sm leading-relaxed whitespace-pre-wrap">{entry.thoughts}</p></div>}</div>
       {source && <Card className="bg-muted/40"><CardContent className="p-4 text-sm"><div className="flex items-center gap-2 font-medium mb-2">{source.kind === "game" ? <Trophy className="w-4 h-4 text-primary" /> : <Dumbbell className="w-4 h-4 text-primary" />}{source.kind === "game" ? `${formatDate(source.gameDate)} · vs ${source.opponent || "opponent"}` : `Workout · ${formatDate(source.date)}`}</div>{source.kind === "game" ? <p className="text-muted-foreground">Stats: {source.points || 0} PTS · {source.rebounds || 0} REB · {source.assists || 0} AST</p> : <p className="text-muted-foreground">{source.duration || 0} minutes · {source.logs?.map((log: any) => log.drillTitle).join(", ")}</p>}</CardContent></Card>}
@@ -507,47 +507,47 @@ export default function JournalPage() {
               />
             </section>
           ) : <>
-           <section className="relative min-w-0 overflow-hidden rounded-xl border border-[#b9aa96] border-l-[3px] border-l-[#72563b] bg-[#fffdf9] text-[#292621] shadow-[0_18px_48px_rgba(0,0,0,.32)]" aria-labelledby="saved-reflections-heading">
-              <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-7 border-r border-[#d8cbbb] bg-[#eee8de]" />
-              <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-[27px] top-0 w-px bg-[#dfd4c6]" />
+           <section className="relative min-w-0 overflow-hidden rounded-xl border border-black border-l-[3px] border-l-orange-500 bg-white text-black shadow-[0_18px_48px_rgba(0,0,0,.32)]" aria-labelledby="saved-reflections-heading">
+              <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-7 border-r border-black bg-white" />
+              <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-[27px] top-0 w-px bg-black/15" />
               <div className="relative space-y-4 py-5 pl-11 pr-4 sm:pl-14 sm:pr-6">
-              <div className="mb-4 flex items-center justify-between gap-3 border-b border-[#e2d9cd] pb-4">
+              <div className="mb-4 flex items-center justify-between gap-3 border-b border-black pb-4">
                <div className="min-w-0">
                  <h2 id="saved-reflections-heading" className="text-xl font-bold">Past entries</h2>
                </div>
                <div className="flex shrink-0 items-center gap-2">
-                 <Button variant="outline" className="h-9 rounded-full border-[#c9bba6] bg-[#f5f0e8] px-3 text-xs font-semibold text-[#38332d] hover:bg-[#e9e0d3]" onClick={() => setShowAllEntries(false)}>Back to notebook</Button>
-                 <Button type="button" variant="outline" size="icon" aria-label="Close journal and return to Hub" title="Return to Hub" className="h-9 w-9 rounded-full border-[#c9bba6] bg-[#f5f0e8] text-[#38332d] hover:bg-[#e9e0d3]" onClick={() => navigate("/hub")}><X className="h-4 w-4" /></Button>
+                  <Button variant="outline" className="h-9 rounded-full border-black bg-black px-3 text-xs font-semibold text-white hover:bg-zinc-800" onClick={() => setShowAllEntries(false)}>Back to notebook</Button>
+                  <Button type="button" variant="outline" size="icon" aria-label="Close journal and return to Hub" title="Return to Hub" className="h-9 w-9 rounded-full border-black bg-black text-white hover:border-orange-500 hover:text-orange-400" onClick={() => navigate("/hub")}><X className="h-4 w-4" /></Button>
                </div>
              </div>
 
               <div className="mb-4">
                <div className="flex items-center gap-2">
               <div className="relative min-w-0 flex-1">
-                 <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8b7b68]" />
+                  <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
                 <Input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   aria-label="Search journal entries"
                   placeholder="Search your pages"
-                    className="h-10 rounded-lg border-[#d2c6b6] bg-[#fffdf9] pl-9 text-sm text-[#38332d] placeholder:text-[#9a8c7b] focus-visible:border-[#72563b]"
+                    className="h-10 rounded-lg border-black bg-white pl-9 text-sm text-black placeholder:text-zinc-500 focus-visible:border-orange-500"
                   data-testid="input-journal-search"
                 />
               </div>
               <details className="group relative shrink-0">
-                  <summary className="flex h-10 cursor-pointer list-none items-center gap-2 rounded-lg border border-[#d2c6b6] bg-[#fffdf9] px-3 text-xs font-medium text-[#6c6258] transition hover:border-[#a9957e] hover:text-[#38332d] marker:hidden">
+                  <summary className="flex h-10 cursor-pointer list-none items-center gap-2 rounded-lg border border-black bg-white px-3 text-xs font-medium text-black transition hover:border-orange-500 marker:hidden">
                   <Filter className="h-3.5 w-3.5" />
                   <span>Filter</span>
                   {(type || from || to) && <span className="h-1.5 w-1.5 rounded-full bg-orange-400" />}
                 </summary>
-                  <div className="absolute right-0 z-20 mt-2 grid w-[min(88vw,360px)] gap-3 rounded-xl border border-[#c9bba6] bg-[#fffdf9] p-3 text-[#38332d] shadow-xl">
-                   <label className="grid min-w-0 gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#8c5b2e]">
+                  <div className="absolute right-0 z-20 mt-2 grid w-[min(88vw,360px)] gap-3 rounded-xl border border-black bg-white p-3 text-black shadow-xl">
+                    <label className="grid min-w-0 gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-orange-600">
                     Type
                     <select
                       aria-label="Filter by reflection type"
                       value={type}
                       onChange={(event) => setType(event.target.value)}
-                       className="h-10 w-full rounded-lg border border-[#d2c6b6] bg-[#f8f4ed] px-3 text-sm font-normal normal-case tracking-normal text-[#38332d] focus:border-[#72563b] focus:outline-none focus:ring-2 focus:ring-[#72563b]/20"
+                        className="h-10 w-full rounded-lg border border-black bg-white px-3 text-sm font-normal normal-case tracking-normal text-black focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
                       data-testid="filter-journal-type"
                     >
                       <option value="">All types</option>
@@ -557,19 +557,19 @@ export default function JournalPage() {
                     </select>
                   </label>
                   <fieldset className="grid gap-1.5">
-                    <legend className="text-[10px] font-semibold uppercase tracking-wider text-[#8c5b2e]">Date range</legend>
+                    <legend className="text-[10px] font-semibold uppercase tracking-wider text-orange-600">Date range</legend>
                     <div className="grid grid-cols-2 gap-2">
-                       <label className="flex min-w-0 items-center gap-1.5 rounded-lg border border-[#d2c6b6] bg-[#f8f4ed] px-2">
-                        <span className="text-[9px] font-bold uppercase text-[#8b7b68]">From</span>
-                        <Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} aria-label="From date" className="h-9 min-w-0 border-0 bg-transparent px-0 text-xs text-[#38332d] shadow-none focus-visible:ring-0" data-testid="filter-journal-from-date" />
+                        <label className="flex min-w-0 items-center gap-1.5 rounded-lg border border-black bg-white px-2">
+                          <span className="text-[9px] font-bold uppercase text-zinc-600">From</span>
+                          <Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} aria-label="From date" className="h-9 min-w-0 border-0 bg-transparent px-0 text-xs text-black shadow-none focus-visible:ring-0" data-testid="filter-journal-from-date" />
                       </label>
-                       <label className="flex min-w-0 items-center gap-1.5 rounded-lg border border-[#d2c6b6] bg-[#f8f4ed] px-2">
-                        <span className="text-[9px] font-bold uppercase text-[#8b7b68]">To</span>
-                        <Input type="date" value={to} onChange={(event) => setTo(event.target.value)} aria-label="To date" className="h-9 min-w-0 border-0 bg-transparent px-0 text-xs text-[#38332d] shadow-none focus-visible:ring-0" data-testid="filter-journal-to-date" />
+                        <label className="flex min-w-0 items-center gap-1.5 rounded-lg border border-black bg-white px-2">
+                          <span className="text-[9px] font-bold uppercase text-zinc-600">To</span>
+                          <Input type="date" value={to} onChange={(event) => setTo(event.target.value)} aria-label="To date" className="h-9 min-w-0 border-0 bg-transparent px-0 text-xs text-black shadow-none focus-visible:ring-0" data-testid="filter-journal-to-date" />
                       </label>
                     </div>
                   </fieldset>
-                   {hasFilters && <Button variant="ghost" size="sm" className="h-8 justify-start text-xs text-[#72563b] hover:bg-[#eee8de] hover:text-[#392a1b]" onClick={clearFilters}>Clear search and filters</Button>}
+                  {hasFilters && <Button variant="ghost" size="sm" className="h-8 justify-start text-xs text-orange-600 hover:bg-orange-50 hover:text-orange-700" onClick={clearFilters}>Clear search and filters</Button>}
                 </div>
               </details>
                </div>
@@ -577,27 +577,27 @@ export default function JournalPage() {
 
             <div className="space-y-2">
           {isError ? (
-            <Card className="rounded-xl border-[#ded4c7] bg-[#fffdf9]">
+            <Card className="rounded-xl border-black bg-white">
               <CardContent className="flex flex-col items-center gap-3 py-8 text-center">
                 <BookOpen className="h-7 w-7 text-orange-400" />
                 <p className="font-semibold">Your journal didn’t load</p>
-                <p className="text-sm text-[#6c6258]">Your saved pages are still yours. Try again in a moment.</p>
+                <p className="text-sm text-zinc-600">Your saved pages are still yours. Try again in a moment.</p>
                 <Button variant="outline" onClick={() => refetch()}>Try again</Button>
               </CardContent>
             </Card>
           ) : isLoading ? (
-            <div className="space-y-2" aria-label="Loading journal pages">{[1, 2, 3].map((item) => <div key={item} className="h-[86px] animate-pulse rounded-xl border border-[#ded4c7] bg-[#f2ede5]" />)}</div>
+            <div className="space-y-2" aria-label="Loading journal pages">{[1, 2, 3].map((item) => <div key={item} className="h-[86px] animate-pulse rounded-xl border border-black/20 bg-zinc-100" />)}</div>
           ) : entries.length === 0 ? (
-            <Card className="rounded-xl border-dashed border-[#b9a88f] bg-[#fffdf9]">
+            <Card className="rounded-xl border-dashed border-black bg-white">
               <CardContent className="flex flex-col items-start gap-2 px-5 py-7 text-left">
                 <BookOpen className="mb-1 h-6 w-6 text-orange-400" />
                 <p className="font-semibold">{hasFilters ? "No pages match" : "Your first page is waiting."}</p>
-                <p className="max-w-sm text-sm text-[#6c6258]">{hasFilters ? "Try a different search or clear your filters." : "Keep a moment from practice, game day, or anything on your mind."}</p>
+                <p className="max-w-sm text-sm text-zinc-600">{hasFilters ? "Try a different search or clear your filters." : "Keep a moment from practice, game day, or anything on your mind."}</p>
                 <Button className="mt-2 bg-orange-500 text-zinc-950 hover:bg-orange-400" onClick={hasFilters ? clearFilters : () => openNew()}>{hasFilters ? "Clear filters" : "Write the first page"}</Button>
               </CardContent>
             </Card>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-[#ded4c7] bg-[#fffdf9]">
+            <div className="overflow-hidden rounded-xl border border-black bg-white">
               {visibleEntries.map((entry) => {
                 const response = entry.responses?.[0]?.answer || entry.thoughts;
                 const source = entry.gameId ? sources.games.find((item) => item.sourceId === entry.gameId) : entry.trainingLogId ? sources.workouts.find((item) => item.sourceId === entry.trainingLogId) : null;
@@ -606,7 +606,7 @@ export default function JournalPage() {
                 return (
                   <Card
                     key={entry.id}
-                    className="group cursor-pointer rounded-none border-0 border-b border-[#e2d9cd] bg-transparent shadow-none transition-colors last:border-b-0 hover:bg-[#f7f3ec]"
+                    className="group cursor-pointer rounded-none border-0 border-b border-black/15 bg-transparent shadow-none transition-colors last:border-b-0 hover:bg-zinc-50"
                     onClick={() => setSelectedEntry(entry)}
                     onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedEntry(entry); } }}
                     role="button"
@@ -614,22 +614,22 @@ export default function JournalPage() {
                     data-testid={`card-journal-${entry.id}`}
                   >
                     <CardContent className="flex gap-3.5 px-3 py-4 sm:gap-5 sm:px-4">
-                      <div className="w-11 shrink-0 border-r border-[#c9bba6] pr-3 text-center">
-                        <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#a6531e]">{dateIsValid ? created.toLocaleDateString("en-US", { month: "short" }) : "—"}</span>
-                        <span className="mt-0.5 block text-xl font-semibold leading-none tabular-nums text-[#38332d]">{dateIsValid ? created.getDate() : "—"}</span>
+                      <div className="w-11 shrink-0 border-r border-black/20 pr-3 text-center">
+                        <span className="block text-[10px] font-semibold uppercase tracking-wider text-orange-600">{dateIsValid ? created.toLocaleDateString("en-US", { month: "short" }) : "—"}</span>
+                        <span className="mt-0.5 block text-xl font-semibold leading-none tabular-nums text-black">{dateIsValid ? created.getDate() : "—"}</span>
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className="text-sm font-semibold text-[#38332d]">{TYPE_LABELS[entry.type as JournalType]}{source?.kind === "game" ? ` · vs ${source.opponent || "opponent"}` : source?.kind === "workout" ? " · Practice" : ""}</span>
-                          {entry.aiCoachFeedback && <span className="inline-flex items-center gap-1 text-[10px] text-[#8c5b2e]"><CoachPMark size={12} />Coach P</span>}
+                          <span className="text-sm font-semibold text-black">{TYPE_LABELS[entry.type as JournalType]}{source?.kind === "game" ? ` · vs ${source.opponent || "opponent"}` : source?.kind === "workout" ? " · Practice" : ""}</span>
+                          {entry.aiCoachFeedback && <span className="inline-flex items-center gap-1 text-[10px] text-orange-600"><CoachPMark size={12} />Coach P</span>}
                         </div>
-                        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-[#7c7063]">
+                        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-zinc-600">
                           <span>{dateIsValid ? created.toLocaleDateString("en-US", { weekday: "long", year: "numeric" }) : formatDate(entry.createdAt)}</span>
-                          {entry.mood && <span className="before:mr-2 before:text-[#b9a88f] before:content-['·']">{MOODS[entry.mood - 1]?.label}</span>}
+                          {entry.mood && <span className="before:mr-2 before:text-black/50 before:content-['·']">{MOODS[entry.mood - 1]?.label}</span>}
                         </p>
-                        {response && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#62584e]">{response}</p>}
+                        {response && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-zinc-700">{response}</p>}
                       </div>
-                      <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-[#9a8c7b] transition-colors group-hover:text-[#a6531e]" />
+                      <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-black/50 transition-colors group-hover:text-orange-600" />
                     </CardContent>
                   </Card>
                 );
