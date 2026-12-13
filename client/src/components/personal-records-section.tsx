@@ -33,13 +33,6 @@ function formatValue(value: unknown): string {
   return Number.isInteger(number) ? String(number) : String(Number(number.toFixed(2)));
 }
 
-function formatDate(value: string | Date | null | undefined): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return null;
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-}
-
 function RecordMedal() {
   return (
     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-orange-400/30 bg-[radial-gradient(circle_at_35%_25%,rgba(255,220,170,.2),rgba(249,115,22,.08)_55%,rgba(0,0,0,.3))] text-orange-300 shadow-[inset_0_1px_0_rgba(255,255,255,.16)]">
@@ -103,32 +96,9 @@ export default function PersonalRecordsSection() {
       }
       return bestByMetric;
     }, new Map<string, PersonalRecord>());
-  const savedPersonalRecords = [...personalRecords
-    .filter((record) =>
-      record.source !== "trophy_default" &&
-      record.source !== "trophy_custom" &&
-      !defaultMetricNames.has(record.metricName),
-    )
-    .reduce((bestByMetric, record) => {
-      const current = bestByMetric.get(record.metricName);
-      if (!current || Number(record.newValue) > Number(current.newValue)) {
-        bestByMetric.set(record.metricName, record);
-      }
-      return bestByMetric;
-    }, new Map<string, PersonalRecord>())
-    .values()]
-    .sort((a, b) => a.metricName.localeCompare(b.metricName));
-
   return (
-    <section className="space-y-3" aria-labelledby="challenge-personal-records-heading" data-testid="challenge-personal-records">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
-        <div className="flex items-center gap-3">
-          <RecordMedal />
-          <div>
-            <h2 id="challenge-personal-records-heading" className="font-heading text-lg font-bold uppercase tracking-wide text-white">Personal Records</h2>
-            <p className="mt-0.5 text-[10px] text-zinc-500">Challenge completions, training marks, and custom goals.</p>
-          </div>
-        </div>
+    <section className="space-y-3" aria-label="Personal records" data-testid="challenge-personal-records">
+      <div className="flex justify-end border-b border-white/10 pb-3">
         <Button
           type="button"
           size="sm"
@@ -170,27 +140,6 @@ export default function PersonalRecordsSection() {
             );
           })}
 
-          {savedPersonalRecords.map((record) => {
-            const sourceLabel = record.source === "challenge"
-              ? "Challenge"
-              : record.source === "game"
-                ? "Game"
-                : record.source === "season"
-                  ? "Season"
-                  : "Training";
-            const date = formatDate(record.achievedAt);
-            return (
-              <article key={record.id} className="flex items-center gap-3 py-3" data-testid={`saved-personal-record-${record.id}`}>
-                <RecordMedal />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold text-zinc-100">{record.metricName}</p>
-                  <p className="mt-1 text-[9px] uppercase tracking-wider text-zinc-500">{sourceLabel}{date ? ` · ${date}` : ""}</p>
-                </div>
-                <p className="shrink-0 font-display text-xl font-black tabular-nums text-orange-100">{formatValue(record.newValue)}</p>
-              </article>
-            );
-          })}
-
           {customRecords.map((record) => (
             <article key={record.id} className="flex items-center gap-3 py-3" data-testid={`custom-record-${record.id}`}>
               <RecordMedal />
@@ -212,9 +161,6 @@ export default function PersonalRecordsSection() {
             </article>
           ))}
 
-          {personalRecords.length === 0 && (
-            <p className="py-5 text-center text-xs text-zinc-500">Set your first personal best or create a record to track here.</p>
-          )}
         </div>
       )}
 

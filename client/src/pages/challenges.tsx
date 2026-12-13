@@ -400,7 +400,7 @@ export default function ChallengesPage() {
             aria-selected={selectedTab === "records"}
             aria-controls="challenge-records-panel"
             onClick={() => setSelectedTab("records")}
-            className={`relative px-4 py-2.5 text-xs font-bold uppercase tracking-[0.12em] transition-colors ${selectedTab === "records" ? "text-orange-200" : "text-zinc-500 hover:text-zinc-200"}`}
+            className={`relative px-4 py-2.5 text-xs uppercase tracking-[0.12em] transition-colors ${selectedTab === "records" ? "font-extrabold text-white" : "font-bold text-zinc-500 hover:text-zinc-200"}`}
             data-testid="tab-personal-records"
           >
             Personal Records
