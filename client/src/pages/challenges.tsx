@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "wouter";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { Challenge, UserChallenge } from "@shared/schema";
 import {
@@ -43,6 +44,7 @@ import {
   Plus,
   Target,
   Trash2,
+  X,
 } from "lucide-react";
 
 type ChallengeEntry = UserChallenge & { challenge: Challenge };
@@ -386,22 +388,28 @@ export default function ChallengesPage() {
   const otherActiveChallenges = activeChallenges.slice(1);
 
   return (
-    <main className="mx-auto min-h-[100dvh] w-full max-w-5xl space-y-5 px-4 pb-24 pt-3 sm:space-y-6 sm:px-6 sm:pt-5" data-testid="page-challenges">
-      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-white/[0.08] pb-3">
+    <main className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col gap-4 overflow-hidden px-4 py-3 sm:gap-5 sm:px-6 sm:py-5" data-testid="page-challenges">
+      <header className="flex shrink-0 flex-wrap items-end justify-between gap-3 border-b border-white/[0.08] pb-3">
         <div>
           <h1 className="font-heading text-3xl font-bold uppercase leading-none tracking-[0.05em] text-white sm:text-4xl">Challenges</h1>
         </div>
-        <Button
-          type="button"
-          onClick={() => setCreateOpen(true)}
-          className="h-9 rounded-full border border-orange-300/35 bg-gradient-to-br from-orange-500 via-orange-600 to-orange-800 px-4 text-xs font-bold text-white shadow-[0_0_14px_rgba(194,65,12,.2)] transition hover:brightness-110"
-          data-testid="button-create-challenge"
-        >
-          <Plus className="mr-1.5 h-4 w-4" /> Create Challenge
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            onClick={() => setCreateOpen(true)}
+            aria-label="Create a personal challenge"
+            className="h-9 rounded-full border border-orange-300/35 bg-gradient-to-br from-orange-500 via-orange-600 to-orange-800 px-4 text-xs font-bold text-white shadow-[0_0_14px_rgba(194,65,12,.2)] transition hover:brightness-110"
+            data-testid="button-create-challenge"
+          >
+            <Plus className="mr-1.5 h-4 w-4" /> Challenge
+          </Button>
+          <Button asChild type="button" size="icon" variant="ghost" className="h-9 w-9 rounded-full border border-white/15 bg-white/[0.04] text-white/85 hover:bg-white/[0.1] hover:text-white" aria-label="Close Challenges" title="Close">
+            <Link href="/profile-hub"><X className="h-4 w-4" /></Link>
+          </Button>
+        </div>
       </header>
 
-      <section aria-label="Your active challenge" className="space-y-2">
+      <section aria-label="Your active challenge" className="shrink-0 space-y-2">
         {challengesQuery.isError ? (
           <Card className="rounded-2xl border border-white/10 bg-white/[0.035] text-zinc-100">
             <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
@@ -463,8 +471,8 @@ export default function ChallengesPage() {
         )}
       </section>
 
-      <section className="space-y-3" aria-label="Personal records and past challenges">
-        <div role="tablist" aria-label="Challenge history" className="flex border-b border-white/[0.1]">
+      <section className="flex min-h-0 flex-1 flex-col overflow-hidden" aria-label="Personal records and past challenges">
+        <div role="tablist" aria-label="Challenge history" className="flex shrink-0 border-b border-white/[0.1]">
           <button
             type="button"
             role="tab"
@@ -492,11 +500,11 @@ export default function ChallengesPage() {
         </div>
 
         {selectedTab === "records" ? (
-          <div role="tabpanel" id="challenge-records-panel" aria-label="Personal Records">
+          <div role="tabpanel" id="challenge-records-panel" aria-label="Personal Records" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <PersonalRecordsSection />
           </div>
         ) : (
-          <section className="space-y-3" role="tabpanel" id="challenge-past-panel" aria-labelledby="tab-past-challenges">
+          <section className="min-h-0 flex-1 overflow-y-auto overscroll-contain" role="tabpanel" id="challenge-past-panel" aria-labelledby="tab-past-challenges">
             {challengesQuery.isLoading ? (
               <div className="divide-y divide-white/[0.07]">
                 {[0, 1].map((index) => <div key={index} className="h-[68px] animate-pulse bg-white/[0.025]" />)}
@@ -507,7 +515,7 @@ export default function ChallengesPage() {
                 <Button type="button" variant="ghost" onClick={() => void challengesQuery.refetch()} className="mt-2 h-8 text-xs text-orange-200 hover:bg-white/[0.06]">Try again</Button>
               </div>
             ) : completedForDisplay.length ? (
-              <div className="max-h-[min(28dvh,300px)] divide-y divide-white/[0.07] overflow-y-auto overscroll-contain pr-1">
+              <div className="divide-y divide-white/[0.07] pr-1">
                 {completedForDisplay.map((entry, index) => {
                   const completedDate = formatDate(entry.completedAt);
                   return (

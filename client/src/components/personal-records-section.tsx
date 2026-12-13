@@ -111,16 +111,17 @@ export default function PersonalRecordsSection() {
       return bestByMetric;
     }, new Map<string, PersonalRecord>());
   return (
-    <section className="space-y-3" aria-label="Personal records" data-testid="challenge-personal-records">
-      <div className="flex justify-end border-b border-white/10 pb-3">
+    <section className="flex flex-col" aria-label="Personal records" data-testid="challenge-personal-records">
+      <div className="flex shrink-0 justify-end border-b border-white/10 pb-3">
         <Button
           type="button"
           size="sm"
           onClick={() => setRecordEditor({ kind: "custom", title: "", value: "" })}
+          aria-label="Create a custom personal record"
           className="h-8 rounded-full border border-orange-300/35 bg-gradient-to-br from-orange-500 via-orange-600 to-orange-800 px-3 text-[10px] font-bold text-white shadow-[0_0_14px_rgba(194,65,12,.16)] transition hover:brightness-110"
           data-testid="button-create-custom-record"
         >
-          <Plus className="mr-1 h-3 w-3" />Create Record
+          <Plus className="mr-1 h-3 w-3" />Record
         </Button>
       </div>
 
@@ -131,7 +132,7 @@ export default function PersonalRecordsSection() {
       ) : isError ? (
         <p className="py-4 text-sm text-red-200">Personal records couldn’t load. Try again later.</p>
       ) : (
-        <div className="max-h-[min(28dvh,300px)] divide-y divide-white/10 overflow-y-auto overscroll-contain pr-1">
+        <div className="divide-y divide-white/10 pr-1">
           {DEFAULT_RECORDS.map((record) => {
             const saved = defaultRecordMap.get(record.metricName);
             return (
