@@ -18,6 +18,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
 const DEFAULT_RECORDS = [
+  { key: "shots-in-a-month", title: "Most Shots Made in a Month", metricName: "Shots Made in a Month", unit: "makes" },
   { key: "threes-in-a-row", title: "Most 3-Pointers Made in a Row", metricName: "Consecutive 3-Pointers", unit: "makes" },
   { key: "free-throws-in-a-row", title: "Most Free Throws Made in a Row", metricName: "Consecutive Free Throws", unit: "makes" },
 ] as const;
@@ -222,7 +223,7 @@ export default function PersonalRecordsSection() {
           <DialogHeader>
             <DialogTitle>{recordEditor?.kind === "default" ? "Update Personal Best" : recordEditor?.id ? "Edit Custom Record" : "Create Custom Record"}</DialogTitle>
             <DialogDescription className="text-zinc-500">
-              {recordEditor?.kind === "default" ? "Enter your current best streak. You can update it when you beat it." : "Name a record that matters to you and enter your best result."}
+              {recordEditor?.kind === "default" ? "Enter your current best for this record. Update it when you beat it." : "Name a record that matters to you and enter your best result."}
             </DialogDescription>
           </DialogHeader>
           {recordEditor && (

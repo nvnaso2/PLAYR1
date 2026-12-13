@@ -7908,6 +7908,7 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
   // ===== TROPHY ROOM RECORDS =====
 
   const trophyDefaultRecordNames: Record<string, string> = {
+    "shots-in-a-month": "Shots Made in a Month",
     "threes-in-a-row": "Consecutive 3-Pointers",
     "free-throws-in-a-row": "Consecutive Free Throws",
   };

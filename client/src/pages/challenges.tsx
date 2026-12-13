@@ -40,7 +40,6 @@ import {
 } from "@/components/ui/select";
 import {
   Check,
-  CheckCircle2,
   CircleDot,
   Loader2,
   Plus,
@@ -131,7 +130,7 @@ function ProgressRing({ percent, value, target, metric }: {
           </linearGradient>
         </defs>
       </svg>
-      <div className="text-center">
+      <div className="relative z-10 grid h-[8.1rem] w-[8.1rem] place-content-center rounded-full border border-white/20 bg-black/25 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.18),0_8px_28px_rgba(0,0,0,.2)] backdrop-blur-md">
         <p className="font-display text-5xl font-black leading-none tracking-tight text-white tabular-nums">{percent}<span className="text-2xl text-orange-300">%</span></p>
         <p className="mt-2 text-xs font-semibold tabular-nums text-zinc-400">{value} / {target}</p>
         <p className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-zinc-600">{formatLabel(metric)}</p>
@@ -166,15 +165,15 @@ function ActiveChallengeCard({
 
   return (
     <Card
-      className={`relative overflow-hidden rounded-[1.35rem] border border-white/[0.11] bg-white/[0.035] text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,.055)] backdrop-blur-xl ${featured ? "md:min-h-[320px]" : ""}`}
+      className={`relative overflow-hidden text-zinc-100 ${featured ? "min-h-0 rounded-none border-0 bg-transparent shadow-none backdrop-blur-0" : "rounded-[1.35rem] border border-white/[0.11] bg-white/[0.035] shadow-[inset_0_1px_0_rgba(255,255,255,.055)] backdrop-blur-xl"}`}
       data-testid={`${featured ? "featured-" : ""}active-challenge-${entry.id}`}
     >
       {featured && <div className="pointer-events-none absolute -right-20 -top-28 h-72 w-72 rounded-full bg-orange-500/[0.055] blur-3xl" />}
-      <CardContent className={`relative ${featured ? "grid gap-6 p-5 sm:p-7 md:grid-cols-[1fr_auto] md:items-center" : "space-y-3 p-4"}`}>
-        <div className="min-w-0">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="mb-2 flex flex-wrap items-center gap-2">
+      <CardContent className={`relative ${featured ? "flex flex-col items-center p-0 text-center sm:py-3" : "space-y-3 p-4"}`}>
+        <div className={`min-w-0 ${featured ? "w-full max-w-2xl" : ""}`}>
+          <div className={`flex items-start gap-3 ${featured ? "justify-center" : "justify-between"}`}>
+            <div className={`min-w-0 ${featured ? "flex flex-col items-center" : ""}`}>
+              <div className="mb-2 flex flex-wrap items-center justify-center gap-2">
                 <Badge className="border border-orange-400/25 bg-orange-500/[0.08] text-[9px] font-bold uppercase tracking-[0.14em] text-orange-200">
                   <CircleDot className="mr-1 h-3 w-3" /> In progress
                 </Badge>
@@ -182,11 +181,11 @@ function ActiveChallengeCard({
                   {formatLabel(entry.challenge.category)} · {formatLabel(entry.challenge.goalType)}
                 </span>
               </div>
-              <h3 className={`truncate font-heading font-bold uppercase text-white ${featured ? "text-2xl sm:text-3xl" : "text-base"}`}>
+              <h3 className={`font-heading font-bold uppercase text-white ${featured ? "text-2xl sm:text-3xl" : "truncate text-base"}`}>
                 {entry.challenge.name}
               </h3>
               {entry.challenge.description && (
-                <p className={`mt-2 max-w-xl text-xs leading-relaxed text-zinc-400 ${featured ? "" : "line-clamp-2"}`}>
+                <p className={`mt-2 max-w-xl text-xs leading-relaxed text-zinc-400 ${featured ? "mx-auto" : "line-clamp-2"}`}>
                   {entry.challenge.description}
                 </p>
               )}
@@ -219,8 +218,13 @@ function ActiveChallengeCard({
             </div>
           )}
 
+          {featured && (
+            <div className="my-6 flex justify-center">
+              <ProgressRing percent={percent} value={currentValue} target={targetValue} metric={entry.challenge.metric} />
+            </div>
+          )}
           <form
-            className={`flex gap-2 ${featured ? "mt-6 max-w-sm" : "mt-4"}`}
+            className={`flex gap-2 ${featured ? "mx-auto mt-1 w-full max-w-sm" : "mt-4"}`}
             onSubmit={(event) => {
               event.preventDefault();
               const value = Number(progressValue);
@@ -249,9 +253,6 @@ function ActiveChallengeCard({
             </Button>
           </form>
         </div>
-        {featured && (
-          <ProgressRing percent={percent} value={currentValue} target={targetValue} metric={entry.challenge.metric} />
-        )}
       </CardContent>
     </Card>
   );
@@ -264,6 +265,7 @@ export default function ChallengesPage() {
   const [draft, setDraft] = useState<ChallengeDraft>(EMPTY_CHALLENGE);
   const [progressDrafts, setProgressDrafts] = useState<Record<string, string>>({});
   const [challengeToRemove, setChallengeToRemove] = useState<string | null>(null);
+  const [selectedTab, setSelectedTab] = useState<"records" | "past">("records");
 
   const challengesQuery = useQuery<ChallengeEntry[]>({ queryKey: challengeQueryKey });
 
@@ -326,9 +328,7 @@ export default function ChallengesPage() {
     <main className="mx-auto min-h-[100dvh] w-full max-w-5xl space-y-8 px-4 pb-24 pt-6 sm:px-6 sm:pt-8" data-testid="page-challenges">
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
         <div>
-          <p className="mb-1 text-[9px] font-bold uppercase tracking-[0.28em] text-orange-300/80">PLAYR1 · Training log</p>
           <h1 className="font-heading text-3xl font-bold uppercase leading-none tracking-[0.05em] text-white sm:text-4xl">Challenges</h1>
-          <p className="mt-2 text-xs text-zinc-500">Set the work. Stack the proof.</p>
         </div>
         <Button
           type="button"
@@ -340,17 +340,7 @@ export default function ChallengesPage() {
         </Button>
       </header>
 
-      <section aria-label="Your challenges" className="space-y-5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Target className="h-4 w-4 text-orange-300" />
-            <h2 className="font-heading text-lg font-bold uppercase tracking-wide text-white">Active work</h2>
-          </div>
-          <Badge className="border border-white/10 bg-white/[0.045] text-[9px] uppercase tracking-wider text-zinc-400">
-            {activeChallenges.length} active
-          </Badge>
-        </div>
-
+      <section aria-label="Your active challenge" className="space-y-3">
         {challengesQuery.isError ? (
           <Card className="rounded-2xl border border-white/10 bg-white/[0.035] text-zinc-100">
             <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
@@ -412,47 +402,82 @@ export default function ChallengesPage() {
         )}
       </section>
 
-      <section className="space-y-3" aria-labelledby="challenge-history-heading">
-        <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-zinc-400" />
-            <h2 id="challenge-history-heading" className="font-heading text-lg font-bold uppercase tracking-wide text-white">Past challenges</h2>
-          </div>
-          <span className="text-[10px] font-bold tabular-nums text-zinc-600">{completedChallenges.length} cleared</span>
+      <section className="space-y-5" aria-label="Personal records and past challenges">
+        <div role="tablist" aria-label="Challenge history" className="flex border-b border-white/[0.1]">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={selectedTab === "records"}
+            aria-controls="challenge-records-panel"
+            onClick={() => setSelectedTab("records")}
+            className={`relative px-4 py-3 text-xs font-bold uppercase tracking-[0.12em] transition-colors ${selectedTab === "records" ? "text-orange-200" : "text-zinc-500 hover:text-zinc-200"}`}
+            data-testid="tab-personal-records"
+          >
+            Personal Records
+            {selectedTab === "records" && <span className="absolute inset-x-4 bottom-0 h-0.5 rounded-full bg-orange-500" />}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={selectedTab === "past"}
+            aria-controls="challenge-past-panel"
+            onClick={() => setSelectedTab("past")}
+            className={`relative px-4 py-3 text-xs font-bold uppercase tracking-[0.12em] transition-colors ${selectedTab === "past" ? "text-orange-200" : "text-zinc-500 hover:text-zinc-200"}`}
+            data-testid="tab-past-challenges"
+          >
+            Past Challenges
+            {selectedTab === "past" && <span className="absolute inset-x-4 bottom-0 h-0.5 rounded-full bg-orange-500" />}
+          </button>
         </div>
-        {challengesQuery.isLoading ? (
-          <div className="divide-y divide-white/[0.07]">
-            {[0, 1].map((index) => <div key={index} className="h-[68px] animate-pulse bg-white/[0.025]" />)}
-          </div>
-        ) : completedChallenges.length ? (
-          <div className="divide-y divide-white/[0.07]">
-            {completedChallenges.map((entry) => {
-              const completedDate = formatDate(entry.completedAt);
-              return (
-                <article key={entry.id} className="flex items-center gap-3 py-3.5" data-testid={`completed-challenge-${entry.id}`}>
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/[0.13] bg-white/[0.045] text-zinc-200">
-                    <Check className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-bold text-zinc-100">{entry.challenge.name}</p>
-                    <p className="mt-1 truncate text-[9px] uppercase tracking-[0.12em] text-zinc-600">
-                      {formatLabel(entry.challenge.category)} · {formatLabel(entry.challenge.metric)}
-                      {completedDate ? ` · ${completedDate}` : ""}
-                    </p>
-                  </div>
-                  <p className="shrink-0 text-right font-display text-lg font-black tabular-nums text-orange-200">
-                    {Number(entry.currentValue ?? entry.challenge.targetValue)}<span className="ml-1 text-[9px] font-bold uppercase text-orange-300/70">{formatLabel(entry.challenge.metric)}</span>
-                  </p>
-                </article>
-              );
-            })}
-          </div>
-        ) : !challengesQuery.isError ? (
-          <p className="py-5 text-center text-xs text-zinc-600">Completed challenges will be kept here as proof of your work.</p>
-        ) : null}
-      </section>
 
-      <PersonalRecordsSection />
+        {selectedTab === "records" ? (
+          <div role="tabpanel" id="challenge-records-panel" aria-label="Personal Records">
+            <PersonalRecordsSection />
+          </div>
+        ) : (
+          <section className="space-y-3" role="tabpanel" id="challenge-past-panel" aria-labelledby="tab-past-challenges">
+            <div className="flex items-center justify-between pb-1">
+              <h2 className="font-heading text-lg font-bold uppercase tracking-wide text-white">Completed challenges</h2>
+              <span className="text-[10px] font-bold tabular-nums text-zinc-600">{completedChallenges.length} cleared</span>
+            </div>
+            {challengesQuery.isLoading ? (
+              <div className="divide-y divide-white/[0.07]">
+                {[0, 1].map((index) => <div key={index} className="h-[68px] animate-pulse bg-white/[0.025]" />)}
+              </div>
+            ) : challengesQuery.isError ? (
+              <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] px-4 py-6 text-center">
+                <p className="text-xs text-zinc-400">Completed challenges couldn’t load.</p>
+                <Button type="button" variant="ghost" onClick={() => void challengesQuery.refetch()} className="mt-2 h-8 text-xs text-orange-200 hover:bg-white/[0.06]">Try again</Button>
+              </div>
+            ) : completedChallenges.length ? (
+              <div className="divide-y divide-white/[0.07]">
+                {completedChallenges.map((entry) => {
+                  const completedDate = formatDate(entry.completedAt);
+                  return (
+                    <article key={entry.id} className="flex items-center gap-3 py-3.5" data-testid={`completed-challenge-${entry.id}`}>
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/[0.13] bg-white/[0.045] text-zinc-200">
+                        <Check className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-bold text-zinc-100">{entry.challenge.name}</p>
+                        <p className="mt-1 truncate text-[9px] uppercase tracking-[0.12em] text-zinc-600">
+                          {formatLabel(entry.challenge.category)} · {formatLabel(entry.challenge.metric)}
+                          {completedDate ? ` · ${completedDate}` : ""}
+                        </p>
+                      </div>
+                      <p className="shrink-0 text-right font-display text-lg font-black tabular-nums text-orange-200">
+                        {Number(entry.currentValue ?? entry.challenge.targetValue)}<span className="ml-1 text-[9px] font-bold uppercase text-orange-300/70">{formatLabel(entry.challenge.metric)}</span>
+                      </p>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="py-8 text-center text-xs text-zinc-500">Completed challenges will be kept here as proof of your work.</p>
+            )}
+          </section>
+        )}
+      </section>
 
       <Dialog
         open={createOpen}
