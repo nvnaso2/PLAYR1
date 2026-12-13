@@ -53,9 +53,9 @@ type CompletedChallengeDisplay = {
   metric: string;
   currentValue: number;
   targetValue: number;
+  startedAt: string | Date | null | undefined;
   completedAt: string | Date | null | undefined;
   description?: string | null;
-  isSample: boolean;
 };
 type ChallengeDraft = {
   name: string;
@@ -95,11 +95,58 @@ function formatLabel(value: string) {
 }
 
 function formatDate(value: string | Date | null | undefined) {
+  const date = getValidDate(value);
+  return date?.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) ?? null;
+}
+
+function getValidDate(value: string | Date | null | undefined) {
   if (!value) return null;
-  const date = new Date(value);
-  return Number.isFinite(date.getTime())
-    ? date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
-    : null;
+  const date = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? new Date(`${value}T12:00:00`)
+    : new Date(value);
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+
+function formatElapsedTime(startedAt: string | Date | null | undefined, completedAt: string | Date | null | undefined) {
+  const start = getValidDate(startedAt);
+  const end = getValidDate(completedAt);
+  if (!start || !end || end.getTime() < start.getTime()) return null;
+
+  const totalMinutes = Math.floor((end.getTime() - start.getTime()) / 60_000);
+  if (totalMinutes < 1) return "Less than a minute";
+
+  const days = Math.floor(totalMinutes / 1_440);
+  const hours = Math.floor((totalMinutes % 1_440) / 60);
+  const minutes = totalMinutes % 60;
+  const parts = [
+    days ? `${days} ${days === 1 ? "day" : "days"}` : "",
+    hours ? `${hours} ${hours === 1 ? "hour" : "hours"}` : "",
+    minutes ? `${minutes} ${minutes === 1 ? "minute" : "minutes"}` : "",
+  ].filter(Boolean);
+  return parts.slice(0, 2).join(", ");
+}
+
+const CHALLENGE_FINISHES = [
+  { edge: "#e6a72e", light: "#fff1a8", mid: "#8d5112", glow: "rgba(245,190,65,.16)" },
+  { edge: "#aab7c5", light: "#ffffff", mid: "#586474", glow: "rgba(203,213,225,.14)" },
+  { edge: "#b96537", light: "#ffd0a3", mid: "#67341f", glow: "rgba(199,112,65,.15)" },
+  { edge: "#f97316", light: "#ffe2bd", mid: "#8e2d0b", glow: "rgba(249,115,22,.17)" },
+  { edge: "#63bce9", light: "#e2f7ff", mid: "#275879", glow: "rgba(125,211,252,.15)" },
+] as const;
+
+function CompletedPlaque({ index }: { index: number }) {
+  const finish = CHALLENGE_FINISHES[index % CHALLENGE_FINISHES.length];
+  return (
+    <span
+      aria-hidden="true"
+      className="relative flex h-9 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-black/30 shadow-[inset_0_1px_0_rgba(255,255,255,.28)]"
+      style={{ borderColor: `${finish.edge}88`, boxShadow: `0 0 12px ${finish.glow}, inset 0 1px 0 rgba(255,255,255,.28)` }}
+    >
+      <span className="absolute inset-x-1.5 top-1 h-px opacity-70" style={{ background: finish.light }} />
+      <Check className="relative h-4 w-4" style={{ color: finish.edge }} />
+      <span className="absolute inset-x-1.5 bottom-1 h-px opacity-50" style={{ background: finish.mid }} />
+    </span>
+  );
 }
 
 function ProgressRing({ percent, value, target, metric }: {
@@ -325,9 +372,9 @@ export default function ChallengesPage() {
   const activeChallenges = entries.filter((entry) => !entry.isCompleted);
   const completedChallenges = entries.filter((entry) => entry.isCompleted);
   const sampleCompletedChallenges = [
-    { id: "sample-free-throws", name: "Free Throw Run", category: "shooting", metric: "makes", currentValue: 25, targetValue: 25, completedAt: "2026-12-10" },
-    { id: "sample-handle", name: "Two-Ball Control", category: "ball-handling", metric: "dribbles", currentValue: 200, targetValue: 200, completedAt: "2026-12-04" },
-    { id: "sample-finishing", name: "Strong-Hand Finishes", category: "finishing", metric: "makes", currentValue: 40, targetValue: 40, completedAt: "2026-11-28" },
+    { id: "sample-free-throws", name: "Free Throw Run", category: "shooting", metric: "makes", currentValue: 25, targetValue: 25, startedAt: "2026-12-08T12:00:00", completedAt: "2026-12-10" },
+    { id: "sample-handle", name: "Two-Ball Control", category: "ball-handling", metric: "dribbles", currentValue: 200, targetValue: 200, startedAt: "2026-11-30T12:00:00", completedAt: "2026-12-04" },
+    { id: "sample-finishing", name: "Strong-Hand Finishes", category: "finishing", metric: "makes", currentValue: 40, targetValue: 40, startedAt: "2026-11-25T12:00:00", completedAt: "2026-11-28" },
   ];
   const completedForDisplay = completedChallenges.length > 0
     ? completedChallenges.map((entry) => ({
@@ -337,12 +384,12 @@ export default function ChallengesPage() {
         metric: entry.challenge.metric,
         currentValue: Number(entry.currentValue ?? entry.challenge.targetValue),
         targetValue: entry.challenge.targetValue,
+        startedAt: entry.startedAt,
         completedAt: entry.completedAt,
         description: entry.challenge.description,
-        isSample: false,
       }))
     : import.meta.env.DEV
-      ? sampleCompletedChallenges.map((entry) => ({ ...entry, description: null, isSample: true }))
+      ? sampleCompletedChallenges.map((entry) => ({ ...entry, description: null }))
       : [];
   const featuredChallenge = activeChallenges[0];
   const otherActiveChallenges = activeChallenges.slice(1);
@@ -472,14 +519,6 @@ export default function ChallengesPage() {
               <div className="max-h-[min(28dvh,300px)] divide-y divide-white/[0.07] overflow-y-auto overscroll-contain pr-1">
                 {completedForDisplay.map((entry, index) => {
                   const completedDate = formatDate(entry.completedAt);
-                  const finishColor = ["gold", "silver", "bronze", "orange", "ice"][index % 5];
-                  const finishStyles: Record<string, string> = {
-                    gold: "border-amber-200/35 bg-[linear-gradient(135deg,rgba(250,204,21,.24),rgba(255,255,255,.035)_55%,rgba(0,0,0,.22))] text-amber-100",
-                    silver: "border-slate-200/35 bg-[linear-gradient(135deg,rgba(203,213,225,.24),rgba(255,255,255,.035)_55%,rgba(0,0,0,.22))] text-slate-100",
-                    bronze: "border-orange-300/35 bg-[linear-gradient(135deg,rgba(180,83,9,.3),rgba(255,255,255,.035)_55%,rgba(0,0,0,.22))] text-orange-200",
-                    orange: "border-orange-300/35 bg-[linear-gradient(135deg,rgba(249,115,22,.24),rgba(255,255,255,.035)_55%,rgba(0,0,0,.22))] text-orange-100",
-                    ice: "border-sky-200/35 bg-[linear-gradient(135deg,rgba(125,211,252,.23),rgba(255,255,255,.035)_55%,rgba(0,0,0,.22))] text-sky-100",
-                  };
                   return (
                     <button
                       key={entry.id}
@@ -489,14 +528,9 @@ export default function ChallengesPage() {
                       aria-label={`View completed challenge ${entry.name}`}
                       data-testid={`completed-challenge-${entry.id}`}
                     >
-                      <span className={`grid h-9 w-11 shrink-0 place-items-center rounded-md border shadow-[inset_0_1px_0_rgba(255,255,255,.16)] ${finishStyles[finishColor]}`}>
-                        <Check className="h-4 w-4" />
-                      </span>
+                      <CompletedPlaque index={index} />
                       <div className="min-w-0 flex-1">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <p className="truncate text-xs font-bold text-zinc-100">{entry.name}</p>
-                          {entry.isSample && <span className="shrink-0 rounded-sm border border-orange-300/20 bg-orange-500/[0.06] px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wider text-orange-200/75">Sample · dev only</span>}
-                        </div>
+                        <p className="truncate text-xs font-bold text-zinc-100">{entry.name}</p>
                         <p className="mt-1 truncate text-[9px] uppercase tracking-[0.12em] text-zinc-600">
                           {formatLabel(entry.category)} · {formatLabel(entry.metric)}
                           {completedDate ? ` · ${completedDate}` : ""}
@@ -521,10 +555,7 @@ export default function ChallengesPage() {
           {selectedCompleted && (
             <>
               <DialogHeader className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-orange-200">Challenge complete</span>
-                  {selectedCompleted.isSample && <span className="rounded-sm border border-orange-300/25 bg-orange-500/[0.08] px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wider text-orange-100">Sample · dev only</span>}
-                </div>
+                <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-orange-200">Challenge complete</span>
                 <DialogTitle className="font-heading text-2xl font-bold uppercase leading-tight tracking-wide">{selectedCompleted.name}</DialogTitle>
                 <p className="text-xs uppercase tracking-[0.15em] text-white/65">{formatLabel(selectedCompleted.category)} <span className="px-1 text-white/30">/</span> {formatLabel(selectedCompleted.metric)}</p>
               </DialogHeader>
@@ -535,9 +566,19 @@ export default function ChallengesPage() {
                 </p>
                 <p className="mt-1 text-xs text-white/65">Target: {selectedCompleted.targetValue} {formatLabel(selectedCompleted.metric)}</p>
               </div>
-              <div className="space-y-1">
-                <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/45">Completed</p>
-                <p className="text-sm font-medium text-white">{formatDate(selectedCompleted.completedAt) ?? "Date unavailable"}</p>
+              <div className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-white/[0.025] p-4 sm:grid-cols-3">
+                <div className="space-y-1">
+                  <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/45">Date started</p>
+                  <p className="text-sm font-medium text-white">{formatDate(selectedCompleted.startedAt) ?? "Date unavailable"}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/45">Total time</p>
+                  <p className="text-sm font-medium text-white">{formatElapsedTime(selectedCompleted.startedAt, selectedCompleted.completedAt) ?? "Duration unavailable"}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/45">Completed date</p>
+                  <p className="text-sm font-medium text-white">{formatDate(selectedCompleted.completedAt) ?? "Date unavailable"}</p>
+                </div>
               </div>
               {selectedCompleted.description && (
                 <div className="space-y-1">
