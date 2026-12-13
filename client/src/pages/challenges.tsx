@@ -371,13 +371,7 @@ export default function ChallengesPage() {
   const entries = challengesQuery.data ?? [];
   const activeChallenges = entries.filter((entry) => !entry.isCompleted);
   const completedChallenges = entries.filter((entry) => entry.isCompleted);
-  const sampleCompletedChallenges = [
-    { id: "sample-free-throws", name: "Free Throw Run", category: "shooting", metric: "makes", currentValue: 25, targetValue: 25, startedAt: "2026-12-08T12:00:00", completedAt: "2026-12-10" },
-    { id: "sample-handle", name: "Two-Ball Control", category: "ball-handling", metric: "dribbles", currentValue: 200, targetValue: 200, startedAt: "2026-11-30T12:00:00", completedAt: "2026-12-04" },
-    { id: "sample-finishing", name: "Strong-Hand Finishes", category: "finishing", metric: "makes", currentValue: 40, targetValue: 40, startedAt: "2026-11-25T12:00:00", completedAt: "2026-11-28" },
-  ];
-  const completedForDisplay = completedChallenges.length > 0
-    ? completedChallenges.map((entry) => ({
+  const completedForDisplay = completedChallenges.map((entry) => ({
         id: entry.id,
         name: entry.challenge.name,
         category: entry.challenge.category,
@@ -387,10 +381,7 @@ export default function ChallengesPage() {
         startedAt: entry.startedAt,
         completedAt: entry.completedAt,
         description: entry.challenge.description,
-      }))
-    : import.meta.env.DEV
-      ? sampleCompletedChallenges.map((entry) => ({ ...entry, description: null }))
-      : [];
+      }));
   const featuredChallenge = activeChallenges[0];
   const otherActiveChallenges = activeChallenges.slice(1);
 

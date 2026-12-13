@@ -20,7 +20,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  ArrowLeft, ArrowUp, BookOpen, Brain, ChevronRight, Dumbbell,
+  ArrowUp, BookOpen, Brain, ChevronRight, Dumbbell,
   Edit3, Filter, Loader2, Search,
   Trash2, Trophy, X,
 } from "lucide-react";
@@ -83,14 +83,13 @@ function CoachPMark({ size = 16 }: { size?: number }) {
 }
 
 function EntryEditor({
-  entry, type, isPro, onTypeChange, onOpenArchive, entryCount, initialSourceKind, initialSourceId, onBack, onDone, onSaved,
+  entry, type, isPro, onTypeChange, onOpenArchive, initialSourceKind, initialSourceId, onBack, onDone, onSaved,
 }: {
   entry?: JournalEntry;
   type: JournalType;
   isPro: boolean;
   onTypeChange?: (type: JournalType) => void;
   onOpenArchive?: () => void;
-  entryCount?: number;
   initialSourceKind?: SourceKind | null;
   initialSourceId?: string | null;
   onBack?: () => void;
@@ -181,7 +180,7 @@ function EntryEditor({
       type="button"
       variant="ghost"
       size="icon"
-      className="h-10 w-10 shrink-0 p-0 text-zinc-200 hover:bg-transparent"
+      className="h-9 w-9 shrink-0 rounded-full text-zinc-200 hover:bg-zinc-900 hover:text-white"
       aria-label="Learn about Coach P analysis"
       title="Learn about Coach P analysis"
       onClick={() => setAnalysisDialogOpen(true)}
@@ -200,24 +199,23 @@ function EntryEditor({
   return (
     <div className="space-y-5">
       {!entry && <>
-        <div className="flex items-center gap-2">
-          {onBack && <Button type="button" variant="ghost" className="h-10 shrink-0 gap-1.5 px-2 text-zinc-300 hover:bg-zinc-900 hover:text-white" onClick={onBack}>
-            <ArrowLeft className="h-4 w-4" />
-            <span className="text-xs font-semibold">Back</span>
-          </Button>}
+        <div className="flex items-center justify-end gap-2 border-b border-zinc-800 pb-3">
           {onOpenArchive && <Button
             variant="outline"
-            className="h-10 shrink-0 gap-2 rounded-xl border-zinc-800 bg-zinc-950 px-2.5 text-zinc-200 hover:border-orange-500/50 hover:bg-zinc-900"
+            className="h-9 shrink-0 gap-2 rounded-full border-zinc-700 bg-zinc-950 px-3 text-xs font-semibold text-zinc-200 hover:border-zinc-500 hover:bg-zinc-900"
             onClick={onOpenArchive}
             data-testid="button-past-entries"
           >
-            <BookOpen className="h-4 w-4 text-orange-400" />
-            <span className="text-xs font-semibold">Past entries</span>
-            <span className="rounded-full bg-zinc-900 px-1.5 py-0.5 text-[10px] tabular-nums text-zinc-400">{entryCount ?? 0}</span>
+            <BookOpen className="h-3.5 w-3.5 text-[#c9b18f]" />
+            <span>Past entries</span>
           </Button>}
-          <div className="ml-auto">{coachAnalysisButton}</div>
+          {coachAnalysisButton}
+          {onBack && <Button type="button" variant="outline" size="icon" aria-label="Close journal and return to Hub" title="Return to Hub" className="h-9 w-9 shrink-0 rounded-full border-zinc-700 bg-zinc-950 text-zinc-200 hover:border-zinc-500 hover:bg-zinc-900 hover:text-white" onClick={onBack}>
+            <X className="h-4 w-4" />
+          </Button>}
         </div>
         <div>
+          <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500" htmlFor="journal-type-select">Reflection type</label>
         <Select
           value={freeWrite ? "free-write" : type}
           disabled={Boolean(savedDraftId)}
@@ -228,12 +226,13 @@ function EntryEditor({
         >
           <SelectTrigger
             aria-label="Choose reflection type"
-            className="h-10 min-w-0 flex-1 rounded-xl border-zinc-800 bg-zinc-950 px-3 text-sm text-zinc-100 focus:ring-orange-500/40"
+            id="journal-type-select"
+            className="h-10 min-w-0 flex-1 rounded-lg border-zinc-700 bg-[#151515] px-3 text-sm text-zinc-100 focus:ring-orange-500/40"
             data-testid="select-journal-type"
           >
             <SelectValue placeholder="Choose a reflection" />
           </SelectTrigger>
-          <SelectContent className="border-zinc-800 bg-zinc-950 text-zinc-100">
+          <SelectContent className="border-zinc-700 bg-zinc-950 text-zinc-100">
             <SelectItem value="post-workout" className="focus:bg-orange-500/15 focus:text-white">
               <span className="flex items-center gap-2"><Dumbbell className="h-4 w-4 text-orange-400" />Practice</span>
             </SelectItem>
@@ -247,7 +246,7 @@ function EntryEditor({
               <span className="flex items-center gap-2"><Edit3 className="h-4 w-4 text-orange-400" />Free write</span>
             </SelectItem>
           </SelectContent>
-        </Select>
+          </Select>
         </div>
       </>}
       {entryActions}
@@ -256,35 +255,35 @@ function EntryEditor({
         <section className="space-y-3" aria-label="Saved reflection prompts">
           <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Saved prompt responses</p>
           {savedPrompts.map((prompt) => (
-            <div key={prompt.promptId} className="space-y-2 rounded-lg border border-[#51463b] bg-[#29251f] p-3">
-              <p className="text-sm font-medium leading-relaxed text-[#e8ddcd]">{prompt.question}</p>
-              <Textarea value={answers[prompt.promptId] || ""} onChange={(event) => setAnswers((current) => ({ ...current, [prompt.promptId]: event.target.value }))} placeholder="Your response (optional)" className="min-h-[84px] border-zinc-700 bg-[#1b1a18] text-zinc-100" />
+              <div key={prompt.promptId} className="space-y-2 rounded-lg border border-[#ded4c7] bg-[#f7f3ec] p-3">
+               <p className="text-sm font-medium leading-relaxed text-[#38332d]">{prompt.question}</p>
+               <Textarea value={answers[prompt.promptId] || ""} onChange={(event) => setAnswers((current) => ({ ...current, [prompt.promptId]: event.target.value }))} placeholder="Your response (optional)" className="min-h-[84px] border-[#d2c6b6] bg-[#fffdf9] text-[#292621] placeholder:text-[#9a8d7c]" />
             </div>
           ))}
         </section>
       )}
-      <div className="relative overflow-hidden rounded-xl border border-[#76634e] border-l-[3px] border-l-orange-500 bg-[#eee5d6] shadow-[0_14px_40px_rgba(0,0,0,.25)]">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-7 border-r border-[#c9bba6] bg-[#e3d8c7]" />
-        <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-[27px] top-0 w-px bg-[#d0c1ac]" />
+      <div className="relative overflow-hidden rounded-xl border border-[#b9aa96] border-l-[3px] border-l-[#72563b] bg-[#fffdf9] shadow-[0_18px_48px_rgba(0,0,0,.32)]">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-7 border-r border-[#d8cbbb] bg-[#eee8de]" />
+        <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-[27px] top-0 w-px bg-[#dfd4c6]" />
         {activePrompt && <div className="relative px-11 pb-1 pt-5 pr-5 text-[#38332d]">
-          <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#8c5b2e]">A prompt to get started</p>
+          <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#72563b]">A prompt to get started</p>
           <p className="text-sm font-medium leading-6">{activePrompt.question}</p>
         </div>}
         <label htmlFor="journal-thoughts" className="sr-only">Your thoughts</label>
-        <Textarea id="journal-thoughts" value={thoughts} onChange={(event) => setThoughts(event.target.value)} placeholder={activePrompt ? "Write your response…" : "Start anywhere…"} className="relative min-h-[330px] resize-y rounded-none border-0 bg-transparent py-5 pl-11 pr-5 text-[16px] leading-[32px] text-[#38332d] placeholder:text-[#9a8d7c] shadow-none focus-visible:ring-0 sm:min-h-[390px]" style={{ backgroundImage: "repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgba(118, 99, 78, 0.17) 32px)", backgroundPosition: "0 9px" }} data-testid="textarea-journal-thoughts" />
-        {!entry && <div className="flex justify-end border-t border-[#d0c1ac] px-4 py-3 pl-11">
+        <Textarea id="journal-thoughts" value={thoughts} onChange={(event) => setThoughts(event.target.value)} placeholder={activePrompt ? "Write your response…" : "Start anywhere…"} className="relative min-h-[330px] resize-y rounded-none border-0 bg-transparent py-5 pl-11 pr-5 text-[16px] leading-[32px] text-[#292621] placeholder:text-[#9a8d7c] shadow-none focus-visible:ring-0 sm:min-h-[390px]" style={{ backgroundImage: "repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgba(118, 99, 78, 0.14) 32px)", backgroundPosition: "0 9px" }} data-testid="textarea-journal-thoughts" />
+        {!entry && <div className="flex justify-end border-t border-[#ded4c7] px-4 py-3 pl-11">
           <Button
             size="sm"
-            className="h-8 border border-[#b67a3f] bg-[#30271e] px-3 text-[11px] font-semibold tracking-wide text-[#f2e6d7] shadow-sm hover:bg-[#403324]"
+            className="h-8 border border-[#4c4032] bg-[#211e19] px-3 text-[11px] font-semibold tracking-wide text-[#f4efe7] shadow-sm hover:bg-[#383128]"
             disabled={mutation.isPending || analysisPending || !hasReflectionContent}
             onClick={() => mutation.mutate()}
             data-testid="button-save-journal"
           >
             {mutation.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-            Complete <ChevronRight className="ml-1 h-3.5 w-3.5 text-orange-400" />
+            Save reflection <ChevronRight className="ml-1 h-3.5 w-3.5 text-[#c9b18f]" />
           </Button>
         </div>}
-        <span aria-hidden="true" className="absolute right-0 top-5 h-8 w-3 rounded-l-sm bg-orange-500" />
+        <span aria-hidden="true" className="absolute right-0 top-5 h-8 w-3 rounded-l-sm bg-[#72563b]" />
       </div>
       <Dialog open={analysisDialogOpen} onOpenChange={setAnalysisDialogOpen}>
         <DialogContent className="dark max-w-sm overflow-hidden rounded-2xl border border-zinc-800 bg-black p-0 text-zinc-100 shadow-2xl">
@@ -501,7 +500,6 @@ export default function JournalPage() {
                 onTypeChange={setSelectedType}
                 onBack={() => navigate("/hub")}
                 onOpenArchive={() => setShowAllEntries(true)}
-                entryCount={entries.length}
                 initialSourceKind={initialSourceKind}
                 initialSourceId={initialSourceId}
                 onDone={resetDraft}
@@ -509,19 +507,22 @@ export default function JournalPage() {
               />
             </section>
           ) : <>
-           <section className="relative min-w-0 overflow-hidden rounded-xl border border-[#c9bba6] border-l-[3px] border-l-orange-500 bg-[#eee5d6] text-[#38332d] shadow-[0_14px_40px_rgba(0,0,0,.25)]" aria-labelledby="saved-reflections-heading">
-             <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-7 border-r border-[#c9bba6] bg-[#e3d8c7]" />
-             <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-[27px] top-0 w-px bg-[#d0c1ac]" />
-             <div className="relative space-y-4 py-5 pl-11 pr-4 sm:pl-14 sm:pr-6">
-            <div className="mb-4 flex items-end justify-between gap-3">
-              <div>
-                 <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#8c5b2e]">The archive</p>
-                <h2 id="saved-reflections-heading" className="text-xl font-bold">Past entries</h2>
-              </div>
-               <Button variant="outline" className="border-[#c9bba6] bg-[#f8f3eb] text-[#38332d] hover:bg-[#e3d8c7]" onClick={() => setShowAllEntries(false)}>Back to notebook</Button>
-            </div>
+           <section className="relative min-w-0 overflow-hidden rounded-xl border border-[#b9aa96] border-l-[3px] border-l-[#72563b] bg-[#fffdf9] text-[#292621] shadow-[0_18px_48px_rgba(0,0,0,.32)]" aria-labelledby="saved-reflections-heading">
+              <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-7 border-r border-[#d8cbbb] bg-[#eee8de]" />
+              <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-[27px] top-0 w-px bg-[#dfd4c6]" />
+              <div className="relative space-y-4 py-5 pl-11 pr-4 sm:pl-14 sm:pr-6">
+              <div className="mb-4 flex items-center justify-between gap-3 border-b border-[#e2d9cd] pb-4">
+               <div className="min-w-0">
+                 <h2 id="saved-reflections-heading" className="text-xl font-bold">Past entries</h2>
+               </div>
+               <div className="flex shrink-0 items-center gap-2">
+                 <Button variant="outline" className="h-9 rounded-full border-[#c9bba6] bg-[#f5f0e8] px-3 text-xs font-semibold text-[#38332d] hover:bg-[#e9e0d3]" onClick={() => setShowAllEntries(false)}>Back to notebook</Button>
+                 <Button type="button" variant="outline" size="icon" aria-label="Close journal and return to Hub" title="Return to Hub" className="h-9 w-9 rounded-full border-[#c9bba6] bg-[#f5f0e8] text-[#38332d] hover:bg-[#e9e0d3]" onClick={() => navigate("/hub")}><X className="h-4 w-4" /></Button>
+               </div>
+             </div>
 
-            <div className="mb-4 flex items-center gap-2">
+              <div className="mb-4">
+               <div className="flex items-center gap-2">
               <div className="relative min-w-0 flex-1">
                  <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8b7b68]" />
                 <Input
@@ -529,24 +530,24 @@ export default function JournalPage() {
                   onChange={(event) => setSearch(event.target.value)}
                   aria-label="Search journal entries"
                   placeholder="Search your pages"
-                   className="h-10 rounded-lg border-[#c9bba6] bg-[#f8f3eb] pl-9 text-sm text-[#38332d] placeholder:text-[#9a8c7b] focus-visible:border-orange-500"
+                    className="h-10 rounded-lg border-[#d2c6b6] bg-[#fffdf9] pl-9 text-sm text-[#38332d] placeholder:text-[#9a8c7b] focus-visible:border-[#72563b]"
                   data-testid="input-journal-search"
                 />
               </div>
               <details className="group relative shrink-0">
-                 <summary className="flex h-10 cursor-pointer list-none items-center gap-2 rounded-lg border border-[#c9bba6] bg-[#f8f3eb] px-3 text-xs font-medium text-[#6c6258] transition hover:border-[#a9957e] hover:text-[#38332d] marker:hidden">
+                  <summary className="flex h-10 cursor-pointer list-none items-center gap-2 rounded-lg border border-[#d2c6b6] bg-[#fffdf9] px-3 text-xs font-medium text-[#6c6258] transition hover:border-[#a9957e] hover:text-[#38332d] marker:hidden">
                   <Filter className="h-3.5 w-3.5" />
                   <span>Filter</span>
                   {(type || from || to) && <span className="h-1.5 w-1.5 rounded-full bg-orange-400" />}
                 </summary>
-                 <div className="absolute right-0 z-20 mt-2 grid w-[min(88vw,360px)] gap-3 rounded-xl border border-[#c9bba6] bg-[#f8f3eb] p-3 text-[#38332d] shadow-xl">
+                  <div className="absolute right-0 z-20 mt-2 grid w-[min(88vw,360px)] gap-3 rounded-xl border border-[#c9bba6] bg-[#fffdf9] p-3 text-[#38332d] shadow-xl">
                    <label className="grid min-w-0 gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#8c5b2e]">
                     Type
                     <select
                       aria-label="Filter by reflection type"
                       value={type}
                       onChange={(event) => setType(event.target.value)}
-                      className="h-10 w-full rounded-lg border border-[#c9bba6] bg-[#fffaf2] px-3 text-sm font-normal normal-case tracking-normal text-[#38332d] focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                       className="h-10 w-full rounded-lg border border-[#d2c6b6] bg-[#f8f4ed] px-3 text-sm font-normal normal-case tracking-normal text-[#38332d] focus:border-[#72563b] focus:outline-none focus:ring-2 focus:ring-[#72563b]/20"
                       data-testid="filter-journal-type"
                     >
                       <option value="">All types</option>
@@ -558,24 +559,25 @@ export default function JournalPage() {
                   <fieldset className="grid gap-1.5">
                     <legend className="text-[10px] font-semibold uppercase tracking-wider text-[#8c5b2e]">Date range</legend>
                     <div className="grid grid-cols-2 gap-2">
-                      <label className="flex min-w-0 items-center gap-1.5 rounded-lg border border-[#c9bba6] bg-[#fffaf2] px-2">
+                       <label className="flex min-w-0 items-center gap-1.5 rounded-lg border border-[#d2c6b6] bg-[#f8f4ed] px-2">
                         <span className="text-[9px] font-bold uppercase text-[#8b7b68]">From</span>
                         <Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} aria-label="From date" className="h-9 min-w-0 border-0 bg-transparent px-0 text-xs text-[#38332d] shadow-none focus-visible:ring-0" data-testid="filter-journal-from-date" />
                       </label>
-                      <label className="flex min-w-0 items-center gap-1.5 rounded-lg border border-[#c9bba6] bg-[#fffaf2] px-2">
+                       <label className="flex min-w-0 items-center gap-1.5 rounded-lg border border-[#d2c6b6] bg-[#f8f4ed] px-2">
                         <span className="text-[9px] font-bold uppercase text-[#8b7b68]">To</span>
                         <Input type="date" value={to} onChange={(event) => setTo(event.target.value)} aria-label="To date" className="h-9 min-w-0 border-0 bg-transparent px-0 text-xs text-[#38332d] shadow-none focus-visible:ring-0" data-testid="filter-journal-to-date" />
                       </label>
                     </div>
                   </fieldset>
-                  {hasFilters && <Button variant="ghost" size="sm" className="h-8 justify-start text-xs text-[#8c5b2e] hover:bg-[#e3d8c7] hover:text-[#613d1e]" onClick={clearFilters}>Clear search and filters</Button>}
+                   {hasFilters && <Button variant="ghost" size="sm" className="h-8 justify-start text-xs text-[#72563b] hover:bg-[#eee8de] hover:text-[#392a1b]" onClick={clearFilters}>Clear search and filters</Button>}
                 </div>
               </details>
-            </div>
+               </div>
+             </div>
 
             <div className="space-y-2">
           {isError ? (
-            <Card className="rounded-xl border-[#c9bba6] bg-[#f8f3eb]">
+            <Card className="rounded-xl border-[#ded4c7] bg-[#fffdf9]">
               <CardContent className="flex flex-col items-center gap-3 py-8 text-center">
                 <BookOpen className="h-7 w-7 text-orange-400" />
                 <p className="font-semibold">Your journal didn’t load</p>
@@ -584,9 +586,9 @@ export default function JournalPage() {
               </CardContent>
             </Card>
           ) : isLoading ? (
-            <div className="space-y-2" aria-label="Loading journal pages">{[1, 2, 3].map((item) => <div key={item} className="h-[86px] animate-pulse rounded-xl border border-[#c9bba6] bg-[#e3d8c7]" />)}</div>
+            <div className="space-y-2" aria-label="Loading journal pages">{[1, 2, 3].map((item) => <div key={item} className="h-[86px] animate-pulse rounded-xl border border-[#ded4c7] bg-[#f2ede5]" />)}</div>
           ) : entries.length === 0 ? (
-            <Card className="rounded-xl border-dashed border-[#b9a88f] bg-[#f8f3eb]">
+            <Card className="rounded-xl border-dashed border-[#b9a88f] bg-[#fffdf9]">
               <CardContent className="flex flex-col items-start gap-2 px-5 py-7 text-left">
                 <BookOpen className="mb-1 h-6 w-6 text-orange-400" />
                 <p className="font-semibold">{hasFilters ? "No pages match" : "Your first page is waiting."}</p>
@@ -595,7 +597,7 @@ export default function JournalPage() {
               </CardContent>
             </Card>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-[#c9bba6] bg-[#e3d8c7]">
+            <div className="overflow-hidden rounded-xl border border-[#ded4c7] bg-[#fffdf9]">
               {visibleEntries.map((entry) => {
                 const response = entry.responses?.[0]?.answer || entry.thoughts;
                 const source = entry.gameId ? sources.games.find((item) => item.sourceId === entry.gameId) : entry.trainingLogId ? sources.workouts.find((item) => item.sourceId === entry.trainingLogId) : null;
@@ -604,7 +606,7 @@ export default function JournalPage() {
                 return (
                   <Card
                     key={entry.id}
-                    className="group cursor-pointer rounded-none border-0 border-b border-[#c9bba6] bg-transparent shadow-none transition-colors last:border-b-0 hover:bg-[#f8f3eb]"
+                    className="group cursor-pointer rounded-none border-0 border-b border-[#e2d9cd] bg-transparent shadow-none transition-colors last:border-b-0 hover:bg-[#f7f3ec]"
                     onClick={() => setSelectedEntry(entry)}
                     onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedEntry(entry); } }}
                     role="button"
