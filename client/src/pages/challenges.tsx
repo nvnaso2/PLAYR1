@@ -10,7 +10,6 @@ import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import PersonalRecordsSection from "@/components/personal-records-section";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -40,7 +39,6 @@ import {
 } from "@/components/ui/select";
 import {
   Check,
-  CircleDot,
   Loader2,
   Plus,
   Target,
@@ -130,7 +128,7 @@ function ProgressRing({ percent, value, target, metric }: {
           </linearGradient>
         </defs>
       </svg>
-      <div className="relative z-10 grid h-[8.1rem] w-[8.1rem] place-content-center rounded-full border border-white/20 bg-black/25 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.18),0_8px_28px_rgba(0,0,0,.2)] backdrop-blur-md">
+      <div className="relative z-10 grid h-[8.1rem] w-[8.1rem] place-content-center rounded-full border border-white/20 bg-black/25 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.18),inset_0_0_20px_rgba(184,75,27,.13),0_0_25px_rgba(184,75,27,.12),0_8px_28px_rgba(0,0,0,.2)] backdrop-blur-md">
         <p className="font-display text-5xl font-black leading-none tracking-tight text-white tabular-nums">{percent}<span className="text-2xl text-orange-300">%</span></p>
         <p className="mt-2 text-xs font-semibold tabular-nums text-zinc-400">{value} / {target}</p>
         <p className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-zinc-600">{formatLabel(metric)}</p>
@@ -173,14 +171,6 @@ function ActiveChallengeCard({
         <div className={`min-w-0 ${featured ? "w-full max-w-2xl" : ""}`}>
           <div className={`flex items-start gap-3 ${featured ? "justify-center" : "justify-between"}`}>
             <div className={`min-w-0 ${featured ? "flex flex-col items-center" : ""}`}>
-              <div className="mb-2 flex flex-wrap items-center justify-center gap-2">
-                <Badge className="border border-orange-400/25 bg-orange-500/[0.08] text-[9px] font-bold uppercase tracking-[0.14em] text-orange-200">
-                  <CircleDot className="mr-1 h-3 w-3" /> In progress
-                </Badge>
-                <span className="text-[9px] font-semibold uppercase tracking-[0.14em] text-zinc-600">
-                  {formatLabel(entry.challenge.category)} · {formatLabel(entry.challenge.goalType)}
-                </span>
-              </div>
               <h3 className={`font-heading font-bold uppercase text-white ${featured ? "text-2xl sm:text-3xl" : "truncate text-base"}`}>
                 {entry.challenge.name}
               </h3>
@@ -219,7 +209,7 @@ function ActiveChallengeCard({
           )}
 
           {featured && (
-            <div className="my-6 flex justify-center">
+            <div className="my-4 flex justify-center">
               <ProgressRing percent={percent} value={currentValue} target={targetValue} metric={entry.challenge.metric} />
             </div>
           )}
@@ -325,8 +315,8 @@ export default function ChallengesPage() {
   const otherActiveChallenges = activeChallenges.slice(1);
 
   return (
-    <main className="mx-auto min-h-[100dvh] w-full max-w-5xl space-y-8 px-4 pb-24 pt-6 sm:px-6 sm:pt-8" data-testid="page-challenges">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
+    <main className="mx-auto min-h-[100dvh] w-full max-w-5xl space-y-5 px-4 pb-24 pt-3 sm:space-y-6 sm:px-6 sm:pt-5" data-testid="page-challenges">
+      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-white/[0.08] pb-3">
         <div>
           <h1 className="font-heading text-3xl font-bold uppercase leading-none tracking-[0.05em] text-white sm:text-4xl">Challenges</h1>
         </div>
@@ -340,7 +330,7 @@ export default function ChallengesPage() {
         </Button>
       </header>
 
-      <section aria-label="Your active challenge" className="space-y-3">
+      <section aria-label="Your active challenge" className="space-y-2">
         {challengesQuery.isError ? (
           <Card className="rounded-2xl border border-white/10 bg-white/[0.035] text-zinc-100">
             <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
@@ -402,7 +392,7 @@ export default function ChallengesPage() {
         )}
       </section>
 
-      <section className="space-y-5" aria-label="Personal records and past challenges">
+      <section className="space-y-3" aria-label="Personal records and past challenges">
         <div role="tablist" aria-label="Challenge history" className="flex border-b border-white/[0.1]">
           <button
             type="button"
@@ -410,7 +400,7 @@ export default function ChallengesPage() {
             aria-selected={selectedTab === "records"}
             aria-controls="challenge-records-panel"
             onClick={() => setSelectedTab("records")}
-            className={`relative px-4 py-3 text-xs font-bold uppercase tracking-[0.12em] transition-colors ${selectedTab === "records" ? "text-orange-200" : "text-zinc-500 hover:text-zinc-200"}`}
+            className={`relative px-4 py-2.5 text-xs font-bold uppercase tracking-[0.12em] transition-colors ${selectedTab === "records" ? "text-orange-200" : "text-zinc-500 hover:text-zinc-200"}`}
             data-testid="tab-personal-records"
           >
             Personal Records
@@ -422,7 +412,7 @@ export default function ChallengesPage() {
             aria-selected={selectedTab === "past"}
             aria-controls="challenge-past-panel"
             onClick={() => setSelectedTab("past")}
-            className={`relative px-4 py-3 text-xs font-bold uppercase tracking-[0.12em] transition-colors ${selectedTab === "past" ? "text-orange-200" : "text-zinc-500 hover:text-zinc-200"}`}
+            className={`relative px-4 py-2.5 text-xs font-bold uppercase tracking-[0.12em] transition-colors ${selectedTab === "past" ? "text-orange-200" : "text-zinc-500 hover:text-zinc-200"}`}
             data-testid="tab-past-challenges"
           >
             Past Challenges
