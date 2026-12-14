@@ -55,7 +55,9 @@ export function LiveWorldMap({ locations, compact = false }: Props) {
 
   return (
     <div
-      className={compact ? "overflow-hidden" : "overflow-hidden rounded-2xl border border-zinc-800 bg-black shadow-none"}
+      className={compact
+        ? "overflow-hidden rounded-2xl border border-white/15 bg-white/[0.035] shadow-[0_12px_36px_rgba(0,0,0,.32),0_0_24px_rgba(255,255,255,.045)] backdrop-blur-xl"
+        : "overflow-hidden rounded-2xl border border-zinc-800 bg-black shadow-none"}
       data-testid="live-world-map"
     >
       <style>{`
@@ -72,7 +74,7 @@ export function LiveWorldMap({ locations, compact = false }: Props) {
           .playr1-map-marker, .playr1-map-pulse { animation: none !important; }
         }
       `}</style>
-      <div className={`${compact ? "px-0 pb-2" : "border-b border-zinc-800 px-4 py-4 sm:px-5"}`}>
+      <div className={`${compact ? "px-3 pt-3 pb-2" : "border-b border-zinc-800 px-4 py-4 sm:px-5"}`}>
         <div className={`flex ${compact ? "items-center" : "flex-col gap-4 sm:flex-row sm:items-start"} justify-between`}>
           <div>
             {!compact && <p className="text-[10px] font-black uppercase tracking-[0.24em] text-orange-500">Live network</p>}
@@ -103,16 +105,21 @@ export function LiveWorldMap({ locations, compact = false }: Props) {
         </div>}
       </div>
       <div
-        className="relative bg-[#090909]"
+        className={compact
+          ? "relative overflow-hidden rounded-xl border border-white/10 bg-white/[0.025] shadow-[inset_0_1px_0_rgba(255,255,255,.07)]"
+          : "relative bg-[#090909]"}
         style={{
           aspectRatio: "2 / 1",
-          backgroundImage: "linear-gradient(rgba(255,255,255,.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.02) 1px, transparent 1px)",
-          backgroundSize: "42px 42px, 42px 42px, auto",
+          backgroundColor: compact ? "rgba(255,255,255,.02)" : "#090909",
+          backgroundImage: compact
+            ? "radial-gradient(ellipse at 50% 45%, rgba(255,255,255,.10), transparent 70%), radial-gradient(ellipse at 50% 60%, rgba(249,115,22,.045), transparent 76%), linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px)"
+            : "linear-gradient(rgba(255,255,255,.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.02) 1px, transparent 1px)",
+          backgroundSize: compact ? "auto, auto, 42px 42px, 42px 42px" : "42px 42px, 42px 42px, auto",
         }}
       >
         <ComposableMap
           projection="geoEqualEarth"
-          projectionConfig={{ scale: compact ? 235 : 155 }}
+          projectionConfig={{ scale: compact ? 145 : 155 }}
           style={{ width: "100%", height: "100%" }}
         >
           <Geographies geography={GEO_URL}>
@@ -121,13 +128,13 @@ export function LiveWorldMap({ locations, compact = false }: Props) {
                 <Geography
                   key={geo.rsmKey}
                   geography={geo}
-                  fill="#1c1c1c"
-                  stroke="#444444"
-                  strokeOpacity={0.6}
-                  strokeWidth={0.35}
+                  fill={compact ? "#dedee3" : "#1c1c1c"}
+                  stroke={compact ? "#ffffff" : "#444444"}
+                  strokeOpacity={compact ? 0.78 : 0.6}
+                  strokeWidth={compact ? 0.55 : 0.35}
                   style={{
                     default: { outline: "none" },
-                    hover: { outline: "none", fill: "#2a2a2a" },
+                    hover: { outline: "none", fill: compact ? "#ffffff" : "#2a2a2a" },
                     pressed: { outline: "none" },
                   }}
                 />
