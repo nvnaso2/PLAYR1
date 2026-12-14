@@ -68,6 +68,7 @@ import { DRILL_CATEGORIES, DIFFICULTY_LEVELS, METRIC_TYPES, US_STATES } from "@s
 import { WORKOUT_FORMAT_OPTIONS, WORKOUT_SKILL_OPTIONS } from "@shared/workout-builder-taxonomy";
 import { Layers, GripVertical, Calendar, CalendarRange, Fingerprint } from "lucide-react";
 import { AdminEventsSection } from "@/components/admin-events-section";
+import { AdminTools } from "@/components/admin-tools";
 import { AdminStatChallengesSection } from "@/components/admin-stat-challenges-section";
 import { AdminArchetypesSection } from "@/components/admin-archetypes-section";
 import { ProgramListSection } from "@/components/program-list-section";
@@ -2490,7 +2491,9 @@ export default function AdminPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterCategory, setFilterCategory] = useState<string>("all");
   const [drillSourceFilter, setDrillSourceFilter] = useState<"playr1" | "community" | "all">("playr1");
-  const [activeTab, setActiveTab] = useState("training");
+  const [activeTab, setActiveTab] = useState(() =>
+    new URLSearchParams(window.location.search).get("tab") === "tools" ? "tools" : "training"
+  );
   const [trainingTab, setTrainingTab] = useState<"drills" | "workouts" | "programs" | "archetypes">("drills");
   const [configurationTab, setConfigurationTab] = useState<"metrics" | "picklists">("metrics");
   const [repairingVideos, setRepairingVideos] = useState(false);
@@ -2999,6 +3002,10 @@ export default function AdminPage() {
           <TabsTrigger value="analytics" className="gap-2 px-3 py-2 text-xs data-[state=active]:bg-orange-500 data-[state=active]:text-black sm:text-sm" data-testid="tab-analytics">
             <BarChart2 className="h-4 w-4 shrink-0" />
             <span>Analytics</span>
+          </TabsTrigger>
+          <TabsTrigger value="tools" className="gap-2 px-3 py-2 text-xs data-[state=active]:bg-orange-500 data-[state=active]:text-black sm:text-sm" data-testid="tab-tools">
+            <Wrench className="h-4 w-4 shrink-0" />
+            <span>Tools</span>
           </TabsTrigger>
         </TabsList>
 
@@ -4390,6 +4397,10 @@ export default function AdminPage() {
           <AdminAnalyticsTab />
         </div>
         )}
+
+        <TabsContent value="tools" className="mt-0">
+          <AdminTools />
+        </TabsContent>
 
         <TabsContent value="flags" className="space-y-6">
           <FeatureFlagsTab />

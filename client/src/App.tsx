@@ -7,20 +7,20 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ProUpgradeProvider } from "@/components/pro-upgrade-dialog";
 import { useAuth } from "@/hooks/use-auth";
-import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
-import { AppSidebar } from "@/components/app-sidebar";
 import { BottomTabBar } from "@/components/bottom-tab-bar";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Playr1Logo } from "@/components/playr1-logo";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useAdmin } from "@/hooks/use-admin";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useRole, RoleProvider } from "@/hooks/use-role";
 import { pageLoaders, preloadCommonPages } from "@/lib/pageLoaders";
 import { usePageViewTracking } from "@/lib/track";
-import { MessageSquarePlus } from "lucide-react";
+import { ArrowRight, MessageSquarePlus, Shield, Target } from "lucide-react";
 import { PausedWorkoutDock } from "@/components/paused-workout-dock";
 import { normalizeWorkoutReturnTo, WORKOUT_RETURN_TO_KEY } from "@/lib/workout-draft";
+import { useAdmin } from "@/hooks/use-admin";
+import type { ShootingCohortPlayerData } from "@/lib/shooting-cohort-api";
 
 // Critical path — load immediately
 import Landing from "@/pages/landing";
@@ -124,6 +124,162 @@ function PageLoader() {
         <Skeleton className="h-32 w-full mt-4" />
       </div>
     </div>
+  );
+}
+
+function HeaderShortcut() {
+  const [, setLocation] = useLocation();
+  const { isAdmin, isLoading: adminLoading } = useAdmin();
+  const { data: career, isLoading: careerLoading } = useQuery<any>({
+    queryKey: ["/api/career"],
+    retry: false,
+  });
+  const { data: children, isLoading: childrenLoading } = useQuery<any[]>({
+    queryKey: ["/api/parent/children"],
+  });
+  const hasLinkedChildren = (children?.length ?? 0) > 0;
+  const isParentOnly = hasLinkedChildren && (!career || !career.onboardingCompleted);
+  const cohortQuery = useQuery<ShootingCohortPlayerData>({
+    queryKey: ["/api/shooting-cohort"],
+    queryFn: async () => {
+      const response = await apiRequest("GET", "/api/shooting-cohort");
+      return response.json();
+    },
+    enabled: !adminLoading && !isAdmin && !careerLoading && !childrenLoading && !isParentOnly,
+    staleTime: 60_000,
+    refetchOnWindowFocus: true,
+  });
+  const [applicationPromptOpen, setApplicationPromptOpen] = useState(false);
+  const roleLoading = adminLoading || (!isAdmin && (careerLoading || childrenLoading));
+  const application = cohortQuery.data?.application;
+  const isClosedApplication = ["withdrawn", "declined", "removed"].includes(application?.status ?? "");
+  const canApply = !application || isClosedApplication;
+  const isActiveMember = application?.status === "active";
+  const hasOpenApplication = Boolean(application && !isClosedApplication && !isActiveMember);
+  const applicationsOpen = cohortQuery.data?.settings.applicationsOpen === true;
+
+  const openShortcut = () => {
+    if (roleLoading) return;
+    if (isAdmin) {
+      setLocation("/admin?tab=tools");
+      return;
+    }
+    if (isParentOnly) {
+      setLocation("/parent");
+      return;
+    }
+    if (isActiveMember) {
+      setLocation("/shooting-cohort");
+      return;
+    }
+    setApplicationPromptOpen(true);
+  };
+  const applicationStatusLabel = application?.status === "needs_review"
+    ? "Application under review"
+    : application?.status === "waitlisted"
+      ? "On the waitlist"
+      : application?.status === "invited"
+        ? "Invitation ready"
+        : "Application status";
+  const applicationStatusDetail = application?.status === "needs_review"
+    ? "Your application is being reviewed. You can return to your cohort portal to see its status."
+    : application?.status === "waitlisted"
+      ? "Your application is on the waitlist. Open the portal to review your status."
+      : application?.status === "invited"
+        ? "You have a cohort invitation waiting. Open the portal to accept or decline."
+        : "Open your cohort portal to review your application.";
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={openShortcut}
+        disabled={roleLoading}
+        aria-label={isAdmin ? "Open Admin" : isParentOnly ? "Open Parent Dashboard" : "Open Shooting Cohort"}
+        title={isAdmin ? "Admin" : isParentOnly ? "Parent Dashboard" : "Shooting Cohort"}
+        className="h-9 shrink-0 gap-1.5 px-2 text-[11px] font-semibold text-zinc-300 hover:bg-orange-500/10 hover:text-orange-200 sm:px-3 sm:text-xs"
+        data-testid="button-role-shortcut"
+      >
+        {isAdmin
+          ? <Shield aria-hidden="true" className="h-4 w-4 text-orange-300" />
+          : <Target aria-hidden="true" className="h-4 w-4 text-orange-300" />}
+        <span className="max-[359px]:sr-only">{roleLoading ? "…" : isAdmin ? "Admin" : isParentOnly ? "Parent" : "Cohort"}</span>
+      </Button>
+      <Dialog open={applicationPromptOpen} onOpenChange={setApplicationPromptOpen}>
+        <DialogContent className="max-w-sm border-zinc-800 bg-[#11100f] text-zinc-100">
+          <DialogHeader>
+            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-orange-300">PLAYR1 · Shooting</p>
+            <DialogTitle className="font-heading text-2xl uppercase">
+              {isActiveMember
+                ? "Your Shooting Cohort"
+                : hasOpenApplication ? "Your Cohort Application" : "Join the Shooting Cohort"}
+            </DialogTitle>
+            <DialogDescription className="text-sm leading-6 text-zinc-400">
+              {isActiveMember
+                ? "Open your active cohort portal and continue your shooting plan."
+                : hasOpenApplication
+                ? "Your application and any invitation stay in the cohort portal."
+                : "Apply to work on your shot with the PLAYR1 Founder. Your application stays in your cohort portal while it is reviewed."}
+            </DialogDescription>
+          </DialogHeader>
+          {cohortQuery.isLoading && (
+            <p role="status" className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-xs text-zinc-400">
+              Checking your cohort access…
+            </p>
+          )}
+          {cohortQuery.isError && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5">
+              <p className="text-xs text-zinc-400">Cohort status couldn’t load.</p>
+              <Button type="button" variant="ghost" onClick={() => void cohortQuery.refetch()} className="h-8 text-xs text-orange-200 hover:bg-white/5">
+                Try again
+              </Button>
+            </div>
+          )}
+          {isActiveMember && (
+            <div className="rounded-xl border border-emerald-300/15 bg-emerald-500/[0.06] px-3 py-2.5">
+              <p className="text-sm font-semibold text-emerald-100">Active cohort member</p>
+            </div>
+          )}
+          {hasOpenApplication && (
+            <div className="rounded-xl border border-orange-300/15 bg-orange-500/[0.06] px-3 py-2.5">
+              <p className="text-sm font-semibold text-orange-100">{applicationStatusLabel}</p>
+              <p className="mt-1 text-xs leading-5 text-zinc-400">{applicationStatusDetail}</p>
+            </div>
+          )}
+          {canApply && cohortQuery.data && !applicationsOpen && (
+            <p className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-xs leading-5 text-zinc-400">
+              Applications are paused right now. You can visit the cohort portal to check your status.
+            </p>
+          )}
+          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="ghost" onClick={() => setApplicationPromptOpen(false)} className="text-zinc-400 hover:text-white">
+              Not now
+            </Button>
+            {cohortQuery.data && !cohortQuery.isError && (
+              <Button
+                type="button"
+                disabled={canApply && !applicationsOpen}
+                onClick={() => {
+                  setApplicationPromptOpen(false);
+                  setLocation(canApply ? "/shooting-cohort?apply=1" : "/shooting-cohort");
+                }}
+                className="bg-orange-500 font-bold text-zinc-950 hover:bg-orange-400 disabled:bg-zinc-800 disabled:text-zinc-500"
+              >
+                {isActiveMember
+                  ? "Open Cohort"
+                  : hasOpenApplication
+                  ? application?.status === "invited" ? "Review invitation" : "View application"
+                  : applicationsOpen ? "Start application" : "Applications paused"}
+                {isActiveMember || !canApply || applicationsOpen
+                  ? <ArrowRight aria-hidden="true" className="ml-2 h-4 w-4" />
+                  : null}
+              </Button>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -240,10 +396,6 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const sidebarStyle = {
-    "--sidebar-width": "16rem",
-    "--sidebar-width-icon": "3rem",
-  } as React.CSSProperties;
   const isCoachChat = location.split("?")[0] === "/coach-p";
   const isOnboardingPreviewRoute = location.split("?")[0] === "/admin/onboarding-preview";
   const isSettingsRoute = location.split("?")[0] === "/settings";
@@ -254,13 +406,11 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
   const hideBottomTabBar = hideAppChrome;
 
   return (
-    <SidebarProvider style={sidebarStyle}>
       <div className="flex h-screen w-full overflow-hidden bg-[#080808]" style={{ height: "var(--playr1-viewport-height, 100dvh)" }}>
-        {!hideAppChrome && <AppSidebar />}
-        <SidebarInset className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#080808]">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#080808]">
           {/* Preview routes omit the regular app chrome; Coach P uses the shared shell. */}
           {!hideAppChrome && <header
-            className={`sticky top-0 z-40 flex shrink-0 items-center gap-2 border-b border-zinc-800/60 px-4 ${
+            className={`sticky top-0 z-40 grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-zinc-800/60 px-3 sm:px-4 ${
               isSettingsRoute ? "bg-[#080808]" : "bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60"
             }`}
             style={isNative ? {
@@ -268,8 +418,8 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
               paddingTop: "env(safe-area-inset-top, 0px)",
             } : { height: "3.5rem" }}
           >
-            <SidebarTrigger data-testid="button-sidebar-toggle" className="-ml-1" />
-            <div className="flex-1 flex items-center justify-center">
+            <HeaderShortcut />
+            <div className="flex min-w-0 items-center justify-center">
               <Playr1Logo className="h-8 w-auto" />
             </div>
             <Button
@@ -279,7 +429,7 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
               onClick={() => setLocation("/feedback")}
               aria-label="Send feedback"
               title="Send feedback"
-              className="text-zinc-400 hover:bg-orange-500/10 hover:text-orange-300"
+              className="justify-self-end text-zinc-400 hover:bg-orange-500/10 hover:text-orange-300"
               data-testid="button-header-feedback"
             >
               <MessageSquarePlus className="h-5 w-5" />
@@ -297,9 +447,8 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
 
           {/* Bottom tab bar */}
           {!hideBottomTabBar && <BottomTabBar />}
-        </SidebarInset>
+        </div>
       </div>
-    </SidebarProvider>
   );
 }
 

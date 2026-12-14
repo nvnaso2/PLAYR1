@@ -51,6 +51,7 @@
 - [Day 5/6 Hub spacing](day-five-six-hub-spacing.md) — keep player-card actions directly adjacent to the card and preserve the original Day 5 workout art
 - [Settings family controls](settings-family-controls.md) — remove family and parent-invite controls from Settings only; retain related routes, stored data, and backend flows
 - [Founder-led shooting cohort](founder-shooting-cohort.md) — member portal, separate timeline, week-stamped workouts, and private film clips outside chat
+- [Role-based app shortcut](role-based-app-shortcut.md) — use the top-left control for Cohort, Admin, or Parent; keep former menu destinations reachable
 - [Mockup Vite preview cache](mockup-vite-preview-cache.md) — after an `Outdated Optimize Dep` 504, check stale sandbox prebundle metadata before changing dependencies
 - [Personalized shot heat map](personalized-shot-heatmap.md) — preserve the original dark red-to-green palette and map each player's personal average to green
 - [Portable npm lockfiles](npm-lockfile-registry.md) — Replit firewall tarball URLs in package-lock.json fail DNS on cloned Mac builds; keep resolved URLs public

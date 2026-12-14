@@ -1442,6 +1442,7 @@ function CohortScheduleEditor({
 }
 
 export default function ShootingCohortPage() {
+  const [location, setLocation] = useLocation();
   const { toast } = useToast();
   const playerQuery = useShootingCohortQuery();
   const submitApplication = useSubmitShootingCohortApplication();
@@ -1463,6 +1464,14 @@ export default function ShootingCohortPage() {
   const canStartApplication = !application || closedApplicationStatus;
   const isMember = application?.status === "active";
   const isEditingSurvey = Boolean(application && !closedApplicationStatus);
+  useEffect(() => {
+    const hasApplyRequest = new URLSearchParams(location.split("?")[1] || "").get("apply") === "1";
+    if (!hasApplyRequest || playerQuery.isLoading || (!playerQuery.data && !playerQuery.isError)) return;
+    if (playerQuery.data && canStartApplication && playerQuery.data.settings.applicationsOpen) setShowInterestSurvey(true);
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.delete("apply");
+    setLocation(`${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`, { replace: true });
+  }, [canStartApplication, location, playerQuery.data, playerQuery.isError, playerQuery.isLoading, setLocation]);
   const invitationBusy = respondInvitation.isPending;
   const settings = playerQuery.data?.settings;
   const changeCohortSection = (section: CohortDashboardSection) => {

@@ -6,7 +6,7 @@ import { BaseballCard, StatsTab } from "@/pages/career";
 import { useProUpgrade } from "@/components/pro-upgrade-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Fingerprint, Target, Trophy, Settings, Pencil, Crown } from "lucide-react";
+import { Fingerprint, Target, Trophy, Settings, Pencil, Crown, Users } from "lucide-react";
 import { ProfileCardShareButton } from "@/components/profile-card-share-button";
 import { Playr1Tools } from "@/components/hub/playr1-tools";
 import { nativeFetch } from "@/lib/queryClient";
@@ -77,6 +77,10 @@ export default function ProfileHubPage(props: any = {}) {
     queryKey: ["/api/career"],
     enabled: !!user,
     staleTime: 30_000,
+  });
+  const { data: parentChildren } = useQuery<any[]>({
+    queryKey: ["/api/parent/children"],
+    enabled: !!user && !dayFivePreview,
   });
   const { data: careerStats, isLoading: careerStatsLoading } = useQuery<CareerNumbers>({
     queryKey: ["/api/stats/career"],
@@ -224,6 +228,17 @@ export default function ProfileHubPage(props: any = {}) {
             Trophy Room
           </Link>
         </Button>
+        {(parentChildren?.length ?? 0) > 0 && <Button
+          asChild
+          variant="outline"
+          className="h-10 rounded-full border border-zinc-700 bg-zinc-950 px-4 text-xs font-bold text-zinc-200 hover:border-orange-400/50 hover:bg-zinc-900 hover:text-orange-100"
+          data-testid="button-parent-dashboard-hub"
+        >
+          <Link href="/parent" className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-orange-300" />
+            Parent Dashboard
+          </Link>
+        </Button>}
       </section>}
       </div>
       {!dayFivePreview && <Playr1Tools onNavigate={navigate} unreadCount={supportUnread?.unreadCount ?? 0} />}
