@@ -4,7 +4,7 @@ import { Activity, ArrowUpRight, CircleAlert, RefreshCw, Users, WalletCards } fr
 import { Link } from "wouter";
 import { apiRequest } from "@/lib/queryClient";
 import { LiveWorldMap, type LiveLocation } from "@/components/admin/LiveWorldMap";
-import { Card, CardContent } from "@/components/ui/card";
+import { StatsCard } from "@/components/stats-card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type BusinessData = {
@@ -75,23 +75,14 @@ function MetricTile({
   loading: boolean;
 }) {
   return (
-    <Card className="min-w-0 border-zinc-800 bg-black shadow-none transition-colors hover:border-zinc-600">
-      <CardContent className="flex min-h-[68px] items-center px-2 py-2 sm:min-h-[78px] sm:px-3.5 sm:py-3">
-        <div className="flex min-w-0 w-full items-center gap-1.5 sm:gap-3">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-orange-500/80 bg-black text-orange-500 sm:h-8 sm:w-8">
-            <Icon className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-[8px] font-bold uppercase leading-tight tracking-[0.08em] text-zinc-400 sm:text-[10px] sm:tracking-[0.12em]">{label}</p>
-            {loading ? (
-              <Skeleton className="mt-1 h-5 w-20 bg-zinc-800" />
-            ) : (
-              <p className="mt-1 truncate text-[15px] font-black leading-none tabular-nums text-white sm:text-xl">{value}</p>
-            )}
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+    <StatsCard
+      title={label}
+      value={loading ? "…" : value}
+      icon={<Icon aria-hidden="true" />}
+      compact
+      iconAccent="white"
+      iconBorder="orange"
+    />
   );
 }
 
@@ -188,8 +179,8 @@ export function AdminHubDashboard() {
             )}
           </div>
 
-          <Card className="flex h-[min(420px,60vh)] min-h-0 flex-col overflow-hidden border-zinc-800 bg-black shadow-none">
-            <div className="flex items-center justify-between gap-3 border-b border-zinc-800 px-3 py-2.5 sm:px-4">
+          <section className="flex h-[clamp(132px,19dvh,190px)] min-h-0 flex-col overflow-hidden border-t border-white/10 xl:h-[min(420px,60vh)]" aria-label="Recent signups">
+            <div className="flex shrink-0 items-center justify-between gap-3 py-2.5">
               <div>
                 <h2 className="text-sm font-bold uppercase tracking-wide text-white">Recent signups</h2>
                 <p className="mt-0.5 text-[9px] text-zinc-500">Last 30 days</p>
@@ -199,7 +190,7 @@ export function AdminHubDashboard() {
               </span>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-transparent">
               {engagementQuery.isError ? (
                 <div className="p-3"><QueryErrorPanel title="Recent signups" onRetry={() => engagementQuery.refetch()} /></div>
               ) : engagementQuery.isLoading ? (
@@ -209,13 +200,13 @@ export function AdminHubDashboard() {
               ) : recentSignups.length === 0 ? (
                 <div className="flex min-h-24 items-center justify-center px-4 text-center text-xs text-zinc-500">No recent signups</div>
               ) : (
-                <ul className="divide-y divide-zinc-800">
+                <ul className="divide-y divide-white/[0.07]">
                   {recentSignups.map((user, index) => {
                     const displayName = user.name?.trim() || user.email?.trim() || `Player ${String(user.userId ?? "").slice(-6) || "account"}`;
                     const initials = displayName.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
                     return (
-                      <li key={user.userId ?? user.email ?? `${displayName}-${index}`} className="flex items-center gap-2.5 px-3 py-2 transition-colors hover:bg-zinc-900 sm:px-4">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-zinc-700 bg-black text-[9px] font-black tracking-wide text-zinc-200">
+                      <li key={user.userId ?? user.email ?? `${displayName}-${index}`} className="flex items-center gap-2.5 py-2 transition-colors hover:bg-white/[0.035]">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-[9px] font-black tracking-wide text-zinc-200">
                           {initials || "P"}
                         </span>
                         <div className="min-w-0 flex-1">
@@ -228,7 +219,7 @@ export function AdminHubDashboard() {
                 </ul>
               )}
             </div>
-          </Card>
+          </section>
       </section>
     </section>
   );
