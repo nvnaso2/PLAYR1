@@ -21,7 +21,8 @@ import {
   STARTER_PROMPTS,
   type VisibleStarterPrompt,
 } from "@/lib/coach-p-starter-prompts";
-import { getCoachPromptForVisit } from "@/lib/coach-p-hub-prompts";
+import { COACH_P_QUESTION_BANK, getCoachPromptForVisit } from "@/lib/coach-p-hub-prompts";
+import { track } from "@/lib/track";
 import { getActiveCoachPConversationId, setActiveCoachPConversationId } from "@/lib/coach-p-session";
 import { DrillCard } from "@/components/drill-card";
 import { WorkoutPreviewCard as AppWorkoutPreviewCard } from "@/components/workout-preview-card";
@@ -1666,6 +1667,13 @@ export default function CoachPPage() {
     } else if (prompt) {
       startNewConversation();
       const starterPrompt = STARTER_PROMPTS.find((starter) => starter.prompt === prompt);
+      const isBankPrompt = COACH_P_QUESTION_BANK.includes(prompt as (typeof COACH_P_QUESTION_BANK)[number]);
+      if (starterPrompt || isBankPrompt) {
+        track("coach_p_prompt_selected", {
+          prompt_text: prompt,
+          prompt_type: starterPrompt ? "starter" : "question_bank",
+        });
+      }
       if (!starterPrompt) {
         setDraft(prompt);
       } else if (starterPrompt.workoutBuilder) {

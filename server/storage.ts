@@ -139,6 +139,7 @@ export interface IStorage {
   setUserAdmin(userId: string, isAdmin: boolean): Promise<boolean>;
   getAdminBusinessAnalytics(): Promise<any>;
   getAdminActivityAnalytics(period?: string): Promise<any>;
+  getAdminEngagementOverview(): Promise<any>;
   getAdminCommunityAnalytics(): Promise<any>;
   getAdminJournalAnalytics(): Promise<any>;
   getAdminLeadMagnetAnalytics(period?: string): Promise<any>;
@@ -5310,6 +5311,17 @@ export class DatabaseStorage {
       JOIN stripe.prices pr ON pr.id = si.price
       WHERE s.status IN ('active', 'trialing')
     `));
+    const subscriptionMix = r(await db.execute(sql`
+      SELECT
+        COALESCE(pr.recurring->>'interval', 'unknown') AS interval,
+        COUNT(DISTINCT s.id)::int AS subscriptions
+      FROM stripe.subscription_items si
+      JOIN stripe.subscriptions s ON s.id = si.subscription
+      JOIN stripe.prices pr ON pr.id = si.price
+      WHERE s.status IN ('active', 'trialing')
+      GROUP BY pr.recurring->>'interval'
+      ORDER BY subscriptions DESC, interval ASC
+    `));
     const revenueByMonth = r(await db.execute(sql`
       SELECT
         DATE_TRUNC('month', TO_TIMESTAMP(created))::date AS month,
@@ -5320,7 +5332,7 @@ export class DatabaseStorage {
       WHERE paid = true
         AND amount_paid > 0
         AND subscription IS NOT NULL
-        AND TO_TIMESTAMP(created) >= NOW() - INTERVAL '12 months'
+        AND TO_TIMESTAMP(created) >= DATE_TRUNC('month', NOW()) - INTERVAL '11 months'
       GROUP BY month
       ORDER BY month ASC
     `));
@@ -5345,7 +5357,7 @@ export class DatabaseStorage {
         DATE_TRUNC('month', created_at)::date AS month,
         COUNT(*)::int AS signups
       FROM users
-      WHERE created_at >= NOW() - INTERVAL '12 months'
+      WHERE created_at >= DATE_TRUNC('month', NOW()) - INTERVAL '11 months'
       GROUP BY month
       ORDER BY month ASC
     `));
@@ -5355,7 +5367,7 @@ export class DatabaseStorage {
         COUNT(DISTINCT user_id)::int AS active_users
       FROM analytics_events
       WHERE user_id IS NOT NULL
-        AND created_at >= NOW() - INTERVAL '12 months'
+        AND created_at >= DATE_TRUNC('month', NOW()) - INTERVAL '11 months'
       GROUP BY month
       ORDER BY month ASC
     `));
@@ -5366,15 +5378,19 @@ export class DatabaseStorage {
       )
       SELECT
         m.month::date AS month,
-        COUNT(s.id)::int AS active_subscriptions
+        COUNT(s.id) FILTER (
+          WHERE TO_TIMESTAMP(s.created) < m.month + INTERVAL '1 month'
+            AND (s.ended_at IS NULL OR TO_TIMESTAMP(s.ended_at) >= m.month + INTERVAL '1 month')
+        )::int AS active_subscriptions,
+        COUNT(s.id) FILTER (
+          WHERE TO_TIMESTAMP(s.created) < m.month
+            AND (s.ended_at IS NULL OR TO_TIMESTAMP(s.ended_at) >= m.month)
+        )::int AS active_subscriptions_at_start
       FROM months m
       LEFT JOIN stripe.subscriptions s
         ON s.created IS NOT NULL
         AND TO_TIMESTAMP(s.created) < m.month + INTERVAL '1 month'
-        AND (
-          s.ended_at IS NULL
-          OR TO_TIMESTAMP(s.ended_at) >= m.month + INTERVAL '1 month'
-        )
+        AND (s.ended_at IS NULL OR TO_TIMESTAMP(s.ended_at) >= m.month)
       GROUP BY m.month
       ORDER BY m.month ASC
     `));
@@ -5412,7 +5428,7 @@ export class DatabaseStorage {
         COUNT(*)::int AS churned_users
       FROM stripe.subscriptions
       WHERE ended_at IS NOT NULL
-        AND TO_TIMESTAMP(ended_at) >= NOW() - INTERVAL '12 months'
+        AND TO_TIMESTAMP(ended_at) >= DATE_TRUNC('month', NOW()) - INTERVAL '11 months'
       GROUP BY month
       ORDER BY month ASC
     `));
@@ -5432,7 +5448,7 @@ export class DatabaseStorage {
     const aiExpense = r1(await db.execute(sql`
       SELECT COALESCE(SUM(estimated_cost_usd), 0)::double precision AS amount
       FROM coach_p_requests
-      WHERE created_at >= NOW() - INTERVAL '12 months'
+      WHERE created_at >= DATE_TRUNC('month', NOW()) - INTERVAL '11 months'
     `));
     const monthlyCosts = r(await db.execute(sql`
       SELECT
@@ -5440,7 +5456,7 @@ export class DatabaseStorage {
         COALESCE(SUM(estimated_cost_usd), 0)::double precision AS ai_cost,
         COUNT(*)::int AS ai_requests
       FROM coach_p_requests
-      WHERE created_at >= NOW() - INTERVAL '12 months'
+      WHERE created_at >= DATE_TRUNC('month', NOW()) - INTERVAL '11 months'
       GROUP BY month
       ORDER BY month ASC
     `));
@@ -5472,8 +5488,15 @@ export class DatabaseStorage {
     const signupByMonthMap = new Map(signupsByMonth.map((row: any) => [monthKey(row.month), Number(row.signups || 0)]));
     const activeUsersByMonthMap = new Map(activeUsersByMonth.map((row: any) => [monthKey(row.month), Number(row.active_users || 0)]));
     const activeSubscriptionsByMonthMap = new Map(activeSubscriptionsByMonth.map((row: any) => [monthKey(row.month), Number(row.active_subscriptions || 0)]));
+    const activeSubscriptionsAtStartByMonthMap = new Map(activeSubscriptionsByMonth.map((row: any) => [monthKey(row.month), Number(row.active_subscriptions_at_start || 0)]));
     const churnByMonthMap = new Map(churnByMonth.map((row: any) => [monthKey(row.month), Number(row.churned_users || 0)]));
+    const generatedMonths = r(await db.execute(sql`
+      SELECT (DATE_TRUNC('month', NOW()) - (n * INTERVAL '1 month'))::date AS month
+      FROM generate_series(0, 11) AS n
+      ORDER BY month ASC
+    `));
     const monthKeys = Array.from(new Set([
+      ...generatedMonths.map((row: any) => monthKey(row.month)),
       ...revenueByMonthMap.keys(),
       ...aiCostsByMonth.keys(),
       ...signupByMonthMap.keys(),
@@ -5492,6 +5515,7 @@ export class DatabaseStorage {
         signups: signupByMonthMap.get(month) ?? 0,
         activeUsers: activeUsersByMonthMap.get(month) ?? 0,
         activeSubscriptions: activeSubscriptionsByMonthMap.get(month) ?? 0,
+        activeSubscriptionsAtStart: activeSubscriptionsAtStartByMonthMap.get(month) ?? 0,
         churnedSubscriptions: churnByMonthMap.get(month) ?? 0,
         aiCalls: ai?.amount ?? 0,
         aiCost: ai?.amount ?? 0,
@@ -5515,6 +5539,10 @@ export class DatabaseStorage {
         currency: row.currency || "usd",
         interval: row.interval || "unknown",
         lookupKey: row.lookup_key,
+      })),
+      subscriptionMix: subscriptionMix.map((row: any) => ({
+        interval: String(row.interval || "unknown"),
+        subscriptions: Number(row.subscriptions || 0),
       })),
       users: {
         total: Number(userMix.total_users || 0),
@@ -5872,6 +5900,188 @@ export class DatabaseStorage {
         uniqueUsers: Number(row.unique_users || 0),
       })),
       durationMethod: "Estimated from authenticated event spans with a 30-minute inactivity cutoff. Explicit heartbeats improve this measurement over time.",
+    };
+  }
+
+  async getAdminEngagementOverview(): Promise<any> {
+    const r = <T = any>(res: any): T[] => (res.rows ?? res) as T[];
+    const periods = r(await db.execute(sql`
+      WITH period_defs AS (
+        SELECT 'day'::text AS key, 'Today'::text AS label, DATE_TRUNC('day', NOW()) AS start_at
+        UNION ALL
+        SELECT 'week', 'This week', DATE_TRUNC('week', NOW())
+        UNION ALL
+        SELECT 'month', 'This month', DATE_TRUNC('month', NOW())
+        UNION ALL
+        SELECT 'year', 'This year', DATE_TRUNC('year', NOW())
+      ),
+      filtered_events AS (
+        SELECT
+          p.key AS period_key,
+          ae.id,
+          ae.user_id,
+          ae.event,
+          ae.created_at,
+          LAG(ae.created_at) OVER (
+            PARTITION BY p.key, ae.user_id
+            ORDER BY ae.created_at ASC, ae.id ASC
+          ) AS previous_at
+        FROM period_defs p
+        JOIN analytics_events ae
+          ON ae.created_at >= p.start_at
+         AND ae.created_at <= NOW()
+      ),
+      marked_events AS (
+        SELECT
+          *,
+          CASE
+            WHEN previous_at IS NULL OR created_at - previous_at > INTERVAL '30 minutes'
+            THEN 1 ELSE 0
+          END AS is_new_session
+        FROM filtered_events
+      ),
+      numbered_events AS (
+        SELECT
+          *,
+          SUM(is_new_session) OVER (
+            PARTITION BY period_key, user_id
+            ORDER BY created_at ASC, id ASC
+            ROWS UNBOUNDED PRECEDING
+          ) AS session_no
+        FROM marked_events
+      ),
+      event_rollup AS (
+        SELECT period_key, COUNT(*)::int AS events, COUNT(DISTINCT user_id)::int AS active_users
+        FROM filtered_events
+        GROUP BY period_key
+      ),
+      sessions AS (
+        SELECT
+          period_key,
+          user_id,
+          session_no,
+          MIN(created_at) AS started_at,
+          MAX(created_at) AS ended_at
+        FROM numbered_events
+        GROUP BY period_key, user_id, session_no
+      ),
+      duration_rollup AS (
+        SELECT
+          period_key,
+          COALESCE(SUM(LEAST(EXTRACT(EPOCH FROM (ended_at - started_at)), 1800)), 0)::double precision / 60
+            AS estimated_minutes
+        FROM sessions
+        GROUP BY period_key
+      ),
+      request_rollup AS (
+        SELECT p.key AS period_key,
+          COUNT(r.id)::int AS requests,
+          COUNT(DISTINCT r.user_id)::int AS request_users,
+          COUNT(r.id) FILTER (WHERE r.operation = 'chat')::int AS coach_prompts,
+          COUNT(DISTINCT r.user_id) FILTER (WHERE r.operation = 'chat')::int AS coach_prompt_users
+        FROM period_defs p
+        LEFT JOIN coach_p_requests r
+          ON r.created_at >= p.start_at
+         AND r.created_at <= NOW()
+        GROUP BY p.key
+      ),
+      message_rollup AS (
+        SELECT p.key AS period_key, COUNT(m.id)::int AS messages,
+          COUNT(DISTINCT c.user_id)::int AS message_users
+        FROM period_defs p
+        LEFT JOIN coach_p_messages m
+          ON m.role = 'user'
+         AND m.created_at >= p.start_at
+         AND m.created_at <= NOW()
+        LEFT JOIN coach_p_conversations c ON c.id = m.conversation_id
+        GROUP BY p.key
+      ),
+      journal_rollup AS (
+        SELECT p.key AS period_key, COUNT(response)::int AS prompt_uses,
+          COUNT(DISTINCT j.user_id)::int AS prompt_users
+        FROM period_defs p
+        LEFT JOIN journal_entries j
+          ON j.created_at >= p.start_at
+         AND j.created_at <= NOW()
+        LEFT JOIN LATERAL jsonb_array_elements(COALESCE(j.responses, '[]'::jsonb)) response
+          ON response->>'promptId' IS NOT NULL
+        GROUP BY p.key
+      )
+      SELECT
+        p.key,
+        p.label,
+        COALESCE(e.events, 0)::int AS events,
+        COALESCE(e.active_users, 0)::int AS active_users,
+        COALESCE(d.estimated_minutes, 0)::double precision AS estimated_minutes,
+        COALESCE(r.coach_prompts, 0)::int AS coach_prompts,
+        COALESCE(r.coach_prompt_users, 0)::int AS coach_prompt_users,
+        COALESCE(r.requests, 0)::int AS ai_requests,
+        COALESCE(r.request_users, 0)::int AS ai_request_users,
+        COALESCE(m.messages, 0)::int AS ai_messages,
+        COALESCE(m.message_users, 0)::int AS ai_message_users,
+        COALESCE(j.prompt_uses, 0)::int AS journal_prompt_uses,
+        COALESCE(j.prompt_users, 0)::int AS journal_prompt_users
+      FROM period_defs p
+      LEFT JOIN event_rollup e ON e.period_key = p.key
+      LEFT JOIN duration_rollup d ON d.period_key = p.key
+      LEFT JOIN request_rollup r ON r.period_key = p.key
+      LEFT JOIN message_rollup m ON m.period_key = p.key
+      LEFT JOIN journal_rollup j ON j.period_key = p.key
+      ORDER BY CASE p.key WHEN 'day' THEN 1 WHEN 'week' THEN 2 WHEN 'month' THEN 3 ELSE 4 END
+    `));
+    const topCoachPrompts = r(await db.execute(sql`
+      SELECT
+        metadata->>'prompt_text' AS prompt,
+        COUNT(*)::int AS selections,
+        COUNT(DISTINCT user_id)::int AS users
+      FROM analytics_events
+      WHERE event = 'coach_p_prompt_selected'
+        AND metadata->>'prompt_text' IS NOT NULL
+      GROUP BY metadata->>'prompt_text'
+      ORDER BY selections DESC, prompt ASC
+      LIMIT 12
+    `));
+    const topJournalPrompts = r(await db.execute(sql`
+      SELECT
+        response->>'promptId' AS prompt_id,
+        response->>'question' AS question,
+        COUNT(*)::int AS uses,
+        COUNT(DISTINCT j.user_id)::int AS users
+      FROM journal_entries j
+      CROSS JOIN LATERAL jsonb_array_elements(COALESCE(j.responses, '[]'::jsonb)) response
+      WHERE response->>'promptId' IS NOT NULL
+      GROUP BY response->>'promptId', response->>'question'
+      ORDER BY uses DESC, question ASC
+      LIMIT 12
+    `));
+
+    return {
+      periods: periods.map((row: any) => ({
+        key: String(row.key),
+        label: String(row.label),
+        events: Number(row.events || 0),
+        activeUsers: Number(row.active_users || 0),
+        estimatedMinutes: Math.round(Number(row.estimated_minutes || 0)),
+        coachPrompts: Number(row.coach_prompts || 0),
+        coachPromptUsers: Number(row.coach_prompt_users || 0),
+        aiRequests: Number(row.ai_requests || 0),
+        aiRequestUsers: Number(row.ai_request_users || 0),
+        aiMessages: Number(row.ai_messages || 0),
+        aiMessageUsers: Number(row.ai_message_users || 0),
+        journalPromptUses: Number(row.journal_prompt_uses || 0),
+        journalPromptUsers: Number(row.journal_prompt_users || 0),
+      })),
+      topCoachPrompts: topCoachPrompts.map((row: any) => ({
+        prompt: String(row.prompt),
+        selections: Number(row.selections || 0),
+        users: Number(row.users || 0),
+      })),
+      topJournalPrompts: topJournalPrompts.map((row: any) => ({
+        promptId: String(row.prompt_id),
+        question: String(row.question || row.prompt_id),
+        uses: Number(row.uses || 0),
+        users: Number(row.users || 0),
+      })),
     };
   }
 

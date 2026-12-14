@@ -14155,6 +14155,15 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
     }
   });
 
+  app.get("/api/admin/analytics/engagement-overview", isAuthenticated, isAdmin, async (_req: AuthenticatedRequest, res) => {
+    try {
+      res.json(await storage.getAdminEngagementOverview());
+    } catch (err) {
+      console.error("Error getting engagement overview analytics:", err);
+      res.status(500).json({ message: "Failed to get engagement overview analytics" });
+    }
+  });
+
   app.get("/api/admin/analytics/business", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.claims.sub;

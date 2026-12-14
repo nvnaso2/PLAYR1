@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, type ReactNode } from "react";
 import { useLocation, useSearch } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -71,6 +71,7 @@ import { Layers, GripVertical, Calendar, CalendarRange, Fingerprint } from "luci
 import { AdminEventsSection } from "@/components/admin-events-section";
 import { AdminActiveBuilds, AdminTools } from "@/components/admin-tools";
 import { AdminHubDashboard } from "@/components/admin/admin-hub-dashboard";
+import { AdminAnalyticsDashboard } from "@/components/admin/admin-analytics-dashboard";
 import { AdminStatChallengesSection } from "@/components/admin-stat-challenges-section";
 import { AdminArchetypesSection } from "@/components/admin-archetypes-section";
 import { ProgramListSection } from "@/components/program-list-section";
@@ -79,7 +80,6 @@ import { useUpload } from "@/hooks/use-upload";
 import { LiveWorldMap } from "@/components/admin/LiveWorldMap";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { LeadMagnetAnalyticsSubTab } from "@/components/admin/lead-magnet-analytics";
 import { getAdminPageSection, withSearch } from "@/lib/admin-app-mode";
 
 type AdminUser = {
@@ -2498,7 +2498,7 @@ export default function AdminPage() {
   const [filterCategory, setFilterCategory] = useState<string>("all");
   const [drillSourceFilter, setDrillSourceFilter] = useState<"playr1" | "community" | "all">("playr1");
   const [activeTab, setActiveTab] = useState(() => getAdminPageSection(routeLocation));
-  const [trainingTab, setTrainingTab] = useState<"drills" | "workouts" | "programs" | "archetypes">("drills");
+  const [trainingTab, setTrainingTab] = useState<"drills" | "workouts" | "programs" | "archetypes" | "analytics">("drills");
   const [configurationTab, setConfigurationTab] = useState<"metrics" | "picklists">("metrics");
   const [repairingVideos, setRepairingVideos] = useState(false);
   const [repairResults, setRepairResults] = useState<{ fixed: number; skipped: number } | null>(null);
@@ -3049,6 +3049,7 @@ export default function AdminPage() {
               <TabsTrigger value="workouts" className="gap-1.5 text-xs data-[state=active]:bg-orange-500 data-[state=active]:text-black"><Play className="h-3.5 w-3.5" />Workouts</TabsTrigger>
               <TabsTrigger value="programs" className="gap-1.5 text-xs data-[state=active]:bg-orange-500 data-[state=active]:text-black"><Calendar className="h-3.5 w-3.5" />Courses</TabsTrigger>
               <TabsTrigger value="archetypes" className="gap-1.5 text-xs data-[state=active]:bg-orange-500 data-[state=active]:text-black"><Fingerprint className="h-3.5 w-3.5" />Archetypes</TabsTrigger>
+              <TabsTrigger value="analytics" className="gap-1.5 text-xs data-[state=active]:bg-orange-500 data-[state=active]:text-black"><BarChart2 className="h-3.5 w-3.5" />Analytics</TabsTrigger>
             </TabsList>
           </Tabs>
         </TabsContent>
@@ -4417,6 +4418,9 @@ export default function AdminPage() {
           <AdminArchetypesSection />
         </div>
         )}
+        {activeTab === "training" && trainingTab === "analytics" && (
+          <TrainingAnalyticsSubTab />
+        )}
 
         <TabsContent value="events" className="space-y-10">
           <AdminEventsSection />
@@ -4942,46 +4946,41 @@ function StatCard({ label, value, sub, icon: Icon }: { label: string; value: str
 }
 
 function AdminAnalyticsTab() {
-  const analyticsTabs = [
-    { value: "business", label: "Business", icon: TrendingUp },
-    { value: "activity", label: "Activity", icon: Activity },
-    { value: "users", label: "Users", icon: Users },
-    { value: "funnels", label: "Funnels", icon: GitBranch },
-    { value: "lead-magnets", label: "Lead Magnets", icon: BarChart2 },
-    { value: "training", label: "Training", icon: Dumbbell },
-    { value: "community", label: "Community", icon: Users },
-    { value: "coach-p", label: "Coach P", icon: Calculator },
-    { value: "live", label: "Live", icon: Zap },
-  ] as const;
-
   return (
-    <div className="playr1-analytics space-y-6" data-testid="section-analytics">
-      <Tabs defaultValue="business" className="w-full">
-        <TabsList className="analytics-tabs-list flex h-auto w-full flex-wrap justify-start gap-1 rounded-2xl border border-orange-500/15 bg-gradient-to-r from-zinc-950 via-zinc-900 to-orange-950/30 p-2 shadow-[0_12px_40px_rgba(249,115,22,0.08)]">
-          {analyticsTabs.map(({ value, label, icon: Icon }) => (
-            <TabsTrigger
-              key={value}
-              value={value}
-              data-testid={`tab-analytics-${value}`}
-              className="analytics-tabs-trigger gap-1.5 rounded-xl px-3 py-2 text-xs transition-all data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-amber-300 data-[state=active]:text-black data-[state=active]:shadow-lg data-[state=active]:shadow-orange-500/20 sm:text-sm"
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+    <AdminAnalyticsDashboard
+      additionalContent={
+        <section className="space-y-2 pt-2" aria-label="Additional analytics">
+          <h2 className="font-heading text-lg font-black uppercase tracking-wide text-white">Additional analytics</h2>
+          <AdditionalAnalyticsPanel title="User segments">
+            <UsersSubTab />
+          </AdditionalAnalyticsPanel>
+          <AdditionalAnalyticsPanel title="Activation funnels">
+            <FunnelsSubTab />
+          </AdditionalAnalyticsPanel>
+          <AdditionalAnalyticsPanel title="Coach P and Journal details">
+            <CoachPAndJournalAnalyticsSubTab />
+          </AdditionalAnalyticsPanel>
+        </section>
+      }
+    />
+  );
+}
 
-        <TabsContent value="business" className="mt-6"><BusinessAnalyticsSubTab /></TabsContent>
-        <TabsContent value="activity" className="mt-6"><ActivityAnalyticsSubTab /></TabsContent>
-        <TabsContent value="users" className="mt-6"><UsersSubTab /></TabsContent>
-        <TabsContent value="funnels" className="mt-6"><FunnelsSubTab /></TabsContent>
-        <TabsContent value="lead-magnets" className="mt-6"><LeadMagnetAnalyticsSubTab /></TabsContent>
-        <TabsContent value="training" className="mt-6"><TrainingAnalyticsSubTab /></TabsContent>
-        <TabsContent value="community" className="mt-6"><CommunityAnalyticsSubTab /></TabsContent>
-        <TabsContent value="coach-p" className="mt-6"><CoachPAndJournalAnalyticsSubTab /></TabsContent>
-        <TabsContent value="live" className="mt-6"><LiveActivitySubTab /></TabsContent>
-      </Tabs>
-    </div>
+function AdditionalAnalyticsPanel({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="overflow-hidden rounded-xl border border-zinc-800 bg-black/80">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-bold text-white transition hover:bg-white/[0.03]"
+      >
+        <span>{title}</span>
+        <ChevronDown className={`h-4 w-4 text-zinc-400 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && <div className="border-t border-zinc-800 p-3">{children}</div>}
+    </section>
   );
 }
 
