@@ -72,6 +72,7 @@ import { AdminEventsSection } from "@/components/admin-events-section";
 import { AdminActiveBuilds, AdminTools } from "@/components/admin-tools";
 import { AdminHubDashboard } from "@/components/admin/admin-hub-dashboard";
 import { AdminAnalyticsDashboard } from "@/components/admin/admin-analytics-dashboard";
+import AdminUserManagement from "@/components/admin/admin-user-management";
 import { AdminStatChallengesSection } from "@/components/admin-stat-challenges-section";
 import { AdminArchetypesSection } from "@/components/admin-archetypes-section";
 import { ProgramListSection } from "@/components/program-list-section";
@@ -946,135 +947,6 @@ function DrillForm({
           </Button>
           <Button type="submit" disabled={isPending} data-testid="button-save-drill">
             {isPending ? "Saving..." : isEditing ? "Update Drill" : "Create Drill"}
-          </Button>
-        </div>
-      </form>
-    </Form>
-  );
-}
-
-const userFormSchema = z.object({
-  email: z.string().email("Must be a valid email"),
-  firstName: z.string().optional(),
-  lastName: z.string().optional(),
-  isAdmin: z.boolean().default(false),
-});
-
-type UserFormData = z.infer<typeof userFormSchema>;
-
-function UserForm({ 
-  onSuccess, 
-  onCancel 
-}: { 
-  onSuccess: () => void;
-  onCancel: () => void;
-}) {
-  const { toast } = useToast();
-
-  const form = useForm<UserFormData>({
-    resolver: zodResolver(userFormSchema),
-    defaultValues: {
-      email: "",
-      firstName: "",
-      lastName: "",
-      isAdmin: false,
-    },
-  });
-
-  const createMutation = useMutation({
-    mutationFn: async (data: UserFormData) => {
-      return await apiRequest("POST", "/api/admin/users", data);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
-      toast({ title: "User created successfully" });
-      onSuccess();
-    },
-    onError: (error: any) => {
-      toast({ 
-        title: "Failed to create user", 
-        description: error.message,
-        variant: "destructive" 
-      });
-    },
-  });
-
-  const onSubmit = (data: UserFormData) => {
-    createMutation.mutate(data);
-  };
-
-  return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        <FormField
-          control={form.control}
-          name="email"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Email *</FormLabel>
-              <FormControl>
-                <Input placeholder="user@example.com" {...field} data-testid="input-user-email" />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <FormField
-            control={form.control}
-            name="firstName"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>First Name</FormLabel>
-                <FormControl>
-                  <Input placeholder="John" {...field} data-testid="input-user-firstname" />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="lastName"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Last Name</FormLabel>
-                <FormControl>
-                  <Input placeholder="Doe" {...field} data-testid="input-user-lastname" />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-
-        <FormField
-          control={form.control}
-          name="isAdmin"
-          render={({ field }) => (
-            <FormItem className="flex items-center gap-2">
-              <FormControl>
-                <input
-                  type="checkbox"
-                  checked={field.value}
-                  onChange={field.onChange}
-                  className="w-4 h-4"
-                  data-testid="checkbox-user-admin"
-                />
-              </FormControl>
-              <FormLabel className="!mt-0">Grant admin access</FormLabel>
-            </FormItem>
-          )}
-        />
-
-        <div className="flex justify-end gap-2 pt-4">
-          <Button type="button" variant="outline" onClick={onCancel} data-testid="button-cancel-user">
-            Cancel
-          </Button>
-          <Button type="submit" disabled={createMutation.isPending} data-testid="button-save-user">
-            {createMutation.isPending ? "Creating..." : "Create User"}
           </Button>
         </div>
       </form>
@@ -2486,7 +2358,6 @@ export default function AdminPage() {
   const { toast } = useToast();
   const { isAdmin, isLoading: adminLoading } = useAdmin();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [isCreateUserOpen, setIsCreateUserOpen] = useState(false);
   const [isCreateVideoOpen, setIsCreateVideoOpen] = useState(false);
   const [isCreatePdfOpen, setIsCreatePdfOpen] = useState(false);
   const [isCreateMetricOpen, setIsCreateMetricOpen] = useState(false);
@@ -2519,11 +2390,6 @@ export default function AdminPage() {
 
   const { data: drills, isLoading } = useQuery<Drill[]>({
     queryKey: ['/api/drills'],
-  });
-
-  const { data: users, isLoading: usersLoading } = useQuery<AdminUser[]>({
-    queryKey: ['/api/admin/users'],
-    enabled: isAdmin,
   });
 
   const { data: videoLibrary, isLoading: videosLoading } = useQuery<VideoLibrary[]>({
@@ -2695,58 +2561,6 @@ export default function AdminPage() {
         description: error.message,
         variant: "destructive" 
       });
-    },
-  });
-
-  const toggleAdminMutation = useMutation({
-    mutationFn: async ({ userId, isAdmin }: { userId: string; isAdmin: boolean }) => {
-      return await apiRequest("PUT", `/api/admin/users/${userId}/admin`, { isAdmin });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
-      toast({ title: "User permissions updated" });
-    },
-    onError: (error: any) => {
-      toast({ title: "Failed to update user", description: error.message, variant: "destructive" });
-    },
-  });
-
-  const setRoleMutation = useMutation({
-    mutationFn: async ({ userId, staffRole }: { userId: string; staffRole: string | null }) => {
-      return await apiRequest("PUT", `/api/admin/users/${userId}/role`, { staffRole });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
-      toast({ title: "User role updated" });
-    },
-    onError: (error: any) => {
-      toast({ title: "Failed to update role", description: error.message, variant: "destructive" });
-    },
-  });
-
-  const setSubscriptionMutation = useMutation({
-    mutationFn: async ({ userId, subscriptionPlan }: { userId: string; subscriptionPlan: string }) => {
-      return await apiRequest("PUT", `/api/admin/users/${userId}/subscription`, { subscriptionPlan });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
-      toast({ title: "Subscription plan updated" });
-    },
-    onError: (error: any) => {
-      toast({ title: "Failed to update plan", description: error.message, variant: "destructive" });
-    },
-  });
-
-  const deleteUserMutation = useMutation({
-    mutationFn: async (userId: string) => {
-      return await apiRequest("DELETE", `/api/admin/users/${userId}`);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
-      toast({ title: "User deleted" });
-    },
-    onError: (error: any) => {
-      toast({ title: "Failed to delete user", description: error.message, variant: "destructive" });
     },
   });
 
@@ -2974,9 +2788,6 @@ export default function AdminPage() {
   const categoryCount = (category: string) => 
     drills?.filter(d => d.category === category).length || 0;
 
-  const adminCount = users?.filter(u => u.isAdmin).length || 0;
-  const regularCount = users?.filter(u => !u.isAdmin).length || 0;
-
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-7xl mx-auto">
       {!["home", "builds", "analytics"].includes(activeTab) && <div className="flex items-center justify-between gap-4 flex-wrap">
@@ -2984,14 +2795,25 @@ export default function AdminPage() {
           <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold" data-testid="text-admin-title">
             {activeTab === "analytics" ? "Analytics" : activeTab === "users" ? "User Management" : activeTab === "configuration" ? "Training Configuration" : "Training"}
           </h1>
-          {activeTab !== "analytics" && <p className="text-sm sm:text-base text-muted-foreground">
-            {activeTab === "users"
-                ? "Manage player accounts, access, and subscriptions."
-                : activeTab === "configuration"
+          {activeTab !== "analytics" && activeTab !== "users" && <p className="text-sm sm:text-base text-muted-foreground">
+            {activeTab === "configuration"
                   ? "Manage the metrics and picklists used across training."
                   : "Manage drills, workouts, courses, and training resources."}
           </p>}
         </div>
+        {activeTab === "users" && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-10 w-10 rounded-full border border-white/15 bg-white/[0.04] text-white hover:bg-white/10"
+            onClick={() => setLocation("/admin?tab=home")}
+            aria-label="Back to Hub"
+            title="Back to Hub"
+            data-testid="button-user-management-back"
+          >
+            <X className="h-5 w-5" />
+          </Button>
+        )}
         {activeTab === "training" && (
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" className="gap-2" onClick={() => setLocation("/admin/drill-tags")}>
@@ -4078,149 +3900,7 @@ export default function AdminPage() {
         </TabsContent>
 
         <TabsContent value="users" className="space-y-6">
-          <div className="grid grid-cols-2 gap-4 max-w-md">
-            <Card>
-              <CardContent className="p-4 text-center">
-                <div className="text-2xl font-bold text-primary">{adminCount}</div>
-                <div className="text-sm text-muted-foreground">Admins</div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4 text-center">
-                <div className="text-2xl font-bold">{regularCount}</div>
-                <div className="text-sm text-muted-foreground">Regular Users</div>
-              </CardContent>
-            </Card>
-          </div>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-4">
-              <CardTitle className="flex items-center gap-2">
-                <Users className="w-5 h-5" />
-                User Management
-              </CardTitle>
-              <Dialog open={isCreateUserOpen} onOpenChange={setIsCreateUserOpen}>
-                <DialogTrigger asChild>
-                  <Button data-testid="button-add-user">
-                    <Plus className="w-4 h-4 mr-2" />
-                    Add User
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Add New User</DialogTitle>
-                  </DialogHeader>
-                  <UserForm 
-                    onSuccess={() => setIsCreateUserOpen(false)} 
-                    onCancel={() => setIsCreateUserOpen(false)}
-                  />
-                </DialogContent>
-              </Dialog>
-            </CardHeader>
-            <CardContent>
-              {usersLoading ? (
-                <div className="space-y-2">
-                  {[1,2,3].map(i => <Skeleton key={i} className="h-12 w-full" />)}
-                </div>
-              ) : !users?.length ? (
-                <p className="text-center py-8 text-muted-foreground">No users found</p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>User</TableHead>
-                        <TableHead>Email</TableHead>
-                        <TableHead>App Role</TableHead>
-                        <TableHead>Plan</TableHead>
-                        <TableHead className="text-right">Admin Access</TableHead>
-                        <TableHead></TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {users.map((user) => (
-                        <TableRow key={user.id}>
-                          <TableCell className="font-medium" data-testid={`text-user-name-${user.id}`}>
-                            {user.firstName && user.lastName 
-                              ? `${user.firstName} ${user.lastName}` 
-                              : user.firstName || "User"}
-                            {user.isAdmin && (
-                              <Badge className="ml-2 gap-1 text-xs" variant="outline">
-                                <Shield className="w-3 h-3" /> Admin
-                              </Badge>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-muted-foreground text-sm">
-                            {user.email || "No email"}
-                          </TableCell>
-                          <TableCell>
-                            <Select
-                              value={(user as any).staffRole || "player"}
-                              onValueChange={(val) => setRoleMutation.mutate({ userId: user.id, staffRole: val === "player" ? null : val })}
-                              disabled={setRoleMutation.isPending}
-                            >
-                              <SelectTrigger className="h-8 w-[120px] text-xs" data-testid={`select-role-${user.id}`}>
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="player">Player</SelectItem>
-                                <SelectItem value="trainer">Trainer</SelectItem>
-                                <SelectItem value="both">Both</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </TableCell>
-                          <TableCell>
-                            <Select
-                              value={user.subscriptionPlan || "free"}
-                              onValueChange={(val) => setSubscriptionMutation.mutate({ userId: user.id, subscriptionPlan: val })}
-                              disabled={setSubscriptionMutation.isPending}
-                            >
-                                 <SelectTrigger className="h-8 w-[118px] text-xs" data-testid={`select-plan-${user.id}`}>
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="free">Free</SelectItem>
-                                <SelectItem value="pro">Pro</SelectItem>
-                                 <SelectItem value="pro-infinity">Pro Infinity</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex items-center justify-end gap-2">
-                              <Switch
-                                checked={user.isAdmin}
-                                onCheckedChange={(checked) => 
-                                  toggleAdminMutation.mutate({ userId: user.id, isAdmin: checked })
-                                }
-                                disabled={toggleAdminMutation.isPending}
-                                data-testid={`switch-admin-${user.id}`}
-                              />
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
-                              onClick={() => {
-                                if (confirm(`Delete user ${user.firstName || user.email}? This cannot be undone.`)) {
-                                  deleteUserMutation.mutate(user.id);
-                                }
-                              }}
-                              disabled={deleteUserMutation.isPending}
-                              data-testid={`button-delete-user-${user.id}`}
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          <AdminUserManagement />
         </TabsContent>
 
         {/* Picklists Tab */}

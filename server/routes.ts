@@ -3608,6 +3608,17 @@ ${JSON.stringify(catalogForPrompt)}
     }
   });
 
+  app.get("/api/admin/users/:id/details", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const details = await storage.getAdminUserDetails(req.params.id);
+      if (!details) return res.status(404).json({ message: "User not found" });
+      res.json(details);
+    } catch (error) {
+      console.error("Error fetching admin user details:", error);
+      res.status(500).json({ message: "Failed to fetch user details" });
+    }
+  });
+
   // Update user admin status (admin only)
   app.put("/api/admin/users/:id/admin", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
     try {
@@ -3623,14 +3634,6 @@ ${JSON.stringify(catalogForPrompt)}
       console.error("Error updating user admin status:", error);
       res.status(500).json({ message: "Failed to update user" });
     }
-  });
-
-  // Create new user (admin only)
-  const createUserSchema = z.object({
-    email: z.string().email("Must be a valid email"),
-    firstName: z.string().optional(),
-    lastName: z.string().optional(),
-    isAdmin: z.boolean().optional().default(false),
   });
 
   app.delete("/api/admin/users/:id", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
@@ -3653,29 +3656,6 @@ ${JSON.stringify(catalogForPrompt)}
     } catch (error) {
       console.error("Error updating user role:", error);
       res.status(500).json({ message: "Failed to update user role" });
-    }
-  });
-
-  app.post("/api/admin/users", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
-    try {
-      const parsed = createUserSchema.safeParse(req.body);
-      if (!parsed.success) {
-        return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid input" });
-      }
-      const { email, firstName, lastName, isAdmin: makeAdmin } = parsed.data;
-      const newUser = await storage.createUser({
-        email,
-        firstName: firstName || undefined,
-        lastName: lastName || undefined,
-        isAdmin: makeAdmin,
-      });
-      res.status(201).json(newUser);
-    } catch (error: any) {
-      console.error("Error creating user:", error);
-      if (error.code === '23505') {
-        return res.status(400).json({ message: "A user with this email already exists" });
-      }
-      res.status(500).json({ message: "Failed to create user" });
     }
   });
 

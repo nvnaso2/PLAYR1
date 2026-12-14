@@ -114,6 +114,70 @@ import { DRILL_TAG_CATALOG_IDS } from "../shared/drill-tag-catalog";
 import { generateAiDrill } from "./ai-drill-generator";
 import { getCohortWorkoutEditDisposition } from "./custom-workout";
 
+export type AdminUserListItem = {
+  id: string;
+  username: string;
+  email: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  isAdmin: boolean;
+  staffRole: string | null;
+  subscriptionPlan: string;
+  profilePhotoUrl: string | null;
+  createdAt: Date | null;
+};
+
+export type AdminUserDetails = {
+  account: {
+    id: string;
+    username: string;
+    email: string | null;
+    firstName: string | null;
+    lastName: string | null;
+    role: string | null;
+    isAdmin: boolean;
+    staffRole: string | null;
+    subscriptionPlan: string;
+    subscriptionStatus: string | null;
+    subscriptionPriceInterval: string | null;
+    subscriptionCurrentPeriodEnd: Date | null;
+    coachPUnlimited: boolean;
+    profilePhotoUrl: string | null;
+    createdAt: Date | null;
+  };
+  player: {
+    age: number | null;
+    skillLevel: string | null;
+    preferredWorkoutLoggingMode: string | null;
+    fullProfileCompleted: boolean;
+    gradeLevel: string | null;
+    teamName: string | null;
+    schoolName: string | null;
+    positions: string[];
+    aspiration: string | null;
+    focusSkill: string | null;
+    level: number | null;
+    xp: number | null;
+    primaryReason: string | null;
+    onboardingCompleted: boolean;
+  };
+  activity: {
+    workoutSessions: number;
+    trainingLogs: number;
+    trainingMinutes: number;
+    lastWorkoutAt: Date | null;
+    lastActiveAt: Date | null;
+    activeDays30d: number;
+    appEvents30d: number;
+    currentStreak: number;
+    longestStreak: number;
+    journalEntries: number;
+    coachPRequests: number;
+    activePrograms: number;
+    completedPrograms: number;
+  };
+};
+
 export interface IStorage {
   // Users
   getUser(id: string): Promise<User | undefined>;
@@ -148,8 +212,8 @@ export interface IStorage {
   // Brand Principles
   getBrandPrinciples(): Promise<BrandPrinciples | null>;
   upsertBrandPrinciples(data: Partial<Omit<BrandPrinciples, 'id' | 'updatedAt'>>): Promise<BrandPrinciples>;
-  getAllUsers(): Promise<Array<{ id: string; email: string | null; firstName: string | null; lastName: string | null; isAdmin: boolean; staffRole: string | null; subscriptionPlan: string }>>;
-  createUser(userData: { email: string; firstName?: string; lastName?: string; isAdmin?: boolean }): Promise<{ id: string; email: string | null; firstName: string | null; lastName: string | null; isAdmin: boolean }>;
+  getAllUsers(): Promise<AdminUserListItem[]>;
+  getAdminUserDetails(userId: string): Promise<AdminUserDetails | undefined>;
   deleteUser(userId: string): Promise<boolean>;
   setUserStaffRole(userId: string, staffRole: string | null): Promise<boolean>;
 
@@ -1045,26 +1109,195 @@ export class DatabaseStorage {
   }
 
   // User management
-  async getAllUsers(): Promise<Array<{ id: string; email: string | null; firstName: string | null; lastName: string | null; isAdmin: boolean; staffRole: string | null }>> {
+  async getAllUsers(): Promise<AdminUserListItem[]> {
     const allUsers = await db.select().from(users);
     const profiles = await db.select().from(userProfiles);
     const careers = await db.select({ userId: careerProfiles.userId, staffRole: careerProfiles.staffRole }).from(careerProfiles);
     const envAdminIds = process.env.ADMIN_USER_IDS?.split(',').map(id => id.trim()) || [];
-    
+
+    const profileByUserId = new Map(profiles.map(profile => [profile.userId, profile]));
+    const careerByUserId = new Map(careers.map(career => [career.userId, career]));
+
     return allUsers.map(user => {
-      const profile = profiles.find(p => p.userId === user.id);
-      const career = careers.find(c => c.userId === user.id);
+      const profile = profileByUserId.get(user.id);
+      const career = careerByUserId.get(user.id);
       const isEnvAdmin = envAdminIds.includes(user.id);
+      const fullName = [user.firstName, user.lastName].filter(Boolean).join(" ").trim();
       return {
         id: user.id,
+        username: profile?.displayName?.trim() || fullName || user.email?.split("@")[0] || "Player",
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
         isAdmin: isEnvAdmin || (profile?.isAdmin === true),
         staffRole: career?.staffRole ?? null,
         subscriptionPlan: user.subscriptionPlan ?? "free",
+        profilePhotoUrl: profile?.profilePhotoUrl ?? user.profileImageUrl ?? null,
+        createdAt: user.createdAt ?? null,
       };
     });
+  }
+
+  async getAdminUserDetails(userId: string): Promise<AdminUserDetails | undefined> {
+    const result = await db.execute(sql`
+      WITH training_activity AS (
+        SELECT
+          user_id,
+          COUNT(DISTINCT COALESCE(workout_session_id, id))::int AS workout_sessions,
+          COUNT(*)::int AS training_logs,
+          COALESCE(SUM(duration), 0)::int AS training_minutes,
+          MAX(completed_at) AS last_workout_at
+        FROM training_logs
+        WHERE user_id = ${userId}
+        GROUP BY user_id
+      ),
+      app_activity AS (
+        SELECT
+          user_id,
+          MAX(created_at) AS last_active_at,
+          COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '30 days')::int AS app_events_30d,
+          COUNT(DISTINCT created_at::date)
+            FILTER (WHERE created_at >= NOW() - INTERVAL '30 days')::int AS active_days_30d
+        FROM analytics_events
+        WHERE user_id = ${userId}
+        GROUP BY user_id
+      ),
+      journal_activity AS (
+        SELECT user_id, COUNT(*)::int AS journal_entries
+        FROM journal_entries
+        WHERE user_id = ${userId}
+        GROUP BY user_id
+      ),
+      coach_activity AS (
+        SELECT user_id, COUNT(*)::int AS coach_p_requests
+        FROM coach_p_requests
+        WHERE user_id = ${userId}
+        GROUP BY user_id
+      ),
+      program_activity AS (
+        SELECT
+          user_id,
+          COUNT(*) FILTER (WHERE status = 'active')::int AS active_programs,
+          COUNT(*) FILTER (WHERE status = 'completed')::int AS completed_programs
+        FROM program_enrollments
+        WHERE user_id = ${userId}
+        GROUP BY user_id
+      )
+      SELECT
+        u.id AS user_id,
+        u.email,
+        u.first_name,
+        u.last_name,
+        u.role,
+        u.subscription_plan,
+        u.subscription_status,
+        u.subscription_price_interval,
+        u.subscription_current_period_end,
+        u.coach_p_unlimited,
+        u.created_at,
+        COALESCE(up.display_name, '') AS display_name,
+        COALESCE(up.is_admin, false) AS profile_is_admin,
+        COALESCE(up.profile_photo_url, u.profile_image_url) AS profile_photo_url,
+        up.age,
+        up.skill_level,
+        up.preferred_workout_logging_mode,
+        COALESCE(up.full_profile_completed, false) AS full_profile_completed,
+        cp.staff_role,
+        cp.grade_level,
+        cp.team_name,
+        cp.school_name,
+        cp.positions,
+        cp.aspiration,
+        cp.focus_skill,
+        cp.level AS player_level,
+        cp.xp,
+        cp.primary_reason,
+        COALESCE(cp.onboarding_completed, false) AS onboarding_completed,
+        COALESCE(ta.workout_sessions, 0)::int AS workout_sessions,
+        COALESCE(ta.training_logs, 0)::int AS training_logs,
+        COALESCE(ta.training_minutes, 0)::int AS training_minutes,
+        ta.last_workout_at,
+        aa.last_active_at,
+        COALESCE(aa.app_events_30d, 0)::int AS app_events_30d,
+        COALESCE(aa.active_days_30d, 0)::int AS active_days_30d,
+        COALESCE(us.current_streak, 0)::int AS current_streak,
+        COALESCE(us.longest_streak, 0)::int AS longest_streak,
+        COALESCE(ja.journal_entries, 0)::int AS journal_entries,
+        COALESCE(ca.coach_p_requests, 0)::int AS coach_p_requests,
+        COALESCE(pa.active_programs, 0)::int AS active_programs,
+        COALESCE(pa.completed_programs, 0)::int AS completed_programs
+      FROM users u
+      LEFT JOIN user_profiles up ON up.user_id = u.id
+      LEFT JOIN career_profiles cp ON cp.user_id = u.id
+      LEFT JOIN training_activity ta ON ta.user_id = u.id
+      LEFT JOIN app_activity aa ON aa.user_id = u.id
+      LEFT JOIN journal_activity ja ON ja.user_id = u.id
+      LEFT JOIN coach_activity ca ON ca.user_id = u.id
+      LEFT JOIN program_activity pa ON pa.user_id = u.id
+      LEFT JOIN user_streaks us ON us.user_id = u.id
+      WHERE u.id = ${userId}
+      LIMIT 1
+    `);
+    const rows = ((result as any).rows ?? result) as Array<Record<string, any>>;
+    const row = rows[0];
+    if (!row) return undefined;
+
+    const envAdminIds = process.env.ADMIN_USER_IDS?.split(",").map(id => id.trim()) || [];
+    const fullName = [row.first_name, row.last_name].filter(Boolean).join(" ").trim();
+    const username = String(row.display_name ?? "").trim() || fullName || row.email?.split("@")[0] || "Player";
+    const asDate = (value: unknown): Date | null => value ? new Date(value as string | number | Date) : null;
+    const asNumber = (value: unknown): number => Number(value ?? 0);
+
+    return {
+      account: {
+        id: String(row.user_id),
+        username,
+        email: row.email ?? null,
+        firstName: row.first_name ?? null,
+        lastName: row.last_name ?? null,
+        role: row.role ?? null,
+        isAdmin: envAdminIds.includes(String(row.user_id)) || row.profile_is_admin === true,
+        staffRole: row.staff_role ?? null,
+        subscriptionPlan: row.subscription_plan ?? "free",
+        subscriptionStatus: row.subscription_status ?? null,
+        subscriptionPriceInterval: row.subscription_price_interval ?? null,
+        subscriptionCurrentPeriodEnd: asDate(row.subscription_current_period_end),
+        coachPUnlimited: row.coach_p_unlimited === true,
+        profilePhotoUrl: row.profile_photo_url ?? null,
+        createdAt: asDate(row.created_at),
+      },
+      player: {
+        age: row.age == null ? null : asNumber(row.age),
+        skillLevel: row.skill_level ?? null,
+        preferredWorkoutLoggingMode: row.preferred_workout_logging_mode ?? null,
+        fullProfileCompleted: row.full_profile_completed === true,
+        gradeLevel: row.grade_level ?? null,
+        teamName: row.team_name ?? null,
+        schoolName: row.school_name ?? null,
+        positions: Array.isArray(row.positions) ? row.positions.map(String) : [],
+        aspiration: row.aspiration ?? null,
+        focusSkill: row.focus_skill ?? null,
+        level: row.player_level == null ? null : asNumber(row.player_level),
+        xp: row.xp == null ? null : asNumber(row.xp),
+        primaryReason: row.primary_reason ?? null,
+        onboardingCompleted: row.onboarding_completed === true,
+      },
+      activity: {
+        workoutSessions: asNumber(row.workout_sessions),
+        trainingLogs: asNumber(row.training_logs),
+        trainingMinutes: asNumber(row.training_minutes),
+        lastWorkoutAt: asDate(row.last_workout_at),
+        lastActiveAt: asDate(row.last_active_at),
+        activeDays30d: asNumber(row.active_days_30d),
+        appEvents30d: asNumber(row.app_events_30d),
+        currentStreak: asNumber(row.current_streak),
+        longestStreak: asNumber(row.longest_streak),
+        journalEntries: asNumber(row.journal_entries),
+        coachPRequests: asNumber(row.coach_p_requests),
+        activePrograms: asNumber(row.active_programs),
+        completedPrograms: asNumber(row.completed_programs),
+      },
+    };
   }
 
   async deleteUser(userId: string): Promise<boolean> {
@@ -1121,33 +1354,6 @@ export class DatabaseStorage {
       await db.insert(careerProfiles).values({ userId, staffRole: staffRole as any, alsoPlayer });
     }
     return true;
-  }
-
-  async createUser(userData: { email: string; firstName?: string; lastName?: string; isAdmin?: boolean }): Promise<{ id: string; email: string | null; firstName: string | null; lastName: string | null; isAdmin: boolean }> {
-    const [newUser] = await db.insert(users)
-      .values({
-        email: userData.email,
-        firstName: userData.firstName || null,
-        lastName: userData.lastName || null,
-      })
-      .returning();
-    
-    // If isAdmin is set, create a user profile with admin flag
-    if (userData.isAdmin) {
-      await db.insert(userProfiles)
-        .values({
-          userId: newUser.id,
-          isAdmin: true,
-        });
-    }
-    
-    return {
-      id: newUser.id,
-      email: newUser.email,
-      firstName: newUser.firstName,
-      lastName: newUser.lastName,
-      isAdmin: userData.isAdmin || false,
-    };
   }
 
   // Training Logs
