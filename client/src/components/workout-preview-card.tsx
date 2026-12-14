@@ -15,6 +15,7 @@ type WorkoutPreviewCardProps = {
   startTestId?: string;
   startAriaLabel?: string;
   startLabel?: string;
+  startIcon?: ReactNode;
   onStart: () => void;
   coverOverlay?: ReactNode;
   footerActions?: ReactNode;
@@ -39,6 +40,7 @@ export function WorkoutPreviewCard({
   startTestId,
   startAriaLabel,
   startLabel = "Start",
+  startIcon,
   onStart,
   coverOverlay,
   footerActions,
@@ -68,7 +70,7 @@ export function WorkoutPreviewCard({
         />
         {coverOverlay}
         <span className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-[#151613]/90 px-2.5 py-1 text-[10px] font-semibold text-[#eee8dc] opacity-95 transition group-hover:bg-white group-hover:text-black">
-          <Play className="h-3 w-3 fill-current" />
+          {startIcon ?? <Play className="h-3 w-3 fill-current" />}
           {startLabel}
         </span>
       </button>

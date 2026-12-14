@@ -14,6 +14,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { DrillCard } from "@/components/drill-card";
 import { WorkoutPreviewCard } from "@/components/workout-preview-card";
+import { useProUpgrade } from "@/components/pro-upgrade-dialog";
 import type { WorkoutCoverDrill } from "@/components/workout-cover";
 import { HubTodayCarousel, type HubTodaySlide } from "@/components/hub/today-carousel";
 import { TrainingStreakIndicator } from "@/components/hub/training-streak-indicator";
@@ -49,6 +50,7 @@ import {
   BookMarked,
   BarChart3,
   Layers3,
+  LockKeyhole,
 } from "lucide-react";
 import type { Drill, Program, ProgramEnrollment, ProgramItem, Workout, WorkoutDrill } from "@shared/schema";
 import { selectDailyDrillSuggestions } from "@shared/daily-drill-recommendations";
@@ -217,6 +219,7 @@ function toLocalDateTime(date: Date) {
 
 export default function HubPage() {
   const { user } = useAuth();
+  const { openProOffer } = useProUpgrade();
   const [location, navigate] = useLocation();
   const search = useSearch();
   const liveOnboarding = new URLSearchParams(search).get("onboarding") === "7day";
@@ -522,7 +525,7 @@ export default function HubPage() {
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
   });
-  const { data: subscription } = useQuery<{ plan: "free" | "pro" | "pro-infinity" }>({
+  const { data: subscription, isLoading: subscriptionLoading } = useQuery<{ plan: "free" | "pro" | "pro-infinity" }>({
     queryKey: ["/api/billing/subscription"],
     enabled: !!user,
   });
@@ -763,10 +766,10 @@ export default function HubPage() {
     };
   }, [user?.id, careerData?.positions, setupData]);
   const dailyProWorkout = useMemo(() => selectDailyProWorkout(
-    isProUser ? drillLibrary : [],
+    drillLibrary,
     dailyProWorkoutProfile,
     recommendationDay,
-  ), [isProUser, drillLibrary, dailyProWorkoutProfile, recommendationDay]);
+  ), [drillLibrary, dailyProWorkoutProfile, recommendationDay]);
   const dailyProWorkoutDurationMinutes = dailyProWorkout.reduce(
     (total, drill) => total + (
       drill.duration && drill.duration > 0
@@ -1304,15 +1307,15 @@ export default function HubPage() {
 
   const everydaySuggestedTrainingSection = (
     <section className="min-h-0" data-testid="section-everyday-suggested-training">
-      <div className={isProUser ? "grid grid-cols-2 items-start gap-3" : "grid grid-cols-1 gap-3"}>
+      <div className="grid grid-cols-2 items-start gap-3">
         <section className="min-w-0 space-y-2" data-testid="section-everyday-custom-drills">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-heading text-[11px] font-black uppercase tracking-[0.16em] text-zinc-400">Custom Drills</h2>
             <span className="shrink-0 text-[8px] font-bold uppercase tracking-[0.14em] text-zinc-500">Daily rotation</span>
           </div>
           {drillLibraryLoading ? (
-            <div className="space-y-2" aria-label="Loading suggested drills">
-              {[0, 1].map((item) => <Skeleton key={item} className="h-[88px] rounded-xl" />)}
+            <div className="grid aspect-[0.65/1] grid-rows-2 gap-2" aria-label="Loading suggested drills">
+              {[0, 1].map((item) => <Skeleton key={item} className="h-full rounded-xl" />)}
             </div>
           ) : drillLibraryError ? (
             <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-center">
@@ -1326,9 +1329,9 @@ export default function HubPage() {
               </button>
             </div>
           ) : dailyDrillSuggestions.length > 0 ? (
-            <div className={isProUser ? "grid aspect-[0.65/1] grid-rows-2 gap-2" : "grid grid-cols-2 items-start gap-2"} data-testid="everyday-suggested-drills">
+            <div className="grid aspect-[0.65/1] grid-rows-2 gap-2" data-testid="everyday-suggested-drills">
               {dailyDrillSuggestions.slice(0, 2).map((drill) => (
-                <DrillCard key={drill.id} drill={drill} viewMode="grid" hubFeatured={isProUser ? false : true} hubCompact={isProUser} />
+                <DrillCard key={drill.id} drill={drill} viewMode="grid" hubCompact />
               ))}
             </div>
           ) : (
@@ -1338,31 +1341,52 @@ export default function HubPage() {
           )}
         </section>
 
-        {isProUser && (
-          <section className="flex min-w-0 flex-col space-y-2" data-testid="section-everyday-custom-workout">
-            <h2 className="font-heading text-[11px] font-black uppercase tracking-[0.16em] text-zinc-400">Custom Workout</h2>
-            {drillLibraryLoading || playerSetupLoading ? (
-              <Skeleton className="aspect-[3/4] w-full rounded-xl" aria-label="Building custom workout" />
-            ) : dailyProWorkoutCardDrills.length ? (
-              <WorkoutPreviewCard
-                name="Custom Workout"
-                description="A profile-based session built from the Pro workout catalog."
-                number="01"
-                estimatedDuration={dailyProWorkoutDurationMinutes}
-                drills={dailyProWorkoutCardDrills}
-                articleTestId="card-hub-daily-custom-workout"
-                startTestId="button-hub-start-daily-custom-workout"
-                startAriaLabel="Start custom workout"
-                onStart={() => {
-                  const params = new URLSearchParams({
-                    startDrills: dailyProWorkout.map((drill) => drill.id).join(","),
-                  });
-                  navigate(`/log?${params.toString()}`);
-                }}
-              />
-            ) : (
-              <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-white/[0.025] p-3 text-center">
-                <p className="text-xs font-semibold text-zinc-300">Custom workout unavailable.</p>
+        <section className="flex min-w-0 flex-col space-y-2" data-testid="section-everyday-custom-workout">
+          <h2 className="font-heading text-[11px] font-black uppercase tracking-[0.16em] text-zinc-400">Custom Workout</h2>
+          {drillLibraryLoading || playerSetupLoading || subscriptionLoading ? (
+            <Skeleton className="aspect-[3/4] w-full rounded-xl" aria-label="Building custom workout" />
+          ) : dailyProWorkoutCardDrills.length ? (
+            <WorkoutPreviewCard
+              name="Custom Workout"
+              description="A profile-based session built from the Pro workout catalog."
+              number="01"
+              estimatedDuration={dailyProWorkoutDurationMinutes}
+              drills={dailyProWorkoutCardDrills}
+              articleTestId="card-hub-daily-custom-workout"
+              startTestId={isProUser
+                ? "button-hub-start-daily-custom-workout"
+                : "button-hub-unlock-daily-custom-workout"}
+              startAriaLabel={isProUser ? "Start custom workout" : "Unlock the personalized custom workout with PLAYR1 Pro"}
+              startLabel={isProUser ? undefined : "Unlock with Pro"}
+              startIcon={isProUser ? undefined : <LockKeyhole className="h-3 w-3" aria-hidden="true" />}
+              coverOverlay={!isProUser ? (
+                <div
+                  className="pointer-events-none absolute inset-x-0 bottom-0 top-[48%] flex items-center justify-center overflow-hidden"
+                  data-testid="overlay-hub-daily-custom-workout-locked"
+                  aria-hidden="true"
+                >
+                  <div className="absolute inset-0 bg-black/25 backdrop-blur-[4px]" />
+                  <span className="relative z-10 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/85 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-[0.12em] text-white shadow-lg">
+                    <LockKeyhole className="h-3 w-3 text-orange-300" />
+                    PLAYR1 Pro
+                  </span>
+                </div>
+              ) : undefined}
+              onStart={() => {
+                if (!isProUser) {
+                  openProOffer("Pro Workout Builder");
+                  return;
+                }
+                const params = new URLSearchParams({
+                  startDrills: dailyProWorkout.map((drill) => drill.id).join(","),
+                });
+                navigate(`/log?${params.toString()}`);
+              }}
+            />
+          ) : (
+            <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-white/[0.025] p-3 text-center">
+              <p className="text-xs font-semibold text-zinc-300">Custom workout unavailable.</p>
+              {isProUser ? (
                 <button
                   type="button"
                   onClick={() => navigate("/drills?build=pro")}
@@ -1370,10 +1394,19 @@ export default function HubPage() {
                 >
                   Open the workout builder
                 </button>
-              </div>
-            )}
-          </section>
-        )}
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => openProOffer("Pro Workout Builder")}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-orange-300 hover:text-orange-200"
+                >
+                  <LockKeyhole className="h-3 w-3" aria-hidden="true" />
+                  Preview PLAYR1 Pro
+                </button>
+              )}
+            </div>
+          )}
+        </section>
       </div>
     </section>
   );
