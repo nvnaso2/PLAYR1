@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation, useSearch } from "wouter";
-import { ArrowLeft, ArrowUp, Inbox, Loader2, MessageCircle, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowUp, Inbox, Loader2, MessageCircle, ShieldCheck, X } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -417,12 +417,21 @@ export function AdminSupportMessagesPage() {
   return (
     <div className="mx-auto min-h-full w-full max-w-5xl p-4 pb-8 sm:p-6" data-testid="admin-player-inbox">
       <div className="mb-6 flex items-start justify-between gap-4">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-orange-300/80">ADMIN · MESSAGES</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">Player Inbox</h1>
-          <p className="mt-2 text-sm text-zinc-500">Private conversations with players.</p>
+        <div className="pt-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-white">Player Inbox</h1>
         </div>
-        <Button variant="outline" onClick={() => navigate("/admin?tab=home")} data-testid="admin-support-dashboard-link">Admin Home</Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={() => navigate("/admin/shooting-cohort")}
+          aria-label="Close Player Inbox and return to Shooting Cohort"
+          title="Back to Shooting Cohort"
+          className="h-10 w-10 shrink-0 rounded-full border border-white/15 bg-white/[0.04] text-zinc-300 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white"
+          data-testid="button-close-admin-player-inbox"
+        >
+          <X aria-hidden="true" className="h-5 w-5" />
+        </Button>
       </div>
       {inboxQuery.isLoading ? (
         <div className="space-y-3">{[1, 2, 3].map((item) => <Skeleton key={item} className="h-24 rounded-xl" />)}</div>
