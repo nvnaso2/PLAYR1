@@ -7941,6 +7941,7 @@ export class DatabaseStorage {
     topActiveUsers: Array<{ userId: string; name: string; email: string; eventCount: number }>;
     recentEvents: Array<{ id: string; userId: string | null; userName: string; event: string; props: any; createdAt: string; ageSec: number }>;
     activeLocations: Array<{ country: string | null; city: string | null; lat: number; lng: number; userCount: number; eventCount: number }>;
+    activeLocationsNow: Array<{ country: string | null; city: string | null; lat: number; lng: number; userCount: number; eventCount: number }>;
   }> {
     const r = <T = any>(res: any): T[] => (res.rows ?? res) as T[];
     const r1 = (res: any): any => r(res)[0] ?? {};
@@ -8011,7 +8012,8 @@ export class DatabaseStorage {
           ae.metadata->'geo'->>'country' AS country,
           ae.metadata->'geo'->>'city' AS city,
           ae.metadata->'geo'->>'lat' AS lat_raw,
-          ae.metadata->'geo'->>'lng' AS lng_raw
+          ae.metadata->'geo'->>'lng' AS lng_raw,
+          ae.created_at
         FROM analytics_events ae
         WHERE ae.created_at >= NOW() - INTERVAL '60 minutes'
           AND ae.metadata ? 'geo'
@@ -8022,7 +8024,9 @@ export class DatabaseStorage {
         ROUND(lat_raw::numeric, 2)::float AS lat,
         ROUND(lng_raw::numeric, 2)::float AS lng,
         COUNT(DISTINCT user_id)::int AS user_count,
-        COUNT(*)::int AS event_count
+        COUNT(*)::int AS event_count,
+        COUNT(DISTINCT user_id) FILTER (WHERE created_at >= NOW() - INTERVAL '5 minutes')::int AS active_user_count,
+        COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '5 minutes')::int AS active_event_count
       FROM geo_events
       WHERE lat_raw ~ ${NUM_RE}
         AND lng_raw ~ ${NUM_RE}
@@ -8061,6 +8065,16 @@ export class DatabaseStorage {
         userCount: Number(row.user_count || 0),
         eventCount: Number(row.event_count || 0),
       })),
+      activeLocationsNow: locationRows
+        .filter((row: any) => Number(row.active_user_count || 0) > 0)
+        .map((row: any) => ({
+          country: row.country ? String(row.country) : null,
+          city: row.city ? String(row.city) : null,
+          lat: Number(row.lat),
+          lng: Number(row.lng),
+          userCount: Number(row.active_user_count || 0),
+          eventCount: Number(row.active_event_count || 0),
+        })),
     };
   }
 

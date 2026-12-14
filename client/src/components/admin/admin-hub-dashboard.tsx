@@ -27,6 +27,7 @@ type EngagementData = {
 type LiveData = {
   activeNow?: number;
   activeLocations?: LiveLocation[];
+  activeLocationsNow?: LiveLocation[];
 };
 
 const numberFormat = new Intl.NumberFormat("en-US");
@@ -134,7 +135,7 @@ export function AdminHubDashboard() {
     [engagementQuery.data?.users],
   );
 
-  const liveLocations = liveQuery.data?.activeLocations ?? [];
+  const liveLocations = liveQuery.data?.activeLocationsNow ?? liveQuery.data?.activeLocations ?? [];
   const activeNow = liveQuery.data?.activeNow;
 
   return (
