@@ -120,6 +120,8 @@ const money = (value: number | null | undefined) =>
   typeof value === "number" && Number.isFinite(value)
     ? `$${value.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
     : "—";
+const signedMoney = (value: number | null | undefined) =>
+  typeof value === "number" && value < 0 ? `−${money(Math.abs(value))}` : money(value);
 
 async function getJson<T>(path: string): Promise<T> {
   const response = await apiRequest("GET", path);
@@ -313,6 +315,7 @@ function BusinessAnalyticsView() {
       ...row,
       label: new Date(`${row.month}-01T00:00:00`).toLocaleDateString(undefined, { month: "short", year: "2-digit" }),
       expenses,
+      expenseOutflow: -expenses,
       profit: Number(row.revenue || 0) - expenses,
       churnRate: activeSubscriptions > 0 ? (churned / activeSubscriptions) * 100 : 0,
       ltv: paidUsers > 0 && ltvMonths > 0 ? (Number(row.revenue || 0) / paidUsers) * ltvMonths : null,
@@ -387,11 +390,11 @@ function BusinessAnalyticsView() {
                 <AreaChart data={monthRows} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
                   <CartesianGrid stroke="#27272a" vertical={false} />
                   <XAxis dataKey="label" tick={{ fill: "#a1a1aa", fontSize: 10 }} tickLine={false} axisLine={{ stroke: "#3f3f46" }} />
-                  <YAxis tickFormatter={(value) => `$${compactNumber.format(Number(value))}`} tick={{ fill: "#a1a1aa", fontSize: 10 }} tickLine={false} axisLine={false} />
-                  <Tooltip formatter={(value: unknown, name: string) => [money(Number(value)), name]} contentStyle={{ background: "#09090b", border: "1px solid #3f3f46", borderRadius: 12 }} />
+                  <YAxis tickFormatter={(value) => signedMoney(Number(value))} tick={{ fill: "#a1a1aa", fontSize: 10 }} tickLine={false} axisLine={false} />
+                  <Tooltip formatter={(value: unknown, name: string) => [signedMoney(Number(value)), name]} contentStyle={{ background: "#09090b", border: "1px solid #3f3f46", borderRadius: 12 }} />
                   <Legend wrapperStyle={{ fontSize: 10, color: "#a1a1aa" }} />
                   <Area type="monotone" dataKey="revenue" name="Revenue" stroke={chartColors.orange} fill={chartColors.orange} fillOpacity={0.12} strokeWidth={2.5} />
-                  <Area type="monotone" dataKey="expenses" name="Expenses" stroke={chartColors.red} fill={chartColors.red} fillOpacity={0.08} strokeWidth={2} />
+                  <Area type="monotone" dataKey="expenseOutflow" name="Expenses" stroke={chartColors.red} fill={chartColors.red} fillOpacity={0.08} strokeWidth={2} />
                   <Area type="monotone" dataKey="profit" name="Profit" stroke={chartColors.green} fill={chartColors.green} fillOpacity={0.08} strokeWidth={2} />
                 </AreaChart>
               </ResponsiveContainer>
@@ -693,13 +696,6 @@ function PromptUsageChart({
 
 export function AdminAnalyticsDashboard({ additionalContent }: { additionalContent?: ReactNode }) {
   const [section, setSection] = useState<"business" | "engagement">("business");
-  const pointerStart = useRef<number | null>(null);
-  const wheelAt = useRef(0);
-  const goToAdjacentSection = (direction: number) => {
-    setSection((current) => current === "business"
-      ? (direction > 0 ? "engagement" : "business")
-      : (direction > 0 ? "engagement" : "business"));
-  };
 
   return (
     <div className="space-y-3" data-testid="section-analytics">
@@ -711,26 +707,7 @@ export function AdminAnalyticsDashboard({ additionalContent }: { additionalConte
           <TabsTrigger value="engagement" data-testid="tab-analytics-engagement" className="h-8 rounded-lg text-[10px] font-bold uppercase tracking-[0.12em] data-[state=active]:bg-white/[0.05] data-[state=active]:text-white data-[state=active]:shadow-[0_0_12px_rgba(255,255,255,0.08)]">Events &amp; Funnel</TabsTrigger>
         </TabsList>
 
-        <div
-          className="mt-3 touch-pan-y"
-          onPointerDown={(event) => {
-            if (event.button !== 0 || (event.target instanceof HTMLElement && event.target.closest("[data-chart-carousel],select,input"))) return;
-            pointerStart.current = event.clientX;
-          }}
-          onPointerUp={(event) => {
-            const start = pointerStart.current;
-            pointerStart.current = null;
-            if (start !== null && Math.abs(event.clientX - start) >= 56) goToAdjacentSection(event.clientX < start ? 1 : -1);
-          }}
-          onPointerCancel={() => { pointerStart.current = null; }}
-          onWheel={(event) => {
-            if (event.target instanceof HTMLElement && event.target.closest("[data-chart-carousel]")) return;
-            if (Math.abs(event.deltaX) < 25 || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
-            if (Date.now() - wheelAt.current < 500) return;
-            wheelAt.current = Date.now();
-            goToAdjacentSection(event.deltaX > 0 ? 1 : -1);
-          }}
-        >
+        <div className="mt-3">
           <TabsContent value="business" className="mt-0 focus-visible:outline-none">
             <BusinessAnalyticsView />
           </TabsContent>
