@@ -33,10 +33,11 @@ const number = (value: number) => Number(value || 0).toLocaleString();
 const percentage = (count: number, total: number) =>
   total > 0 ? `${Math.round((count / total) * 100)}%` : "0%";
 
-export function LeadMagnetAnalyticsSubTab() {
+export function LeadMagnetAnalyticsSubTab({ previewMode = false }: { previewMode?: boolean }) {
   const [period, setPeriod] = useState("30d");
   const { data, isLoading, isError, refetch } = useQuery<LeadMagnetAnalyticsResponse>({
     queryKey: ["/api/admin/analytics/lead-magnets", period],
+    enabled: !previewMode,
     queryFn: async () => {
       const response = await apiRequest(
         "GET",
@@ -45,6 +46,35 @@ export function LeadMagnetAnalyticsSubTab() {
       return response.json();
     },
   });
+  const previewData: LeadMagnetAnalyticsResponse = {
+    period: "year-one-preview",
+    answers: leadMagnetAnalyticsCatalog.flatMap((magnet, magnetIndex) =>
+      magnet.questions.flatMap((question, questionIndex) =>
+        question.answers.map((answer, answerIndex) => {
+          const count = Math.max(12, (magnetIndex + 3) * (questionIndex + 4) * (answerIndex + 5) * 9);
+          return {
+            leadMagnet: magnet.id,
+            questionId: question.id,
+            answerId: answer.id,
+            count,
+            uniqueUsers: Math.round(count * 0.72),
+          };
+        }),
+      ),
+    ),
+    results: leadMagnetAnalyticsCatalog.flatMap((magnet, magnetIndex) =>
+      magnet.results.map((result, resultIndex) => {
+        const count = Math.max(8, (magnetIndex + 2) * (resultIndex + 3) * 11);
+        return {
+          leadMagnet: magnet.id,
+          resultId: result.id,
+          count,
+          uniqueUsers: Math.round(count * 0.84),
+        };
+      }),
+    ),
+  };
+  const displayedData = previewMode ? previewData : data;
 
   return (
     <div className="playr1-analytics space-y-5" data-testid="lead-magnet-analytics">
@@ -67,11 +97,17 @@ export function LeadMagnetAnalyticsSubTab() {
         </label>
       </div>
 
-      {isLoading ? (
+      {previewMode && (
+        <div className="rounded-xl border border-orange-400/25 bg-orange-500/[0.07] px-3 py-2 text-xs font-semibold text-orange-100">
+          Estimated first-year sample activity
+        </div>
+      )}
+
+      {!previewMode && isLoading ? (
         <div className="grid gap-4 xl:grid-cols-2">
           {[0, 1, 2].map((item) => <Skeleton key={item} className="h-80 rounded-2xl" />)}
         </div>
-      ) : isError ? (
+      ) : !previewMode && isError ? (
         <Card className="border-red-900/60 bg-zinc-950">
           <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
             <AlertCircle className="h-6 w-6 text-red-400" />
@@ -88,8 +124,8 @@ export function LeadMagnetAnalyticsSubTab() {
       ) : (
         <div className="grid gap-4 xl:grid-cols-2">
           {leadMagnetAnalyticsCatalog.map((magnet) => {
-            const answers = data?.answers ?? [];
-            const results = data?.results ?? [];
+            const answers = displayedData?.answers ?? [];
+            const results = displayedData?.results ?? [];
             const magnetAnswers = answers.filter((item) => item.leadMagnet === magnet.id);
             const magnetResults = results.filter((item) => item.leadMagnet === magnet.id);
             const starts = magnetAnswers
