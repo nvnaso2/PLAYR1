@@ -14331,6 +14331,20 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
     }
   });
 
+  app.get("/api/admin/analytics/first-open-locations", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const adminCheck = await storage.isUserAdmin(userId);
+      if (!adminCheck) return res.status(403).json({ message: "Admins only" });
+      const locations = await storage.getFirstOpenLocationDownloads();
+      res.setHeader("Cache-Control", "private, max-age=300");
+      res.json({ locations });
+    } catch (err) {
+      console.error("Error getting first-open location counts:", err);
+      res.status(500).json({ message: "Failed to get app location counts" });
+    }
+  });
+
   // List active AI insights
   app.get("/api/admin/analytics/insights", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {

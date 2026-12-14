@@ -143,6 +143,7 @@ export interface IStorage {
   getAdminCommunityAnalytics(): Promise<any>;
   getAdminJournalAnalytics(): Promise<any>;
   getAdminLeadMagnetAnalytics(period?: string): Promise<any>;
+  getFirstOpenLocationDownloads(): Promise<Array<{ countryCode: string; regionCode: string | null; downloads: number }>>;
 
   // Brand Principles
   getBrandPrinciples(): Promise<BrandPrinciples | null>;
@@ -8061,6 +8062,49 @@ export class DatabaseStorage {
         eventCount: Number(row.event_count || 0),
       })),
     };
+  }
+
+  /**
+   * Coarse location counts for each user's first authenticated app open.
+   * This is the app's download proxy; raw IP addresses are never persisted.
+   */
+  async getFirstOpenLocationDownloads(): Promise<Array<{ countryCode: string; regionCode: string | null; downloads: number }>> {
+    const rows = ((await db.execute(sql`
+      WITH first_opens AS (
+        SELECT user_id, MIN(created_at) AS first_open_at
+        FROM analytics_events
+        WHERE user_id IS NOT NULL
+          AND event = 'app_open'
+        GROUP BY user_id
+      ),
+      first_open_geo AS (
+        SELECT DISTINCT ON (fo.user_id)
+          fo.user_id,
+          UPPER(ae.metadata->'geo'->>'country') AS country_code,
+          NULLIF(UPPER(ae.metadata->'geo'->>'region'), '') AS region_code
+        FROM first_opens fo
+        JOIN analytics_events ae
+          ON ae.user_id = fo.user_id
+         AND ae.created_at >= fo.first_open_at
+         AND ae.created_at <= fo.first_open_at + INTERVAL '30 minutes'
+        WHERE ae.metadata ? 'geo'
+          AND ae.metadata->'geo'->>'country' ~ '^[A-Za-z]{2}$'
+        ORDER BY fo.user_id, ae.created_at ASC, ae.id ASC
+      )
+      SELECT
+        country_code,
+        region_code,
+        COUNT(*)::int AS downloads
+      FROM first_open_geo
+      GROUP BY country_code, region_code
+      ORDER BY country_code ASC, downloads DESC, region_code ASC
+    `)).rows ?? []) as Array<{ country_code: string; region_code: string | null; downloads: number }>;
+
+    return rows.map((row) => ({
+      countryCode: String(row.country_code),
+      regionCode: row.region_code ? String(row.region_code) : null,
+      downloads: Number(row.downloads || 0),
+    }));
   }
 
   /**

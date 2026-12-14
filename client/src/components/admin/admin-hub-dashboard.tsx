@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Activity, ArrowUpRight, CircleAlert, RefreshCw, Users, WalletCards } from "lucide-react";
 import { Link } from "wouter";
 import { apiRequest } from "@/lib/queryClient";
-import { LiveWorldMap, type LiveLocation } from "@/components/admin/LiveWorldMap";
+import { LiveWorldMap, type AppInstallLocation, type LiveLocation } from "@/components/admin/LiveWorldMap";
 import { StatsCard } from "@/components/stats-card";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -114,6 +114,17 @@ export function AdminHubDashboard() {
       const res = await apiRequest("GET", "/api/admin/analytics/live");
       return res.json();
     },
+    refetchInterval: 10000,
+    refetchIntervalInBackground: false,
+  });
+  const firstOpenLocationsQuery = useQuery<{ locations: AppInstallLocation[] }>({
+    queryKey: ["/api/admin/analytics/first-open-locations"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/admin/analytics/first-open-locations");
+      return res.json();
+    },
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
   });
 
   const recentSignups = useMemo(
@@ -175,7 +186,13 @@ export function AdminHubDashboard() {
                 <Skeleton className="mt-3 aspect-[1.55/1] w-full bg-[#101820]" />
               </div>
             ) : (
-              <LiveWorldMap locations={liveLocations} compact />
+              <LiveWorldMap
+                locations={liveLocations}
+                compact
+                appInstallLocations={firstOpenLocationsQuery.data?.locations ?? []}
+                appInstallLocationsLoading={firstOpenLocationsQuery.isLoading}
+                appInstallLocationsError={firstOpenLocationsQuery.isError}
+              />
             )}
           </div>
 
