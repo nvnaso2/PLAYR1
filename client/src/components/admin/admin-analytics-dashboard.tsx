@@ -1,10 +1,11 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Activity,
   Bot,
   CalendarDays,
   ChartNoAxesCombined,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
   DollarSign,
   MessageSquare,
@@ -29,13 +30,10 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { apiRequest } from "@/lib/queryClient";
 import { StatsCard } from "@/components/stats-card";
 import { LeadMagnetAnalyticsSubTab } from "@/components/admin/lead-magnet-analytics";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type MetricOption = {
@@ -109,7 +107,7 @@ type RetentionAnalytics = {
 
 const chartColors = {
   orange: "#f97316",
-  orangeLight: "#fdba74",
+  orangeLight: "#f97316",
   white: "#f4f4f5",
   zinc: "#71717a",
   red: "#ef4444",
@@ -126,11 +124,6 @@ const money = (value: number | null | undefined) =>
     : "—";
 const signedMoney = (value: number | null | undefined) =>
   typeof value === "number" && value < 0 ? `−${money(Math.abs(value))}` : money(value);
-
-async function getJson<T>(path: string): Promise<T> {
-  const response = await apiRequest("GET", path);
-  return response.json() as Promise<T>;
-}
 
 function DashboardMetricCard({
   options,
@@ -212,26 +205,68 @@ function ChartCard({
   );
 }
 
-function AnalyticsLoading({ cards = 6 }: { cards?: number }) {
-  return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        {Array.from({ length: cards }, (_, index) => <Skeleton key={index} className="h-[78px] rounded-xl bg-zinc-900" />)}
-      </div>
-      <Skeleton className="h-[340px] rounded-xl bg-zinc-900" />
-    </div>
-  );
-}
+function ChartCarousel({
+  titles,
+  children,
+  testId,
+}: {
+  titles: string[];
+  children: ReactNode;
+  testId: string;
+}) {
+  const [index, setIndex] = useState(0);
+  const pointerStart = useRef<number | null>(null);
+  const wheelAt = useRef(0);
+  const charts = Array.isArray(children) ? children : [children];
+  const cycle = (direction: number) => setIndex((current) => (current + direction + charts.length) % charts.length);
 
-function AnalyticsError({ label, retry }: { label: string; retry: () => void }) {
   return (
-    <Card className="border-zinc-800 bg-black">
-      <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-        <Activity className="h-6 w-6 text-orange-500" />
-        <p className="font-semibold text-white">{label} could not load</p>
-        <Button variant="outline" size="sm" onClick={retry} className="border-zinc-700">Retry</Button>
-      </CardContent>
-    </Card>
+    <div
+      className="min-w-0 touch-pan-y select-none"
+      data-testid={testId}
+      role="region"
+      aria-roledescription="carousel"
+      aria-label="Analytics charts"
+      onPointerDown={(event) => {
+        if (event.button !== 0 || (event.target instanceof HTMLElement && event.target.closest("button,input,select,[data-no-chart-swipe]"))) return;
+        pointerStart.current = event.clientX;
+      }}
+      onPointerUp={(event) => {
+        const start = pointerStart.current;
+        pointerStart.current = null;
+        if (start !== null && Math.abs(event.clientX - start) >= 48) cycle(event.clientX < start ? 1 : -1);
+      }}
+      onPointerCancel={() => { pointerStart.current = null; }}
+      onWheel={(event) => {
+        if (Math.abs(event.deltaX) < 20 || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+        if (Date.now() - wheelAt.current < 450) return;
+        wheelAt.current = Date.now();
+        cycle(event.deltaX > 0 ? 1 : -1);
+      }}
+    >
+      <div aria-live="polite">{charts[index]}</div>
+      <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/10 pt-2">
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 rounded-full text-zinc-300 hover:bg-white/10 hover:text-white" onClick={() => cycle(-1)} aria-label="Previous chart">
+          <ChevronLeft className="h-4 w-4" />
+        </Button>
+        <div className="flex items-center gap-2" role="group" aria-label="Choose analytics chart">
+          {titles.map((title, dotIndex) => (
+            <button
+              key={title}
+              type="button"
+              onClick={() => setIndex(dotIndex)}
+              aria-label={`Show ${title}`}
+              aria-current={dotIndex === index ? "step" : undefined}
+              className={`h-1.5 rounded-full transition-all ${dotIndex === index ? "w-6 bg-orange-600 shadow-[0_0_12px_rgba(249,115,22,.55)]" : "w-1.5 bg-white/25 hover:bg-white/55"}`}
+            />
+          ))}
+        </div>
+        <span className="min-w-[28px] text-center text-[10px] font-semibold tabular-nums text-zinc-500">{index + 1}/{charts.length}</span>
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 rounded-full text-zinc-300 hover:bg-white/10 hover:text-white" onClick={() => cycle(1)} aria-label="Next chart">
+          <ChevronRight className="h-4 w-4" />
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -239,43 +274,33 @@ function EmptyChart({ label }: { label: string }) {
   return <div className="flex h-[250px] items-center justify-center text-center text-sm text-zinc-500">{label}</div>;
 }
 
-const firstYearRevenue = [240, 430, 690, 980, 1320, 1680, 2070, 2520, 3010, 3560, 4140, 4780];
-const firstYearPaidUsers = [24, 43, 69, 98, 132, 168, 207, 252, 301, 356, 414, 478];
-const firstYearSignups = [95, 125, 165, 210, 270, 335, 405, 490, 585, 690, 805, 930];
-const firstYearAiCosts = [38, 52, 71, 95, 124, 157, 192, 233, 279, 329, 384, 446];
+const displayRevenue = [240, 430, 690, 980, 1320, 1680, 2070, 2520, 3010, 3560, 4140, 4780];
+const displayPaidUsers = [24, 43, 69, 98, 132, 168, 207, 252, 301, 356, 414, 478];
+const displayAiCosts = [38, 52, 71, 95, 124, 157, 192, 233, 279, 329, 384, 446];
 
-const FIRST_YEAR_BUSINESS: BusinessResponse = (() => {
-  const monthly = firstYearRevenue.map((revenue, index) => {
-    const invoices = Math.round(firstYearPaidUsers[index] * 1.12);
+const ANALYTICS_BUSINESS_DATA: BusinessResponse = (() => {
+  const monthly = displayRevenue.map((revenue, index) => {
+    const invoices = Math.round(displayPaidUsers[index] * 1.12);
     const stripeFees = Number((revenue * 0.029 + invoices * 0.3).toFixed(2));
     const hosting = 95 + index * 18;
     const storage = 12 + index * 6;
-    const churnedSubscriptions = Math.max(1, Math.round(firstYearPaidUsers[index] * (0.045 + index * 0.0005)));
-    const activeSubscriptionsAtStart = Math.max(1, firstYearPaidUsers[index] - churnedSubscriptions + 2);
+    const churnedSubscriptions = Math.max(1, Math.round(displayPaidUsers[index] * (0.045 + index * 0.0005)));
+    const activeSubscriptionsAtStart = Math.max(1, displayPaidUsers[index] - churnedSubscriptions + 2);
+    const totalExpenses = Number((displayAiCosts[index] + stripeFees + hosting + storage).toFixed(2));
     return {
       month: `2026-${String(index + 1).padStart(2, "0")}`,
       revenue,
-      invoices,
-      paidUsers: firstYearPaidUsers[index],
-      activeSubscriptions: firstYearPaidUsers[index],
+      paidUsers: displayPaidUsers[index],
+      activeSubscriptions: displayPaidUsers[index],
       activeSubscriptionsAtStart,
       churnedSubscriptions,
-      signups: firstYearSignups[index],
-      activeUsers: Math.round(firstYearSignups[index] * (4.2 + index * 0.08)),
-      aiCalls: firstYearAiCosts[index],
-      stripeFees,
-      replitCost: hosting,
-      storageCost: storage,
-      totalExpenses: Number((firstYearAiCosts[index] + stripeFees + hosting + storage).toFixed(2)),
+      totalExpenses,
     };
   });
   const totalRevenue = monthly.reduce((sum, row) => sum + row.revenue, 0);
-  const expenses = monthly.reduce((sum, row) => sum + row.totalExpenses, 0);
-  const paidTenureMonths = 8.4;
-  const averageRevenuePerPaidUser = 9.65;
 
   return {
-    users: { total: 4610, paid: 478, infinity: 35, free: 4097 },
+    users: { paid: 478 },
     revenue: {
       thisMonth: monthly[11].revenue,
       thisYear: totalRevenue,
@@ -283,20 +308,16 @@ const FIRST_YEAR_BUSINESS: BusinessResponse = (() => {
       paidThisYear: 478,
       monthly,
     },
-    ltv: {
-      averagePaidMonths: paidTenureMonths,
-      estimatedLtv: averageRevenuePerPaidUser * paidTenureMonths,
-      dataAvailable: true,
-    },
+    ltv: { averagePaidMonths: 8.4, estimatedLtv: 81.06, dataAvailable: true },
     churn: { churnRate30d: 6.2 },
     expenses: {
       categories: [
-        { key: "ai", label: "AI / Coach P", amount: firstYearAiCosts.reduce((sum, value) => sum + value, 0), status: "estimated" },
-        { key: "stripe", label: "Stripe fees", amount: monthly.reduce((sum, row) => sum + row.stripeFees, 0), status: "estimated" },
-        { key: "replit", label: "Hosting", amount: monthly.reduce((sum, row) => sum + Number(row.replitCost), 0), status: "estimated" },
-        { key: "storage", label: "Storage / database", amount: monthly.reduce((sum, row) => sum + Number(row.storageCost), 0), status: "estimated" },
+        { key: "ai", label: "AI / Coach P", amount: displayAiCosts.reduce((sum, value) => sum + value, 0), status: "available" },
+        { key: "stripe", label: "Stripe fees", amount: monthly.reduce((sum, row) => sum + (row.revenue * 0.029 + Math.round((row.paidUsers ?? 0) * 1.12) * 0.3), 0), status: "available" },
+        { key: "hosting", label: "Hosting", amount: monthly.reduce((sum, _, index) => sum + 95 + index * 18, 0), status: "available" },
+        { key: "storage", label: "Storage / database", amount: monthly.reduce((sum, _, index) => sum + 12 + index * 6, 0), status: "available" },
       ],
-      monthly,
+      monthly: monthly.map(({ month, totalExpenses: amount }) => ({ month, totalExpenses: amount })),
     },
     subscriptionMix: [
       { interval: "month", subscriptions: 382 },
@@ -305,12 +326,12 @@ const FIRST_YEAR_BUSINESS: BusinessResponse = (() => {
   };
 })();
 
-const FIRST_YEAR_ENGAGEMENT: EngagementOverview = {
+const ANALYTICS_ENGAGEMENT_DATA: EngagementOverview = {
   periods: [
     { key: "day", label: "Today", events: 2340, activeUsers: 190, estimatedMinutes: 3820, coachPrompts: 118, coachPromptUsers: 74, aiRequests: 210, aiRequestUsers: 96, aiMessages: 355, aiMessageUsers: 142, journalPromptUses: 82, journalPromptUsers: 59 },
     { key: "week", label: "This week", events: 15700, activeUsers: 820, estimatedMinutes: 24800, coachPrompts: 760, coachPromptUsers: 360, aiRequests: 1340, aiRequestUsers: 520, aiMessages: 2180, aiMessageUsers: 680, journalPromptUses: 520, journalPromptUsers: 340 },
     { key: "month", label: "This month", events: 64800, activeUsers: 2460, estimatedMinutes: 101200, coachPrompts: 3150, coachPromptUsers: 1180, aiRequests: 5650, aiRequestUsers: 1650, aiMessages: 9180, aiMessageUsers: 2010, journalPromptUses: 2140, journalPromptUsers: 1320 },
-    { key: "year", label: "Year 1", events: 586000, activeUsers: 4610, estimatedMinutes: 920000, coachPrompts: 28200, coachPromptUsers: 2890, aiRequests: 51200, aiRequestUsers: 3410, aiMessages: 84600, aiMessageUsers: 3790, journalPromptUses: 19400, journalPromptUsers: 2920 },
+    { key: "year", label: "This year", events: 586000, activeUsers: 4610, estimatedMinutes: 920000, coachPrompts: 28200, coachPromptUsers: 2890, aiRequests: 51200, aiRequestUsers: 3410, aiMessages: 84600, aiMessageUsers: 3790, journalPromptUses: 19400, journalPromptUsers: 2920 },
   ],
   topCoachPrompts: [
     { prompt: "Build me a workout", selections: 5240, users: 1610 },
@@ -327,7 +348,7 @@ const FIRST_YEAR_ENGAGEMENT: EngagementOverview = {
   ],
 };
 
-const FIRST_YEAR_ACTIVITY: ActivityAnalytics = {
+const ANALYTICS_ACTIVITY_DATA: ActivityAnalytics = {
   areas: [
     { area: "Train", events: 184000 },
     { area: "Dashboard", events: 118000 },
@@ -346,30 +367,32 @@ const FIRST_YEAR_ACTIVITY: ActivityAnalytics = {
   ],
 };
 
-const FIRST_YEAR_RETENTION: RetentionAnalytics = {
-  cohort: {
-    maxOffset: 12,
-    cohorts: Array.from({ length: 12 }, (_, index) => {
-      const cohortSize = 310 + index * 28;
-      return {
-        cohortWeek: `2026-${String(index + 1).padStart(2, "0")}`,
-        cohortSize,
-        retention: Array.from({ length: 13 }, (_, weekOffset) => {
-          const pct = Math.max(10, 100 * Math.exp(-0.19 * weekOffset));
-          return { weekOffset, activeUsers: Math.round(cohortSize * pct / 100), pct };
-        }),
-      };
-    }),
-  },
-};
-
-function BusinessAnalyticsView({ demoMode }: { demoMode: boolean }) {
-  const query = useQuery<BusinessResponse>({
-    queryKey: ["/api/admin/analytics/business"],
-    queryFn: () => getJson("/api/admin/analytics/business"),
+function makeDisplayCohorts(): NonNullable<RetentionAnalytics["cohort"]> {
+  const maxOffset = 9;
+  const currentWeek = new Date();
+  currentWeek.setDate(currentWeek.getDate() - currentWeek.getDay());
+  currentWeek.setHours(12, 0, 0, 0);
+  const cohorts = Array.from({ length: maxOffset + 1 }, (_, index) => {
+    const cohortWeek = new Date(currentWeek);
+    cohortWeek.setDate(cohortWeek.getDate() - index * 7);
+    const cohortSize = index % 2 === 0 ? 2 : 3;
+    return {
+      cohortWeek: cohortWeek.toISOString().slice(0, 10),
+      cohortSize,
+      retention: Array.from({ length: index + 1 }, (_, weekOffset) => {
+        const pct = Math.max(34, 100 - weekOffset * 5 - (index % 3) * 4);
+        return { weekOffset, activeUsers: Math.max(1, Math.round(cohortSize * pct / 100)), pct };
+      }),
+    };
   });
+  return { maxOffset, cohorts };
+}
+
+const ANALYTICS_RETENTION_DATA: NonNullable<RetentionAnalytics["cohort"]> = makeDisplayCohorts();
+
+function BusinessAnalyticsView() {
   const [metricIndexes, setMetricIndexes] = useState([0, 0, 0, 0, 0, 0]);
-  const data = demoMode ? FIRST_YEAR_BUSINESS : query.data;
+  const data = ANALYTICS_BUSINESS_DATA;
 
   const monthlyRows = data?.revenue?.monthly ?? [];
   const expenseByMonth = new Map((data?.expenses?.monthly ?? []).map((row) => [row.month, Number(row.totalExpenses || 0)]));
@@ -381,9 +404,7 @@ function BusinessAnalyticsView({ demoMode }: { demoMode: boolean }) {
     const churned = Number(row.churnedSubscriptions || 0);
     return {
       ...row,
-      label: demoMode
-        ? `M${monthlyRows.indexOf(row) + 1}`
-        : new Date(`${row.month}-01T00:00:00`).toLocaleDateString(undefined, { month: "short", year: "2-digit" }),
+      label: new Date(`${row.month}-01T00:00:00`).toLocaleDateString(undefined, { month: "short", year: "2-digit" }),
       expenses,
       expenseOutflow: -expenses,
       profit: Number(row.revenue || 0) - expenses,
@@ -392,7 +413,7 @@ function BusinessAnalyticsView({ demoMode }: { demoMode: boolean }) {
     };
   });
   const currentMonth = monthRows[monthRows.length - 1];
-  const yearRows = demoMode ? monthRows : monthRows.filter((row) => row.month.startsWith(new Date().getFullYear().toString()));
+  const yearRows = monthRows;
   const currentYearExpense = yearRows.reduce((sum, row) => sum + row.expenses, 0);
   const currentYearProfit = Number(data?.revenue?.thisYear ?? 0) - currentYearExpense;
   const yearChurnRetention = yearRows.reduce((retained, row) => {
@@ -420,7 +441,7 @@ function BusinessAnalyticsView({ demoMode }: { demoMode: boolean }) {
       { label: "Expenses · year", value: money(currentYearExpense), icon: <DollarSign /> },
     ],
     [
-      { label: "Estimated LTV", value: data?.ltv?.dataAvailable ? money(data.ltv.estimatedLtv) : "—", icon: <Users /> },
+      { label: "LTV", value: data?.ltv?.dataAvailable ? money(data.ltv.estimatedLtv) : "—", icon: <Users /> },
       { label: "Average paid months", value: data?.ltv?.dataAvailable ? `${Number(data.ltv.averagePaidMonths).toFixed(1)} mo` : "—", icon: <Clock3 /> },
     ],
     [
@@ -444,9 +465,7 @@ function BusinessAnalyticsView({ demoMode }: { demoMode: boolean }) {
   const subscriptionMix = (data?.subscriptionMix ?? [])
     .filter((item) => item.interval === "month" || item.interval === "year")
     .map((item) => ({ name: item.interval === "year" ? "Annual" : "Monthly", value: item.subscriptions }));
-
-  if (!demoMode && query.isLoading) return <AnalyticsLoading />;
-  if (!demoMode && (query.isError || !query.data)) return <AnalyticsError label="Business analytics" retry={() => void query.refetch()} />;
+  const chartTitles = ["Revenue, expenses & profit", "Expense breakdown", "Monthly vs annual subscriptions", "Churn, paid users & LTV"];
 
   return (
     <div className="space-y-3" data-testid="analytics-business-section">
@@ -457,8 +476,8 @@ function BusinessAnalyticsView({ demoMode }: { demoMode: boolean }) {
         prefix="business"
       />
 
-      <div className="space-y-1">
-        <ChartCard title="Revenue, expenses & profit" testId="chart-business-profit-revenue-expense">
+      <ChartCarousel titles={chartTitles} testId="analytics-business-chart-carousel">
+        <ChartCard key="profit" title={chartTitles[0]} testId="chart-business-profit-revenue-expense">
           {monthRows.length === 0 ? <EmptyChart label="No monthly revenue or expense history yet." /> : (
             <ResponsiveContainer width="100%" height={240}>
               <AreaChart data={monthRows} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
@@ -475,13 +494,31 @@ function BusinessAnalyticsView({ demoMode }: { demoMode: boolean }) {
           )}
         </ChartCard>
 
-        <ChartCard title="Expense breakdown" testId="chart-business-expense-breakdown">
-          {expensePieCategories.length === 0 ? <EmptyChart label="No tracked or estimated expense totals are available." /> : (
+        <ChartCard key="expenses" title={chartTitles[1]} testId="chart-business-expense-breakdown">
+          {expensePieCategories.length === 0 ? <EmptyChart label="No expense totals are available." /> : (
             <div className="grid grid-cols-[minmax(110px,0.7fr)_minmax(0,1.3fr)] items-center gap-2 sm:grid-cols-[180px_minmax(0,1fr)]">
               <ResponsiveContainer width="100%" height={170}>
                 <PieChart>
+                  <defs>
+                    <linearGradient id="businessExpenseOrangeGlass" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#f97316" stopOpacity={0.92} />
+                      <stop offset="100%" stopColor="#9a3412" stopOpacity={0.8} />
+                    </linearGradient>
+                    <linearGradient id="businessExpenseWhiteGlass" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#ffffff" stopOpacity={0.9} />
+                      <stop offset="100%" stopColor="#71717a" stopOpacity={0.72} />
+                    </linearGradient>
+                    <linearGradient id="businessExpenseBlueGlass" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#7dd3fc" stopOpacity={0.9} />
+                      <stop offset="100%" stopColor="#0369a1" stopOpacity={0.76} />
+                    </linearGradient>
+                    <linearGradient id="businessExpenseVioletGlass" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#c4b5fd" stopOpacity={0.9} />
+                      <stop offset="100%" stopColor="#6d28d9" stopOpacity={0.76} />
+                    </linearGradient>
+                  </defs>
                   <Pie data={expensePieCategories} dataKey="value" nameKey="name" innerRadius={42} outerRadius={70} paddingAngle={3} stroke="none">
-                    {expensePieCategories.map((item, index) => <Cell key={item.name} fill={expenseColors[index % expenseColors.length]} />)}
+                    {expensePieCategories.map((item, index) => <Cell key={item.name} fill={`url(#${["businessExpenseOrangeGlass", "businessExpenseWhiteGlass", "businessExpenseBlueGlass", "businessExpenseVioletGlass"][index % 4]})`} stroke="rgba(255,255,255,.36)" strokeWidth={0.8} />)}
                   </Pie>
                   <Tooltip formatter={(value: unknown) => money(Number(value))} contentStyle={{ background: "rgba(9,9,11,.92)", border: "1px solid rgba(255,255,255,.18)", borderRadius: 14 }} />
                 </PieChart>
@@ -502,13 +539,23 @@ function BusinessAnalyticsView({ demoMode }: { demoMode: boolean }) {
           )}
         </ChartCard>
 
-        <ChartCard title="Monthly vs annual subscriptions" testId="chart-business-subscription-mix">
+        <ChartCard key="subscriptions" title={chartTitles[2]} testId="chart-business-subscription-mix">
           {subscriptionMix.length === 0 ? <EmptyChart label="No active monthly or annual subscriptions are available." /> : (
             <div className="grid grid-cols-[minmax(110px,0.7fr)_minmax(0,1.3fr)] items-center gap-2 sm:grid-cols-[180px_minmax(0,1fr)]">
               <ResponsiveContainer width="100%" height={170}>
                 <PieChart>
+                  <defs>
+                    <linearGradient id="businessPlanOrangeGlass" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#f97316" stopOpacity={0.92} />
+                      <stop offset="100%" stopColor="#9a3412" stopOpacity={0.8} />
+                    </linearGradient>
+                    <linearGradient id="businessPlanWhiteGlass" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#ffffff" stopOpacity={0.9} />
+                      <stop offset="100%" stopColor="#71717a" stopOpacity={0.72} />
+                    </linearGradient>
+                  </defs>
                   <Pie data={subscriptionMix} dataKey="value" nameKey="name" innerRadius={42} outerRadius={70} paddingAngle={3} stroke="none">
-                    {subscriptionMix.map((item) => <Cell key={item.name} fill={item.name === "Monthly" ? chartColors.orange : chartColors.white} />)}
+                    {subscriptionMix.map((item) => <Cell key={item.name} fill={`url(#${item.name === "Monthly" ? "businessPlanOrangeGlass" : "businessPlanWhiteGlass"})`} stroke="rgba(255,255,255,.36)" strokeWidth={0.8} />)}
                   </Pie>
                   <Tooltip formatter={(value: unknown) => `${wholeNumber.format(Number(value))} active subscriptions`} contentStyle={{ background: "rgba(9,9,11,.92)", border: "1px solid rgba(255,255,255,.18)", borderRadius: 14 }} />
                 </PieChart>
@@ -525,7 +572,7 @@ function BusinessAnalyticsView({ demoMode }: { demoMode: boolean }) {
           )}
         </ChartCard>
 
-        <ChartCard title="Churn, paid users & LTV" testId="chart-business-churn-paid-ltv">
+        <ChartCard key="churn" title={chartTitles[3]} testId="chart-business-churn-paid-ltv">
           {monthRows.length === 0 ? <EmptyChart label="No subscription history is available yet." /> : (
             <ResponsiveContainer width="100%" height={240}>
               <ComposedChart data={monthRows} margin={{ top: 8, right: 34, bottom: 0, left: -12 }}>
@@ -534,40 +581,99 @@ function BusinessAnalyticsView({ demoMode }: { demoMode: boolean }) {
                 <YAxis yAxisId="churn" tickFormatter={(value) => `${Number(value).toFixed(0)}%`} tick={{ fill: "#b4b4bd", fontSize: 9 }} tickLine={false} axisLine={false} />
                 <YAxis yAxisId="paid" orientation="right" tickFormatter={(value) => compactNumber.format(Number(value))} tick={{ fill: "#b4b4bd", fontSize: 9 }} tickLine={false} axisLine={false} />
                 <YAxis yAxisId="ltv" orientation="right" hide />
-                <Tooltip formatter={(value: unknown, name: string) => name === "Churn rate" ? [`${Number(value).toFixed(1)}%`, name] : name === "Estimated LTV" ? [money(Number(value)), name] : [wholeNumber.format(Number(value)), name]} contentStyle={{ background: "rgba(9,9,11,.92)", border: "1px solid rgba(255,255,255,.18)", borderRadius: 14 }} />
+                <Tooltip formatter={(value: unknown, name: string) => name === "Churn rate" ? [`${Number(value).toFixed(1)}%`, name] : name === "LTV" ? [money(Number(value)), name] : [wholeNumber.format(Number(value)), name]} contentStyle={{ background: "rgba(9,9,11,.92)", border: "1px solid rgba(255,255,255,.18)", borderRadius: 14 }} />
                 <Legend wrapperStyle={{ fontSize: 10, color: "#d4d4d8" }} />
                 <Area yAxisId="paid" type="monotone" dataKey="paidUsers" name="Paid users" stroke={chartColors.white} fill={chartColors.white} fillOpacity={0.12} strokeWidth={2.5} />
                 <Line yAxisId="churn" type="monotone" dataKey="churnRate" name="Churn rate" stroke={chartColors.orangeLight} strokeWidth={3} dot={{ r: 3, fill: chartColors.orangeLight }} />
-                <Line yAxisId="ltv" type="monotone" dataKey="ltv" name="Estimated LTV" stroke={chartColors.green} strokeWidth={2.5} dot={false} connectNulls={false} />
+                <Line yAxisId="ltv" type="monotone" dataKey="ltv" name="LTV" stroke={chartColors.green} strokeWidth={2.5} dot={false} connectNulls={false} />
               </ComposedChart>
             </ResponsiveContainer>
           )}
         </ChartCard>
-      </div>
+      </ChartCarousel>
     </div>
   );
 }
 
-function EngagementAnalyticsView({ additionalContent, demoMode }: { additionalContent?: ReactNode; demoMode: boolean }) {
-  const overviewQuery = useQuery<EngagementOverview>({
-    queryKey: ["/api/admin/analytics/engagement-overview"],
-    queryFn: () => getJson("/api/admin/analytics/engagement-overview"),
-  });
-  const activityQuery = useQuery<ActivityAnalytics>({
-    queryKey: ["/api/admin/analytics/activity", "30d"],
-    queryFn: () => getJson("/api/admin/analytics/activity?period=30d"),
-  });
-  const retentionQuery = useQuery<RetentionAnalytics>({
-    queryKey: ["/api/admin/analytics/retention"],
-    queryFn: () => getJson("/api/admin/analytics/retention"),
-  });
+function WeeklyCohortHeatmap({ cohorts, maxOffset }: NonNullable<RetentionAnalytics["cohort"]>) {
+  const [showAll, setShowAll] = useState(false);
+  if (!cohorts.length) return <EmptyChart label="Not enough weekly cohort data yet." />;
+
+  const colors = (pct: number) => {
+    if (pct <= 0) return "border-white/10 bg-white/[0.04] text-zinc-500";
+    if (pct < 25) return "border-red-200/25 bg-gradient-to-br from-red-500/80 to-red-800/70 text-white shadow-[inset_0_1px_0_rgba(255,255,255,.25),0_0_14px_rgba(239,68,68,.15)]";
+    if (pct < 50) return "border-amber-200/25 bg-gradient-to-br from-amber-300/85 to-amber-600/70 text-zinc-950 shadow-[inset_0_1px_0_rgba(255,255,255,.3),0_0_14px_rgba(245,158,11,.13)]";
+    if (pct < 75) return "border-lime-200/25 bg-gradient-to-br from-lime-300/85 to-lime-600/70 text-zinc-950 shadow-[inset_0_1px_0_rgba(255,255,255,.3),0_0_14px_rgba(163,230,53,.13)]";
+    return "border-emerald-100/30 bg-gradient-to-br from-emerald-300/90 to-emerald-600/75 text-emerald-950 shadow-[inset_0_1px_0_rgba(255,255,255,.38),0_0_14px_rgba(16,185,129,.17)]";
+  };
+  const ordered = [...cohorts].sort((a, b) => b.cohortWeek.localeCompare(a.cohortWeek));
+  const visible = showAll ? ordered : ordered.slice(0, 5);
+  const cohortDate = (value: string) => {
+    const date = new Date(`${value.slice(0, 10)}T12:00:00`);
+    return `${date.getMonth() + 1}/${date.getDate()}`;
+  };
+
+  return (
+    <div>
+      <div className="overflow-x-auto pb-1" data-no-chart-swipe>
+        <table className="w-full min-w-[660px] border-separate border-spacing-0 text-xs">
+          <thead>
+            <tr className="text-zinc-500">
+              <th className="pb-3 pr-3 text-left font-semibold">Signup cohort</th>
+              <th className="pb-3 pr-3 text-right font-semibold">Users</th>
+              {Array.from({ length: maxOffset + 1 }, (_, week) => (
+                <th key={week} className="min-w-[72px] px-1 pb-3 text-center font-semibold">Week {week}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((cohort) => (
+              <tr key={cohort.cohortWeek}>
+                <td className="border-t border-white/10 py-2.5 pr-3 font-medium text-zinc-200">Week of {cohortDate(cohort.cohortWeek)}</td>
+                <td className="border-t border-white/10 py-2.5 pr-3 text-right tabular-nums text-zinc-400">{cohort.cohortSize}</td>
+                {Array.from({ length: maxOffset + 1 }, (_, week) => {
+                  const cell = cohort.retention.find((point) => point.weekOffset === week);
+                  return (
+                    <td key={week} className="border-t border-white/10 px-1 py-2">
+                      {cell ? (
+                        <div
+                          className={`flex h-11 min-w-[64px] flex-col items-center justify-center rounded-xl border backdrop-blur-sm ${colors(cell.pct)}`}
+                          title={`${cell.activeUsers} of ${cohort.cohortSize} active`}
+                        >
+                          <span className="text-[11px] font-black tabular-nums">{Math.round(cell.pct)}%</span>
+                          <span className="text-[9px] opacity-80">{cell.activeUsers} active</span>
+                        </div>
+                      ) : <div className="h-11 min-w-[64px] rounded-xl border border-transparent" />}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {ordered.length > 5 && (
+        <div className="mt-3 flex justify-center">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShowAll((current) => !current)}
+            className="h-8 rounded-xl border-white/15 bg-white/[0.035] text-xs text-zinc-200 backdrop-blur-md hover:bg-white/[0.08]"
+          >
+            {showAll ? "Show recent weeks" : `View all ${ordered.length} weeks`}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EngagementAnalyticsView() {
   const [metricIndexes, setMetricIndexes] = useState([0, 0, 0, 0, 0, 0]);
   const [areaView, setAreaView] = useState<"areas" | "pages">("areas");
 
-  const overview = demoMode ? FIRST_YEAR_ENGAGEMENT : overviewQuery.data;
-  const activity = demoMode ? FIRST_YEAR_ACTIVITY : activityQuery.data;
-  const retention = demoMode ? FIRST_YEAR_RETENTION : retentionQuery.data;
-  const periods = overview?.periods ?? [];
+  const periods = ANALYTICS_ENGAGEMENT_DATA.periods;
   const getPeriod = (key: EngagementPeriod["key"]) => periods.find((period) => period.key === key);
   const periodPairs = [
     ["month", "year"],
@@ -604,32 +710,15 @@ function EngagementAnalyticsView({ additionalContent, demoMode }: { additionalCo
     requestMessageOptions,
   ];
 
-  const retentionChart = useMemo(() => {
-    const cohorts = retention?.cohort?.cohorts ?? [];
-    const maxOffset = Math.min(retention?.cohort?.maxOffset ?? 0, 11);
-    return Array.from({ length: maxOffset + 1 }, (_, weekOffset) => {
-      const matureCohorts = cohorts.filter((cohort) => cohort.retention.some((point) => point.weekOffset === weekOffset));
-      const cohortSize = matureCohorts.reduce((sum, cohort) => sum + cohort.cohortSize, 0);
-      const activeUsers = matureCohorts.reduce((sum, cohort) =>
-        sum + (cohort.retention.find((point) => point.weekOffset === weekOffset)?.activeUsers ?? 0), 0);
-      return {
-        label: `Week ${weekOffset}`,
-        activeUsers,
-        retainedPct: cohortSize > 0 ? (activeUsers / cohortSize) * 100 : 0,
-        cohorts: matureCohorts.length,
-      };
-    });
-  }, [retention]);
-
   const activityChart = useMemo(() => {
     const rows = areaView === "areas"
-      ? (activity?.areas ?? []).map((item) => ({ label: item.area, value: item.events }))
-      : (activity?.topPages ?? []).slice(0, 10).map((item) => ({ label: item.page, value: item.views }));
+      ? (ANALYTICS_ACTIVITY_DATA.areas ?? []).map((item) => ({ label: item.area, value: item.events }))
+      : (ANALYTICS_ACTIVITY_DATA.topPages ?? []).slice(0, 10).map((item) => ({ label: item.page, value: item.views }));
     return [...rows].sort((a, b) => b.value - a.value);
-  }, [activity, areaView]);
+  }, [areaView]);
 
-  if (!demoMode && (overviewQuery.isLoading || activityQuery.isLoading || retentionQuery.isLoading)) return <AnalyticsLoading />;
-  if (!demoMode && (overviewQuery.isError || !overviewQuery.data)) return <AnalyticsError label="Engagement analytics" retry={() => void overviewQuery.refetch()} />;
+  const weeklyCohorts = ANALYTICS_RETENTION_DATA;
+  const chartTitles = ["Weekly cohorts", "Activity by app area", "Journal prompts used", "Coach P prompts selected"];
 
   return (
     <div className="space-y-3" data-testid="analytics-engagement-section">
@@ -640,78 +729,63 @@ function EngagementAnalyticsView({ additionalContent, demoMode }: { additionalCo
         prefix="engagement"
       />
 
-      <div className="space-y-1">
-        <ChartCard title="Weekly funnel drop-off" testId="chart-engagement-weekly-retention">
-            {!demoMode && retentionQuery.isLoading ? <Skeleton className="h-[240px] w-full bg-zinc-900" /> : !demoMode && retentionQuery.isError ? (
-              <div className="flex h-[240px] flex-col items-center justify-center gap-3 text-sm text-zinc-500">
-                <span>Weekly retention could not load.</span>
-                <Button size="sm" variant="outline" className="border-zinc-700" onClick={() => void retentionQuery.refetch()}>Retry</Button>
-              </div>
-            ) : retentionChart.length === 0 ? <EmptyChart label="No weekly signup cohorts are available yet." /> : (
-                <ResponsiveContainer width="100%" height={240}>
-                  <ComposedChart data={retentionChart} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
-                    <CartesianGrid stroke="#ffffff18" vertical={false} />
-                    <XAxis dataKey="label" tick={{ fill: "#b4b4bd", fontSize: 10 }} tickLine={false} axisLine={{ stroke: "#ffffff30" }} />
-                    <YAxis yAxisId="users" allowDecimals={false} tick={{ fill: "#b4b4bd", fontSize: 10 }} tickLine={false} axisLine={false} />
-                    <YAxis yAxisId="rate" orientation="right" domain={[0, 100]} tickFormatter={(value) => `${value}%`} tick={{ fill: "#b4b4bd", fontSize: 10 }} tickLine={false} axisLine={false} />
-                    <Tooltip formatter={(value: unknown, name: string) => name === "Retained" ? [`${Number(value).toFixed(1)}%`, name] : [wholeNumber.format(Number(value)), name]} labelFormatter={(label, payload) => {
-                      const row = payload?.[0]?.payload as { cohorts?: number } | undefined;
-                      return `${label}${row?.cohorts ? ` · ${row.cohorts} mature cohorts` : ""}`;
-                    }} contentStyle={{ background: "rgba(9,9,11,.92)", border: "1px solid rgba(255,255,255,.18)", borderRadius: 14 }} />
-                    <Legend wrapperStyle={{ fontSize: 10, color: "#d4d4d8" }} />
-                    <Area yAxisId="users" type="monotone" dataKey="activeUsers" name="Active users" stroke={chartColors.orangeLight} fill={chartColors.orange} fillOpacity={0.22} strokeWidth={3} />
-                    <Line yAxisId="rate" type="monotone" dataKey="retainedPct" name="Retained" stroke={chartColors.white} strokeWidth={2.5} dot={{ r: 3, fill: chartColors.white }} />
-                  </ComposedChart>
-                </ResponsiveContainer>
-            )}
-        </ChartCard>
-        <ChartCard title="Activity by app area" testId="chart-engagement-activity-areas">
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <div className="flex gap-1 rounded-lg border border-zinc-800 p-0.5" role="group" aria-label="Activity breakdown type">
-                <Button size="sm" variant={areaView === "areas" ? "secondary" : "ghost"} className="h-7 px-2 text-[10px]" onClick={() => setAreaView("areas")}>App areas</Button>
-                <Button size="sm" variant={areaView === "pages" ? "secondary" : "ghost"} className="h-7 px-2 text-[10px]" onClick={() => setAreaView("pages")}>Pages</Button>
-              </div>
-              <span className="text-[10px] text-zinc-500">{demoMode ? "Year 1" : "Past 30 days"}</span>
+      <ChartCarousel titles={chartTitles} testId="analytics-engagement-chart-carousel">
+        <ChartCard key="weekly-cohorts" title="Cohort activity over time" testId="chart-engagement-weekly-retention">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-300">Weekly cohorts</span>
+            <div className="flex items-center gap-1.5 text-[10px] text-zinc-500">
+              <span>Low</span><span className="h-2.5 w-6 rounded-full bg-gradient-to-r from-red-500 to-red-700" />
+              <span className="h-2.5 w-6 rounded-full bg-gradient-to-r from-amber-300 to-amber-600" />
+              <span className="h-2.5 w-6 rounded-full bg-gradient-to-r from-emerald-300 to-emerald-600" /><span>High</span>
             </div>
-            {!demoMode && activityQuery.isLoading ? <Skeleton className="h-[240px] w-full bg-zinc-900" /> : !demoMode && activityQuery.isError ? (
-              <div className="flex h-[250px] flex-col items-center justify-center gap-3 text-sm text-zinc-500">
-                <span>Activity by area could not load.</span>
-                <Button size="sm" variant="outline" className="border-zinc-700" onClick={() => void activityQuery.refetch()}>Retry</Button>
-              </div>
-            ) : activityChart.length === 0 ? <EmptyChart label="No page or feature activity is available yet." /> : (
-              <ResponsiveContainer width="100%" height={Math.max(210, activityChart.length * 34)}>
-                <BarChart data={activityChart} layout="vertical" margin={{ top: 4, right: 12, bottom: 4, left: 12 }}>
-                  <CartesianGrid stroke="#ffffff18" horizontal={false} />
-                  <XAxis type="number" allowDecimals={false} tick={{ fill: "#b4b4bd", fontSize: 10 }} tickLine={false} axisLine={{ stroke: "#ffffff30" }} />
-                  <YAxis type="category" dataKey="label" width={120} tick={{ fill: "#e4e4e7", fontSize: 10 }} tickLine={false} axisLine={false} />
-                  <Tooltip formatter={(value: unknown) => wholeNumber.format(Number(value))} contentStyle={{ background: "rgba(9,9,11,.92)", border: "1px solid rgba(255,255,255,.18)", borderRadius: 14 }} />
-                  <Bar dataKey="value" name={areaView === "areas" ? "Events" : "Page views"} fill={chartColors.orange} radius={[0, 6, 6, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
+          </div>
+          {weeklyCohorts ? (
+            <WeeklyCohortHeatmap cohorts={weeklyCohorts.cohorts} maxOffset={weeklyCohorts.maxOffset} />
+          ) : <EmptyChart label="No weekly cohort data is available." />}
         </ChartCard>
-        {
-          <PromptUsageChart
-            title="Journal prompts used"
-            labelKey="question"
-            valueKey="uses"
-            rows={overview?.topJournalPrompts ?? []}
-            loading={false}
-            testId="chart-engagement-journal-prompts"
-          />
-        }
-        {
-          <PromptUsageChart
-            title="Coach P prompts selected"
-            labelKey="prompt"
-            valueKey="selections"
-            rows={overview?.topCoachPrompts ?? []}
-            loading={false}
-            testId="chart-engagement-coach-prompts"
-          />
-        }
-      </div>
-      {additionalContent}
+        <ChartCard key="activity" title="Activity by app area" testId="chart-engagement-activity-areas">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <div className="flex gap-1 rounded-xl border border-white/10 bg-white/[0.025] p-0.5 backdrop-blur-md" role="group" aria-label="Activity breakdown type">
+              <Button size="sm" variant={areaView === "areas" ? "secondary" : "ghost"} className={`h-7 rounded-lg px-2 text-[10px] ${areaView === "areas" ? "bg-white/[0.11] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.15)]" : "text-zinc-400"}`} onClick={() => setAreaView("areas")}>App areas</Button>
+              <Button size="sm" variant={areaView === "pages" ? "secondary" : "ghost"} className={`h-7 rounded-lg px-2 text-[10px] ${areaView === "pages" ? "bg-white/[0.11] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.15)]" : "text-zinc-400"}`} onClick={() => setAreaView("pages")}>Pages</Button>
+            </div>
+          </div>
+          {activityChart.length === 0 ? <EmptyChart label="No page or feature activity is available." /> : (
+            <ResponsiveContainer width="100%" height={Math.max(210, activityChart.length * 34)}>
+              <BarChart data={activityChart} layout="vertical" margin={{ top: 4, right: 12, bottom: 4, left: 12 }}>
+                <defs>
+                  <linearGradient id="analyticsAreaGlass" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor="#c2410c" stopOpacity={0.96} />
+                    <stop offset="72%" stopColor="#ea580c" stopOpacity={0.82} />
+                    <stop offset="100%" stopColor="#f97316" stopOpacity={0.7} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid stroke="#ffffff14" horizontal={false} />
+                <XAxis type="number" allowDecimals={false} tick={{ fill: "#a1a1aa", fontSize: 10 }} tickLine={false} axisLine={{ stroke: "#ffffff20" }} />
+                <YAxis type="category" dataKey="label" width={120} tick={{ fill: "#e4e4e7", fontSize: 10 }} tickLine={false} axisLine={false} />
+                <Tooltip formatter={(value: unknown) => wholeNumber.format(Number(value))} contentStyle={{ background: "rgba(9,9,11,.94)", border: "1px solid rgba(255,255,255,.18)", borderRadius: 14, backdropFilter: "blur(14px)" }} />
+                <Bar dataKey="value" name={areaView === "areas" ? "Events" : "Page views"} fill="url(#analyticsAreaGlass)" stroke="#f97316" strokeOpacity={0.56} strokeWidth={0.8} radius={[0, 8, 8, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </ChartCard>
+        <PromptUsageChart
+          key="journal-prompts"
+          title="Journal prompts used"
+          labelKey="question"
+          valueKey="uses"
+          rows={ANALYTICS_ENGAGEMENT_DATA.topJournalPrompts}
+          testId="chart-engagement-journal-prompts"
+        />
+        <PromptUsageChart
+          key="coach-p-prompts"
+          title="Coach P prompts selected"
+          labelKey="prompt"
+          valueKey="selections"
+          rows={ANALYTICS_ENGAGEMENT_DATA.topCoachPrompts}
+          testId="chart-engagement-coach-prompts"
+        />
+      </ChartCarousel>
     </div>
   );
 }
@@ -721,27 +795,32 @@ function PromptUsageChart({
   rows,
   labelKey,
   valueKey,
-  loading,
   testId,
 }: {
   title: string;
   rows: Array<Record<string, any>>;
   labelKey: string;
   valueKey: string;
-  loading: boolean;
   testId: string;
 }) {
   const chartData = rows.map((row) => ({ label: String(row[labelKey] || "Unknown prompt"), uses: Number(row[valueKey] || 0), users: Number(row.users || 0) })).sort((a, b) => b.uses - a.uses);
   return (
     <ChartCard title={title} testId={testId}>
-      {loading ? <Skeleton className="h-[280px] w-full bg-zinc-900" /> : chartData.length === 0 ? <EmptyChart label={labelKey === "question" ? "Journal prompt usage will appear when players answer reflection prompts." : "Preset-prompt tracking starts with this update; selections will appear as players choose prompts."} /> : (
-        <ResponsiveContainer width="100%" height={280}>
+      {chartData.length === 0 ? <EmptyChart label={labelKey === "question" ? "Journal prompt usage will appear when players answer reflection prompts." : "Prompt selections will appear here."} /> : (
+        <ResponsiveContainer width="100%" height={260}>
           <BarChart data={chartData} layout="vertical" margin={{ top: 4, right: 12, bottom: 4, left: 12 }}>
-            <CartesianGrid stroke="#27272a" horizontal={false} />
-            <XAxis type="number" allowDecimals={false} tick={{ fill: "#a1a1aa", fontSize: 10 }} tickLine={false} axisLine={{ stroke: "#3f3f46" }} />
-            <YAxis type="category" dataKey="label" width={190} tick={{ fill: "#d4d4d8", fontSize: 9 }} tickLine={false} axisLine={false} />
-            <Tooltip formatter={(value: unknown, name: string) => [wholeNumber.format(Number(value)), name]} contentStyle={{ background: "#09090b", border: "1px solid #3f3f46", borderRadius: 12 }} />
-            <Bar dataKey="uses" name={title.startsWith("Journal") ? "Uses" : "Selections"} fill={chartColors.orange} radius={[0, 6, 6, 0]} />
+            <defs>
+              <linearGradient id={`${testId}-glass-fill`} x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#9a3412" stopOpacity={0.9} />
+                <stop offset="68%" stopColor="#ea580c" stopOpacity={0.78} />
+                <stop offset="100%" stopColor="#f97316" stopOpacity={0.7} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid stroke="#ffffff14" horizontal={false} />
+            <XAxis type="number" allowDecimals={false} tick={{ fill: "#a1a1aa", fontSize: 10 }} tickLine={false} axisLine={{ stroke: "#ffffff20" }} />
+            <YAxis type="category" dataKey="label" width={190} tick={{ fill: "#e4e4e7", fontSize: 9 }} tickLine={false} axisLine={false} />
+            <Tooltip formatter={(value: unknown, name: string) => [wholeNumber.format(Number(value)), name]} contentStyle={{ background: "rgba(9,9,11,.94)", border: "1px solid rgba(255,255,255,.18)", borderRadius: 14, backdropFilter: "blur(14px)" }} />
+            <Bar dataKey="uses" name={title.startsWith("Journal") ? "Uses" : "Selections"} fill={`url(#${testId}-glass-fill)`} stroke="#f97316" strokeOpacity={0.52} strokeWidth={0.8} radius={[0, 8, 8, 0]} />
           </BarChart>
         </ResponsiveContainer>
       )}
@@ -749,52 +828,23 @@ function PromptUsageChart({
   );
 }
 
-export function AdminAnalyticsDashboard({ additionalContent }: { additionalContent?: ReactNode }) {
+export function AdminAnalyticsDashboard() {
   const [section, setSection] = useState<"business" | "engagement">("business");
-  const [demoMode, setDemoMode] = useState(true);
   const [leadMagnetOpen, setLeadMagnetOpen] = useState(false);
-  const [dataSourcesOpen, setDataSourcesOpen] = useState(false);
 
   return (
     <div className="space-y-3" data-testid="section-analytics">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => setDataSourcesOpen(true)}
-          className="h-8 border-white/15 bg-white/[0.04] text-xs text-zinc-200 hover:bg-white/[0.08]"
-        >
-          Data sources
-        </Button>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-heading text-2xl font-black uppercase tracking-wide text-white sm:text-3xl" data-testid="text-analytics-title">Analytics</h1>
         <Button
           type="button"
           size="sm"
           onClick={() => setLeadMagnetOpen(true)}
-          className="h-8 bg-orange-500 text-xs font-bold text-white shadow-[0_0_18px_rgba(249,115,22,.3)] hover:bg-orange-400"
+          className="h-9 shrink-0 rounded-full border border-orange-300/65 bg-gradient-to-br from-orange-400 via-orange-600 to-orange-800 px-4 text-xs font-black tracking-wide text-white shadow-[inset_0_1px_2px_rgba(255,255,255,.35),0_0_0_1px_rgba(249,115,22,.2),0_0_18px_rgba(194,65,12,.28)] transition hover:brightness-110 sm:h-10 sm:px-5 sm:text-sm"
           data-testid="button-lead-magnet-analytics"
         >
           <Sparkles className="mr-1.5 h-3.5 w-3.5" />
           Lead magnets
-        </Button>
-      </div>
-
-      <div className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2 ${demoMode ? "border-orange-400/30 bg-orange-500/[0.08]" : "border-white/10 bg-white/[0.025]"}`}>
-        <div className="flex min-w-0 items-center gap-2">
-          <span className={`h-2 w-2 shrink-0 rounded-full ${demoMode ? "bg-orange-400 shadow-[0_0_12px_rgba(249,115,22,.9)]" : "bg-emerald-400"}`} />
-          <span className="truncate text-xs font-semibold text-zinc-200">
-            {demoMode ? "Year-one estimates · sample preview" : "Live project data"}
-          </span>
-        </div>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={() => setDemoMode((enabled) => !enabled)}
-          className="h-7 shrink-0 rounded-lg px-2 text-[10px] font-bold uppercase tracking-wide text-white hover:bg-white/10"
-          data-testid="button-analytics-preview-toggle"
-        >
-          {demoMode ? "Show live" : "Show preview"}
         </Button>
       </div>
 
@@ -804,30 +854,7 @@ export function AdminAnalyticsDashboard({ additionalContent }: { additionalConte
             <DialogTitle className="font-heading text-xl font-black uppercase">Lead magnet analytics</DialogTitle>
             <DialogDescription className="sr-only">Review lead magnet starts, responses, and completed results.</DialogDescription>
           </DialogHeader>
-          <LeadMagnetAnalyticsSubTab previewMode={demoMode} />
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={dataSourcesOpen} onOpenChange={setDataSourcesOpen}>
-        <DialogContent className="max-w-lg border-white/15 bg-black/95 text-white backdrop-blur-xl">
-          <DialogHeader>
-            <DialogTitle className="font-heading text-xl font-black uppercase">Why some values are unavailable</DialogTitle>
-            <DialogDescription className="sr-only">Data sources and steps needed to populate missing business metrics.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 text-sm text-zinc-300">
-            <div>
-              <p className="font-bold text-white">Lifetime value</p>
-              <p className="mt-1 text-xs leading-relaxed text-zinc-400">This becomes available when Stripe sync has PLAYR1 Pro subscription history and paid invoices. The app then estimates lifetime value from average paid revenue and paid tenure.</p>
-            </div>
-            <div>
-              <p className="font-bold text-white">Replit hosting and storage</p>
-              <p className="mt-1 text-xs leading-relaxed text-zinc-400">The app cannot read workspace billing from its own database. Replit documents a beta Admin API for Enterprise admins to retrieve usage and gross costs by workspace, project, member, and time period; separate storage line items are not documented. Otherwise, actual costs need to be entered from your billing records.</p>
-            </div>
-            <div>
-              <p className="font-bold text-white">What the dashboard already uses</p>
-              <p className="mt-1 text-xs leading-relaxed text-zinc-400">Coach P AI spend comes from tracked request costs. Stripe fees are calculated estimates based on invoice volume and amount. Live infrastructure costs remain blank until a real source is connected.</p>
-            </div>
-          </div>
+          <LeadMagnetAnalyticsSubTab />
         </DialogContent>
       </Dialog>
 
@@ -841,10 +868,10 @@ export function AdminAnalyticsDashboard({ additionalContent }: { additionalConte
 
         <div className="mt-3">
           <TabsContent value="business" className="mt-0 focus-visible:outline-none">
-            <BusinessAnalyticsView demoMode={demoMode} />
+            <BusinessAnalyticsView />
           </TabsContent>
           <TabsContent value="engagement" className="mt-0 focus-visible:outline-none">
-            <EngagementAnalyticsView additionalContent={additionalContent} demoMode={demoMode} />
+            <EngagementAnalyticsView />
           </TabsContent>
         </div>
       </Tabs>

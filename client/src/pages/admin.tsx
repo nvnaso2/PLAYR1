@@ -2979,7 +2979,7 @@ export default function AdminPage() {
 
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-7xl mx-auto">
-      {!["home", "builds"].includes(activeTab) && <div className="flex items-center justify-between gap-4 flex-wrap">
+      {!["home", "builds", "analytics"].includes(activeTab) && <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold" data-testid="text-admin-title">
             {activeTab === "analytics" ? "Analytics" : activeTab === "users" ? "User Management" : activeTab === "configuration" ? "Training Configuration" : "Training"}
@@ -4946,42 +4946,7 @@ function StatCard({ label, value, sub, icon: Icon }: { label: string; value: str
 }
 
 function AdminAnalyticsTab() {
-  return (
-    <AdminAnalyticsDashboard
-      additionalContent={
-        <section className="space-y-2 pt-2" aria-label="Additional analytics">
-          <h2 className="font-heading text-lg font-black uppercase tracking-wide text-white">Additional analytics</h2>
-          <AdditionalAnalyticsPanel title="User segments">
-            <UsersSubTab />
-          </AdditionalAnalyticsPanel>
-          <AdditionalAnalyticsPanel title="Activation funnels">
-            <FunnelsSubTab />
-          </AdditionalAnalyticsPanel>
-          <AdditionalAnalyticsPanel title="Coach P and Journal details">
-            <CoachPAndJournalAnalyticsSubTab />
-          </AdditionalAnalyticsPanel>
-        </section>
-      }
-    />
-  );
-}
-
-function AdditionalAnalyticsPanel({ title, children }: { title: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <section className="overflow-hidden rounded-xl border border-zinc-800 bg-black/80">
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-bold text-white transition hover:bg-white/[0.03]"
-      >
-        <span>{title}</span>
-        <ChevronDown className={`h-4 w-4 text-zinc-400 transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open && <div className="border-t border-zinc-800 p-3">{children}</div>}
-    </section>
-  );
+  return <AdminAnalyticsDashboard />;
 }
 
 const SIMULATED_BUSINESS_ANALYTICS = {
