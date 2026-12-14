@@ -7,4 +7,4 @@ Keep the analytics section tabs fixed and show one chart at a time in a swipeabl
 
 **Why:** The user clarified that swiping between charts is preferred over scrolling through a long analytics page.
 
-**How to apply:** Keep the metric cards visible above the chart carousel, keep chart navigation local to each section, and ensure horizontally scrollable chart contents do not trigger carousel navigation.
+**How to apply:** Keep the metric cards visible above the chart carousel, keep chart navigation local to each section, and ensure horizontally scrollable chart contents do not trigger carousel navigation. Save the selected section, chart, and metric-card cycles in browser storage so they persist after navigation.

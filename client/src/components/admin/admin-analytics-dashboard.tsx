@@ -1,11 +1,9 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Activity,
   Bot,
   CalendarDays,
   ChartNoAxesCombined,
-  ChevronLeft,
-  ChevronRight,
   Clock3,
   DollarSign,
   MessageSquare,
@@ -125,6 +123,41 @@ const money = (value: number | null | undefined) =>
 const signedMoney = (value: number | null | undefined) =>
   typeof value === "number" && value < 0 ? `−${money(Math.abs(value))}` : money(value);
 
+function readSavedIndexes(key: string, length: number) {
+  if (typeof window === "undefined") return Array.from({ length }, () => 0);
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(key) || "[]");
+    return Array.from({ length }, (_, index) => {
+      const value = Number(saved[index]);
+      return Number.isInteger(value) && value >= 0 ? value : 0;
+    });
+  } catch {
+    return Array.from({ length }, () => 0);
+  }
+}
+
+function useSavedIndexes(key: string, length: number) {
+  const [indexes, setIndexes] = useState(() => readSavedIndexes(key, length));
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(indexes));
+    } catch {
+      // Keep the control usable if browser storage is unavailable.
+    }
+  }, [indexes, key]);
+  return [indexes, setIndexes] as const;
+}
+
+function readSavedIndex(key: string, max: number) {
+  if (typeof window === "undefined") return 0;
+  try {
+    const value = Number(window.localStorage.getItem(key));
+    return Number.isInteger(value) && value >= 0 && value < max ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
 function DashboardMetricCard({
   options,
   index,
@@ -214,11 +247,20 @@ function ChartCarousel({
   children: ReactNode;
   testId: string;
 }) {
-  const [index, setIndex] = useState(0);
+  const storageKey = `playr1.admin.analytics.chart.${testId}`;
+  const [index, setIndex] = useState(() => readSavedIndex(storageKey, titles.length));
   const pointerStart = useRef<number | null>(null);
   const wheelAt = useRef(0);
   const charts = Array.isArray(children) ? children : [children];
   const cycle = (direction: number) => setIndex((current) => (current + direction + charts.length) % charts.length);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(storageKey, String(index));
+    } catch {
+      // Keep chart navigation usable when browser storage is unavailable.
+    }
+  }, [index, storageKey]);
 
   return (
     <div
@@ -245,11 +287,8 @@ function ChartCarousel({
       }}
     >
       <div aria-live="polite">{charts[index]}</div>
-      <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/10 pt-2">
-        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 rounded-full text-zinc-300 hover:bg-white/10 hover:text-white" onClick={() => cycle(-1)} aria-label="Previous chart">
-          <ChevronLeft className="h-4 w-4" />
-        </Button>
-        <div className="flex items-center gap-2" role="group" aria-label="Choose analytics chart">
+      <div className="mt-2 flex justify-center pt-1">
+        <div className="flex items-center justify-center gap-2" role="group" aria-label="Choose analytics chart">
           {titles.map((title, dotIndex) => (
             <button
               key={title}
@@ -261,10 +300,6 @@ function ChartCarousel({
             />
           ))}
         </div>
-        <span className="min-w-[28px] text-center text-[10px] font-semibold tabular-nums text-zinc-500">{index + 1}/{charts.length}</span>
-        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 rounded-full text-zinc-300 hover:bg-white/10 hover:text-white" onClick={() => cycle(1)} aria-label="Next chart">
-          <ChevronRight className="h-4 w-4" />
-        </Button>
       </div>
     </div>
   );
@@ -391,7 +426,7 @@ function makeDisplayCohorts(): NonNullable<RetentionAnalytics["cohort"]> {
 const ANALYTICS_RETENTION_DATA: NonNullable<RetentionAnalytics["cohort"]> = makeDisplayCohorts();
 
 function BusinessAnalyticsView() {
-  const [metricIndexes, setMetricIndexes] = useState([0, 0, 0, 0, 0, 0]);
+  const [metricIndexes, setMetricIndexes] = useSavedIndexes("playr1.admin.analytics.business.metrics", 6);
   const data = ANALYTICS_BUSINESS_DATA;
 
   const monthlyRows = data?.revenue?.monthly ?? [];
@@ -496,8 +531,8 @@ function BusinessAnalyticsView() {
 
         <ChartCard key="expenses" title={chartTitles[1]} testId="chart-business-expense-breakdown">
           {expensePieCategories.length === 0 ? <EmptyChart label="No expense totals are available." /> : (
-            <div className="grid grid-cols-[minmax(110px,0.7fr)_minmax(0,1.3fr)] items-center gap-2 sm:grid-cols-[180px_minmax(0,1fr)]">
-              <ResponsiveContainer width="100%" height={170}>
+            <div className="space-y-2">
+              <ResponsiveContainer width="100%" height={156}>
                 <PieChart>
                   <defs>
                     <linearGradient id="businessExpenseOrangeGlass" x1="0" y1="0" x2="1" y2="1">
@@ -517,15 +552,15 @@ function BusinessAnalyticsView() {
                       <stop offset="100%" stopColor="#6d28d9" stopOpacity={0.76} />
                     </linearGradient>
                   </defs>
-                  <Pie data={expensePieCategories} dataKey="value" nameKey="name" innerRadius={42} outerRadius={70} paddingAngle={3} stroke="none">
+                  <Pie data={expensePieCategories} dataKey="value" nameKey="name" innerRadius={40} outerRadius={66} paddingAngle={3} stroke="none">
                     {expensePieCategories.map((item, index) => <Cell key={item.name} fill={`url(#${["businessExpenseOrangeGlass", "businessExpenseWhiteGlass", "businessExpenseBlueGlass", "businessExpenseVioletGlass"][index % 4]})`} stroke="rgba(255,255,255,.36)" strokeWidth={0.8} />)}
                   </Pie>
                   <Tooltip formatter={(value: unknown) => money(Number(value))} contentStyle={{ background: "rgba(9,9,11,.92)", border: "1px solid rgba(255,255,255,.18)", borderRadius: 14 }} />
                 </PieChart>
               </ResponsiveContainer>
-              <div className="min-w-0">
+              <div className="grid grid-cols-2 gap-x-4">
                 {expenseCategories.map((item, index) => (
-                  <div key={item.name} className="flex min-h-9 items-center justify-between gap-2 border-b border-white/10 py-1.5 text-[11px] last:border-b-0 sm:text-xs">
+                  <div key={item.name} className="flex min-h-9 items-center justify-between gap-2 border-b border-white/10 py-1.5 text-[10px] last:border-b-0 sm:text-xs">
                     <span className="flex min-w-0 items-center gap-1.5 text-zinc-300">
                       <span className="h-2 w-2 shrink-0 rounded-full shadow-[0_0_10px_currentColor]" style={{ backgroundColor: expenseColors[index % expenseColors.length], color: expenseColors[index % expenseColors.length] }} />
                       <span className="truncate">{item.name}</span>
@@ -541,8 +576,8 @@ function BusinessAnalyticsView() {
 
         <ChartCard key="subscriptions" title={chartTitles[2]} testId="chart-business-subscription-mix">
           {subscriptionMix.length === 0 ? <EmptyChart label="No active monthly or annual subscriptions are available." /> : (
-            <div className="grid grid-cols-[minmax(110px,0.7fr)_minmax(0,1.3fr)] items-center gap-2 sm:grid-cols-[180px_minmax(0,1fr)]">
-              <ResponsiveContainer width="100%" height={170}>
+            <div className="space-y-2">
+              <ResponsiveContainer width="100%" height={156}>
                 <PieChart>
                   <defs>
                     <linearGradient id="businessPlanOrangeGlass" x1="0" y1="0" x2="1" y2="1">
@@ -554,13 +589,13 @@ function BusinessAnalyticsView() {
                       <stop offset="100%" stopColor="#71717a" stopOpacity={0.72} />
                     </linearGradient>
                   </defs>
-                  <Pie data={subscriptionMix} dataKey="value" nameKey="name" innerRadius={42} outerRadius={70} paddingAngle={3} stroke="none">
+                  <Pie data={subscriptionMix} dataKey="value" nameKey="name" innerRadius={40} outerRadius={66} paddingAngle={3} stroke="none">
                     {subscriptionMix.map((item) => <Cell key={item.name} fill={`url(#${item.name === "Monthly" ? "businessPlanOrangeGlass" : "businessPlanWhiteGlass"})`} stroke="rgba(255,255,255,.36)" strokeWidth={0.8} />)}
                   </Pie>
                   <Tooltip formatter={(value: unknown) => `${wholeNumber.format(Number(value))} active subscriptions`} contentStyle={{ background: "rgba(9,9,11,.92)", border: "1px solid rgba(255,255,255,.18)", borderRadius: 14 }} />
                 </PieChart>
               </ResponsiveContainer>
-              <div>
+              <div className="grid grid-cols-2 gap-x-4">
                 {subscriptionMix.map((item) => (
                   <div key={item.name} className="flex min-h-9 items-center justify-between border-b border-white/10 py-1.5 text-xs last:border-b-0">
                     <span className="flex items-center gap-2 text-zinc-300"><span className={`h-2.5 w-2.5 rounded-full ${item.name === "Monthly" ? "bg-orange-400 shadow-[0_0_12px_rgba(249,115,22,.8)]" : "bg-zinc-100 shadow-[0_0_12px_rgba(255,255,255,.5)]"}`} />{item.name}</span>
@@ -607,7 +642,7 @@ function WeeklyCohortHeatmap({ cohorts, maxOffset }: NonNullable<RetentionAnalyt
     return "border-emerald-100/30 bg-gradient-to-br from-emerald-300/90 to-emerald-600/75 text-emerald-950 shadow-[inset_0_1px_0_rgba(255,255,255,.38),0_0_14px_rgba(16,185,129,.17)]";
   };
   const ordered = [...cohorts].sort((a, b) => b.cohortWeek.localeCompare(a.cohortWeek));
-  const visible = showAll ? ordered : ordered.slice(0, 5);
+  const visible = showAll ? ordered : ordered.slice(0, 3);
   const cohortDate = (value: string) => {
     const date = new Date(`${value.slice(0, 10)}T12:00:00`);
     return `${date.getMonth() + 1}/${date.getDate()}`;
@@ -616,34 +651,34 @@ function WeeklyCohortHeatmap({ cohorts, maxOffset }: NonNullable<RetentionAnalyt
   return (
     <div>
       <div className="overflow-x-auto pb-1" data-no-chart-swipe>
-        <table className="w-full min-w-[660px] border-separate border-spacing-0 text-xs">
+        <table className="w-full min-w-[590px] border-separate border-spacing-0 text-[10px]">
           <thead>
             <tr className="text-zinc-500">
-              <th className="pb-3 pr-3 text-left font-semibold">Signup cohort</th>
-              <th className="pb-3 pr-3 text-right font-semibold">Users</th>
+              <th className="pb-2 pr-2 text-left font-semibold">Signup cohort</th>
+              <th className="pb-2 pr-2 text-right font-semibold">Users</th>
               {Array.from({ length: maxOffset + 1 }, (_, week) => (
-                <th key={week} className="min-w-[72px] px-1 pb-3 text-center font-semibold">Week {week}</th>
+                <th key={week} className="min-w-[54px] px-0.5 pb-2 text-center font-semibold">Week {week}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {visible.map((cohort) => (
               <tr key={cohort.cohortWeek}>
-                <td className="border-t border-white/10 py-2.5 pr-3 font-medium text-zinc-200">Week of {cohortDate(cohort.cohortWeek)}</td>
-                <td className="border-t border-white/10 py-2.5 pr-3 text-right tabular-nums text-zinc-400">{cohort.cohortSize}</td>
+                <td className="border-t border-white/10 py-1.5 pr-2 font-medium text-zinc-200">Week of {cohortDate(cohort.cohortWeek)}</td>
+                <td className="border-t border-white/10 py-1.5 pr-2 text-right tabular-nums text-zinc-400">{cohort.cohortSize}</td>
                 {Array.from({ length: maxOffset + 1 }, (_, week) => {
                   const cell = cohort.retention.find((point) => point.weekOffset === week);
                   return (
-                    <td key={week} className="border-t border-white/10 px-1 py-2">
+                    <td key={week} className="border-t border-white/10 px-0.5 py-1.5">
                       {cell ? (
                         <div
-                          className={`flex h-11 min-w-[64px] flex-col items-center justify-center rounded-xl border backdrop-blur-sm ${colors(cell.pct)}`}
+                          className={`flex h-9 min-w-[48px] flex-col items-center justify-center rounded-lg border backdrop-blur-sm ${colors(cell.pct)}`}
                           title={`${cell.activeUsers} of ${cohort.cohortSize} active`}
                         >
-                          <span className="text-[11px] font-black tabular-nums">{Math.round(cell.pct)}%</span>
-                          <span className="text-[9px] opacity-80">{cell.activeUsers} active</span>
+                          <span className="text-[10px] font-black tabular-nums">{Math.round(cell.pct)}%</span>
+                          <span className="text-[8px] opacity-80">{cell.activeUsers} active</span>
                         </div>
-                      ) : <div className="h-11 min-w-[64px] rounded-xl border border-transparent" />}
+                      ) : <div className="h-9 min-w-[48px] rounded-lg border border-transparent" />}
                     </td>
                   );
                 })}
@@ -652,7 +687,7 @@ function WeeklyCohortHeatmap({ cohorts, maxOffset }: NonNullable<RetentionAnalyt
           </tbody>
         </table>
       </div>
-      {ordered.length > 5 && (
+      {ordered.length > 3 && (
         <div className="mt-3 flex justify-center">
           <Button
             type="button"
@@ -670,7 +705,7 @@ function WeeklyCohortHeatmap({ cohorts, maxOffset }: NonNullable<RetentionAnalyt
 }
 
 function EngagementAnalyticsView() {
-  const [metricIndexes, setMetricIndexes] = useState([0, 0, 0, 0, 0, 0]);
+  const [metricIndexes, setMetricIndexes] = useSavedIndexes("playr1.admin.analytics.engagement.metrics", 6);
   const [areaView, setAreaView] = useState<"areas" | "pages">("areas");
 
   const periods = ANALYTICS_ENGAGEMENT_DATA.periods;
@@ -829,8 +864,24 @@ function PromptUsageChart({
 }
 
 export function AdminAnalyticsDashboard() {
-  const [section, setSection] = useState<"business" | "engagement">("business");
+  const sectionStorageKey = "playr1.admin.analytics.section";
+  const [section, setSection] = useState<"business" | "engagement">(() => {
+    if (typeof window === "undefined") return "business";
+    try {
+      return window.localStorage.getItem(sectionStorageKey) === "engagement" ? "engagement" : "business";
+    } catch {
+      return "business";
+    }
+  });
   const [leadMagnetOpen, setLeadMagnetOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(sectionStorageKey, section);
+    } catch {
+      // Keep section tabs usable if browser storage is unavailable.
+    }
+  }, [section]);
 
   return (
     <div className="space-y-3" data-testid="section-analytics">
