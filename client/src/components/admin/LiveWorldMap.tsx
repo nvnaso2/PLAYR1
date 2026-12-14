@@ -80,6 +80,13 @@ function countryCodeForName(name: string) {
   return countryNameAliases[normalized] ?? countryCodeByName.get(normalized) ?? null;
 }
 
+function flagEmojiForCountryCode(code: string | null | undefined) {
+  if (!code || !/^[A-Z]{2}$/i.test(code)) return null;
+  return Array.from(code.toUpperCase())
+    .map((letter) => String.fromCodePoint(127397 + letter.charCodeAt(0)))
+    .join("");
+}
+
 function getCountryName(geography: Record<string, unknown>) {
   const properties = geography.properties;
   if (!properties || typeof properties !== "object") return "";
@@ -477,17 +484,31 @@ export function LiveWorldMap({
         }}
       >
         <DialogContent
-          className="max-h-[85dvh] w-[calc(100vw-2rem)] max-w-md overflow-y-auto border border-white/15 bg-zinc-950/95 p-0 text-white shadow-[0_24px_80px_rgba(0,0,0,.75)] backdrop-blur-2xl"
+          className="max-h-[85dvh] w-[calc(100vw-2rem)] max-w-md overflow-y-auto rounded-2xl border border-white/15 bg-gradient-to-br from-[#24211f]/95 via-[#111110]/95 to-black/95 p-0 text-white shadow-[inset_0_1px_0_rgba(255,255,255,.09),0_24px_80px_rgba(0,0,0,.8),0_0_32px_rgba(249,115,22,.12)] backdrop-blur-2xl"
           aria-describedby={undefined}
           data-testid="live-map-country-details"
         >
-          <DialogHeader className="border-b border-white/10 px-5 pb-4 pt-5 pr-12 text-left">
-            <DialogTitle className="truncate text-lg font-bold text-white">
-              {selectedCountry?.name}
-            </DialogTitle>
-            <DialogDescription className="text-[10px] leading-relaxed text-zinc-400">
-              Download estimates use each user’s first authenticated app open.
-            </DialogDescription>
+          <div aria-hidden="true" className="h-px bg-gradient-to-r from-orange-400/70 via-white/25 to-transparent" />
+          <DialogHeader className="border-b border-white/10 bg-gradient-to-r from-orange-500/[0.06] via-white/[0.025] to-transparent px-5 pb-4 pt-5 pr-12 text-left">
+            <div className="flex min-w-0 items-center gap-3">
+              {flagEmojiForCountryCode(selectedCountry?.code) && (
+                <span
+                  className="shrink-0 text-2xl leading-none drop-shadow-[0_1px_8px_rgba(255,255,255,.12)]"
+                  role="img"
+                  aria-label={`${selectedCountry?.name} flag`}
+                >
+                  {flagEmojiForCountryCode(selectedCountry?.code)}
+                </span>
+              )}
+              <div className="min-w-0">
+                <DialogTitle className="truncate text-lg font-bold text-white">
+                  {selectedCountry?.name}
+                </DialogTitle>
+                <DialogDescription className="text-[10px] leading-relaxed text-zinc-400">
+                  Download estimates use each user’s first authenticated app open.
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
           <div className="px-5 py-4">
             <div className="flex items-end justify-between gap-4">
