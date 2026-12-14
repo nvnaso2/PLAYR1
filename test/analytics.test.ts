@@ -47,6 +47,16 @@ async function insertFixtureData() {
     { key: "d7", event: "analytics_test_d7", page: "/dashboard", createdAt: new Date(now - 7 * DAY) },
     { key: "cohort", event: "analytics_test_cohort", page: "/drills", createdAt: new Date(now - 2 * DAY) },
     { key: "d30", event: "analytics_test_d30", page: "/dashboard", createdAt: new Date(now - 39 * DAY) },
+    { key: "d1", event: "app_open", page: "/dashboard", createdAt: new Date(now - 1.9 * DAY) },
+    { key: "d1", event: "app_open", page: "/dashboard", createdAt: new Date(now - 1.5 * DAY) },
+    { key: "d7", event: "app_open", page: "/dashboard", createdAt: new Date(now - 7.9 * DAY) },
+    { key: "d7", event: "app_open", page: "/dashboard", createdAt: new Date(now - 7.5 * DAY) },
+    { key: "cohort", event: "app_open", page: "/dashboard", createdAt: new Date(now - 7.9 * DAY) },
+    { key: "cohort", event: "app_open", page: "/dashboard", createdAt: new Date(now - 2 * DAY) },
+    { key: "d30", event: "app_open", page: "/dashboard", createdAt: new Date(now - 39.9 * DAY) },
+    { key: "d30", event: "app_open", page: "/dashboard", createdAt: new Date(now - 20 * DAY) },
+    { key: "multiplied", event: "app_open", page: "/dashboard", createdAt: new Date(now - 39.9 * DAY) },
+    { key: "multiplied", event: "app_open", page: "/dashboard", createdAt: new Date(now - 39.5 * DAY) },
   ];
 
   // A user with one event on each of the last 28 days makes engagement
@@ -128,8 +138,8 @@ describe("analytics aggregation boundaries", () => {
     );
     assert.equal(
       analytics.totals.activeUsers30d - baselineAdmin.totals.activeUsers30d,
-      5,
-      "the day-7 fixture is active within 30 days",
+      6,
+      "all six fixture users had activity within 30 days",
     );
     assert.equal(
       analytics.totals.trainingLogs - baselineAdmin.totals.trainingLogs,
@@ -138,7 +148,7 @@ describe("analytics aggregation boundaries", () => {
     );
     assert.equal(
       sumMetric(analytics.activityByWeek, "events") - sumMetric(baselineAdmin.activityByWeek, "events"),
-      33,
+      43,
       "all fixture events are represented once in activity totals",
     );
     assert.equal(
@@ -148,11 +158,12 @@ describe("analytics aggregation boundaries", () => {
     );
   });
 
-  it("calculates D1, D7, and D30 retention from app activity only", async () => {
+  it("calculates D1, D7, and D30 retention from second app opens", async () => {
     const retention = await storage.getRetentionCurves();
 
     assert.deepEqual(
       {
+        totalUsers: retention.totalUsers - baselineRetention.totalUsers,
         eligibleD1: retention.eligibleD1 - baselineRetention.eligibleD1,
         eligibleD7: retention.eligibleD7 - baselineRetention.eligibleD7,
         eligibleD30: retention.eligibleD30 - baselineRetention.eligibleD30,
@@ -161,17 +172,18 @@ describe("analytics aggregation boundaries", () => {
         d30: retention.d30,
       },
       {
+        totalUsers: 6,
         eligibleD1: 6,
         eligibleD7: 5,
         eligibleD30: 2,
-        d1: Math.round((((baselineRetention.d1 / 100) * baselineRetention.eligibleD1 + 3) /
-          (baselineRetention.eligibleD1 + 6)) * 1000) / 10,
-        d7: Math.round((((baselineRetention.d7 / 100) * baselineRetention.eligibleD7 + 3) /
-          (baselineRetention.eligibleD7 + 5)) * 1000) / 10,
-        d30: Math.round((((baselineRetention.d30 / 100) * baselineRetention.eligibleD30 + 2) /
-          (baselineRetention.eligibleD30 + 2)) * 1000) / 10,
+        d1: Math.round((((baselineRetention.d1 / 100) * baselineRetention.totalUsers + 3) /
+          (baselineRetention.totalUsers + 6)) * 1000) / 10,
+        d7: Math.round((((baselineRetention.d7 / 100) * baselineRetention.totalUsers + 3) /
+          (baselineRetention.totalUsers + 6)) * 1000) / 10,
+        d30: Math.round((((baselineRetention.d30 / 100) * baselineRetention.totalUsers + 2) /
+          (baselineRetention.totalUsers + 6)) * 1000) / 10,
       },
-      "retention windows and eligible denominators should remain independent of training logs",
+      "second app opens determine retention, while every registered user stays in the denominator",
     );
   });
 
@@ -180,8 +192,8 @@ describe("analytics aggregation boundaries", () => {
 
     assert.equal(
       engagement.activeUserCount - baselineEngagement.activeUserCount,
-      5,
-      "only users with an event in the last 28 days are active",
+      6,
+      "users with a recent event are counted as active",
     );
     assert.ok(engagement.avgScore > 0, "active users receive an engagement score");
 

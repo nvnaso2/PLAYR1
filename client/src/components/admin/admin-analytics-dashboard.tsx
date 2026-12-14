@@ -732,7 +732,7 @@ function EngagementAnalyticsView() {
               <span className="h-2.5 w-6 rounded-full bg-gradient-to-r from-emerald-300 to-emerald-600" /><span>High</span>
             </div>
           </div>
-          {weeklyCohorts ? (
+          {weeklyCohorts?.cohorts.length ? (
             <WeeklyCohortHeatmap cohorts={weeklyCohorts.cohorts} maxOffset={weeklyCohorts.maxOffset} />
           ) : <EmptyChart label={cohortEmptyLabel} />}
         </ChartCard>
