@@ -2983,15 +2983,13 @@ export default function AdminPage() {
           <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold" data-testid="text-admin-title">
             {activeTab === "analytics" ? "Analytics" : activeTab === "users" ? "User Management" : activeTab === "configuration" ? "Training Configuration" : "Training"}
           </h1>
-          <p className="text-sm sm:text-base text-muted-foreground">
-            {activeTab === "analytics"
-              ? "Review activity, retention, and product performance."
-              : activeTab === "users"
+          {activeTab !== "analytics" && <p className="text-sm sm:text-base text-muted-foreground">
+            {activeTab === "users"
                 ? "Manage player accounts, access, and subscriptions."
                 : activeTab === "configuration"
                   ? "Manage the metrics and picklists used across training."
                   : "Manage drills, workouts, courses, and training resources."}
-          </p>
+          </p>}
         </div>
         {activeTab === "training" && (
           <div className="flex flex-wrap gap-2">
@@ -4952,15 +4950,15 @@ function AdminAnalyticsTab() {
   ] as const;
 
   return (
-    <div className="space-y-6" data-testid="section-analytics">
+    <div className="playr1-analytics space-y-6" data-testid="section-analytics">
       <Tabs defaultValue="business" className="w-full">
-        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-2xl border border-orange-500/15 bg-gradient-to-r from-zinc-950 via-zinc-900 to-orange-950/30 p-2 shadow-[0_12px_40px_rgba(249,115,22,0.08)]">
+        <TabsList className="analytics-tabs-list flex h-auto w-full flex-wrap justify-start gap-1 rounded-2xl border border-orange-500/15 bg-gradient-to-r from-zinc-950 via-zinc-900 to-orange-950/30 p-2 shadow-[0_12px_40px_rgba(249,115,22,0.08)]">
           {analyticsTabs.map(({ value, label, icon: Icon }) => (
             <TabsTrigger
               key={value}
               value={value}
               data-testid={`tab-analytics-${value}`}
-              className="gap-1.5 rounded-xl px-3 py-2 text-xs transition-all data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-amber-300 data-[state=active]:text-black data-[state=active]:shadow-lg data-[state=active]:shadow-orange-500/20 sm:text-sm"
+              className="analytics-tabs-trigger gap-1.5 rounded-xl px-3 py-2 text-xs transition-all data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-amber-300 data-[state=active]:text-black data-[state=active]:shadow-lg data-[state=active]:shadow-orange-500/20 sm:text-sm"
             >
               <Icon className="h-3.5 w-3.5" />
               {label}
@@ -4980,10 +4978,6 @@ function AdminAnalyticsTab() {
       </Tabs>
     </div>
   );
-}
-
-function AnalyticsSectionIntro({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) {
-  return null;
 }
 
 const SIMULATED_BUSINESS_ANALYTICS = {
@@ -5225,11 +5219,6 @@ function BusinessAnalyticsSubTab() {
   return (
     <div className="space-y-6" data-testid="section-business-analytics">
       <div className="flex justify-end">
-        <AnalyticsSectionIntro
-          eyebrow="Business"
-          title="Revenue, retention, and the cost of growth"
-          description="Subscription economics in one place. Every metric is sourced from synced Stripe records, application usage, or clearly labeled estimates."
-        />
         <Button
           size="sm"
           variant={showSimulated ? "default" : "outline"}
@@ -5283,7 +5272,6 @@ function BusinessAnalyticsSubTab() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <CardTitle className="text-base">Revenue, expense, and profit</CardTitle>
-                <p className="mt-1 text-xs text-muted-foreground">Switch between financial performance and user growth signals</p>
               </div>
               <div className="flex rounded-lg border border-zinc-800/80 p-0.5">
                 {[
@@ -5641,7 +5629,6 @@ function ActivityAnalyticsSubTab() {
     ...(selected.cohorts?.[key] ?? {}),
   }));
   const previous = selected.previousWindow;
-  const topArea = data?.areas?.[0];
   const highShare = Number(selected.cohorts?.high?.userShare || 0);
   const mediumShare = Number(selected.cohorts?.medium?.userShare || 0);
   const perUser = (value: number) => selected.activeUsers > 0 ? value / selected.activeUsers : 0;
@@ -5667,12 +5654,6 @@ function ActivityAnalyticsSubTab() {
     F: { card: "border-red-400/50 bg-red-500/12", text: "text-red-300", badge: "bg-red-400 text-red-950", glow: "shadow-[0_0_50px_-18px_rgba(239,68,68,1)]" },
   };
   const selectedGrade = gradeStyles[selected.grade] ?? gradeStyles.C;
-  const story = selected.health === "Healthy"
-    ? `This is a healthy ${selected.label.toLowerCase()}: ${number(selected.activeUsers)} players created ${number(selected.totalActions)} meaningful actions across ${number(selected.totalOpens)} opens.`
-    : selected.health === "Building momentum"
-      ? `Momentum is building over ${selected.label.toLowerCase()}. Players are returning, but the product has room to turn more light usage into deeper sessions.`
-      : `${selected.label} needs attention. Activity is concentrated in lighter users, so the next opportunity is bringing players back and helping them reach a meaningful action.`;
-
   return (
     <div className="space-y-6">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
@@ -5706,7 +5687,6 @@ function ActivityAnalyticsSubTab() {
                 <span className={`text-7xl font-black leading-none ${selectedGrade.text}`}>{selected.grade}</span>
                 <div className="pb-1">
                   <p className="text-2xl font-bold">{selected.health}</p>
-                  <p className="text-sm text-zinc-300/80">{story}</p>
                 </div>
               </div>
               {previous && (
@@ -5740,7 +5720,6 @@ function ActivityAnalyticsSubTab() {
         <Card className="overflow-hidden border-zinc-800/80 bg-zinc-950/50">
           <CardHeader className="border-b border-zinc-800/70 pb-3">
             <CardTitle className="text-base">Is activity improving?</CardTitle>
-            <p className="mt-1 text-xs text-muted-foreground">Average activity health across each time window.</p>
           </CardHeader>
           <CardContent className="p-4">
             <ResponsiveContainer width="100%" height={270}>
@@ -5760,7 +5739,6 @@ function ActivityAnalyticsSubTab() {
         <Card className="overflow-hidden border-zinc-800/80 bg-zinc-950/50">
           <CardHeader className="border-b border-zinc-800/70 pb-3">
             <CardTitle className="text-base">Who is carrying the activity?</CardTitle>
-            <p className="mt-1 text-xs text-muted-foreground">The mix behind the {selected.grade} grade.</p>
           </CardHeader>
           <CardContent className="p-4">
             <ResponsiveContainer width="100%" height={150}>
@@ -5783,7 +5761,6 @@ function ActivityAnalyticsSubTab() {
       <Card className="overflow-hidden border-zinc-800/80 bg-zinc-950/50">
         <CardHeader className="border-b border-zinc-800/70 pb-4">
           <CardTitle className="text-base">What is driving the score?</CardTitle>
-          <p className="mt-1 text-xs text-muted-foreground">{topArea ? `${topArea.area} is the busiest area with ${number(topArea.events)} events and ${number(topArea.uniqueUsers)} unique players.` : "Area data will appear as players use the product."}</p>
         </CardHeader>
         <CardContent className="overflow-x-auto p-0">
           <table className="w-full min-w-[850px] text-sm">
@@ -5821,7 +5798,6 @@ function ActivityAnalyticsSubTab() {
         <Card className="overflow-hidden border-zinc-800/80 bg-zinc-950/50">
           <CardHeader className="border-b border-zinc-800/70 pb-4">
             <CardTitle className="text-base">Most-used actions and events</CardTitle>
-            <p className="mt-1 text-xs text-muted-foreground">Every tracked event, including page views and meaningful actions.</p>
           </CardHeader>
           <CardContent className="p-0">
             <div className="divide-y divide-zinc-800/70">
@@ -5840,7 +5816,6 @@ function ActivityAnalyticsSubTab() {
         <Card className="overflow-hidden border-zinc-800/80 bg-zinc-950/50">
           <CardHeader className="border-b border-zinc-800/70 pb-4">
             <CardTitle className="text-base">Most-used screens</CardTitle>
-            <p className="mt-1 text-xs text-muted-foreground">Page views and unique users for each tracked route.</p>
           </CardHeader>
           <CardContent className="p-0">
             <div className="divide-y divide-zinc-800/70">
@@ -5878,11 +5853,6 @@ function AreasAnalyticsSubTab() {
   const viewedPrograms = data?.viewedPrograms ?? [];
   return (
     <div className="space-y-6">
-      <AnalyticsSectionIntro
-        eyebrow="Areas of the app"
-        title="Which screens and actions earn attention"
-        description="Use page views, unique users, and meaningful actions to understand what players actually use—not just what they open."
-      />
       {isLoading ? <Skeleton className="h-80 w-full rounded-xl" /> : (
         <div className="grid gap-5 lg:grid-cols-3">
           {[
@@ -5909,12 +5879,6 @@ function AreasAnalyticsSubTab() {
           ))}
         </div>
       )}
-      <Card className="border-orange-500/20 bg-orange-500/5">
-        <CardContent className="p-5">
-          <p className="text-sm font-medium">Next measurement layer</p>
-          <p className="mt-1 text-sm text-muted-foreground">Pair views with actions—starting a workout, saving a drill, joining a program, and completing a session—so popular does not get confused with useful.</p>
-        </CardContent>
-      </Card>
     </div>
   );
 }
@@ -5933,7 +5897,6 @@ function CommunityAnalyticsSubTab() {
         <div>
           <p className="text-[10px] font-black uppercase tracking-[0.2em] text-orange-300">Community pulse</p>
           <h2 className="mt-1 text-2xl font-black tracking-tight text-white">Connection, accountability, and discovery</h2>
-          <p className="mt-1 max-w-2xl text-sm text-zinc-500">See how players connect, follow, and show up for shared challenges across the app.</p>
         </div>
         <Badge variant="outline" className="border-orange-300/25 bg-orange-400/10 text-orange-200">Live relationship + challenge data</Badge>
       </div>
@@ -5960,7 +5923,6 @@ function CommunityAnalyticsSubTab() {
           <Card className="overflow-hidden border-white/10 bg-zinc-950/70">
             <CardHeader className="border-b border-white/[0.07] bg-white/[0.02] pb-4">
               <CardTitle className="text-base tracking-tight">Relationship growth</CardTitle>
-              <p className="mt-1 text-xs text-zinc-500">New accepted friendships and follows created inside each reporting window.</p>
             </CardHeader>
             <CardContent className="overflow-x-auto p-0">
               <Table>
@@ -5984,7 +5946,6 @@ function CommunityAnalyticsSubTab() {
             <Card className="overflow-hidden border-white/10 bg-zinc-950/70">
               <CardHeader className="border-b border-white/[0.07] bg-white/[0.02] pb-4">
                 <CardTitle className="text-base tracking-tight">Network per user</CardTitle>
-                <p className="mt-1 text-xs text-zinc-500">Current relationship averages across the full user base.</p>
               </CardHeader>
               <CardContent className="grid gap-3 p-4 sm:grid-cols-3">
                 {[
@@ -6004,7 +5965,6 @@ function CommunityAnalyticsSubTab() {
             <Card className="overflow-hidden border-white/10 bg-zinc-950/70">
               <CardHeader className="border-b border-white/[0.07] bg-white/[0.02] pb-4">
                 <CardTitle className="text-base tracking-tight">Challenge pulse</CardTitle>
-                <p className="mt-1 text-xs text-zinc-500">Participation and completion across group challenges.</p>
               </CardHeader>
               <CardContent className="grid grid-cols-2 gap-3 p-4">
                 <div className="rounded-2xl border border-emerald-300/15 bg-emerald-400/[0.06] p-3"><p className="text-xs text-zinc-500">Players joined</p><p className="mt-2 text-2xl font-black text-emerald-200">{formatNumber(data.challenges.players)}</p></div>
@@ -6017,7 +5977,7 @@ function CommunityAnalyticsSubTab() {
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card className="overflow-hidden border-white/10 bg-zinc-950/70">
-              <CardHeader className="border-b border-white/[0.07] bg-white/[0.02] pb-4"><CardTitle className="text-base tracking-tight">Challenge goals</CardTitle><p className="mt-1 text-xs text-zinc-500">Which types of work players choose to do together.</p></CardHeader>
+              <CardHeader className="border-b border-white/[0.07] bg-white/[0.02] pb-4"><CardTitle className="text-base tracking-tight">Challenge goals</CardTitle></CardHeader>
               <CardContent className="space-y-4 p-5">
                 {(data.goalTypes ?? []).map((row: any) => (
                   <div key={row.goalType}>
@@ -6030,7 +5990,7 @@ function CommunityAnalyticsSubTab() {
             </Card>
 
             <Card className="overflow-hidden border-white/10 bg-zinc-950/70">
-              <CardHeader className="border-b border-white/[0.07] bg-white/[0.02] pb-4"><CardTitle className="text-base tracking-tight">Challenge audience</CardTitle><p className="mt-1 text-xs text-zinc-500">Where shared challenges start and how they perform.</p></CardHeader>
+              <CardHeader className="border-b border-white/[0.07] bg-white/[0.02] pb-4"><CardTitle className="text-base tracking-tight">Challenge audience</CardTitle></CardHeader>
               <CardContent className="grid gap-3 p-5 sm:grid-cols-3">
                 {(data.audiences ?? []).map((row: any) => (
                   <div key={row.audience} className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4">
@@ -6047,7 +6007,6 @@ function CommunityAnalyticsSubTab() {
           <Card className="overflow-hidden border-white/10 bg-zinc-950/70">
             <CardHeader className="border-b border-white/[0.07] bg-white/[0.02] pb-4">
               <CardTitle className="text-base tracking-tight">Feedback post status</CardTitle>
-              <p className="mt-1 text-xs text-zinc-500">How player feedback is distributed across the product review pipeline.</p>
             </CardHeader>
             <CardContent className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
               {(data.feedback?.byStatus ?? []).map((row: any) => {
@@ -6106,7 +6065,6 @@ function JournalPromptAnalyticsSubTab() {
     <div className="space-y-6" data-testid="section-journal-prompt-analytics">
       <div>
         <h2 className="text-lg font-semibold">Journal prompt preferences</h2>
-        <p className="text-sm text-muted-foreground">See which reflection questions players choose to upvote.</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <Card><CardContent className="pt-5"><p className="text-xs text-muted-foreground">Total upvotes</p><p className="mt-1 text-2xl font-semibold">{totalVotes}</p></CardContent></Card>
@@ -6181,8 +6139,8 @@ function CoachPAnalyticsSubTab() {
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h2 className="text-lg font-semibold">Coach P Usage & Cost</h2>
-          <p className="text-sm text-muted-foreground">
-            Provider-cost estimates from recorded token usage. Conversation text is not shown here.
+          <p className="text-xs text-muted-foreground">
+            Estimated provider cost · recorded token usage · conversation text excluded
           </p>
         </div>
         <Select value={days} onValueChange={setDays}>
@@ -6379,7 +6337,6 @@ function OverviewSubTab() {
       <div>
         <div className="flex items-baseline justify-between mb-3">
           <h2 className="text-lg font-semibold">App Activity (Last 12 Weeks)</h2>
-          <p className="text-xs text-muted-foreground">Authenticated events and unique active users</p>
         </div>
         <Card>
           <CardContent className="p-4">
@@ -6436,8 +6393,7 @@ function OverviewSubTab() {
       {/* App content usage */}
       <div>
         <div className="flex items-baseline justify-between mb-3">
-          <h2 className="text-lg font-semibold">What Users Are Exploring</h2>
-          <p className="text-xs text-muted-foreground">Views and unique users in the last 28 days</p>
+          <h2 className="text-lg font-semibold">What Users Are Exploring · 28d</h2>
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <Card>
@@ -6652,7 +6608,6 @@ function TopMoversWidget({ movers }: { movers: any[] }) {
     <div>
       <div className="flex items-baseline justify-between mb-3">
         <h2 className="text-lg font-semibold">Top Movers</h2>
-        <p className="text-xs text-muted-foreground">Week-over-week change · sorted by impact</p>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
         {movers.slice(0, 8).map((m: any) => {
@@ -6733,7 +6688,6 @@ function RetentionSubTab() {
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-sky-300">Retention pulse</p>
             <h2 className="mt-1 text-lg font-semibold">Day-N Retention</h2>
-            <p className="mt-1 text-sm text-muted-foreground">% of all registered users who returned within N days of their own signup. Click a card to switch between rate and users.</p>
           </div>
           <Badge variant="outline" className="border-sky-400/25 text-sky-200">{retentionMetric === "rate" ? "Showing percentage" : "Showing users"}</Badge>
         </div>
@@ -6750,7 +6704,6 @@ function RetentionSubTab() {
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-300">Weekly cohorts</p>
             <h2 className="mt-1 text-lg font-semibold">Cohort activity over time</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Each row is a signup week. Each cell shows how many of that cohort were active in the weeks that followed.</p>
           </div>
           <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
             <span>Low</span><span className="h-2.5 w-7 rounded-full bg-red-500/70" /><span className="h-2.5 w-7 rounded-full bg-yellow-400/80" /><span className="h-2.5 w-7 rounded-full bg-emerald-400/80" /><span>High</span>
@@ -6769,7 +6722,6 @@ function RetentionSubTab() {
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-purple-300">Usage concentration</p>
             <h2 className="mt-1 text-lg font-semibold">Power-user concentration</h2>
-            <p className="mt-1 text-sm text-muted-foreground">How much of total app time and meaningful activity comes from the most active players.</p>
           </div>
           <div className="flex rounded-lg border border-zinc-800 bg-zinc-950/70 p-1">
             {[
@@ -6804,7 +6756,6 @@ function EngagementAnalyticsSection({ engagement }: { engagement: any }) {
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-300">Engagement intelligence</p>
           <h2 className="mt-1 text-lg font-semibold">Most engaged and at-risk players</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Use these lists to celebrate momentum and prioritize re-engagement.</p>
         </div>
         <Badge className="border-emerald-400/20 bg-emerald-500/10 text-emerald-200">
           Avg score {engagement.avgScore} · {engagement.activeUserCount.toLocaleString()} active
@@ -6826,9 +6777,6 @@ function EngagementAnalyticsSection({ engagement }: { engagement: any }) {
               </Bar>
             </BarChart>
           </ResponsiveContainer>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Score (0–100) combines recency, activity frequency, app breadth, and training signals.
-          </p>
         </CardContent>
       </Card>
 
@@ -6846,7 +6794,6 @@ function EngagementAnalyticsSection({ engagement }: { engagement: any }) {
           accent="text-orange-400"
           users={engagement.atRisk}
           emptyMessage="No at-risk users — everyone's engaged!"
-          subtitle="Recently active but slipping (score 15–40). Re-engagement candidates."
         />
       </div>
     </div>
@@ -7082,12 +7029,6 @@ function FunnelsSubTab() {
 
   return (
     <div className="space-y-6" data-testid="section-activation-funnel">
-      <AnalyticsSectionIntro
-        eyebrow="Activation"
-        title="Turn first opens into first actions"
-        description="See how many players first open PLAYR1, complete the onboarding quiz, and take a meaningful action during that first session."
-      />
-
       <RetentionSubTab />
 
       <div className="border-t border-zinc-800/70 pt-6">
@@ -7154,9 +7095,6 @@ function FunnelView({ data }: { data: {
         <CardContent className="space-y-2 p-12 text-center">
           <GitBranch className="mx-auto h-8 w-8 text-purple-300" />
           <p className="font-medium">No funnel data yet</p>
-          <p className="text-sm text-muted-foreground max-w-md mx-auto">
-            No users have entered the "{data.steps[0]?.label}" step in the {windowLabel.toLowerCase()}. Activation data will appear as players open the app and begin onboarding.
-          </p>
         </CardContent>
       </Card>
     );
@@ -7168,7 +7106,6 @@ function FunnelView({ data }: { data: {
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h3 className="text-base font-semibold">{data.label}</h3>
-            <p className="text-xs text-muted-foreground">{data.description}</p>
           </div>
           <Badge variant="outline" className="border-purple-400/25 bg-purple-500/10 text-purple-200">
             {windowLabel} · {data.totalCandidates.toLocaleString()} first opens
@@ -7314,10 +7251,10 @@ function UsersSubTab() {
   const scoreColor = (score: number) => score >= 70 ? "text-emerald-400" : score >= 40 ? "text-amber-300" : "text-red-400";
   const gradeFor = (score: number) => score >= 80 ? "A" : score >= 65 ? "B" : score >= 50 ? "C" : score >= 35 ? "D" : "F";
   const viewLabels = {
-    all: { label: "Every player", description: "Ranked by current engagement score" },
-    engaged: { label: "Most engaged", description: "Players creating the strongest activity loops" },
-    risk: { label: "At risk", description: "Previously active players who have started slipping" },
-    recent: { label: "Recently signed up", description: "Players who joined in the last 30 days" },
+    all: "Every player",
+    engaged: "Most engaged",
+    risk: "At risk",
+    recent: "Recently signed up",
   };
 
   return (
@@ -7339,7 +7276,6 @@ function UsersSubTab() {
           <DialogContent className="max-w-3xl border-purple-500/25 bg-zinc-950">
             <DialogHeader>
               <DialogTitle>How engagement rating works</DialogTitle>
-              <p className="text-sm text-muted-foreground">Every player receives a 0–100 score from their activity in the last 28 days.</p>
             </DialogHeader>
             <div className="grid gap-4 md:grid-cols-3">
               {[
@@ -7372,8 +7308,8 @@ function UsersSubTab() {
           <CardHeader className="border-b border-zinc-800/70 pb-4">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <CardTitle className="text-base">{viewLabels[view].label}</CardTitle>
-                <p className="mt-1 text-xs text-muted-foreground">{viewLabels[view].description} · click a player for their activity profile</p>
+                <CardTitle className="text-base">{viewLabels[view]}</CardTitle>
+                <p className="mt-1 text-xs text-muted-foreground">Select a player to view their activity profile.</p>
               </div>
               <div className="relative w-full lg:w-64">
                 <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -7421,7 +7357,6 @@ function UsersSubTab() {
         <Card className="border-orange-500/20 bg-gradient-to-b from-orange-500/10 via-zinc-950/70 to-purple-500/10">
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base"><UserPlus className="h-4 w-4 text-orange-300" />Recent signups</CardTitle>
-            <p className="text-xs text-muted-foreground">Players who joined in the last 30 days.</p>
           </CardHeader>
           <CardContent className="space-y-2">
             {recentSignups.slice(0, 8).map((user: any) => (
@@ -7493,11 +7428,11 @@ function UserActivityProfile({ userId, onBack }: { userId: string; onBack: () =>
 
       <div className="grid gap-5 lg:grid-cols-[1.3fr_0.7fr]">
         <Card className="overflow-hidden border-zinc-800/80 bg-zinc-950/50">
-          <CardHeader className="border-b border-zinc-800/70 pb-3"><CardTitle className="text-base">Activity over the last 30 days</CardTitle><p className="mt-1 text-xs text-muted-foreground">Daily events and meaningful actions reveal consistency, not just one busy session.</p></CardHeader>
+          <CardHeader className="border-b border-zinc-800/70 pb-3"><CardTitle className="text-base">Activity over the last 30 days</CardTitle></CardHeader>
           <CardContent className="p-4"><ResponsiveContainer width="100%" height={280}><AreaChart data={data.daily}><CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} /><XAxis dataKey="day" tick={{ fontSize: 10 }} tickFormatter={(value) => value.slice(5)} /><YAxis allowDecimals={false} tick={{ fontSize: 10 }} /><Tooltip /><Area type="monotone" dataKey="events" stroke="#f97316" fill="#f97316" fillOpacity={0.18} strokeWidth={2} /><Area type="monotone" dataKey="actions" stroke="#a855f7" fill="#a855f7" fillOpacity={0.12} strokeWidth={2} /></AreaChart></ResponsiveContainer></CardContent>
         </Card>
         <Card className="overflow-hidden border-zinc-800/80 bg-zinc-950/50">
-          <CardHeader className="border-b border-zinc-800/70 pb-3"><CardTitle className="text-base">Usage mix</CardTitle><p className="mt-1 text-xs text-muted-foreground">How this player spends their activity.</p></CardHeader>
+          <CardHeader className="border-b border-zinc-800/70 pb-3"><CardTitle className="text-base">Usage mix</CardTitle></CardHeader>
           <CardContent className="space-y-4 p-4">
             {[["Page views", data.summary.pageViews, "#38bdf8"], ["Actions", data.summary.actions, "#a855f7"], ["App opens", data.summary.appOpens, "#f97316"]].map(([label, value, color]) => <div key={String(label)}><div className="mb-1 flex justify-between text-xs"><span>{label}</span><span className="font-semibold">{Number(value).toLocaleString()}</span></div><div className="h-2 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full" style={{ width: `${Math.min(100, (Number(value) / Math.max(data.summary.totalEvents, 1)) * 100)}%`, background: color as string }} /></div></div>)}
             <div className="grid grid-cols-2 gap-3 border-t border-zinc-800/70 pt-4 text-center"><div><p className="text-xl font-bold">{data.summary.uniquePages}</p><p className="text-[11px] text-muted-foreground">unique screens</p></div><div><p className="text-xl font-bold">{data.summary.uniqueEventTypes}</p><p className="text-[11px] text-muted-foreground">event types</p></div></div>
@@ -7506,11 +7441,11 @@ function UserActivityProfile({ userId, onBack }: { userId: string; onBack: () =>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Card className="overflow-hidden border-zinc-800/80 bg-zinc-950/50"><CardHeader className="border-b border-zinc-800/70 pb-3"><CardTitle className="text-base">Areas of the app</CardTitle><p className="mt-1 text-xs text-muted-foreground">The product areas this player is actually exploring.</p></CardHeader><CardContent className="p-4"><ResponsiveContainer width="100%" height={270}><BarChart data={data.areas.slice(0, 8)} layout="vertical" margin={{ left: 20, right: 20 }}><CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} /><XAxis type="number" allowDecimals={false} tick={{ fontSize: 10 }} /><YAxis type="category" dataKey="area" width={100} tick={{ fontSize: 10 }} /><Tooltip /><Bar dataKey="events" fill="#f97316" radius={[0, 6, 6, 0]} /></BarChart></ResponsiveContainer></CardContent></Card>
-        <Card className="overflow-hidden border-zinc-800/80 bg-zinc-950/50"><CardHeader className="border-b border-zinc-800/70 pb-3"><CardTitle className="text-base">What they do most</CardTitle><p className="mt-1 text-xs text-muted-foreground">Top events and screens in the last 28 days.</p></CardHeader><CardContent className="grid gap-5 p-4 sm:grid-cols-2"><div><p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Events</p><div className="space-y-2">{data.topEvents.map((item: any, index: number) => <div key={item.event} className="flex items-center gap-2 text-xs"><span className="w-4 text-muted-foreground">{index + 1}</span><span className="min-w-0 flex-1 truncate font-mono">{item.event}</span><span className="font-semibold text-orange-300">{item.count}</span></div>)}</div></div><div><p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Screens</p><div className="space-y-2">{data.topPages.map((item: any, index: number) => <div key={item.page} className="flex items-center gap-2 text-xs"><span className="w-4 text-muted-foreground">{index + 1}</span><span className="min-w-0 flex-1 truncate">{item.page}</span><span className="font-semibold text-sky-300">{item.views}</span></div>)}</div></div></CardContent></Card>
+        <Card className="overflow-hidden border-zinc-800/80 bg-zinc-950/50"><CardHeader className="border-b border-zinc-800/70 pb-3"><CardTitle className="text-base">Areas of the app</CardTitle></CardHeader><CardContent className="p-4"><ResponsiveContainer width="100%" height={270}><BarChart data={data.areas.slice(0, 8)} layout="vertical" margin={{ left: 20, right: 20 }}><CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} /><XAxis type="number" allowDecimals={false} tick={{ fontSize: 10 }} /><YAxis type="category" dataKey="area" width={100} tick={{ fontSize: 10 }} /><Tooltip /><Bar dataKey="events" fill="#f97316" radius={[0, 6, 6, 0]} /></BarChart></ResponsiveContainer></CardContent></Card>
+        <Card className="overflow-hidden border-zinc-800/80 bg-zinc-950/50"><CardHeader className="border-b border-zinc-800/70 pb-3"><CardTitle className="text-base">What they do most</CardTitle></CardHeader><CardContent className="grid gap-5 p-4 sm:grid-cols-2"><div><p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Events</p><div className="space-y-2">{data.topEvents.map((item: any, index: number) => <div key={item.event} className="flex items-center gap-2 text-xs"><span className="w-4 text-muted-foreground">{index + 1}</span><span className="min-w-0 flex-1 truncate font-mono">{item.event}</span><span className="font-semibold text-orange-300">{item.count}</span></div>)}</div></div><div><p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Screens</p><div className="space-y-2">{data.topPages.map((item: any, index: number) => <div key={item.page} className="flex items-center gap-2 text-xs"><span className="w-4 text-muted-foreground">{index + 1}</span><span className="min-w-0 flex-1 truncate">{item.page}</span><span className="font-semibold text-sky-300">{item.views}</span></div>)}</div></div></CardContent></Card>
       </div>
 
-      <Card className="border-orange-500/20 bg-orange-500/5"><CardContent className="flex flex-wrap items-center justify-between gap-4 p-5"><div><p className="font-semibold">Training contribution</p><p className="mt-1 text-xs text-muted-foreground">Workout behavior is a secondary signal in the engagement score.</p></div><div className="flex gap-6 text-right"><div><p className="text-xl font-bold">{data.training.logs28d}</p><p className="text-[11px] text-muted-foreground">logs in 28d</p></div><div><p className="text-xl font-bold">{data.training.drills28d}</p><p className="text-[11px] text-muted-foreground">drills in 28d</p></div><div><p className="text-xl font-bold">{data.training.logsAllTime}</p><p className="text-[11px] text-muted-foreground">all-time logs</p></div></div></CardContent></Card>
+      <Card className="border-orange-500/20 bg-orange-500/5"><CardContent className="flex flex-wrap items-center justify-between gap-4 p-5"><div><p className="font-semibold">Training contribution</p></div><div className="flex gap-6 text-right"><div><p className="text-xl font-bold">{data.training.logs28d}</p><p className="text-[11px] text-muted-foreground">logs in 28d</p></div><div><p className="text-xl font-bold">{data.training.drills28d}</p><p className="text-[11px] text-muted-foreground">drills in 28d</p></div><div><p className="text-xl font-bold">{data.training.logsAllTime}</p><p className="text-[11px] text-muted-foreground">all-time logs</p></div></div></CardContent></Card>
     </div>
   );
 }
@@ -7574,7 +7509,6 @@ function TrainingAnalyticsSubTab() {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <CardTitle className="text-base tracking-tight">Training funnel</CardTitle>
-                <p className="mt-1 text-xs text-zinc-500">Last {data.windowDays || 28} days · interest becoming work.</p>
               </div>
               <span className="rounded-lg bg-orange-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-orange-200">Pulse</span>
             </div>
@@ -7606,7 +7540,6 @@ function TrainingAnalyticsSubTab() {
         <Card className="overflow-hidden border-white/10 bg-zinc-950/70">
           <CardHeader className="border-b border-white/[0.07] bg-white/[0.02] pb-4">
             <CardTitle className="text-base tracking-tight">How sessions are logged</CardTitle>
-            <p className="mt-1 text-xs text-zinc-500">Tracked sessions capture metrics; quick complete sessions keep the habit moving.</p>
           </CardHeader>
           <CardContent className="space-y-4 p-5">
             <div className="grid grid-cols-2 gap-3">
@@ -7638,8 +7571,7 @@ function TrainingAnalyticsSubTab() {
       <div className="grid gap-5 lg:grid-cols-2">
         <Card className="overflow-hidden border-white/10 bg-zinc-950/70">
           <CardHeader className="border-b border-white/[0.07] bg-white/[0.02] pb-4">
-            <CardTitle className="text-base tracking-tight">Most popular drills</CardTitle>
-            <p className="mt-1 text-xs text-zinc-500">Views versus completed logs, with all-time completion volume.</p>
+            <CardTitle className="text-base tracking-tight">Most popular drills · 28d</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             <Table>
@@ -7662,7 +7594,6 @@ function TrainingAnalyticsSubTab() {
         <Card className="overflow-hidden border-white/10 bg-zinc-950/70">
           <CardHeader className="border-b border-white/[0.07] bg-white/[0.02] pb-4">
             <CardTitle className="text-base tracking-tight">Programs: discovery to completion</CardTitle>
-            <p className="mt-1 text-xs text-zinc-500">The programs players view, join, progress through, and finish.</p>
           </CardHeader>
           <CardContent className="p-0">
             <Table>
@@ -7686,7 +7617,7 @@ function TrainingAnalyticsSubTab() {
       <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
         <Card className="overflow-hidden border-white/10 bg-zinc-950/70 lg:col-span-2">
           <CardHeader className="border-b border-white/[0.07] bg-white/[0.02] pb-4">
-            <CardTitle className="text-base tracking-tight">Most-used workout templates</CardTitle>
+            <CardTitle className="text-base tracking-tight">Most-used workout templates · 28d</CardTitle>
             <p className="mt-1 text-xs text-zinc-500">Template starts and completed sessions are tracked from the point workout telemetry was added.</p>
           </CardHeader>
           <CardContent className="p-0">
@@ -7721,7 +7652,7 @@ function TrainingAnalyticsSubTab() {
         </Card>
 
         <Card className="overflow-hidden border-white/10 bg-zinc-950/70">
-          <CardHeader className="border-b border-white/[0.07] bg-white/[0.02] pb-4"><CardTitle className="text-base tracking-tight">Logged performance stats</CardTitle><p className="mt-1 text-xs text-zinc-500">Which metrics players actually record during tracked sessions.</p></CardHeader>
+          <CardHeader className="border-b border-white/[0.07] bg-white/[0.02] pb-4"><CardTitle className="text-base tracking-tight">Logged performance stats</CardTitle></CardHeader>
           <CardContent className="p-0">
             <Table>
               <TableHeader><TableRow><TableHead className="pl-4">Metric</TableHead><TableHead className="text-right">Entries</TableHead><TableHead className="text-right">Players</TableHead><TableHead className="text-right pr-4">Average</TableHead></TableRow></TableHeader>
@@ -7854,9 +7785,6 @@ function ContentSubTab() {
       {/* Daily Streak Challenge ROI */}
       <div>
         <h2 className="text-lg font-semibold mb-1">Daily Streak Challenge</h2>
-        <p className="text-sm text-muted-foreground mb-3">
-          The shared daily drill that drives habitual engagement. Higher streaks = stickier users.
-        </p>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <AccentStatCard label="Completions (7d)" value={dc.completionsLast7d.toLocaleString()} sub={`~${dc.avgPerDay7d}/day avg`} icon={Flame} accent="orange" testId="stat-dc-7d" />
           <AccentStatCard label="Completions (28d)" value={dc.completionsLast28d.toLocaleString()} sub={`${dc.uniqueUsers28d.toLocaleString()} unique users`} icon={Activity} accent="blue" testId="stat-dc-28d" />
@@ -7868,7 +7796,6 @@ function ContentSubTab() {
       {/* Category breakdown */}
       <div>
         <h2 className="text-lg font-semibold mb-1">Category Performance (28d)</h2>
-        <p className="text-sm text-muted-foreground mb-3">Where your users are spending their training time, by drill category.</p>
         <Card>
           <CardContent className="p-0">
             <Table>
@@ -7943,7 +7870,7 @@ function ContentSubTab() {
             Content Gaps
           </h3>
           <p className="text-xs text-muted-foreground mb-2">
-            Drills 14+ days old with no logs in the last 28 days. Candidates to feature, refresh, or retire.
+            Drills 14+ days old with no logs in the last 28 days.
           </p>
           <Card>
             <CardContent className="p-0">

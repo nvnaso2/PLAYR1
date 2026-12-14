@@ -624,6 +624,82 @@ html.plt-capacitor textarea {
   color: hsl(var(--primary)) !important;
 }
 
+/* PLAYR1 admin analytics: warm glass surfaces, compact hierarchy, quiet chrome. */
+.playr1-analytics {
+  --analytics-orange: 247 120 24;
+  color: #f4f2ee;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.playr1-analytics .shadcn-card {
+  border-color: rgba(255, 255, 255, 0.085) !important;
+  border-radius: 1rem !important;
+  background: rgba(12, 12, 13, 0.76) !important;
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.025) !important;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.playr1-analytics .analytics-tabs-list {
+  border-color: rgba(247, 120, 24, 0.22) !important;
+  background: rgba(12, 12, 13, 0.72) !important;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.2) !important;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
+.playr1-analytics .analytics-tabs-trigger {
+  color: #a8a7a5;
+  border-radius: 0.75rem !important;
+}
+
+.playr1-analytics .analytics-tabs-trigger:hover {
+  color: #f5f3ef;
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.playr1-analytics .analytics-tabs-trigger[data-state="active"] {
+  color: #16120e !important;
+  background: #f77818 !important;
+  box-shadow: 0 5px 16px rgba(247, 120, 24, 0.16) !important;
+}
+
+.playr1-analytics :is(select, input, textarea, [role="combobox"]) {
+  border-color: rgba(255, 255, 255, 0.12);
+  background-color: rgba(14, 14, 15, 0.88);
+  color: #f4f2ee;
+}
+
+.playr1-analytics :is(select, input, textarea, [role="combobox"]):focus-visible {
+  border-color: rgba(247, 120, 24, 0.65);
+  outline-color: rgba(247, 120, 24, 0.35);
+}
+
+.playr1-analytics .recharts-cartesian-axis-tick-value {
+  fill: #8f8d89;
+}
+
+.playr1-analytics .recharts-cartesian-grid line {
+  stroke: rgba(255, 255, 255, 0.075);
+}
+
+.playr1-analytics [data-testid^="lead-magnet-analytics-"] {
+  border-radius: 1rem;
+}
+
+@media (max-width: 640px) {
+  .playr1-analytics .analytics-tabs-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .playr1-analytics .analytics-tabs-trigger {
+    justify-content: center;
+    padding-inline: 0.5rem;
+    font-size: 0.72rem;
+  }
+}
+
 button:has(.lucide-trash-2):focus-visible {
   --tw-ring-color: hsl(var(--destructive));
 }

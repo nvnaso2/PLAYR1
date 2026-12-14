@@ -47,13 +47,10 @@ export function LeadMagnetAnalyticsSubTab() {
   });
 
   return (
-    <div className="space-y-5" data-testid="lead-magnet-analytics">
+    <div className="playr1-analytics space-y-5" data-testid="lead-magnet-analytics">
       <div className="flex flex-col gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/50 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-sm font-bold text-white">Lead magnet responses</p>
-          <p className="mt-1 text-xs text-zinc-500">
-            See which answers players choose most often and how often each result is reached.
-          </p>
         </div>
         <label className="flex items-center gap-2 text-xs font-semibold text-zinc-400">
           <span>Time range</span>
