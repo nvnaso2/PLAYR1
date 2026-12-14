@@ -79,22 +79,24 @@ export function LeadMagnetAnalyticsSubTab({ previewMode = false }: { previewMode
   return (
     <div className="playr1-analytics space-y-5" data-testid="lead-magnet-analytics">
       <div className="flex flex-col gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/50 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-sm font-bold text-white">Lead magnet responses</p>
-        </div>
-        <label className="flex items-center gap-2 text-xs font-semibold text-zinc-400">
-          <span>Time range</span>
-          <select
-            value={period}
-            onChange={(event) => setPeriod(event.target.value)}
-            className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-400/20"
-            data-testid="lead-magnet-analytics-period"
-          >
-            {PERIODS.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </select>
-        </label>
+        <p className="text-sm font-bold text-white">Lead magnet responses</p>
+        {previewMode ? (
+          <span className="rounded-full border border-orange-400/25 bg-orange-500/[0.08] px-3 py-1.5 text-xs font-bold text-orange-100">Year 1 sample</span>
+        ) : (
+          <label className="flex items-center gap-2 text-xs font-semibold text-zinc-400">
+            <span>Time range</span>
+            <select
+              value={period}
+              onChange={(event) => setPeriod(event.target.value)}
+              className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-400/20"
+              data-testid="lead-magnet-analytics-period"
+            >
+              {PERIODS.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
 
       {previewMode && (
@@ -128,8 +130,9 @@ export function LeadMagnetAnalyticsSubTab({ previewMode = false }: { previewMode
             const results = displayedData?.results ?? [];
             const magnetAnswers = answers.filter((item) => item.leadMagnet === magnet.id);
             const magnetResults = results.filter((item) => item.leadMagnet === magnet.id);
+            const startQuestionId = previewMode ? magnet.questions[0]?.id : "q1";
             const starts = magnetAnswers
-              .filter((item) => item.questionId === "q1")
+              .filter((item) => item.questionId === startQuestionId)
               .reduce((sum, item) => sum + item.count, 0);
             const completions = magnetResults.reduce((sum, item) => sum + item.count, 0);
             const answerEvents = magnetAnswers.reduce((sum, item) => sum + item.count, 0);
@@ -140,7 +143,7 @@ export function LeadMagnetAnalyticsSubTab({ previewMode = false }: { previewMode
                   <div className="flex items-start justify-between gap-4">
                     <CardTitle className="text-base font-black text-white">{magnet.title}</CardTitle>
                     <span className="shrink-0 rounded-full border border-orange-500/20 bg-orange-500/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-orange-300">
-                      {PERIODS.find((option) => option.value === period)?.label}
+                      {previewMode ? "Year 1 sample" : PERIODS.find((option) => option.value === period)?.label}
                     </span>
                   </div>
                   <div className="mt-3 grid grid-cols-3 gap-2">

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
@@ -205,7 +205,7 @@ function ChartCard({
   return (
     <section className="min-w-0 border-t border-white/10 py-3 first:border-t-0 first:pt-0" data-testid={testId}>
       <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-white">{title}</h3>
-      <div className="min-w-0 rounded-2xl bg-gradient-to-br from-white/[0.045] via-white/[0.018] to-transparent p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_12px_32px_-24px_rgba(249,115,22,0.45)] backdrop-blur-sm sm:p-3">
+      <div className="min-w-0 bg-gradient-to-r from-orange-400/[0.035] via-white/[0.018] to-transparent px-1 py-1 backdrop-blur-sm sm:px-2">
         {children}
       </div>
     </section>
@@ -395,11 +395,15 @@ function BusinessAnalyticsView({ demoMode }: { demoMode: boolean }) {
   const yearRows = demoMode ? monthRows : monthRows.filter((row) => row.month.startsWith(new Date().getFullYear().toString()));
   const currentYearExpense = yearRows.reduce((sum, row) => sum + row.expenses, 0);
   const currentYearProfit = Number(data?.revenue?.thisYear ?? 0) - currentYearExpense;
-  const yearStartingSubscriptions = yearRows[0]?.activeSubscriptions ?? 0;
-  const yearChurnCount = yearRows.reduce((sum, row) => sum + Number(row.churnedSubscriptions || 0), 0);
-  const yearChurnRate = yearStartingSubscriptions > 0 ? (yearChurnCount / yearStartingSubscriptions) * 100 : null;
-  const monthChurnRate = currentMonth?.activeSubscriptions
-    ? (Number(currentMonth.churnedSubscriptions || 0) / currentMonth.activeSubscriptions) * 100
+  const yearChurnRetention = yearRows.reduce((retained, row) => {
+    const starting = Number(row.activeSubscriptionsAtStart || row.activeSubscriptions || 0);
+    const monthlyRate = starting > 0 ? Number(row.churnedSubscriptions || 0) / starting : 0;
+    return retained * (1 - Math.min(Math.max(monthlyRate, 0), 1));
+  }, 1);
+  const yearChurnRate = yearRows.length ? (1 - yearChurnRetention) * 100 : null;
+  const monthStartingSubscriptions = Number(currentMonth?.activeSubscriptionsAtStart || currentMonth?.activeSubscriptions || 0);
+  const monthChurnRate = monthStartingSubscriptions
+    ? (Number(currentMonth?.churnedSubscriptions || 0) / monthStartingSubscriptions) * 100
     : data?.churn?.churnRate30d ?? null;
 
   const businessOptions: MetricOption[][] = [
@@ -727,7 +731,7 @@ function PromptUsageChart({
   loading: boolean;
   testId: string;
 }) {
-  const chartData = rows.map((row) => ({ label: String(row[labelKey] || "Unknown prompt"), uses: Number(row[valueKey] || 0), users: Number(row.users || 0) })).sort((a, b) => a.uses - b.uses);
+  const chartData = rows.map((row) => ({ label: String(row[labelKey] || "Unknown prompt"), uses: Number(row[valueKey] || 0), users: Number(row.users || 0) })).sort((a, b) => b.uses - a.uses);
   return (
     <ChartCard title={title} testId={testId}>
       {loading ? <Skeleton className="h-[280px] w-full bg-zinc-900" /> : chartData.length === 0 ? <EmptyChart label={labelKey === "question" ? "Journal prompt usage will appear when players answer reflection prompts." : "Preset-prompt tracking starts with this update; selections will appear as players choose prompts."} /> : (
