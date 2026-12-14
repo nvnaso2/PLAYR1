@@ -37,6 +37,28 @@ const currencyFormat = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
+const HUB_DEVELOPMENT_PREVIEW = {
+  business: {
+    revenue: { thisMonth: 4780, currentMrr: 5520 },
+    users: { total: 4850, paid: 478 },
+  },
+  engagement: {
+    activeUserCount: 2460,
+    users: [
+      { userId: "preview-maya", name: "Maya Torres", email: "", signedUpDaysAgo: 1 },
+      { userId: "preview-jalen", name: "Jalen Brooks", email: "", signedUpDaysAgo: 2 },
+      { userId: "preview-imani", name: "Imani Reed", email: "", signedUpDaysAgo: 3 },
+      { userId: "preview-noah", name: "Noah Williams", email: "", signedUpDaysAgo: 4 },
+      { userId: "preview-zoe", name: "Zoe Carter", email: "", signedUpDaysAgo: 6 },
+      { userId: "preview-cam", name: "Cam Foster", email: "", signedUpDaysAgo: 8 },
+      { userId: "preview-riley", name: "Riley Chen", email: "", signedUpDaysAgo: 10 },
+      { userId: "preview-aaliyah", name: "Aaliyah Morgan", email: "", signedUpDaysAgo: 12 },
+      { userId: "preview-diego", name: "Diego Ramirez", email: "", signedUpDaysAgo: 14 },
+    ],
+  },
+  activeNow: 190,
+};
+
 function formatMetric(value: number | undefined, format: "number" | "currency" = "number") {
   if (typeof value !== "number" || !Number.isFinite(value)) return "—";
   return format === "currency" ? currencyFormat.format(value) : numberFormat.format(value);
@@ -95,6 +117,7 @@ function relativeSignup(daysAgo: number | null | undefined) {
 }
 
 export function AdminHubDashboard() {
+  const showDevelopmentPreview = import.meta.env.DEV;
   const businessQuery = useQuery<BusinessData>({
     queryKey: ["/api/admin/analytics/business"],
     queryFn: async () => {
@@ -136,7 +159,10 @@ export function AdminHubDashboard() {
   );
 
   const liveLocations = liveQuery.data?.activeLocationsNow ?? liveQuery.data?.activeLocations ?? [];
-  const activeNow = liveQuery.data?.activeNow;
+  const displayBusiness = showDevelopmentPreview ? HUB_DEVELOPMENT_PREVIEW.business : businessQuery.data;
+  const displayEngagement = showDevelopmentPreview ? HUB_DEVELOPMENT_PREVIEW.engagement : engagementQuery.data;
+  const displayRecentSignups = displayEngagement?.users ?? recentSignups;
+  const activeNow = showDevelopmentPreview ? HUB_DEVELOPMENT_PREVIEW.activeNow : liveQuery.data?.activeNow;
 
   return (
     <section className="space-y-3 text-white" aria-label="Admin dashboard" data-testid="admin-hub-dashboard">
@@ -151,24 +177,24 @@ export function AdminHubDashboard() {
       </header>
 
       <section aria-label="Platform metrics" className="grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-6">
-          {businessQuery.isError ? (
+          {!showDevelopmentPreview && businessQuery.isError ? (
             <div className="col-span-3 lg:col-span-4"><QueryErrorPanel title="Business metrics" onRetry={() => businessQuery.refetch()} /></div>
           ) : (
             <>
-              <MetricTile label="Month revenue" value={formatMetric(businessQuery.data?.revenue?.thisMonth, "currency")} icon={WalletCards} loading={businessQuery.isLoading} />
-              <MetricTile label="MRR" value={formatMetric(businessQuery.data?.revenue?.currentMrr, "currency")} icon={ArrowUpRight} loading={businessQuery.isLoading} />
-              <MetricTile label="Total users" value={formatMetric(businessQuery.data?.users?.total)} icon={Users} loading={businessQuery.isLoading} />
-              <MetricTile label="Paid users" value={formatMetric(businessQuery.data?.users?.paid)} icon={Activity} loading={businessQuery.isLoading} />
+              <MetricTile label="Month revenue" value={formatMetric(displayBusiness?.revenue?.thisMonth, "currency")} icon={WalletCards} loading={businessQuery.isLoading && !showDevelopmentPreview} />
+              <MetricTile label="MRR" value={formatMetric(displayBusiness?.revenue?.currentMrr, "currency")} icon={ArrowUpRight} loading={businessQuery.isLoading && !showDevelopmentPreview} />
+              <MetricTile label="Total users" value={formatMetric(displayBusiness?.users?.total)} icon={Users} loading={businessQuery.isLoading && !showDevelopmentPreview} />
+              <MetricTile label="Paid users" value={formatMetric(displayBusiness?.users?.paid)} icon={Activity} loading={businessQuery.isLoading && !showDevelopmentPreview} />
             </>
           )}
-          {engagementQuery.isError && <div className="col-span-3 lg:col-span-2"><QueryErrorPanel title="Engagement metrics" onRetry={() => engagementQuery.refetch()} /></div>}
-          {!engagementQuery.isError && (
+          {!showDevelopmentPreview && engagementQuery.isError && <div className="col-span-3 lg:col-span-2"><QueryErrorPanel title="Engagement metrics" onRetry={() => engagementQuery.refetch()} /></div>}
+          {(showDevelopmentPreview || !engagementQuery.isError) && (
             <>
-              <MetricTile label="Active · 28 days" value={formatMetric(engagementQuery.data?.activeUserCount)} icon={Activity} loading={engagementQuery.isLoading} />
-              {liveQuery.isError ? (
+              <MetricTile label="Active · 28 days" value={formatMetric(displayEngagement?.activeUserCount)} icon={Activity} loading={engagementQuery.isLoading && !showDevelopmentPreview} />
+              {!showDevelopmentPreview && liveQuery.isError ? (
                 <div className="col-span-3 lg:col-span-2"><QueryErrorPanel title="Currently active" onRetry={() => liveQuery.refetch()} /></div>
               ) : (
-                <MetricTile label="Currently active" value={formatMetric(activeNow)} icon={Activity} loading={liveQuery.isLoading} />
+                <MetricTile label="Currently active" value={formatMetric(activeNow)} icon={Activity} loading={liveQuery.isLoading && !showDevelopmentPreview} />
               )}
             </>
           )}
@@ -204,22 +230,22 @@ export function AdminHubDashboard() {
                 <p className="mt-0.5 text-[9px] text-zinc-500">Last 30 days</p>
               </div>
               <span className="rounded-full border border-zinc-700 bg-black px-2.5 py-1 font-mono text-xs font-bold text-zinc-200">
-                {engagementQuery.isLoading ? "…" : recentSignups.length}
+                 {engagementQuery.isLoading && !showDevelopmentPreview ? "…" : displayRecentSignups.length}
               </span>
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-transparent">
-              {engagementQuery.isError ? (
+              {!showDevelopmentPreview && engagementQuery.isError ? (
                 <div className="p-3"><QueryErrorPanel title="Recent signups" onRetry={() => engagementQuery.refetch()} /></div>
-              ) : engagementQuery.isLoading ? (
+              ) : engagementQuery.isLoading && !showDevelopmentPreview ? (
                 <div className="space-y-2 p-3" aria-label="Loading recent signups">
                   {[0, 1, 2, 3].map((item) => <div key={item} className="flex items-center gap-2.5"><Skeleton className="h-7 w-7 rounded-full bg-white/10" /><div className="flex-1"><Skeleton className="h-3 w-32 bg-white/10" /></div><Skeleton className="h-3 w-12 bg-white/[0.06]" /></div>)}
                 </div>
-              ) : recentSignups.length === 0 ? (
+              ) : displayRecentSignups.length === 0 ? (
                 <div className="flex min-h-24 items-center justify-center px-4 text-center text-xs text-zinc-500">No recent signups</div>
               ) : (
                 <ul className="divide-y divide-white/[0.07]">
-                  {recentSignups.map((user, index) => {
+                  {displayRecentSignups.map((user, index) => {
                     const displayName = user.name?.trim() || user.email?.trim() || `Player ${String(user.userId ?? "").slice(-6) || "account"}`;
                     const initials = displayName.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
                     return (

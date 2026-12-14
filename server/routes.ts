@@ -14128,16 +14128,18 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       const adminCheck = await storage.isUserAdmin(userId);
       if (!adminCheck) return res.status(403).json({ message: "Admins only" });
       const period = typeof req.query.period === "string" ? req.query.period : "30d";
-      res.json(await storage.getAdminActivityAnalytics(period));
+      const excludeDemo = req.query.excludeDemo === "true";
+      res.json(await storage.getAdminActivityAnalytics(period, excludeDemo));
     } catch (err) {
       console.error("Error getting activity analytics:", err);
       res.status(500).json({ message: "Failed to get activity analytics" });
     }
   });
 
-  app.get("/api/admin/analytics/engagement-overview", isAuthenticated, isAdmin, async (_req: AuthenticatedRequest, res) => {
+  app.get("/api/admin/analytics/engagement-overview", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
     try {
-      res.json(await storage.getAdminEngagementOverview());
+      const excludeDemo = req.query.excludeDemo === "true";
+      res.json(await storage.getAdminEngagementOverview(excludeDemo));
     } catch (err) {
       console.error("Error getting engagement overview analytics:", err);
       res.status(500).json({ message: "Failed to get engagement overview analytics" });
@@ -14149,7 +14151,8 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       const userId = req.user!.claims.sub;
       const adminCheck = await storage.isUserAdmin(userId);
       if (!adminCheck) return res.status(403).json({ message: "Admins only" });
-      res.json(await storage.getAdminBusinessAnalytics());
+      const excludeDemo = req.query.excludeDemo === "true";
+      res.json(await storage.getAdminBusinessAnalytics(excludeDemo));
     } catch (err) {
       console.error("Error getting business analytics:", err);
       res.status(500).json({ message: "Failed to get business analytics" });
@@ -14195,10 +14198,11 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       const userId = req.user!.claims.sub;
       const adminCheck = await storage.isUserAdmin(userId);
       if (!adminCheck) return res.status(403).json({ message: "Admins only" });
+      const excludeDemo = req.query.excludeDemo === "true";
       const [cohort, curves, power] = await Promise.all([
-        storage.getCohortRetention(),
-        storage.getRetentionCurves(),
-        storage.getPowerUserConcentration(),
+        storage.getCohortRetention(excludeDemo),
+        storage.getRetentionCurves(excludeDemo),
+        storage.getPowerUserConcentration(excludeDemo),
       ]);
       res.json({ cohort, curves, power });
     } catch (err) {

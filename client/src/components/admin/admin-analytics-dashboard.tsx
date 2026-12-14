@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
   Bot,
@@ -33,6 +34,7 @@ import { LeadMagnetAnalyticsSubTab } from "@/components/admin/lead-magnet-analyt
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { apiRequest } from "@/lib/queryClient";
 
 type MetricOption = {
   label: string;
@@ -41,8 +43,9 @@ type MetricOption = {
 };
 
 type BusinessResponse = {
-  users?: { paid?: number };
+  users?: { total?: number; paid?: number };
   revenue?: {
+    currentMrr?: number;
     thisMonth?: number;
     thisYear?: number;
     paidThisMonth?: number;
@@ -90,6 +93,10 @@ type EngagementOverview = {
 type ActivityAnalytics = {
   areas?: Array<{ area: string; events: number; eventShare?: number }>;
   topPages?: Array<{ page: string; views: number; uniqueUsers?: number }>;
+};
+
+type RetentionResponse = {
+  cohort?: NonNullable<RetentionAnalytics["cohort"]>;
 };
 
 type RetentionAnalytics = {
@@ -309,125 +316,27 @@ function EmptyChart({ label }: { label: string }) {
   return <div className="flex h-[250px] items-center justify-center text-center text-sm text-zinc-500">{label}</div>;
 }
 
-const displayRevenue = [240, 430, 690, 980, 1320, 1680, 2070, 2520, 3010, 3560, 4140, 4780];
-const displayPaidUsers = [24, 43, 69, 98, 132, 168, 207, 252, 301, 356, 414, 478];
-const displayAiCosts = [38, 52, 71, 95, 124, 157, 192, 233, 279, 329, 384, 446];
-
-const ANALYTICS_BUSINESS_DATA: BusinessResponse = (() => {
-  const monthly = displayRevenue.map((revenue, index) => {
-    const invoices = Math.round(displayPaidUsers[index] * 1.12);
-    const stripeFees = Number((revenue * 0.029 + invoices * 0.3).toFixed(2));
-    const hosting = 95 + index * 18;
-    const storage = 12 + index * 6;
-    const churnedSubscriptions = Math.max(1, Math.round(displayPaidUsers[index] * (0.045 + index * 0.0005)));
-    const activeSubscriptionsAtStart = Math.max(1, displayPaidUsers[index] - churnedSubscriptions + 2);
-    const totalExpenses = Number((displayAiCosts[index] + stripeFees + hosting + storage).toFixed(2));
-    return {
-      month: `2026-${String(index + 1).padStart(2, "0")}`,
-      revenue,
-      paidUsers: displayPaidUsers[index],
-      activeSubscriptions: displayPaidUsers[index],
-      activeSubscriptionsAtStart,
-      churnedSubscriptions,
-      totalExpenses,
-    };
-  });
-  const totalRevenue = monthly.reduce((sum, row) => sum + row.revenue, 0);
-
-  return {
-    users: { paid: 478 },
-    revenue: {
-      thisMonth: monthly[11].revenue,
-      thisYear: totalRevenue,
-      paidThisMonth: monthly[11].paidUsers,
-      paidThisYear: 478,
-      monthly,
-    },
-    ltv: { averagePaidMonths: 8.4, estimatedLtv: 81.06, dataAvailable: true },
-    churn: { churnRate30d: 6.2 },
-    expenses: {
-      categories: [
-        { key: "ai", label: "AI / Coach P", amount: displayAiCosts.reduce((sum, value) => sum + value, 0), status: "available" },
-        { key: "stripe", label: "Stripe fees", amount: monthly.reduce((sum, row) => sum + (row.revenue * 0.029 + Math.round((row.paidUsers ?? 0) * 1.12) * 0.3), 0), status: "available" },
-        { key: "hosting", label: "Hosting", amount: monthly.reduce((sum, _, index) => sum + 95 + index * 18, 0), status: "available" },
-        { key: "storage", label: "Storage / database", amount: monthly.reduce((sum, _, index) => sum + 12 + index * 6, 0), status: "available" },
-      ],
-      monthly: monthly.map(({ month, totalExpenses: amount }) => ({ month, totalExpenses: amount })),
-    },
-    subscriptionMix: [
-      { interval: "month", subscriptions: 382 },
-      { interval: "year", subscriptions: 96 },
-    ],
-  };
-})();
-
-const ANALYTICS_ENGAGEMENT_DATA: EngagementOverview = {
-  periods: [
-    { key: "day", label: "Today", events: 2340, activeUsers: 190, estimatedMinutes: 3820, coachPrompts: 118, coachPromptUsers: 74, aiRequests: 210, aiRequestUsers: 96, aiMessages: 355, aiMessageUsers: 142, journalPromptUses: 82, journalPromptUsers: 59 },
-    { key: "week", label: "This week", events: 15700, activeUsers: 820, estimatedMinutes: 24800, coachPrompts: 760, coachPromptUsers: 360, aiRequests: 1340, aiRequestUsers: 520, aiMessages: 2180, aiMessageUsers: 680, journalPromptUses: 520, journalPromptUsers: 340 },
-    { key: "month", label: "This month", events: 64800, activeUsers: 2460, estimatedMinutes: 101200, coachPrompts: 3150, coachPromptUsers: 1180, aiRequests: 5650, aiRequestUsers: 1650, aiMessages: 9180, aiMessageUsers: 2010, journalPromptUses: 2140, journalPromptUsers: 1320 },
-    { key: "year", label: "This year", events: 586000, activeUsers: 4610, estimatedMinutes: 920000, coachPrompts: 28200, coachPromptUsers: 2890, aiRequests: 51200, aiRequestUsers: 3410, aiMessages: 84600, aiMessageUsers: 3790, journalPromptUses: 19400, journalPromptUsers: 2920 },
-  ],
-  topCoachPrompts: [
-    { prompt: "Build me a workout", selections: 5240, users: 1610 },
-    { prompt: "Help me improve my shooting", selections: 4180, users: 1390 },
-    { prompt: "What should I work on next?", selections: 2910, users: 1100 },
-    { prompt: "Review my recent progress", selections: 1870, users: 760 },
-    { prompt: "Help me stay consistent", selections: 1320, users: 610 },
-  ],
-  topJournalPrompts: [
-    { promptId: "confidence", question: "How confident did you feel today?", uses: 3420, users: 2140 },
-    { promptId: "win", question: "What went well in training?", uses: 2960, users: 1870 },
-    { promptId: "focus", question: "What is one thing to focus on next?", uses: 2480, users: 1630 },
-    { promptId: "challenge", question: "What felt difficult today?", uses: 1740, users: 1210 },
-  ],
-};
-
-const ANALYTICS_ACTIVITY_DATA: ActivityAnalytics = {
-  areas: [
-    { area: "Train", events: 184000 },
-    { area: "Dashboard", events: 118000 },
-    { area: "Hub", events: 97200 },
-    { area: "Coach P", events: 84600 },
-    { area: "Profile", events: 58600 },
-    { area: "Journal", events: 43400 },
-  ],
-  topPages: [
-    { page: "Training", views: 184000 },
-    { page: "Dashboard", views: 118000 },
-    { page: "Hub", views: 97200 },
-    { page: "Coach P", views: 84600 },
-    { page: "Profile", views: 58600 },
-    { page: "Journal", views: 43400 },
-  ],
-};
-
-function makeDisplayCohorts(): NonNullable<RetentionAnalytics["cohort"]> {
-  const maxOffset = 9;
-  const currentWeek = new Date();
-  currentWeek.setDate(currentWeek.getDate() - currentWeek.getDay());
-  currentWeek.setHours(12, 0, 0, 0);
-  const cohorts = Array.from({ length: maxOffset + 1 }, (_, index) => {
-    const cohortWeek = new Date(currentWeek);
-    cohortWeek.setDate(cohortWeek.getDate() - index * 7);
-    const cohortSize = index % 2 === 0 ? 2 : 3;
-    return {
-      cohortWeek: cohortWeek.toISOString().slice(0, 10),
-      cohortSize,
-      retention: Array.from({ length: index + 1 }, (_, weekOffset) => {
-        const pct = Math.max(34, 100 - weekOffset * 5 - (index % 3) * 4);
-        return { weekOffset, activeUsers: Math.max(1, Math.round(cohortSize * pct / 100)), pct };
-      }),
-    };
-  });
-  return { maxOffset, cohorts };
+function AnalyticsQueryNotice({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div role="alert" className="flex items-center justify-between gap-3 border-y border-white/10 py-2 text-xs text-zinc-400">
+      <span>Analytics unavailable</span>
+      <Button type="button" variant="ghost" size="sm" onClick={onRetry} className="h-7 px-2 text-xs text-white hover:bg-white/10">
+        Retry
+      </Button>
+    </div>
+  );
 }
-
-const ANALYTICS_RETENTION_DATA: NonNullable<RetentionAnalytics["cohort"]> = makeDisplayCohorts();
 
 function BusinessAnalyticsView() {
   const [metricIndexes, setMetricIndexes] = useSavedIndexes("playr1.admin.analytics.business.metrics", 6);
-  const data = ANALYTICS_BUSINESS_DATA;
+  const businessQuery = useQuery<BusinessResponse>({
+    queryKey: ["/api/admin/analytics/business", "exclude-demo"],
+    queryFn: async () => {
+      const response = await apiRequest("GET", "/api/admin/analytics/business?excludeDemo=true");
+      return response.json();
+    },
+  });
+  const data = businessQuery.data;
 
   const monthlyRows = data?.revenue?.monthly ?? [];
   const expenseByMonth = new Map((data?.expenses?.monthly ?? []).map((row) => [row.month, Number(row.totalExpenses || 0)]));
@@ -451,16 +360,33 @@ function BusinessAnalyticsView() {
   const yearRows = monthRows;
   const currentYearExpense = yearRows.reduce((sum, row) => sum + row.expenses, 0);
   const currentYearProfit = Number(data?.revenue?.thisYear ?? 0) - currentYearExpense;
+  const hasMonthlyHistory = monthRows.some((row) =>
+    Number(row.revenue || 0) > 0 ||
+    row.expenses > 0 ||
+    Number(row.paidUsers || 0) > 0 ||
+    Number(row.activeSubscriptions || 0) > 0 ||
+    Number(row.activeSubscriptionsAtStart || 0) > 0 ||
+    Number(row.churnedSubscriptions || 0) > 0,
+  );
+  const hasSubscriptionHistory = monthRows.some((row) =>
+    Number(row.paidUsers || 0) > 0 ||
+    Number(row.activeSubscriptions || 0) > 0 ||
+    Number(row.activeSubscriptionsAtStart || 0) > 0 ||
+    Number(row.churnedSubscriptions || 0) > 0,
+  );
   const yearChurnRetention = yearRows.reduce((retained, row) => {
     const starting = Number(row.activeSubscriptionsAtStart || row.activeSubscriptions || 0);
     const monthlyRate = starting > 0 ? Number(row.churnedSubscriptions || 0) / starting : 0;
     return retained * (1 - Math.min(Math.max(monthlyRate, 0), 1));
   }, 1);
-  const yearChurnRate = yearRows.length ? (1 - yearChurnRetention) * 100 : null;
+  const yearChurnRate = hasSubscriptionHistory ? (1 - yearChurnRetention) * 100 : null;
   const monthStartingSubscriptions = Number(currentMonth?.activeSubscriptionsAtStart || currentMonth?.activeSubscriptions || 0);
   const monthChurnRate = monthStartingSubscriptions
     ? (Number(currentMonth?.churnedSubscriptions || 0) / monthStartingSubscriptions) * 100
     : data?.churn?.churnRate30d ?? null;
+  const chartEmptyLabel = (emptyLabel: string) => (
+    businessQuery.isLoading ? "Loading" : businessQuery.isError ? "Unavailable" : emptyLabel
+  );
 
   const businessOptions: MetricOption[][] = [
     [
@@ -468,12 +394,12 @@ function BusinessAnalyticsView() {
       { label: "Revenue · year", value: money(data?.revenue?.thisYear), icon: <DollarSign /> },
     ],
     [
-      { label: "Profit · month", value: money(Number(data?.revenue?.thisMonth || 0) - Number(currentMonth?.expenses || 0)), icon: <ChartNoAxesCombined /> },
-      { label: "Profit · year", value: money(currentYearProfit), icon: <ChartNoAxesCombined /> },
+      { label: "Profit · month", value: data && currentMonth ? money(Number(data.revenue?.thisMonth || 0) - Number(currentMonth.expenses || 0)) : "—", icon: <ChartNoAxesCombined /> },
+      { label: "Profit · year", value: data && monthRows.length > 0 ? money(currentYearProfit) : "—", icon: <ChartNoAxesCombined /> },
     ],
     [
-      { label: "Expenses · month", value: money(currentMonth?.expenses), icon: <DollarSign /> },
-      { label: "Expenses · year", value: money(currentYearExpense), icon: <DollarSign /> },
+      { label: "Expenses · month", value: data && currentMonth ? money(currentMonth.expenses) : "—", icon: <DollarSign /> },
+      { label: "Expenses · year", value: data && monthRows.length > 0 ? money(currentYearExpense) : "—", icon: <DollarSign /> },
     ],
     [
       { label: "LTV", value: data?.ltv?.dataAvailable ? money(data.ltv.estimatedLtv) : "—", icon: <Users /> },
@@ -484,8 +410,8 @@ function BusinessAnalyticsView() {
       { label: "Churn rate · year", value: yearChurnRate == null ? "—" : `${yearChurnRate.toFixed(1)}%`, icon: <Percent /> },
     ],
     [
-      { label: "Paid users · month", value: wholeNumber.format(Number(data?.revenue?.paidThisMonth || 0)), icon: <Users /> },
-      { label: "Paid users · year", value: wholeNumber.format(Number(data?.revenue?.paidThisYear || 0)), icon: <Users /> },
+      { label: "Paid users · month", value: data?.revenue?.paidThisMonth == null ? "—" : wholeNumber.format(data.revenue.paidThisMonth), icon: <Users /> },
+      { label: "Paid users · year", value: data?.revenue?.paidThisYear == null ? "—" : wholeNumber.format(data.revenue.paidThisYear), icon: <Users /> },
     ],
   ];
 
@@ -504,6 +430,7 @@ function BusinessAnalyticsView() {
 
   return (
     <div className="space-y-3" data-testid="analytics-business-section">
+      {businessQuery.isError && <AnalyticsQueryNotice onRetry={() => businessQuery.refetch()} />}
       <MetricGrid
         groups={businessOptions}
         indexes={metricIndexes}
@@ -513,7 +440,7 @@ function BusinessAnalyticsView() {
 
       <ChartCarousel titles={chartTitles} testId="analytics-business-chart-carousel">
         <ChartCard key="profit" title={chartTitles[0]} testId="chart-business-profit-revenue-expense">
-          {monthRows.length === 0 ? <EmptyChart label="No monthly revenue or expense history yet." /> : (
+          {!hasMonthlyHistory ? <EmptyChart label={chartEmptyLabel("No data")} /> : (
             <ResponsiveContainer width="100%" height={240}>
               <AreaChart data={monthRows} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
                 <CartesianGrid stroke="#ffffff18" vertical={false} />
@@ -530,7 +457,7 @@ function BusinessAnalyticsView() {
         </ChartCard>
 
         <ChartCard key="expenses" title={chartTitles[1]} testId="chart-business-expense-breakdown">
-          {expensePieCategories.length === 0 ? <EmptyChart label="No expense totals are available." /> : (
+          {expensePieCategories.length === 0 ? <EmptyChart label={chartEmptyLabel("No data")} /> : (
             <div className="space-y-2">
               <ResponsiveContainer width="100%" height={156}>
                 <PieChart>
@@ -575,7 +502,7 @@ function BusinessAnalyticsView() {
         </ChartCard>
 
         <ChartCard key="subscriptions" title={chartTitles[2]} testId="chart-business-subscription-mix">
-          {subscriptionMix.length === 0 ? <EmptyChart label="No active monthly or annual subscriptions are available." /> : (
+          {subscriptionMix.length === 0 ? <EmptyChart label={chartEmptyLabel("No data")} /> : (
             <div className="space-y-2">
               <ResponsiveContainer width="100%" height={156}>
                 <PieChart>
@@ -608,7 +535,7 @@ function BusinessAnalyticsView() {
         </ChartCard>
 
         <ChartCard key="churn" title={chartTitles[3]} testId="chart-business-churn-paid-ltv">
-          {monthRows.length === 0 ? <EmptyChart label="No subscription history is available yet." /> : (
+          {!hasSubscriptionHistory ? <EmptyChart label={chartEmptyLabel("No data")} /> : (
             <ResponsiveContainer width="100%" height={240}>
               <ComposedChart data={monthRows} margin={{ top: 8, right: 34, bottom: 0, left: -12 }}>
                 <CartesianGrid stroke="#ffffff18" vertical={false} />
@@ -707,8 +634,28 @@ function WeeklyCohortHeatmap({ cohorts, maxOffset }: NonNullable<RetentionAnalyt
 function EngagementAnalyticsView() {
   const [metricIndexes, setMetricIndexes] = useSavedIndexes("playr1.admin.analytics.engagement.metrics", 6);
   const [areaView, setAreaView] = useState<"areas" | "pages">("areas");
-
-  const periods = ANALYTICS_ENGAGEMENT_DATA.periods;
+  const engagementQuery = useQuery<EngagementOverview>({
+    queryKey: ["/api/admin/analytics/engagement-overview", "exclude-demo"],
+    queryFn: async () => {
+      const response = await apiRequest("GET", "/api/admin/analytics/engagement-overview?excludeDemo=true");
+      return response.json();
+    },
+  });
+  const activityQuery = useQuery<ActivityAnalytics>({
+    queryKey: ["/api/admin/analytics/activity", "lifetime", "exclude-demo"],
+    queryFn: async () => {
+      const response = await apiRequest("GET", "/api/admin/analytics/activity?period=lifetime&excludeDemo=true");
+      return response.json();
+    },
+  });
+  const retentionQuery = useQuery<RetentionResponse>({
+    queryKey: ["/api/admin/analytics/retention", "exclude-demo"],
+    queryFn: async () => {
+      const response = await apiRequest("GET", "/api/admin/analytics/retention?excludeDemo=true");
+      return response.json();
+    },
+  });
+  const periods = engagementQuery.data?.periods ?? [];
   const getPeriod = (key: EngagementPeriod["key"]) => periods.find((period) => period.key === key);
   const periodPairs = [
     ["month", "year"],
@@ -729,16 +676,16 @@ function EngagementAnalyticsView() {
   const requestMessageOptions = (["day", "week", "month", "year"] as const).flatMap((key) => {
     const period = getPeriod(key);
     const periodLabel = period?.label ?? key;
-    const requestsPerUser = period && period.aiRequestUsers > 0 ? period.aiRequests / period.aiRequestUsers : 0;
-    const messagesPerUser = period && period.aiMessageUsers > 0 ? period.aiMessages / period.aiMessageUsers : 0;
+    const requestsPerUser = period && period.aiRequestUsers > 0 ? `${(period.aiRequests / period.aiRequestUsers).toFixed(1)}` : "—";
+    const messagesPerUser = period && period.aiMessageUsers > 0 ? `${(period.aiMessages / period.aiMessageUsers).toFixed(1)}` : "—";
     return [
-      { label: `AI requests/user · ${periodLabel}`, value: period ? `${requestsPerUser.toFixed(1)}` : "—", icon: <Bot /> },
-      { label: `AI messages/user · ${periodLabel}`, value: period ? `${messagesPerUser.toFixed(1)}` : "—", icon: <MessageSquare /> },
+      { label: `AI requests/user · ${periodLabel}`, value: requestsPerUser, icon: <Bot /> },
+      { label: `AI messages/user · ${periodLabel}`, value: messagesPerUser, icon: <MessageSquare /> },
     ];
   });
   const engagementOptions: MetricOption[][] = [
     makePeriodOptions("Usage minutes", periodPairs[0], (period) => `${wholeNumber.format(period.estimatedMinutes)} min`, <Clock3 />),
-    makePeriodOptions("Avg min/active user", periodPairs[1], (period) => `${period.activeUsers > 0 ? (period.estimatedMinutes / period.activeUsers).toFixed(1) : "0.0"} min`, <Users />),
+    makePeriodOptions("Avg min/active user", periodPairs[1], (period) => period.activeUsers > 0 ? `${(period.estimatedMinutes / period.activeUsers).toFixed(1)} min` : "—", <Users />),
     makePeriodOptions("Events", periodPairs[2], (period) => wholeNumber.format(period.events), <Activity />),
     makePeriodOptions("Coach P prompts", periodPairs[3], (period) => wholeNumber.format(period.coachPrompts), <Bot />),
     makePeriodOptions("Journal prompts", periodPairs[4], (period) => wholeNumber.format(period.journalPromptUses), <CalendarDays />),
@@ -747,16 +694,27 @@ function EngagementAnalyticsView() {
 
   const activityChart = useMemo(() => {
     const rows = areaView === "areas"
-      ? (ANALYTICS_ACTIVITY_DATA.areas ?? []).map((item) => ({ label: item.area, value: item.events }))
-      : (ANALYTICS_ACTIVITY_DATA.topPages ?? []).slice(0, 10).map((item) => ({ label: item.page, value: item.views }));
+      ? (activityQuery.data?.areas ?? []).map((item) => ({ label: item.area, value: item.events }))
+      : (activityQuery.data?.topPages ?? []).slice(0, 10).map((item) => ({ label: item.page, value: item.views }));
     return [...rows].sort((a, b) => b.value - a.value);
-  }, [areaView]);
+  }, [activityQuery.data, areaView]);
 
-  const weeklyCohorts = ANALYTICS_RETENTION_DATA;
+  const weeklyCohorts = retentionQuery.data?.cohort;
+  const promptRows = engagementQuery.data;
+  const cohortEmptyLabel = retentionQuery.isLoading ? "Loading" : retentionQuery.isError ? "Unavailable" : "No data";
+  const promptEmptyLabel = engagementQuery.isLoading ? "Loading" : engagementQuery.isError ? "Unavailable" : "No data";
+  const activityEmptyLabel = (
+    activityQuery.isLoading ? "Loading" : activityQuery.isError ? "Unavailable" : "No data"
+  );
   const chartTitles = ["Weekly cohorts", "Activity by app area", "Journal prompts used", "Coach P prompts selected"];
 
   return (
     <div className="space-y-3" data-testid="analytics-engagement-section">
+      {(engagementQuery.isError || activityQuery.isError || retentionQuery.isError) && (
+        <AnalyticsQueryNotice onRetry={() => {
+          void Promise.all([engagementQuery.refetch(), activityQuery.refetch(), retentionQuery.refetch()]);
+        }} />
+      )}
       <MetricGrid
         groups={engagementOptions}
         indexes={metricIndexes}
@@ -776,7 +734,7 @@ function EngagementAnalyticsView() {
           </div>
           {weeklyCohorts ? (
             <WeeklyCohortHeatmap cohorts={weeklyCohorts.cohorts} maxOffset={weeklyCohorts.maxOffset} />
-          ) : <EmptyChart label="No weekly cohort data is available." />}
+          ) : <EmptyChart label={cohortEmptyLabel} />}
         </ChartCard>
         <ChartCard key="activity" title="Activity by app area" testId="chart-engagement-activity-areas">
           <div className="mb-2 flex items-center justify-between gap-3">
@@ -785,7 +743,7 @@ function EngagementAnalyticsView() {
               <Button size="sm" variant={areaView === "pages" ? "secondary" : "ghost"} className={`h-7 rounded-lg px-2 text-[10px] ${areaView === "pages" ? "bg-white/[0.11] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.15)]" : "text-zinc-400"}`} onClick={() => setAreaView("pages")}>Pages</Button>
             </div>
           </div>
-          {activityChart.length === 0 ? <EmptyChart label="No page or feature activity is available." /> : (
+          {activityChart.length === 0 ? <EmptyChart label={activityEmptyLabel} /> : (
             <ResponsiveContainer width="100%" height={Math.max(210, activityChart.length * 34)}>
               <BarChart data={activityChart} layout="vertical" margin={{ top: 4, right: 12, bottom: 4, left: 12 }}>
                 <defs>
@@ -809,7 +767,8 @@ function EngagementAnalyticsView() {
           title="Journal prompts used"
           labelKey="question"
           valueKey="uses"
-          rows={ANALYTICS_ENGAGEMENT_DATA.topJournalPrompts}
+          rows={promptRows?.topJournalPrompts ?? []}
+          emptyLabel={promptEmptyLabel}
           testId="chart-engagement-journal-prompts"
         />
         <PromptUsageChart
@@ -817,7 +776,8 @@ function EngagementAnalyticsView() {
           title="Coach P prompts selected"
           labelKey="prompt"
           valueKey="selections"
-          rows={ANALYTICS_ENGAGEMENT_DATA.topCoachPrompts}
+          rows={promptRows?.topCoachPrompts ?? []}
+          emptyLabel={promptEmptyLabel}
           testId="chart-engagement-coach-prompts"
         />
       </ChartCarousel>
@@ -830,18 +790,20 @@ function PromptUsageChart({
   rows,
   labelKey,
   valueKey,
+  emptyLabel,
   testId,
 }: {
   title: string;
   rows: Array<Record<string, any>>;
   labelKey: string;
   valueKey: string;
+  emptyLabel: string;
   testId: string;
 }) {
   const chartData = rows.map((row) => ({ label: String(row[labelKey] || "Unknown prompt"), uses: Number(row[valueKey] || 0), users: Number(row.users || 0) })).sort((a, b) => b.uses - a.uses);
   return (
     <ChartCard title={title} testId={testId}>
-      {chartData.length === 0 ? <EmptyChart label={labelKey === "question" ? "Journal prompt usage will appear when players answer reflection prompts." : "Prompt selections will appear here."} /> : (
+      {chartData.length === 0 ? <EmptyChart label={emptyLabel} /> : (
         <ResponsiveContainer width="100%" height={260}>
           <BarChart data={chartData} layout="vertical" margin={{ top: 4, right: 12, bottom: 4, left: 12 }}>
             <defs>

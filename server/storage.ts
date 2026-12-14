@@ -201,9 +201,12 @@ export interface IStorage {
   // Admin
   isUserAdmin(userId: string): Promise<boolean>;
   setUserAdmin(userId: string, isAdmin: boolean): Promise<boolean>;
-  getAdminBusinessAnalytics(): Promise<any>;
-  getAdminActivityAnalytics(period?: string): Promise<any>;
-  getAdminEngagementOverview(): Promise<any>;
+  getAdminBusinessAnalytics(excludeDemo?: boolean): Promise<any>;
+  getAdminActivityAnalytics(period?: string, excludeDemo?: boolean): Promise<any>;
+  getAdminEngagementOverview(excludeDemo?: boolean): Promise<any>;
+  getCohortRetention(excludeDemo?: boolean): Promise<any>;
+  getRetentionCurves(excludeDemo?: boolean): Promise<any>;
+  getPowerUserConcentration(excludeDemo?: boolean): Promise<any>;
   getAdminCommunityAnalytics(): Promise<any>;
   getAdminJournalAnalytics(): Promise<any>;
   getAdminLeadMagnetAnalytics(period?: string): Promise<any>;
@@ -5465,9 +5468,16 @@ export class DatabaseStorage {
     };
   }
 
-  async getAdminBusinessAnalytics(): Promise<any> {
+  async getAdminBusinessAnalytics(excludeDemo = false): Promise<any> {
     const r = <T = any>(res: any): T[] => (res.rows ?? res) as T[];
     const r1 = (res: any): any => r(res)[0] ?? {};
+    const demoUserFilter = excludeDemo ? sql`id NOT LIKE 'playr1-demo-%'` : sql`TRUE`;
+    const demoEventFilter = excludeDemo
+      ? sql`COALESCE(metadata->>'demo', 'false') <> 'true' AND (user_id IS NULL OR user_id NOT LIKE 'playr1-demo-%')`
+      : sql`TRUE`;
+    const demoRequestFilter = excludeDemo
+      ? sql`(user_id IS NULL OR user_id NOT LIKE 'playr1-demo-%')`
+      : sql`TRUE`;
     const monthKey = (value: unknown) => {
       const date = value instanceof Date ? value : new Date(String(value));
       return Number.isNaN(date.getTime()) ? String(value ?? "") : date.toISOString().slice(0, 7);
@@ -5504,6 +5514,7 @@ export class DatabaseStorage {
              )
         )::int AS free_users
       FROM users
+      WHERE ${demoUserFilter}
     `));
     const currentMrr = r1(await db.execute(sql`
       SELECT COALESCE(SUM(
@@ -5565,6 +5576,7 @@ export class DatabaseStorage {
         COUNT(*)::int AS signups
       FROM users
       WHERE created_at >= DATE_TRUNC('month', NOW()) - INTERVAL '11 months'
+        AND ${demoUserFilter}
       GROUP BY month
       ORDER BY month ASC
     `));
@@ -5575,6 +5587,7 @@ export class DatabaseStorage {
       FROM analytics_events
       WHERE user_id IS NOT NULL
         AND created_at >= DATE_TRUNC('month', NOW()) - INTERVAL '11 months'
+        AND ${demoEventFilter}
       GROUP BY month
       ORDER BY month ASC
     `));
@@ -5656,6 +5669,7 @@ export class DatabaseStorage {
       SELECT COALESCE(SUM(estimated_cost_usd), 0)::double precision AS amount
       FROM coach_p_requests
       WHERE created_at >= DATE_TRUNC('month', NOW()) - INTERVAL '11 months'
+        AND ${demoRequestFilter}
     `));
     const monthlyCosts = r(await db.execute(sql`
       SELECT
@@ -5664,6 +5678,7 @@ export class DatabaseStorage {
         COUNT(*)::int AS ai_requests
       FROM coach_p_requests
       WHERE created_at >= DATE_TRUNC('month', NOW()) - INTERVAL '11 months'
+        AND ${demoRequestFilter}
       GROUP BY month
       ORDER BY month ASC
     `));
@@ -5822,8 +5837,11 @@ export class DatabaseStorage {
     };
   }
 
-  async getAdminActivityAnalytics(periodKey = "30d"): Promise<any> {
+  async getAdminActivityAnalytics(periodKey = "30d", excludeDemo = false): Promise<any> {
     const r = <T = any>(res: any): T[] => (res.rows ?? res) as T[];
+    const demoEventFilter = excludeDemo
+      ? sql`COALESCE(metadata->>'demo', 'false') <> 'true' AND (user_id IS NULL OR user_id NOT LIKE 'playr1-demo-%')`
+      : sql`TRUE`;
     const periods = [
       { key: "1d", label: "Past 1 day", days: 1, sessionTarget: 1, minuteTarget: 10, actionTarget: 5 },
       { key: "7d", label: "Past 7 days", days: 7, sessionTarget: 3, minuteTarget: 45, actionTarget: 20 },
@@ -5858,6 +5876,7 @@ export class DatabaseStorage {
             ) AS previous_at
           FROM analytics_events
           WHERE ${windowCondition(period.days, offsetDays)}
+            AND ${demoEventFilter}
         ),
         marked_events AS (
           SELECT
@@ -6042,6 +6061,7 @@ export class DatabaseStorage {
           END AS area
         FROM analytics_events
         WHERE ${windowCondition(selected.days)}
+          AND ${demoEventFilter}
       )
       SELECT
         area,
@@ -6062,6 +6082,7 @@ export class DatabaseStorage {
         COUNT(DISTINCT user_id)::int AS unique_users
       FROM analytics_events
       WHERE ${windowCondition(selected.days)}
+        AND ${demoEventFilter}
       GROUP BY event
       ORDER BY events DESC, event ASC
       LIMIT 50
@@ -6074,6 +6095,7 @@ export class DatabaseStorage {
       FROM analytics_events
       WHERE ${windowCondition(selected.days)}
         AND page IS NOT NULL
+        AND ${demoEventFilter}
       GROUP BY page
       ORDER BY views DESC, page ASC
       LIMIT 50
@@ -6110,8 +6132,23 @@ export class DatabaseStorage {
     };
   }
 
-  async getAdminEngagementOverview(): Promise<any> {
+  async getAdminEngagementOverview(excludeDemo = false): Promise<any> {
     const r = <T = any>(res: any): T[] => (res.rows ?? res) as T[];
+    const demoEventFilter = excludeDemo
+      ? sql`COALESCE(ae.metadata->>'demo', 'false') <> 'true' AND (ae.user_id IS NULL OR ae.user_id NOT LIKE 'playr1-demo-%')`
+      : sql`TRUE`;
+    const demoRequestFilter = excludeDemo
+      ? sql`(r.user_id IS NULL OR r.user_id NOT LIKE 'playr1-demo-%')`
+      : sql`TRUE`;
+    const demoMessageFilter = excludeDemo
+      ? sql`EXISTS (
+          SELECT 1
+          FROM coach_p_conversations cc
+          WHERE cc.id = m.conversation_id
+            AND cc.user_id NOT LIKE 'playr1-demo-%'
+        )`
+      : sql`TRUE`;
+    const demoJournalFilter = excludeDemo ? sql`j.user_id NOT LIKE 'playr1-demo-%'` : sql`TRUE`;
     const periods = r(await db.execute(sql`
       WITH period_defs AS (
         SELECT 'day'::text AS key, 'Today'::text AS label, DATE_TRUNC('day', NOW()) AS start_at
@@ -6137,6 +6174,7 @@ export class DatabaseStorage {
         JOIN analytics_events ae
           ON ae.created_at >= p.start_at
          AND ae.created_at <= NOW()
+         AND ${demoEventFilter}
       ),
       marked_events AS (
         SELECT
@@ -6190,6 +6228,7 @@ export class DatabaseStorage {
         LEFT JOIN coach_p_requests r
           ON r.created_at >= p.start_at
          AND r.created_at <= NOW()
+         AND ${demoRequestFilter}
         GROUP BY p.key
       ),
       message_rollup AS (
@@ -6200,6 +6239,7 @@ export class DatabaseStorage {
           ON m.role = 'user'
          AND m.created_at >= p.start_at
          AND m.created_at <= NOW()
+         AND ${demoMessageFilter}
         LEFT JOIN coach_p_conversations c ON c.id = m.conversation_id
         GROUP BY p.key
       ),
@@ -6210,6 +6250,7 @@ export class DatabaseStorage {
         LEFT JOIN journal_entries j
           ON j.created_at >= p.start_at
          AND j.created_at <= NOW()
+         AND ${demoJournalFilter}
         LEFT JOIN LATERAL jsonb_array_elements(COALESCE(j.responses, '[]'::jsonb)) response
           ON response->>'promptId' IS NOT NULL
         GROUP BY p.key
@@ -6238,13 +6279,14 @@ export class DatabaseStorage {
     `));
     const topCoachPrompts = r(await db.execute(sql`
       SELECT
-        metadata->>'prompt_text' AS prompt,
+        ae.metadata->>'prompt_text' AS prompt,
         COUNT(*)::int AS selections,
-        COUNT(DISTINCT user_id)::int AS users
-      FROM analytics_events
-      WHERE event = 'coach_p_prompt_selected'
-        AND metadata->>'prompt_text' IS NOT NULL
-      GROUP BY metadata->>'prompt_text'
+        COUNT(DISTINCT ae.user_id)::int AS users
+      FROM analytics_events ae
+      WHERE ae.event = 'coach_p_prompt_selected'
+        AND ae.metadata->>'prompt_text' IS NOT NULL
+        AND ${demoEventFilter}
+      GROUP BY ae.metadata->>'prompt_text'
       ORDER BY selections DESC, prompt ASC
       LIMIT 12
     `));
@@ -6257,6 +6299,7 @@ export class DatabaseStorage {
       FROM journal_entries j
       CROSS JOIN LATERAL jsonb_array_elements(COALESCE(j.responses, '[]'::jsonb)) response
       WHERE response->>'promptId' IS NOT NULL
+        AND ${demoJournalFilter}
       GROUP BY response->>'promptId', response->>'question'
       ORDER BY uses DESC, question ASC
       LIMIT 12
@@ -6532,7 +6575,7 @@ export class DatabaseStorage {
    * Weekly signup cohorts. For each cohort week, returns the % of users from
    * that cohort who were active (had >=1 app activity event) in week 0, 1, 2, ...
    */
-  async getCohortRetention(): Promise<{
+  async getCohortRetention(excludeDemo = false): Promise<{
     cohorts: Array<{
       cohortWeek: string;
       cohortSize: number;
@@ -6541,6 +6584,10 @@ export class DatabaseStorage {
     maxOffset: number;
   }> {
     const r = <T = any>(res: any): T[] => (res.rows ?? res) as T[];
+    const demoUserFilter = excludeDemo ? sql`id NOT LIKE 'playr1-demo-%'` : sql`TRUE`;
+    const demoEventFilter = excludeDemo
+      ? sql`COALESCE(ae.metadata->>'demo', 'false') <> 'true' AND ae.user_id NOT LIKE 'playr1-demo-%'`
+      : sql`TRUE`;
 
     // Cohort = users who signed up in the last 12 weeks, grouped by signup week.
     // Activity = had >=1 authenticated analytics event in week N relative to
@@ -6553,6 +6600,7 @@ export class DatabaseStorage {
           created_at
         FROM users
         WHERE created_at >= DATE_TRUNC('week', NOW() - INTERVAL '11 weeks')
+          AND ${demoUserFilter}
       ),
       cohort_sizes AS (
         SELECT cohort_week, COUNT(*) AS size FROM cohorts GROUP BY cohort_week
@@ -6565,6 +6613,7 @@ export class DatabaseStorage {
           GREATEST(0, FLOOR((DATE_TRUNC('week', ae.created_at)::date - c.cohort_week) / 7.0)::int) AS week_offset
          FROM cohorts c
          JOIN analytics_events ae ON ae.user_id = c.user_id
+          AND ${demoEventFilter}
          WHERE ae.created_at >= c.cohort_week
          GROUP BY c.cohort_week, c.user_id, week_offset
       )
@@ -6618,7 +6667,7 @@ export class DatabaseStorage {
    * D1 / D7 / D30 retention overall — % of eligible signups who had >=1
    * authenticated app activity event within N days of signup.
    */
-  async getRetentionCurves(): Promise<{
+  async getRetentionCurves(excludeDemo = false): Promise<{
     d1: number;
     d7: number;
     d30: number;
@@ -6632,6 +6681,10 @@ export class DatabaseStorage {
   }> {
     const r = <T = any>(res: any): T[] => (res.rows ?? res) as T[];
     const r1 = (res: any): any => r(res)[0] ?? {};
+    const demoUserFilter = excludeDemo ? sql`u.id NOT LIKE 'playr1-demo-%'` : sql`TRUE`;
+    const demoEventFilter = excludeDemo
+      ? sql`COALESCE(ae.metadata->>'demo', 'false') <> 'true' AND ae.user_id NOT LIKE 'playr1-demo-%'`
+      : sql`TRUE`;
 
     const row = r1(await db.execute(sql`
       WITH ordered_opens AS (
@@ -6647,6 +6700,7 @@ export class DatabaseStorage {
         JOIN analytics_events ae
           ON ae.user_id = u.id
          AND ae.event = 'app_open'
+         AND ${demoEventFilter}
       ),
       user_returns AS (
         SELECT
@@ -6655,6 +6709,7 @@ export class DatabaseStorage {
           MIN(o.opened_at) FILTER (WHERE o.open_number >= 2) AS first_return_at
         FROM users u
         LEFT JOIN ordered_opens o ON o.id = u.id
+        WHERE ${demoUserFilter}
         GROUP BY u.id, u.created_at
       )
       SELECT
@@ -6701,7 +6756,7 @@ export class DatabaseStorage {
    * actions. Users are ranked by estimated time in app, with actions as the
    * deterministic tie-breaker.
    */
-  async getPowerUserConcentration(): Promise<{
+  async getPowerUserConcentration(excludeDemo = false): Promise<{
     totalUsers: number;
     totalMinutes: number;
     totalActions: number;
@@ -6714,6 +6769,9 @@ export class DatabaseStorage {
   }> {
     const r = <T = any>(res: any): T[] => (res.rows ?? res) as T[];
     const r1 = (res: any): any => r(res)[0] ?? {};
+    const demoEventFilter = excludeDemo
+      ? sql`COALESCE(ae.metadata->>'demo', 'false') <> 'true' AND ae.user_id NOT LIKE 'playr1-demo-%'`
+      : sql`TRUE`;
 
     const row = r1(await db.execute(sql`
       WITH ordered AS (
@@ -6726,8 +6784,9 @@ export class DatabaseStorage {
             PARTITION BY user_id
             ORDER BY created_at ASC, id ASC
           ) AS previous_at
-        FROM analytics_events
-        WHERE user_id IS NOT NULL
+        FROM analytics_events ae
+        WHERE ae.user_id IS NOT NULL
+          AND ${demoEventFilter}
       ),
       marked AS (
         SELECT *,
