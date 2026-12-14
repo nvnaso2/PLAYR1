@@ -179,7 +179,7 @@ export function AdminHubDashboard() {
             )}
           </div>
 
-          <section className="flex h-[clamp(132px,19dvh,190px)] min-h-0 flex-col overflow-hidden border-t border-white/10 xl:h-[min(420px,60vh)]" aria-label="Recent signups">
+          <section className="flex h-[min(420px,75dvh)] min-h-0 flex-col overflow-hidden border-t border-white/10" aria-label="Recent signups">
             <div className="flex shrink-0 items-center justify-between gap-3 py-2.5">
               <div>
                 <h2 className="text-sm font-bold uppercase tracking-wide text-white">Recent signups</h2>
