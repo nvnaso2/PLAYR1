@@ -21,4 +21,10 @@ declare module "react-simple-maps" {
     children?: ReactNode;
     [key: string]: unknown;
   }>;
+  export const Graticule: ComponentType<{
+    [key: string]: unknown;
+  }>;
+  export const Sphere: ComponentType<{
+    [key: string]: unknown;
+  }>;
 }

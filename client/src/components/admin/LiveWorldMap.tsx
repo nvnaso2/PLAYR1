@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { ComposableMap, Geographies, Geography, Graticule, Marker } from "react-simple-maps";
+import { ComposableMap, Geographies, Geography, Graticule, Marker, Sphere } from "react-simple-maps";
 
 const GEO_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json";
+const HUB_GLOBE_CENTER = { lat: 12, lng: -95 };
 
 export interface LiveLocation {
   country: string | null;
@@ -10,6 +11,18 @@ export interface LiveLocation {
   lng: number;
   userCount: number;
   eventCount: number;
+}
+
+function isVisibleOnHubGlobe(location: LiveLocation) {
+  const radians = Math.PI / 180;
+  const locationLat = location.lat * radians;
+  const locationLng = location.lng * radians;
+  const centerLat = HUB_GLOBE_CENTER.lat * radians;
+  const centerLng = HUB_GLOBE_CENTER.lng * radians;
+  const cosineDistance =
+    Math.sin(locationLat) * Math.sin(centerLat) +
+    Math.cos(locationLat) * Math.cos(centerLat) * Math.cos(locationLng - centerLng);
+  return cosineDistance >= -0.02;
 }
 
 interface Props {
@@ -43,6 +56,10 @@ export function LiveWorldMap({ locations, compact = false }: Props) {
   const topLocationKeys = useMemo(
     () => new Set([...locations].sort((a, b) => b.userCount - a.userCount).slice(0, 2).map((location) => `${location.lat}-${location.lng}`)),
     [locations],
+  );
+  const visibleLocations = useMemo(
+    () => compact ? locations.filter(isVisibleOnHubGlobe) : locations,
+    [compact, locations],
   );
 
   const intensityLabel = hovered
@@ -112,32 +129,58 @@ export function LiveWorldMap({ locations, compact = false }: Props) {
       </div>
       <div
         className={compact
-          ? "relative overflow-hidden bg-[#101010]"
+          ? "relative overflow-hidden bg-[#080b10]"
           : "relative bg-[#090909]"}
         style={{
-          aspectRatio: compact ? "1.78 / 1" : "2 / 1",
-          backgroundColor: compact ? "#101010" : "#090909",
+          aspectRatio: compact ? "1.55 / 1" : "2 / 1",
+          backgroundColor: compact ? "#080b10" : "#090909",
           backgroundImage: compact
-            ? "radial-gradient(ellipse at 50% 50%, rgba(255,255,255,.095), transparent 67%), radial-gradient(ellipse at 50% 82%, rgba(249,115,22,.13), transparent 52%), linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px)"
+            ? "radial-gradient(ellipse at 50% 50%, rgba(249,115,22,.22), transparent 35%), radial-gradient(ellipse at 50% 52%, rgba(77,159,190,.16), transparent 62%), radial-gradient(ellipse at 50% 50%, rgba(255,255,255,.035), transparent 76%)"
             : "linear-gradient(rgba(255,255,255,.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.02) 1px, transparent 1px)",
-          backgroundSize: compact ? "auto, auto, 38px 38px, 38px 38px" : "42px 42px, 42px 42px, auto",
+          backgroundSize: compact ? "auto, auto, auto" : "42px 42px, 42px 42px, auto",
         }}
       >
         <ComposableMap
-          projection="geoEqualEarth"
-          projectionConfig={{ scale: compact ? 190 : 155 }}
+          width={800}
+          height={compact ? 520 : 450}
+          viewBox={compact ? "0 0 800 520" : "0 0 800 450"}
+          projection={compact ? "geoOrthographic" : "geoEqualEarth"}
+          projectionConfig={compact
+            ? { scale: 280, rotate: [95, -12, 0] }
+            : { scale: 155 }}
           style={{ width: "100%", height: "100%" }}
         >
+          {compact && (
+            <>
+              <defs>
+                <radialGradient id="playr1-globe-surface" cx="35%" cy="28%" r="78%">
+                  <stop offset="0%" stopColor="#253840" />
+                  <stop offset="62%" stopColor="#121b21" />
+                  <stop offset="100%" stopColor="#080b10" />
+                </radialGradient>
+                <pattern id="playr1-globe-land" width="7" height="7" patternUnits="userSpaceOnUse">
+                  <rect width="7" height="7" fill="#f1eee7" />
+                  <circle cx="1.5" cy="1.5" r=".55" fill="#978b79" fillOpacity=".48" />
+                </pattern>
+              </defs>
+              <Sphere
+                fill="url(#playr1-globe-surface)"
+                stroke="#fdba74"
+                strokeOpacity={0.4}
+                strokeWidth={1.25}
+              />
+            </>
+          )}
           <Geographies geography={GEO_URL}>
             {({ geographies }) =>
               geographies.map((geo) => (
                 <Geography
                   key={geo.rsmKey}
                   geography={geo}
-                  fill={compact ? "#f4f2ed" : "#1c1c1c"}
-                  stroke={compact ? "#a7a39d" : "#444444"}
-                  strokeOpacity={compact ? 0.55 : 0.6}
-                  strokeWidth={compact ? 0.42 : 0.35}
+                  fill={compact ? "url(#playr1-globe-land)" : "#1c1c1c"}
+                  stroke={compact ? "#c9c1b4" : "#444444"}
+                  strokeOpacity={compact ? 0.52 : 0.6}
+                  strokeWidth={compact ? 0.45 : 0.35}
                   style={{
                     default: { outline: "none" },
                     hover: { outline: "none", fill: compact ? "#ffffff" : "#2a2a2a" },
@@ -150,14 +193,14 @@ export function LiveWorldMap({ locations, compact = false }: Props) {
           {compact && (
             <Graticule
               stroke="#ffffff"
-              strokeOpacity={0.09}
-              strokeWidth={0.45}
-              step={[20, 20]}
+              strokeOpacity={0.12}
+              strokeWidth={0.5}
+              step={[15, 15]}
               fill="none"
               pointerEvents="none"
             />
           )}
-          {locations.map((loc, i) => {
+          {visibleLocations.map((loc, i) => {
             const intensity = Math.min(1, loc.userCount / maxUsers);
             const radius = 3 + intensity * 6;
             return (
@@ -170,7 +213,7 @@ export function LiveWorldMap({ locations, compact = false }: Props) {
                 style={{ default: { cursor: "pointer" }, hover: { cursor: "pointer" }, pressed: {} }}
               >
                 {topLocationKeys.has(`${loc.lat}-${loc.lng}`) && (
-                <circle
+                  <circle
                     className="playr1-map-pulse"
                     r={radius + 8}
                     fill="none"
@@ -180,7 +223,7 @@ export function LiveWorldMap({ locations, compact = false }: Props) {
                     pointerEvents="none"
                   />
                 )}
-                  <circle
+                <circle
                   r={radius + 4}
                   fill="#f97316"
                   fillOpacity={0.16}
@@ -206,15 +249,16 @@ export function LiveWorldMap({ locations, compact = false }: Props) {
             );
           })}
         </ComposableMap>
-        {locations.length === 0 && (
+        {visibleLocations.length === 0 && (
           <div
             className="pointer-events-none absolute inset-0 flex items-center justify-center"
             data-testid="live-world-map-empty"
           >
-            <div className="rounded-2xl border border-zinc-700 bg-[#111111]/90 px-5 py-4 text-center shadow-xl backdrop-blur">
-              <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-full border border-zinc-700 text-orange-500">—</div>
-              <p className="mt-2 text-sm font-semibold text-white">No located activity</p>
-              <p className="mt-1 text-xs text-zinc-400">The network is quiet in this window.</p>
+            <div className="text-center">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-300">
+                {locations.length === 0 ? "No located activity" : "No activity in view"}
+              </p>
+              <p className="mt-1 text-[10px] text-zinc-500">The network is quiet on this side of the globe.</p>
             </div>
           </div>
         )}
@@ -231,7 +275,9 @@ export function LiveWorldMap({ locations, compact = false }: Props) {
         )}
         {hovered && (
           <div
-            className="pointer-events-none absolute bottom-3 right-3 min-w-[190px] max-w-[calc(100%-1.5rem)] rounded-xl border border-zinc-700 bg-[#111111]/95 px-3.5 py-3 text-xs shadow-2xl"
+            className={compact
+              ? "pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#080b10]/95 via-[#080b10]/80 to-transparent px-4 pb-3 pt-7 text-xs"
+              : "pointer-events-none absolute bottom-3 right-3 min-w-[190px] max-w-[calc(100%-1.5rem)] rounded-xl border border-zinc-700 bg-[#111111]/95 px-3.5 py-3 text-xs shadow-2xl"}
             data-testid="live-map-hover-label"
             aria-live="polite"
           >

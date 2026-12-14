@@ -172,7 +172,7 @@ export function AdminHubDashboard() {
             ) : liveQuery.isLoading ? (
               <div className="py-2">
                 <Skeleton className="h-4 w-32 bg-zinc-800" />
-                <Skeleton className="mt-3 aspect-[2/1] w-full rounded-xl bg-zinc-900" />
+                <Skeleton className="mt-3 aspect-[1.55/1] w-full bg-[#101820]" />
               </div>
             ) : (
               <LiveWorldMap locations={liveLocations} compact />
