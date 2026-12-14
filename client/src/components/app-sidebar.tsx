@@ -368,20 +368,6 @@ export function AppSidebar() {
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
-                      <SidebarMenuItem>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={location === "/admin/brand-principles"}
-                          data-testid="link-nav-brand-principles"
-                          onMouseEnter={() => preloadRoute("/admin/brand-principles")}
-                          onTouchStart={() => preloadRoute("/admin/brand-principles")}
-                        >
-                          <Link href="/admin/brand-principles" onClick={closeSidebar}>
-                            <Brain className="w-4 h-4" />
-                            <span>Brand Principles</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
                     </SidebarMenu>
                   </SidebarGroupContent>
                 </SidebarGroup>

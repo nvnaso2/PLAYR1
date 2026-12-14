@@ -61,7 +61,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Plus, Pencil, Trash2, Video, Star, StarOff, ShieldAlert, Users, Shield, Settings2, Calculator, Hash, Upload, Loader2, Film, Ruler, Check, FileText, Play, ChevronDown, ChevronLeft, GraduationCap, MapPin, ListFilter, Search, Info, X, BarChart2, TrendingUp, TrendingDown, Activity, UserCheck, Wrench, Flame, Lightbulb, Zap, Globe, AlertTriangle, Trophy, Target, GitBranch, Clock, LogIn, ArrowDown, Flag, ToggleLeft, ToggleRight, UserPlus, Copy, RotateCcw, ExternalLink, MessageCircle, Dumbbell, Smartphone, Tags, type LucideIcon } from "lucide-react";
+import { Plus, Pencil, Trash2, Video, Star, StarOff, ShieldAlert, Users, Shield, Settings2, Calculator, Hash, Upload, Loader2, Film, Ruler, Check, FileText, Play, ChevronDown, ChevronLeft, GraduationCap, MapPin, ListFilter, Search, Info, X, BarChart2, TrendingUp, TrendingDown, Activity, UserCheck, Wrench, Flame, Lightbulb, Zap, Globe, AlertTriangle, Trophy, Target, GitBranch, Clock, LogIn, ArrowDown, Flag, ToggleLeft, ToggleRight, UserPlus, Copy, RotateCcw, ExternalLink, MessageCircle, Dumbbell, Smartphone, Tags, Brain, type LucideIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, AreaChart, Area, PieChart, Pie, Cell } from "recharts";
 import type { Drill, DrillCategory, DifficultyLevel, DrillMetric, VideoLibrary, PdfLibrary, MetricTemplate, Workout, WorkoutDrill, TrainingLocation, ShotLocationDB, ShotTypeDB } from "@shared/schema";
@@ -70,6 +70,7 @@ import { WORKOUT_FORMAT_OPTIONS, WORKOUT_SKILL_OPTIONS } from "@shared/workout-b
 import { Layers, GripVertical, Calendar, CalendarRange, Fingerprint } from "lucide-react";
 import { AdminEventsSection } from "@/components/admin-events-section";
 import { AdminActiveBuilds, AdminTools } from "@/components/admin-tools";
+import { AdminHubDashboard } from "@/components/admin/admin-hub-dashboard";
 import { AdminStatChallengesSection } from "@/components/admin-stat-challenges-section";
 import { AdminArchetypesSection } from "@/components/admin-archetypes-section";
 import { ProgramListSection } from "@/components/program-list-section";
@@ -2997,6 +2998,10 @@ export default function AdminPage() {
               <Tags className="h-4 w-4" />
               Drill Tags
             </Button>
+            <Button variant="outline" className="gap-2" onClick={() => setLocation("/admin/brand-principles")}>
+              <Brain className="h-4 w-4" />
+              Brand Principles
+            </Button>
             <Button variant="outline" className="gap-2" onClick={() => setLocation("/admin?tab=configuration")}>
               <Settings2 className="h-4 w-4" />
               Training Configuration
@@ -4431,7 +4436,7 @@ export default function AdminPage() {
         </TabsContent>
 
         <TabsContent value="home" className="mt-0">
-          <AdminTools />
+          <AdminHubDashboard />
         </TabsContent>
 
         <TabsContent value="builds" className="mt-0">

@@ -29,7 +29,8 @@ test("Admin navigation maps the five destinations and existing admin routes", ()
   assert.equal(getAdminAppTabForLocation("/admin?tab=builds"), "builds");
   assert.equal(getAdminAppTabForLocation("/admin/shooting-cohort?view=profiles"), "cohort");
   assert.equal(getAdminAppTabForLocation("/admin/drill-tags"), "training");
-  assert.equal(getAdminAppTabForLocation("/admin/notification-lab"), "home");
+  assert.equal(getAdminAppTabForLocation("/admin/notification-lab"), "builds");
+  assert.equal(getAdminAppTabForLocation("/admin/brand-principles"), "training");
   assert.equal(getAdminAppTabForLocation("/admin/community-3-pointers"), "builds");
   assert.equal(getAdminAppTabForLocation("/streak-challenges/fifty-in-a-row?returnTo=%2Fadmin"), "builds");
   assert.equal(getAdminAppTabForLocation("/hub"), null);

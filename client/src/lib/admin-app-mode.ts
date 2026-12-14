@@ -43,7 +43,9 @@ export function getAdminAppTabForLocation(location: string): AdminAppTab | null 
   }
   if (pathname === "/admin/shooting-cohort") return "cohort";
   if (pathname.startsWith("/admin/drill-tags") || pathname.startsWith("/admin/events/")) return "training";
-  if (pathname === "/admin/notification-lab" || pathname.startsWith("/admin/support-messages") || pathname === "/admin/brand-principles") return "home";
+  if (pathname === "/admin/notification-lab") return "builds";
+  if (pathname === "/admin/brand-principles") return "training";
+  if (pathname.startsWith("/admin/support-messages")) return "home";
   if (pathname === "/admin/community-3-pointers" || pathname === "/admin/onboarding-preview") return "builds";
   if (pathname === "/shooting-tracker" || pathname === "/community" || pathname.startsWith("/streak-challenges/")) return "builds";
   return null;

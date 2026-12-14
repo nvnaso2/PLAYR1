@@ -1,14 +1,11 @@
 import { Link } from "wouter";
 import { useEffect, useState } from "react";
 import {
-  Brain,
   ArrowUpRight,
   Eye,
   Flame,
-  Hammer,
   Settings2,
   Smartphone,
-  Tags,
   Trophy,
   Users,
   Video,
@@ -19,31 +16,9 @@ import { Switch } from "@/components/ui/switch";
 
 type AdminTool = {
   label: string;
-  description: string;
   href: string;
   icon: LucideIcon;
 };
-
-const workAreas: Array<{ title: string; description: string; tools: AdminTool[] }> = [
-  {
-    title: "Admin operations",
-    description: "Manage accounts and notifications.",
-    tools: [
-      { label: "User Management", description: "Manage accounts, access, and subscriptions.", href: "/admin?tab=users", icon: Users },
-      { label: "Notification Lab", description: "Preview notification copy and send device tests.", href: "/admin/notification-lab", icon: Smartphone },
-    ],
-  },
-  {
-    title: "Training and standards",
-    description: "Open the training catalog and maintain PLAYR1 standards.",
-    tools: [
-      { label: "Training Dashboard", description: "Manage drills, workouts, courses, and training setup.", href: "/admin?tab=training", icon: Hammer },
-      { label: "Training Configuration", description: "Edit metrics and picklists used across training.", href: "/admin?tab=configuration", icon: Tags },
-      { label: "Drill Tags", description: "Manage skill tags used across drills and training.", href: "/admin/drill-tags", icon: Tags },
-      { label: "Brand Principles", description: "Review the product voice and visual principles.", href: "/admin/brand-principles", icon: Brain },
-    ],
-  },
-];
 
 type ActiveBuild = Pick<AdminTool, "label" | "href" | "icon">;
 
@@ -53,10 +28,12 @@ const activeBuilds: ActiveBuild[] = [
   { label: "Community 3 Pointers", href: "/admin/community-3-pointers", icon: Flame },
   { label: "3 Point Challenge", href: "/streak-challenges/fifty-in-a-row?returnTo=%2Fadmin%3Ftab%3Dbuilds", icon: Trophy },
   { label: "Onboarding Preview", href: "/admin/onboarding-preview", icon: Eye },
+  { label: "Notification Lab", href: "/admin/notification-lab", icon: Smartphone },
 ];
 
 const activeBuildStorageKey = "playr1-admin-active-builds";
-const defaultActiveBuildHrefs = ["/shooting-tracker", "/admin/onboarding-preview"];
+const activeBuildStorageVersion = 2;
+const defaultActiveBuildHrefs = ["/shooting-tracker", "/admin/onboarding-preview", "/admin/notification-lab"];
 
 function readActiveBuildHrefs() {
   if (typeof window === "undefined") return defaultActiveBuildHrefs;
@@ -64,8 +41,24 @@ function readActiveBuildHrefs() {
     const saved = window.localStorage.getItem(activeBuildStorageKey);
     if (saved) {
       const parsed: unknown = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.every((href) => typeof href === "string")) {
-        return [...new Set(parsed.filter((href) => activeBuilds.some((build) => build.href === href)))];
+      if (Array.isArray(parsed)) {
+        const migratedHrefs = parsed.filter(
+          (href): href is string => typeof href === "string" && activeBuilds.some((build) => build.href === href),
+        );
+        // Existing saved arrays predate Notification Lab. Add it once on migration,
+        // while versioned settings preserve future user choices to turn it off.
+        if (!migratedHrefs.includes("/admin/notification-lab")) {
+          migratedHrefs.push("/admin/notification-lab");
+        }
+        return [...new Set(migratedHrefs)];
+      }
+      if (parsed && typeof parsed === "object") {
+        const savedState = parsed as { version?: unknown; activeHrefs?: unknown };
+        if (savedState.version === activeBuildStorageVersion && Array.isArray(savedState.activeHrefs)) {
+          return [...new Set(savedState.activeHrefs.filter(
+            (href): href is string => typeof href === "string" && activeBuilds.some((build) => build.href === href),
+          ))];
+        }
       }
     }
   } catch {
@@ -74,45 +67,23 @@ function readActiveBuildHrefs() {
   return defaultActiveBuildHrefs;
 }
 
-function WorkAreaGrid({
-  areas,
+function UserManagementShortcut({
+  href,
+  label,
 }: {
-  areas: Array<{ title: string; description: string; tools: AdminTool[] }>;
+  href: string;
+  label: string;
 }) {
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
-      {areas.map((area, areaIndex) => (
-        <section key={area.title} className="rounded-2xl border border-zinc-800 bg-zinc-950/70 p-4 sm:p-5" aria-labelledby={`tools-area-${areaIndex}`}>
-          <div className="mb-4 border-b border-zinc-800/80 pb-3">
-            <h3 id={`tools-area-${areaIndex}`} className="text-sm font-bold text-zinc-100">{area.title}</h3>
-            <p className="mt-1 text-xs leading-5 text-zinc-500">{area.description}</p>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {area.tools.map((tool) => {
-              const Icon = tool.icon;
-              return (
-                <Link
-                  key={tool.href}
-                  href={tool.href}
-                  className="group flex min-h-[82px] items-start gap-3 rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-3 transition-colors hover:border-orange-400/35 hover:bg-orange-500/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
-                  data-testid={`admin-tool-${tool.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
-                >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-orange-400/15 bg-orange-500/[0.07] text-orange-300 transition-colors group-hover:border-orange-300/30 group-hover:bg-orange-500/10">
-                    <Icon aria-hidden="true" className="h-4 w-4" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
-                      <span className="truncate">{tool.label}</span>
-                    </span>
-                    <span className="mt-1 block text-[11px] leading-4 text-zinc-500">{tool.description}</span>
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      ))}
-    </div>
+    <Link
+      href={href}
+      className="group inline-flex min-h-12 items-center gap-3 rounded-full border border-white/10 bg-white/[0.04] px-4 text-sm font-semibold text-zinc-100 transition-colors hover:border-orange-300/40 hover:bg-orange-500/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+      data-testid="admin-tool-user-management"
+    >
+      <Users aria-hidden="true" className="h-4 w-4 text-orange-300" />
+      <span>{label}</span>
+      <ArrowUpRight aria-hidden="true" className="h-4 w-4 text-zinc-500 transition-colors group-hover:text-orange-200" />
+    </Link>
   );
 }
 
@@ -204,13 +175,8 @@ function ActiveBuildGrid({ activeHrefs }: { activeHrefs: string[] }) {
 
 export function AdminTools() {
   return (
-    <section className="space-y-6" aria-labelledby="admin-tools-heading" data-testid="admin-tools">
-      <header className="max-w-2xl">
-        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-orange-300">Admin workspace</p>
-        <h2 id="admin-tools-heading" className="mt-1 text-2xl font-black tracking-tight text-zinc-100">Admin Home</h2>
-        <p className="mt-1 text-sm leading-6 text-zinc-400">Operations and shortcuts for the PLAYR1 platform.</p>
-      </header>
-      <WorkAreaGrid areas={workAreas} />
+    <section aria-label="User management" data-testid="admin-tools">
+      <UserManagementShortcut href="/admin?tab=users" label="User Management" />
     </section>
   );
 }
@@ -220,7 +186,10 @@ export function AdminActiveBuilds() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(activeBuildStorageKey, JSON.stringify(activeHrefs));
+      window.localStorage.setItem(activeBuildStorageKey, JSON.stringify({
+        version: activeBuildStorageVersion,
+        activeHrefs,
+      }));
     } catch {
       // The controls still work for this session when browser storage is unavailable.
     }
