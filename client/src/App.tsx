@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useRole, RoleProvider } from "@/hooks/use-role";
 import { pageLoaders, preloadCommonPages } from "@/lib/pageLoaders";
 import { usePageViewTracking } from "@/lib/track";
-import { ArrowRight, MessageSquarePlus, Shield, Target, UserRound } from "lucide-react";
+import { ArrowRight, MessageSquarePlus, Shield, Target, UserCircle } from "lucide-react";
 import { PausedWorkoutDock } from "@/components/paused-workout-dock";
 import { normalizeWorkoutReturnTo, WORKOUT_RETURN_TO_KEY } from "@/lib/workout-draft";
 import { useAdmin } from "@/hooks/use-admin";
@@ -201,16 +201,17 @@ function HeaderShortcut() {
       <Button
         type="button"
         variant="ghost"
+        size={isAdmin ? "icon" : "default"}
         onClick={openShortcut}
         disabled={roleLoading}
         aria-label={isAdmin ? (isAdminMode ? "Return to Player mode" : "Enter Admin mode") : isParentOnly ? "Open Parent Dashboard" : "Open Shooting Cohort"}
         title={isAdmin ? (isAdminMode ? "Player mode" : "Admin") : isParentOnly ? "Parent Dashboard" : "Shooting Cohort"}
-        className={`h-9 shrink-0 ${isAdmin && isAdminMode ? "px-2" : "w-9 px-0"} text-white hover:bg-white/10 hover:text-white`}
+        className={`h-9 shrink-0 ${isAdmin && isAdminMode ? "w-9 rounded-full p-0 text-zinc-400 hover:bg-orange-500/10 hover:text-orange-300" : isAdmin ? "w-9 p-0 text-white hover:bg-white/10 hover:text-white" : "w-9 px-0 text-white hover:bg-white/10 hover:text-white"}`}
         data-testid="button-role-shortcut"
       >
         {isAdmin
           ? isAdminMode
-            ? <UserRound aria-hidden="true" className="h-5 w-5 text-white" />
+            ? <UserCircle aria-hidden="true" className="h-5 w-5 text-current" strokeWidth={1.8} />
             : <Shield aria-hidden="true" className="h-5 w-5 text-white" />
           : <Target aria-hidden="true" className="h-4 w-4 text-orange-300" />}
         {!isAdmin && <span className="max-[359px]:sr-only">{roleLoading ? "…" : isParentOnly ? "Parent" : "Cohort"}</span>}

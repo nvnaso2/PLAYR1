@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import {
   Brain,
+  ArrowUpRight,
   Eye,
   Flame,
   Hammer,
@@ -102,6 +103,55 @@ function WorkAreaGrid({
   );
 }
 
+function ActiveBuildGrid() {
+  return (
+    <div className="space-y-4">
+      {activeBuildAreas.map((area, areaIndex) => (
+        <section
+          key={area.title}
+          className="rounded-2xl border border-zinc-800/90 bg-zinc-950/70 p-3.5 sm:p-5"
+          aria-labelledby={`build-area-${areaIndex}`}
+        >
+          <div className="mb-3 flex items-end justify-between gap-4 border-b border-zinc-800/80 pb-3 sm:mb-4">
+            <div>
+              <h3 id={`build-area-${areaIndex}`} className="text-sm font-bold text-zinc-100">{area.title}</h3>
+              <p className="mt-1 text-xs leading-5 text-zinc-500">{area.description}</p>
+            </div>
+            <span className="hidden shrink-0 font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-600 sm:block">
+              {String(area.tools.length).padStart(2, "0")} builds
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
+            {area.tools.map((tool) => {
+              const Icon = tool.icon;
+              return (
+                <Link
+                  key={tool.href}
+                  href={tool.href}
+                  className="group relative flex min-h-[112px] min-w-0 flex-col justify-between overflow-hidden rounded-xl border border-zinc-700/70 bg-zinc-900 p-3 text-left text-zinc-100 transition duration-200 hover:border-zinc-500 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] sm:min-h-[142px] sm:p-4"
+                  data-testid={`admin-tool-${tool.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+                  aria-label={`Open ${tool.label}`}
+                >
+                  <span className="flex w-full items-start justify-between gap-2">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-gradient-to-br from-white/[0.08] via-zinc-900 to-black text-white shadow-[0_4px_14px_rgba(255,255,255,.06)] transition duration-300 group-hover:scale-105 group-hover:border-white/35 sm:h-12 sm:w-12">
+                      <Icon aria-hidden="true" className="h-5 w-5 transition-transform duration-300 group-hover:-rotate-3 sm:h-6 sm:w-6" strokeWidth={1.8} />
+                    </span>
+                    <ArrowUpRight aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-zinc-600 transition duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-orange-300" />
+                  </span>
+                  <span className="mt-3 block min-w-0">
+                    <span className="block font-heading text-[11px] uppercase leading-tight tracking-wide sm:text-sm">{tool.label}</span>
+                    <span className="mt-1 block text-[10px] leading-4 text-zinc-500 sm:text-[11px]">{tool.description}</span>
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 export function AdminTools() {
   return (
     <section className="space-y-6" aria-labelledby="admin-tools-heading" data-testid="admin-tools">
@@ -123,7 +173,7 @@ export function AdminActiveBuilds() {
         <h2 id="admin-builds-heading" className="mt-1 text-2xl font-black tracking-tight text-zinc-100">Active Builds</h2>
         <p className="mt-1 text-sm leading-6 text-zinc-400">Open the current player experiences and development previews.</p>
       </header>
-      <WorkAreaGrid areas={activeBuildAreas} />
+      <ActiveBuildGrid />
     </section>
   );
 }

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { nativeFetch } from "@/lib/queryClient";
 import { BarChart3, BotMessageSquare, Dumbbell, Home, Users, UserCircle, CalendarDays, Hammer, type LucideIcon } from "lucide-react";
@@ -8,7 +8,7 @@ import { useRole } from "@/hooks/use-role";
 import { useAdmin } from "@/hooks/use-admin";
 import { useAdminAppMode } from "@/components/admin-app-mode";
 import { useAdminCohortAttention } from "@/hooks/use-admin-cohort-attention";
-import { getAdminAppTabForLocation } from "@/lib/admin-app-mode";
+import { getAdminAppTabForLocation, withSearch } from "@/lib/admin-app-mode";
 
 const playerTabs = [
   {
@@ -138,6 +138,8 @@ type TabConfig = {
 
 export function BottomTabBar({ previewMode = false }: { previewMode?: boolean }) {
   const [location, navigate] = useLocation();
+  const search = useSearch();
+  const routeLocation = withSearch(location, search);
   const { user } = useAuth();
   const { activeView } = useRole();
   const { isAdmin } = useAdmin();
@@ -173,7 +175,7 @@ export function BottomTabBar({ previewMode = false }: { previewMode?: boolean })
       return tab.id === "hub";
     }
     if (isAdminMode && tab.id.startsWith("admin-")) {
-      const activeAdminTab = getAdminAppTabForLocation(location);
+      const activeAdminTab = getAdminAppTabForLocation(routeLocation);
       return activeAdminTab === tab.id.replace("admin-", "");
     }
     if (location.startsWith("/streak-challenges/")) {

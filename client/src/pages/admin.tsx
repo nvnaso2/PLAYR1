@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -79,7 +79,7 @@ import { LiveWorldMap } from "@/components/admin/LiveWorldMap";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { LeadMagnetAnalyticsSubTab } from "@/components/admin/lead-magnet-analytics";
-import { getAdminPageSection } from "@/lib/admin-app-mode";
+import { getAdminPageSection, withSearch } from "@/lib/admin-app-mode";
 
 type AdminUser = {
   id: string;
@@ -2480,6 +2480,8 @@ function LocationForm({
 
 export default function AdminPage() {
   const [location, setLocation] = useLocation();
+  const search = useSearch();
+  const routeLocation = withSearch(location, search);
   const { toast } = useToast();
   const { isAdmin, isLoading: adminLoading } = useAdmin();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -2494,15 +2496,15 @@ export default function AdminPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterCategory, setFilterCategory] = useState<string>("all");
   const [drillSourceFilter, setDrillSourceFilter] = useState<"playr1" | "community" | "all">("playr1");
-  const [activeTab, setActiveTab] = useState(() => getAdminPageSection(location));
+  const [activeTab, setActiveTab] = useState(() => getAdminPageSection(routeLocation));
   const [trainingTab, setTrainingTab] = useState<"drills" | "workouts" | "programs" | "archetypes">("drills");
   const [configurationTab, setConfigurationTab] = useState<"metrics" | "picklists">("metrics");
   const [repairingVideos, setRepairingVideos] = useState(false);
   const [repairResults, setRepairResults] = useState<{ fixed: number; skipped: number } | null>(null);
 
   useEffect(() => {
-    setActiveTab(getAdminPageSection(location));
-  }, [location]);
+    setActiveTab(getAdminPageSection(routeLocation));
+  }, [routeLocation]);
   
   // Workout state
   const [isCreateWorkoutOpen, setIsCreateWorkoutOpen] = useState(false);

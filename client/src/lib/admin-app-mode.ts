@@ -19,6 +19,11 @@ export function isAdminRoutePath(path: string) {
   return path === "/admin" || path.startsWith("/admin/");
 }
 
+export function withSearch(location: string, search: string) {
+  const normalizedSearch = search.replace(/^\?/, "");
+  return normalizedSearch ? `${location}?${normalizedSearch}` : location;
+}
+
 export function getAdminPageSection(location: string) {
   const requested = new URLSearchParams(location.split("?")[1] || "").get("tab");
   if (!requested || requested === "tools") return "home";

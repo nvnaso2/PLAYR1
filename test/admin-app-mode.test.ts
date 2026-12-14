@@ -4,6 +4,7 @@ import {
   getAdminAppTabForLocation,
   getAdminPageSection,
   getSafePlayerReturnPath,
+  withSearch,
 } from "../client/src/lib/admin-app-mode.ts";
 
 test("Admin page sections default safely and preserve legacy Tools links", () => {
@@ -11,6 +12,14 @@ test("Admin page sections default safely and preserve legacy Tools links", () =>
   assert.equal(getAdminPageSection("/admin?tab=tools"), "home");
   assert.equal(getAdminPageSection("/admin?tab=not-a-section"), "home");
   assert.equal(getAdminPageSection("/admin?tab=configuration"), "configuration");
+});
+
+test("Wouter path and search combine before selecting Admin sections", () => {
+  const adminLocation = withSearch("/admin", "tab=builds");
+  assert.equal(adminLocation, "/admin?tab=builds");
+  assert.equal(getAdminPageSection(adminLocation), "builds");
+  assert.equal(getAdminAppTabForLocation(adminLocation), "builds");
+  assert.equal(withSearch("/admin", "?tab=analytics"), "/admin?tab=analytics");
 });
 
 test("Admin navigation maps the five destinations and existing admin routes", () => {
