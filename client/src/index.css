@@ -362,6 +362,20 @@ input[type="number"],
   animation: playr1-progress-sheen 1.35s ease-in-out infinite;
 }
 
+.hub-workout-lock-fade {
+  background: linear-gradient(
+    to bottom,
+    rgba(8, 8, 8, 0) 0%,
+    rgba(8, 8, 8, 0.14) 24%,
+    rgba(8, 8, 8, 0.5) 58%,
+    rgba(8, 8, 8, 0.74) 100%
+  );
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 28%, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 28%, #000 100%);
+}
+
 @keyframes playr1-progress-sheen {
   from {
     transform: translateX(0);

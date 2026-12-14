@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { useSearch } from "wouter";
+import { Link, useSearch } from "wouter";
+import { MessageSquare } from "lucide-react";
 import AdminShootingCohort from "@/components/admin-shooting-cohort";
 import AdminShootingCohortProfiles from "@/components/admin-shooting-cohort-profiles";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useShootingCohortAdminNotificationCounts, useShootingCohortAdminQuery } from "@/lib/shooting-cohort-api";
+import { useAdminCohortAttention } from "@/hooks/use-admin-cohort-attention";
 
 function NotificationBadge({ count, label }: { count: number; label: string }) {
   if (count <= 0) return null;
@@ -22,13 +24,35 @@ export default function AdminShootingCohortPage() {
   const [view, setView] = useState(() => new URLSearchParams(search).get("view") || "applications");
   const { data: notifications } = useShootingCohortAdminNotificationCounts();
   const { data } = useShootingCohortAdminQuery();
+  const { hasAttention, attentionCount } = useAdminCohortAttention();
   const activeCount = data?.counts.active ?? 0;
 
   return (
     <main className="shooting-cohort-admin mx-auto min-h-full w-full max-w-7xl bg-[#080808] px-4 pb-8 pt-5 text-zinc-100 sm:px-7 sm:pt-8" data-testid="admin-shooting-cohort-page">
       <Tabs value={view} onValueChange={setView} className="space-y-6">
         <header className="space-y-4">
-          <h1 className="font-heading text-3xl uppercase leading-none tracking-wide text-white sm:text-4xl">Shooting Cohort</h1>
+          <div className="flex items-start justify-between gap-4">
+            <h1 className="pt-2 font-heading text-3xl uppercase leading-none tracking-wide text-white sm:text-4xl">Shooting Cohort</h1>
+            <Link
+              href="/admin/support-messages"
+              aria-label={hasAttention ? `Open Messages, ${attentionCount} new Admin and Cohort items` : "Open Messages"}
+              title="Messages"
+              data-testid="button-admin-cohort-messages"
+              className="group relative flex shrink-0 flex-col items-center gap-1.5 rounded-xl px-1 py-0.5 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+            >
+              <span className="relative flex h-14 w-14 items-center justify-center rounded-full border border-orange-200/40 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 text-[#160d06] shadow-[0_0_26px_rgba(249,115,22,0.38)] transition-transform duration-200 group-hover:scale-105">
+                <MessageSquare aria-hidden="true" className="h-7 w-7 fill-black/10 stroke-[2.5]" />
+                {hasAttention && (
+                  <span
+                    aria-label="New Admin or Cohort activity"
+                    data-testid="badge-admin-cohort-messages"
+                    className="absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full border-2 border-[#080808] bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.8)]"
+                  />
+                )}
+              </span>
+              <span className="text-[11px] font-semibold leading-none text-zinc-100">Messages</span>
+            </Link>
+          </div>
           <TabsList aria-label="Shooting Cohort admin sections" className="grid h-auto w-full grid-cols-2 gap-0 rounded-none border-b border-white/10 bg-transparent p-0">
           <TabsTrigger
             value="applications"

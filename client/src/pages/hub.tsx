@@ -1311,7 +1311,6 @@ export default function HubPage() {
         <section className="min-w-0 space-y-2" data-testid="section-everyday-custom-drills">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-heading text-[11px] font-black uppercase tracking-[0.16em] text-zinc-400">Custom Drills</h2>
-            <span className="shrink-0 text-[8px] font-bold uppercase tracking-[0.14em] text-zinc-500">Daily rotation</span>
           </div>
           {drillLibraryLoading ? (
             <div className="grid aspect-[0.65/1] grid-rows-2 gap-2" aria-label="Loading suggested drills">
@@ -1361,13 +1360,11 @@ export default function HubPage() {
               startIcon={isProUser ? undefined : <LockKeyhole className="h-3 w-3" aria-hidden="true" />}
               coverOverlay={!isProUser ? (
                 <div
-                  className="pointer-events-none absolute inset-x-0 bottom-0 top-[48%] flex items-center justify-center overflow-hidden"
+                  className="hub-workout-lock-fade pointer-events-none absolute inset-x-0 bottom-0 top-[34%] flex items-center justify-center overflow-hidden"
                   data-testid="overlay-hub-daily-custom-workout-locked"
                   aria-hidden="true"
                 >
-                  <div className="absolute inset-0 bg-black/25 backdrop-blur-[4px]" />
                   <span className="relative z-10 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/85 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-[0.12em] text-white shadow-lg">
-                    <LockKeyhole className="h-3 w-3 text-orange-300" />
                     PLAYR1 Pro
                   </span>
                 </div>

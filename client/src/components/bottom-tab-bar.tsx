@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { useRole } from "@/hooks/use-role";
 import { useAdmin } from "@/hooks/use-admin";
 import { useAdminAppMode } from "@/components/admin-app-mode";
-import { useShootingCohortAdminNotificationCounts } from "@/lib/shooting-cohort-api";
+import { useAdminCohortAttention } from "@/hooks/use-admin-cohort-attention";
 import { getAdminAppTabForLocation } from "@/lib/admin-app-mode";
 
 const playerTabs = [
@@ -158,12 +158,8 @@ export function BottomTabBar({ previewMode = false }: { previewMode?: boolean })
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
   });
-  const { data: cohortNotifications } = useShootingCohortAdminNotificationCounts(
-    !previewMode && !!user && isAdminMode,
-  );
-  const cohortNotificationCount = (cohortNotifications?.applications ?? 0)
-    + (cohortNotifications?.filmReview ?? 0)
-    + (cohortNotifications?.customRequests ?? 0);
+  const { hasAttention: hasAdminAttention, attentionCount: adminAttentionCount } =
+    useAdminCohortAttention(!previewMode && !!user && isAdminMode);
 
   // Keep trainer navigation code available without exposing trainer mode in
   // the current player-facing app.
@@ -205,11 +201,13 @@ export function BottomTabBar({ previewMode = false }: { previewMode?: boolean })
       {tabs.map((tab) => {
         const active = isTabActive(tab);
         const Icon = tab.icon;
-        const currentUnreadCount = isAdminMode
-          ? (tab.id === "admin-cohort" ? cohortNotificationCount : 0)
+        const showAdminAttention = isAdminMode
+          ? tab.id === "admin-cohort" && hasAdminAttention
           : supportUnread?.unreadCount || 0;
         const unreadTabId = isAdminMode ? "admin-cohort" : "profile";
-        const showUnread = tab.id === unreadTabId && currentUnreadCount > 0;
+        const showUnread = isAdminMode
+          ? showAdminAttention
+          : tab.id === unreadTabId && (supportUnread?.unreadCount ?? 0) > 0;
         const selectTab = () => navigate(tab.path);
 
         if (tab.center) {
@@ -262,11 +260,16 @@ export function BottomTabBar({ previewMode = false }: { previewMode?: boolean })
               />
               {showUnread && (
                 <span
-                  className="absolute -right-3 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-zinc-950 bg-red-500 px-1 text-[9px] font-bold leading-none text-white"
-                  aria-label={isAdminMode ? `${currentUnreadCount} outstanding cohort notifications` : `${currentUnreadCount} new messages`}
+                  className={cn(
+                    "absolute -right-2 -top-1 rounded-full border-2 border-zinc-950 bg-red-500",
+                    isAdminMode ? "h-2.5 w-2.5" : "flex h-4 min-w-4 items-center justify-center px-1 text-[9px] font-bold leading-none text-white",
+                  )}
+                  aria-label={isAdminMode
+                    ? `${adminAttentionCount} new Admin and Cohort items`
+                    : `${supportUnread?.unreadCount ?? 0} new messages`}
                   data-testid={isAdminMode ? "badge-bottom-cohort-notifications" : "badge-bottom-profile-unread"}
                 >
-                  {currentUnreadCount > 99 ? "99+" : currentUnreadCount}
+                  {!isAdminMode && ((supportUnread?.unreadCount ?? 0) > 99 ? "99+" : supportUnread?.unreadCount)}
                 </span>
               )}
               {active && (
