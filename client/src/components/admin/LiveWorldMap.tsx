@@ -484,42 +484,40 @@ export function LiveWorldMap({
         }}
       >
         <DialogContent
-          className="max-h-[85dvh] w-[calc(100vw-2rem)] max-w-md overflow-y-auto rounded-2xl border border-white/15 bg-black/80 p-0 text-white shadow-[inset_0_1px_0_rgba(255,255,255,.09),0_24px_80px_rgba(0,0,0,.8)] backdrop-blur-2xl"
+          className="max-h-[80dvh] w-[calc(100vw-2.5rem)] max-w-sm gap-0 overflow-y-auto rounded-2xl border border-white/15 bg-black/80 p-4 text-white shadow-[inset_0_1px_0_rgba(255,255,255,.09),0_20px_60px_rgba(0,0,0,.75)] backdrop-blur-2xl"
           aria-describedby={undefined}
+          closeButtonClassName="right-3 top-3 rounded-full border border-white/15 bg-white/[0.04] p-1 text-zinc-300 opacity-100 focus:ring-white/40 focus:ring-offset-0 hover:bg-white/[0.08]"
           data-testid="live-map-country-details"
         >
-          <div aria-hidden="true" className="h-px bg-gradient-to-r from-white/45 via-white/15 to-transparent" />
-          <DialogHeader className="border-b border-white/10 bg-gradient-to-r from-white/[0.06] via-white/[0.025] to-transparent px-5 pb-4 pt-5 pr-12 text-left">
+          <DialogHeader className="flex-row items-center space-y-0 pb-2 pr-10 text-left">
             <div className="flex min-w-0 items-center gap-3">
               {flagEmojiForCountryCode(selectedCountry?.code) && (
                 <span
-                  className="shrink-0 text-2xl leading-none"
+                  className="shrink-0 text-xl leading-none"
                   role="img"
                   aria-label={`${selectedCountry?.name} flag`}
                 >
                   {flagEmojiForCountryCode(selectedCountry?.code)}
                 </span>
               )}
-              <div className="min-w-0">
-                <DialogTitle className="truncate text-lg font-bold text-white">
-                  {selectedCountry?.name}
-                </DialogTitle>
-              </div>
+              <DialogTitle className="truncate text-base font-bold text-white">
+                {selectedCountry?.name}
+              </DialogTitle>
             </div>
           </DialogHeader>
-          <div className="px-5 py-4">
-            <div className="flex items-end justify-between gap-4">
+          <div className="pt-1">
+            <div className="flex items-center justify-between gap-4">
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-200">App downloads</p>
-              <p className="text-3xl font-black leading-none tabular-nums text-white" aria-live="polite">
+              <p className="text-2xl font-black leading-none tabular-nums text-white" aria-live="polite">
                 {appInstallLocationsLoading ? "…" : appInstallLocationsError || !selectedCountry?.code ? "—" : selectedCountryDownloads.toLocaleString()}
               </p>
             </div>
             {selectedCountry?.code === "US" && (
-              <div className="mt-5 border-t border-white/10 pt-4">
-                <h3 className="mb-2 text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-300">All 50 states</h3>
-                <div className="grid max-h-[42dvh] grid-cols-2 gap-x-5 overflow-y-auto pr-1 sm:grid-cols-3">
+              <div className="mt-3 border-t border-white/10 pt-3">
+                <h3 className="mb-1.5 text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-300">All 50 states</h3>
+                <div className="grid max-h-[38dvh] grid-cols-2 gap-x-4 overflow-y-auto pr-1 sm:grid-cols-3">
                   {US_STATES.map(([code, name]) => (
-                    <div key={code} className="flex min-w-0 items-center justify-between gap-2 border-b border-white/[0.06] py-2 text-[11px]">
+                    <div key={code} className="flex min-w-0 items-center justify-between gap-2 border-b border-white/[0.06] py-1.5 text-[10px]">
                       <span className="truncate text-zinc-300">{name}</span>
                       <span className="shrink-0 font-semibold tabular-nums text-white">
                         {appInstallLocationsLoading ? "…" : appInstallLocationsError ? "—" : (stateDownloads.get(code) ?? 0).toLocaleString()}
