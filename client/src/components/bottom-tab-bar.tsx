@@ -2,9 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { nativeFetch } from "@/lib/queryClient";
-import { BarChart3, BotMessageSquare, Dumbbell, Home, Users, UserCircle, CalendarDays, type LucideIcon } from "lucide-react";
+import { BarChart3, BotMessageSquare, Dumbbell, Home, Users, UserCircle, CalendarDays, Hammer, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRole } from "@/hooks/use-role";
+import { useAdmin } from "@/hooks/use-admin";
+import { useAdminAppMode } from "@/components/admin-app-mode";
+import { useShootingCohortAdminNotificationCounts } from "@/lib/shooting-cohort-api";
+import { getAdminAppTabForLocation } from "@/lib/admin-app-mode";
 
 const playerTabs = [
   {
@@ -84,6 +88,45 @@ const trainerTabs = [
   },
 ];
 
+const adminTabs = [
+  {
+    id: "admin-training",
+    label: "Train",
+    icon: Dumbbell,
+    path: "/admin?tab=training",
+    activePatterns: ["/admin", "/admin/drill-tags", "/admin/events"],
+  },
+  {
+    id: "admin-analytics",
+    label: "Analytics",
+    icon: BarChart3,
+    path: "/admin?tab=analytics",
+    activePatterns: ["/admin"],
+  },
+  {
+    id: "admin-home",
+    label: "Hub",
+    icon: Home,
+    path: "/admin?tab=home",
+    center: true,
+    activePatterns: ["/admin"],
+  },
+  {
+    id: "admin-builds",
+    label: "Active Builds",
+    icon: Hammer,
+    path: "/admin?tab=builds",
+    activePatterns: ["/admin", "/shooting-tracker", "/community", "/streak-challenges"],
+  },
+  {
+    id: "admin-cohort",
+    label: "Cohort",
+    icon: Users,
+    path: "/admin/shooting-cohort",
+    activePatterns: ["/admin/shooting-cohort"],
+  },
+];
+
 type TabConfig = {
   id: string;
   label: string;
@@ -97,6 +140,9 @@ export function BottomTabBar({ previewMode = false }: { previewMode?: boolean })
   const [location, navigate] = useLocation();
   const { user } = useAuth();
   const { activeView } = useRole();
+  const { isAdmin } = useAdmin();
+  const { isAdminMode: requestedAdminMode } = useAdminAppMode();
+  const isAdminMode = isAdmin && requestedAdminMode;
   const isCohortRoute = location.split("?")[0] === "/shooting-cohort";
   const { data: supportUnread } = useQuery<{ available: boolean; unreadCount: number }>({
     queryKey: ["/api/support/unread", user?.id],
@@ -105,24 +151,34 @@ export function BottomTabBar({ previewMode = false }: { previewMode?: boolean })
       if (!response.ok) throw new Error("Failed to load message notifications");
       return response.json();
     },
-    enabled: !previewMode && !!user,
+    enabled: !previewMode && !!user && !isAdminMode,
     staleTime: 0,
     refetchInterval: 3000,
     refetchIntervalInBackground: true,
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
   });
+  const { data: cohortNotifications } = useShootingCohortAdminNotificationCounts(
+    !previewMode && !!user && isAdminMode,
+  );
+  const cohortNotificationCount = (cohortNotifications?.applications ?? 0)
+    + (cohortNotifications?.filmReview ?? 0)
+    + (cohortNotifications?.customRequests ?? 0);
 
   // Keep trainer navigation code available without exposing trainer mode in
   // the current player-facing app.
   const isTrainerView = false;
-  const tabs: TabConfig[] = isTrainerView ? trainerTabs : playerTabs;
+  const tabs: TabConfig[] = isAdminMode ? adminTabs : isTrainerView ? trainerTabs : playerTabs;
 
   function isTabActive(tab: TabConfig): boolean {
     if (previewMode && location.startsWith("/admin/onboarding-preview")) {
       const previewPage = new URLSearchParams(window.location.search).get("page");
       if (previewPage === "day5-profile" || previewPage === "day5-profile-edit") return tab.id === "profile";
       return tab.id === "hub";
+    }
+    if (isAdminMode && tab.id.startsWith("admin-")) {
+      const activeAdminTab = getAdminAppTabForLocation(location);
+      return activeAdminTab === tab.id.replace("admin-", "");
     }
     if (location.startsWith("/streak-challenges/")) {
       const returnTo = new URLSearchParams(window.location.search).get("returnTo");
@@ -149,8 +205,10 @@ export function BottomTabBar({ previewMode = false }: { previewMode?: boolean })
       {tabs.map((tab) => {
         const active = isTabActive(tab);
         const Icon = tab.icon;
-        const currentUnreadCount = supportUnread?.unreadCount || 0;
-        const unreadTabId = "profile";
+        const currentUnreadCount = isAdminMode
+          ? (tab.id === "admin-cohort" ? cohortNotificationCount : 0)
+          : supportUnread?.unreadCount || 0;
+        const unreadTabId = isAdminMode ? "admin-cohort" : "profile";
         const showUnread = tab.id === unreadTabId && currentUnreadCount > 0;
         const selectTab = () => navigate(tab.path);
 
@@ -205,8 +263,8 @@ export function BottomTabBar({ previewMode = false }: { previewMode?: boolean })
               {showUnread && (
                 <span
                   className="absolute -right-3 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-zinc-950 bg-red-500 px-1 text-[9px] font-bold leading-none text-white"
-                  aria-label={`${currentUnreadCount} new messages`}
-                  data-testid="badge-bottom-profile-unread"
+                  aria-label={isAdminMode ? `${currentUnreadCount} outstanding cohort notifications` : `${currentUnreadCount} new messages`}
+                  data-testid={isAdminMode ? "badge-bottom-cohort-notifications" : "badge-bottom-profile-unread"}
                 >
                   {currentUnreadCount > 99 ? "99+" : currentUnreadCount}
                 </span>

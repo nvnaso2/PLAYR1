@@ -422,7 +422,7 @@ export function AdminSupportMessagesPage() {
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">Player Inbox</h1>
           <p className="mt-2 text-sm text-zinc-500">Private conversations with players.</p>
         </div>
-        <Button variant="outline" onClick={() => navigate("/admin")} data-testid="admin-support-dashboard-link">Admin dashboard</Button>
+        <Button variant="outline" onClick={() => navigate("/admin?tab=home")} data-testid="admin-support-dashboard-link">Admin Home</Button>
       </div>
       {inboxQuery.isLoading ? (
         <div className="space-y-3">{[1, 2, 3].map((item) => <Skeleton key={item} className="h-24 rounded-xl" />)}</div>

@@ -110,7 +110,7 @@ export default function EventEditorPage() {
     return (
       <div className="container max-w-3xl py-12 text-center">
         <p className="text-muted-foreground mb-4">Event not found.</p>
-        <Button onClick={() => navigate("/admin")}>Back to admin</Button>
+        <Button onClick={() => navigate("/admin?tab=home")}>Back to Admin Home</Button>
       </div>
     );
   }
@@ -119,7 +119,7 @@ export default function EventEditorPage() {
     <div className="container max-w-3xl py-6 space-y-6">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-3">
-          <Link href="/admin"><Button variant="ghost" size="sm" data-testid="button-back-admin"><ArrowLeft className="w-4 h-4 mr-1" /> Admin</Button></Link>
+          <Link href="/admin?tab=home"><Button variant="ghost" size="sm" data-testid="button-back-admin"><ArrowLeft className="w-4 h-4 mr-1" /> Admin Home</Button></Link>
           <div>
             <h1 className="text-2xl font-bold" data-testid="text-event-editor-title">{event.title}</h1>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">

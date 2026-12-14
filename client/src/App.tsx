@@ -8,6 +8,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { ProUpgradeProvider } from "@/components/pro-upgrade-dialog";
 import { useAuth } from "@/hooks/use-auth";
 import { BottomTabBar } from "@/components/bottom-tab-bar";
+import { AdminAppModeProvider, useAdminAppMode } from "@/components/admin-app-mode";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Playr1Logo } from "@/components/playr1-logo";
@@ -128,7 +129,8 @@ function PageLoader() {
 }
 
 function HeaderShortcut() {
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
+  const { isAdminMode, enterAdminMode, exitAdminMode } = useAdminAppMode();
   const { isAdmin, isLoading: adminLoading } = useAdmin();
   const { data: career, isLoading: careerLoading } = useQuery<any>({
     queryKey: ["/api/career"],
@@ -161,7 +163,12 @@ function HeaderShortcut() {
   const openShortcut = () => {
     if (roleLoading) return;
     if (isAdmin) {
-      setLocation("/admin?tab=tools");
+      if (isAdminMode) {
+        setLocation(exitAdminMode());
+      } else {
+        enterAdminMode(location);
+        setLocation("/admin?tab=home");
+      }
       return;
     }
     if (isParentOnly) {
@@ -196,15 +203,17 @@ function HeaderShortcut() {
         variant="ghost"
         onClick={openShortcut}
         disabled={roleLoading}
-        aria-label={isAdmin ? "Open Admin" : isParentOnly ? "Open Parent Dashboard" : "Open Shooting Cohort"}
-        title={isAdmin ? "Admin" : isParentOnly ? "Parent Dashboard" : "Shooting Cohort"}
-        className="h-9 shrink-0 gap-1.5 px-2 text-[11px] font-semibold text-zinc-300 hover:bg-orange-500/10 hover:text-orange-200 sm:px-3 sm:text-xs"
+        aria-label={isAdmin ? (isAdminMode ? "Return to PLAYR1" : "Enter Admin mode") : isParentOnly ? "Open Parent Dashboard" : "Open Shooting Cohort"}
+        title={isAdmin ? (isAdminMode ? "PLAYR1" : "Admin") : isParentOnly ? "Parent Dashboard" : "Shooting Cohort"}
+        className={`h-9 shrink-0 ${isAdmin && isAdminMode ? "px-2" : "w-9 px-0"} text-white hover:bg-white/10 hover:text-white`}
         data-testid="button-role-shortcut"
       >
         {isAdmin
-          ? <Shield aria-hidden="true" className="h-4 w-4 text-orange-300" />
+          ? isAdminMode
+            ? <span className="font-heading text-[11px] font-black tracking-[0.08em]">PLAYR<span className="text-orange-400">1</span></span>
+            : <Shield aria-hidden="true" className="h-5 w-5 text-white" />
           : <Target aria-hidden="true" className="h-4 w-4 text-orange-300" />}
-        <span className="max-[359px]:sr-only">{roleLoading ? "…" : isAdmin ? "Admin" : isParentOnly ? "Parent" : "Cohort"}</span>
+        {!isAdmin && <span className="max-[359px]:sr-only">{roleLoading ? "…" : isParentOnly ? "Parent" : "Cohort"}</span>}
       </Button>
       <Dialog open={applicationPromptOpen} onOpenChange={setApplicationPromptOpen}>
         <DialogContent className="max-w-sm border-zinc-800 bg-[#11100f] text-zinc-100">
@@ -485,9 +494,13 @@ function HomeRedirect() {
 }
 
 function AdminRoute({ children }: { children?: React.ReactNode } = {}) {
+  const { enterAdminMode } = useAdminAppMode();
   const { data, isLoading } = useQuery<{ isAdmin: boolean }>({
     queryKey: ["/api/admin/check"],
   });
+  useEffect(() => {
+    if (!isLoading && data?.isAdmin) enterAdminMode();
+  }, [data?.isAdmin, enterAdminMode, isLoading]);
   if (isLoading) return <LoadingScreen />;
   if (!data?.isAdmin) return <Redirect to="/" />;
   if (children) return <>{children}</>;
@@ -662,7 +675,7 @@ function Router() {
                 <Route path="/courses/:slug/lead-magnet" component={CourseLeadMagnet} />
                 <Route path="/courses/:slug/today" component={ProgramToday} />
                 <Route path="/courses/:slug" component={ProgramDetail} />
-                <Route path="/admin/events/:id/edit" component={EventEditor} />
+                <Route path="/admin/events/:id/edit">{() => <AdminRoute><EventEditor /></AdminRoute>}</Route>
                 <Route path="/log" component={TrainingLog} />
                 <Route path="/challenges" component={ChallengesPage} />
                 <Route path="/shooting-tracker" component={ShootingTracker} />
@@ -752,7 +765,9 @@ function App() {
           <Toaster />
           <ProUpgradeProvider>
             <RoleProvider>
-              <Router />
+              <AdminAppModeProvider>
+                <Router />
+              </AdminAppModeProvider>
             </RoleProvider>
           </ProUpgradeProvider>
         </TooltipProvider>

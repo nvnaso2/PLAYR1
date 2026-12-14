@@ -45,7 +45,7 @@ export function OnboardingPreviewMenu({ page, inline = false, showFeedback = fal
       </div>
       <button
         type="button"
-        onClick={() => navigate("/admin")}
+        onClick={() => navigate("/admin?tab=builds")}
         aria-label="Exit onboarding preview"
         title="Exit onboarding preview"
         className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-black/85 text-zinc-400 shadow-lg backdrop-blur transition hover:border-orange-400/50 hover:bg-orange-500/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"

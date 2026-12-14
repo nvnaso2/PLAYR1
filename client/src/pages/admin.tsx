@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -60,7 +61,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Plus, Pencil, Trash2, Video, Star, StarOff, ShieldAlert, Users, Shield, Settings2, Calculator, Hash, Upload, Loader2, Film, Ruler, Check, FileText, Play, ChevronDown, ChevronLeft, GraduationCap, MapPin, ListFilter, Search, Info, X, BarChart2, TrendingUp, TrendingDown, Activity, UserCheck, Wrench, Flame, Lightbulb, Zap, Globe, AlertTriangle, Trophy, Target, GitBranch, Clock, LogIn, ArrowDown, Flag, ToggleLeft, ToggleRight, UserPlus, Copy, RotateCcw, ExternalLink, MessageCircle, Dumbbell, Smartphone, type LucideIcon } from "lucide-react";
+import { Plus, Pencil, Trash2, Video, Star, StarOff, ShieldAlert, Users, Shield, Settings2, Calculator, Hash, Upload, Loader2, Film, Ruler, Check, FileText, Play, ChevronDown, ChevronLeft, GraduationCap, MapPin, ListFilter, Search, Info, X, BarChart2, TrendingUp, TrendingDown, Activity, UserCheck, Wrench, Flame, Lightbulb, Zap, Globe, AlertTriangle, Trophy, Target, GitBranch, Clock, LogIn, ArrowDown, Flag, ToggleLeft, ToggleRight, UserPlus, Copy, RotateCcw, ExternalLink, MessageCircle, Dumbbell, Smartphone, Tags, type LucideIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, AreaChart, Area, PieChart, Pie, Cell } from "recharts";
 import type { Drill, DrillCategory, DifficultyLevel, DrillMetric, VideoLibrary, PdfLibrary, MetricTemplate, Workout, WorkoutDrill, TrainingLocation, ShotLocationDB, ShotTypeDB } from "@shared/schema";
@@ -68,7 +69,7 @@ import { DRILL_CATEGORIES, DIFFICULTY_LEVELS, METRIC_TYPES, US_STATES } from "@s
 import { WORKOUT_FORMAT_OPTIONS, WORKOUT_SKILL_OPTIONS } from "@shared/workout-builder-taxonomy";
 import { Layers, GripVertical, Calendar, CalendarRange, Fingerprint } from "lucide-react";
 import { AdminEventsSection } from "@/components/admin-events-section";
-import { AdminTools } from "@/components/admin-tools";
+import { AdminActiveBuilds, AdminTools } from "@/components/admin-tools";
 import { AdminStatChallengesSection } from "@/components/admin-stat-challenges-section";
 import { AdminArchetypesSection } from "@/components/admin-archetypes-section";
 import { ProgramListSection } from "@/components/program-list-section";
@@ -78,6 +79,7 @@ import { LiveWorldMap } from "@/components/admin/LiveWorldMap";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { LeadMagnetAnalyticsSubTab } from "@/components/admin/lead-magnet-analytics";
+import { getAdminPageSection } from "@/lib/admin-app-mode";
 
 type AdminUser = {
   id: string;
@@ -2477,6 +2479,7 @@ function LocationForm({
 }
 
 export default function AdminPage() {
+  const [location, setLocation] = useLocation();
   const { toast } = useToast();
   const { isAdmin, isLoading: adminLoading } = useAdmin();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -2491,13 +2494,15 @@ export default function AdminPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterCategory, setFilterCategory] = useState<string>("all");
   const [drillSourceFilter, setDrillSourceFilter] = useState<"playr1" | "community" | "all">("playr1");
-  const [activeTab, setActiveTab] = useState(() =>
-    new URLSearchParams(window.location.search).get("tab") === "tools" ? "tools" : "training"
-  );
+  const [activeTab, setActiveTab] = useState(() => getAdminPageSection(location));
   const [trainingTab, setTrainingTab] = useState<"drills" | "workouts" | "programs" | "archetypes">("drills");
   const [configurationTab, setConfigurationTab] = useState<"metrics" | "picklists">("metrics");
   const [repairingVideos, setRepairingVideos] = useState(false);
   const [repairResults, setRepairResults] = useState<{ fixed: number; skipped: number } | null>(null);
+
+  useEffect(() => {
+    setActiveTab(getAdminPageSection(location));
+  }, [location]);
   
   // Workout state
   const [isCreateWorkoutOpen, setIsCreateWorkoutOpen] = useState(false);
@@ -2971,22 +2976,45 @@ export default function AdminPage() {
 
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-7xl mx-auto">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
+      {!["home", "builds"].includes(activeTab) && <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold" data-testid="text-admin-title">Admin Dashboard</h1>
-          <p className="text-sm sm:text-base text-muted-foreground">Manage drills, users, and permissions</p>
+          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold" data-testid="text-admin-title">
+            {activeTab === "analytics" ? "Analytics" : activeTab === "users" ? "User Management" : activeTab === "configuration" ? "Training Configuration" : "Training"}
+          </h1>
+          <p className="text-sm sm:text-base text-muted-foreground">
+            {activeTab === "analytics"
+              ? "Review activity, retention, and product performance."
+              : activeTab === "users"
+                ? "Manage player accounts, access, and subscriptions."
+                : activeTab === "configuration"
+                  ? "Manage the metrics and picklists used across training."
+                  : "Manage drills, workouts, courses, and training resources."}
+          </p>
         </div>
-        <Button asChild variant="outline" className="gap-2">
-          <a href="/admin/notification-lab">
-            <Smartphone className="h-4 w-4" />
-            Notification Lab
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
-        </Button>
-      </div>
+        {activeTab === "training" && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" className="gap-2" onClick={() => setLocation("/admin/drill-tags")}>
+              <Tags className="h-4 w-4" />
+              Drill Tags
+            </Button>
+            <Button variant="outline" className="gap-2" onClick={() => setLocation("/admin?tab=configuration")}>
+              <Settings2 className="h-4 w-4" />
+              Training Configuration
+            </Button>
+          </div>
+        )}
+        {activeTab === "configuration" && (
+          <Button variant="outline" className="gap-2" onClick={() => setLocation("/admin?tab=training")}>
+            <Dumbbell className="h-4 w-4" />
+            Training Content
+          </Button>
+        )}
+      </div>}
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-xl border border-zinc-800/80 bg-zinc-950/80 p-1">
+        <TabsList className="hidden" aria-label="Admin sections">
+          <TabsTrigger value="home">Admin Home</TabsTrigger>
+          <TabsTrigger value="builds">Active Builds</TabsTrigger>
           <TabsTrigger value="training" className="gap-2 px-3 py-2 text-xs data-[state=active]:bg-orange-500 data-[state=active]:text-black sm:text-sm" data-testid="tab-training">
             <Dumbbell className="h-4 w-4 shrink-0" />
             <span>Training Content</span>
@@ -4400,6 +4428,14 @@ export default function AdminPage() {
 
         <TabsContent value="tools" className="mt-0">
           <AdminTools />
+        </TabsContent>
+
+        <TabsContent value="home" className="mt-0">
+          <AdminTools />
+        </TabsContent>
+
+        <TabsContent value="builds" className="mt-0">
+          <AdminActiveBuilds />
         </TabsContent>
 
         <TabsContent value="flags" className="space-y-6">

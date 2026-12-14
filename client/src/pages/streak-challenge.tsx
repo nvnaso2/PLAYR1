@@ -211,7 +211,13 @@ export default function StreakChallengePage() {
   const backHref = requestedReturnTo?.startsWith("/") && !requestedReturnTo.startsWith("//")
     ? requestedReturnTo
     : "/hub";
-  const backLabel = backHref === "/challenges" ? "Challenges" : backHref === "/profile-hub" ? "Profile" : "Hub";
+  const backLabel = backHref === "/challenges"
+    ? "Challenges"
+    : backHref === "/profile-hub"
+      ? "Profile"
+      : backHref.startsWith("/admin")
+        ? "Active Builds"
+        : "Hub";
 
   const [challengeView, setChallengeView] = useState<"progress" | "leaderboard">("progress");
   const [leaderSort, setLeaderSort] = useState<"best" | "closest" | "percent">("best");

@@ -1,10 +1,10 @@
 ---
 name: Role-based app shortcut
-description: Global app-header destinations and utility routes after removing the generic sidebar.
+description: Role-gated Admin/Player mode switching and the non-admin cohort shortcut.
 ---
 
-Use the top-left app-header control as a role-aware destination: regular players open Shooting Cohort, admins open the Admin Tools area, and parent-only accounts open Parent Dashboard. Active cohort members enter the portal directly. Nonmembers first see the join/application prompt; pending applications and invitations return to their existing portal state instead of creating duplicates. Keep Feedback in the top-right header, account actions in Profile/Settings, and Parent Dashboard available from Profile for linked-parent accounts. Keep every former admin and Active Builds destination reachable from Admin Tools and preserve admin route guards.
+The top-left control switches authorized admins between distinct Player and Admin app modes. Admin mode replaces the five player tabs with Training, Analytics, Hub (Admin Home), Active Builds, and Cohort, and returning to Player mode restores the last player destination when available. Admin Home links to User Management and Notification Lab; keep existing admin routes and their authorization checks intact. Non-admins keep the role-aware shortcut: active cohort members enter the cohort portal, other players see the join/application prompt, and parent-only accounts open Parent Dashboard. Keep Feedback in the top-right header and account actions in Profile/Settings.
 
-**Why:** The user chose role-specific shortcuts because the global menu duplicated Feedback and Profile/account actions, but asked to keep the destinations and existing workflows.
+**Why:** The user chose a role-based shortcut instead of a generic menu, then asked for Admin to work as a separate five-tab half of the app without losing existing workflows.
 
-**How to apply:** Preserve each role's destination, cohort application state, notification counts, and existing routes when changing app navigation. Do not restore the generic menu for regular players.
+**How to apply:** Gate Admin mode by the existing admin role, preserve the player's return destination, retain cohort notifications, and keep every protected admin route guarded. Do not restore the generic menu for regular players.

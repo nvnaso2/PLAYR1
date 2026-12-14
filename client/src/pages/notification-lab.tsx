@@ -109,8 +109,8 @@ export default function NotificationLabPage() {
       <div className="mx-auto max-w-7xl space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <Button variant="ghost" size="sm" className="mb-3 gap-1.5 px-0" onClick={() => setLocation("/admin")}>
-              <ArrowLeft className="h-4 w-4" /> Back to Admin
+            <Button variant="ghost" size="sm" className="mb-3 gap-1.5 px-0" onClick={() => setLocation("/admin?tab=home")}>
+              <ArrowLeft className="h-4 w-4" /> Back to Admin Home
             </Button>
             <div className="flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-500/15 text-orange-500">
