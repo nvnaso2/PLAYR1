@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ComposableMap, Geographies, Geography, Marker } from "react-simple-maps";
+import { ComposableMap, Geographies, Geography, Graticule, Marker } from "react-simple-maps";
 
 const GEO_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json";
 
@@ -55,9 +55,7 @@ export function LiveWorldMap({ locations, compact = false }: Props) {
 
   return (
     <div
-      className={compact
-        ? "overflow-hidden rounded-2xl border border-white/15 bg-white/[0.035] shadow-[0_12px_36px_rgba(0,0,0,.32),0_0_24px_rgba(255,255,255,.045)] backdrop-blur-xl"
-        : "overflow-hidden rounded-2xl border border-zinc-800 bg-black shadow-none"}
+      className={compact ? "min-w-0" : "overflow-hidden rounded-2xl border border-zinc-800 bg-black shadow-none"}
       data-testid="live-world-map"
     >
       <style>{`
@@ -74,16 +72,24 @@ export function LiveWorldMap({ locations, compact = false }: Props) {
           .playr1-map-marker, .playr1-map-pulse { animation: none !important; }
         }
       `}</style>
-      <div className={`${compact ? "px-3 pt-3 pb-2" : "border-b border-zinc-800 px-4 py-4 sm:px-5"}`}>
+      <div className={`${compact ? "px-1 pb-2 pt-1" : "border-b border-zinc-800 px-4 py-4 sm:px-5"}`}>
         <div className={`flex ${compact ? "items-center" : "flex-col gap-4 sm:flex-row sm:items-start"} justify-between`}>
           <div>
             {!compact && <p className="text-[10px] font-black uppercase tracking-[0.24em] text-orange-500">Live network</p>}
-            <h4 className={`${compact ? "text-xs uppercase tracking-wide" : "mt-1 text-xl"} font-bold tracking-tight text-white`}>
+            <h4 className={`${compact ? "text-[11px] uppercase tracking-[0.18em]" : "mt-1 text-xl"} font-bold tracking-tight text-white`}>
               {compact ? "Live activity" : "Global activity"}
             </h4>
             {!compact && <p className="mt-1 text-xs text-zinc-400">Active users and event signals from the last 60 minutes.</p>}
           </div>
-          {!compact && (
+          {compact ? (
+            <div className="inline-flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.18em] text-zinc-400">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-500 opacity-40 motion-reduce:animate-none" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-orange-500" />
+              </span>
+              Network live
+            </div>
+          ) : (
             <div className="inline-flex w-fit items-center gap-2 rounded-full border border-zinc-700 bg-black px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-300">
               <span className="h-2 w-2 rounded-full bg-orange-500" />
               Live
@@ -106,20 +112,20 @@ export function LiveWorldMap({ locations, compact = false }: Props) {
       </div>
       <div
         className={compact
-          ? "relative overflow-hidden rounded-xl border border-white/10 bg-white/[0.025] shadow-[inset_0_1px_0_rgba(255,255,255,.07)]"
+          ? "relative overflow-hidden bg-[#101010]"
           : "relative bg-[#090909]"}
         style={{
-          aspectRatio: "2 / 1",
-          backgroundColor: compact ? "rgba(255,255,255,.02)" : "#090909",
+          aspectRatio: compact ? "1.78 / 1" : "2 / 1",
+          backgroundColor: compact ? "#101010" : "#090909",
           backgroundImage: compact
-            ? "radial-gradient(ellipse at 50% 45%, rgba(255,255,255,.10), transparent 70%), radial-gradient(ellipse at 50% 60%, rgba(249,115,22,.045), transparent 76%), linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px)"
+            ? "radial-gradient(ellipse at 50% 50%, rgba(255,255,255,.095), transparent 67%), radial-gradient(ellipse at 50% 82%, rgba(249,115,22,.13), transparent 52%), linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px)"
             : "linear-gradient(rgba(255,255,255,.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.02) 1px, transparent 1px)",
-          backgroundSize: compact ? "auto, auto, 42px 42px, 42px 42px" : "42px 42px, 42px 42px, auto",
+          backgroundSize: compact ? "auto, auto, 38px 38px, 38px 38px" : "42px 42px, 42px 42px, auto",
         }}
       >
         <ComposableMap
           projection="geoEqualEarth"
-          projectionConfig={{ scale: compact ? 145 : 155 }}
+          projectionConfig={{ scale: compact ? 190 : 155 }}
           style={{ width: "100%", height: "100%" }}
         >
           <Geographies geography={GEO_URL}>
@@ -128,10 +134,10 @@ export function LiveWorldMap({ locations, compact = false }: Props) {
                 <Geography
                   key={geo.rsmKey}
                   geography={geo}
-                  fill={compact ? "#dedee3" : "#1c1c1c"}
-                  stroke={compact ? "#ffffff" : "#444444"}
-                  strokeOpacity={compact ? 0.78 : 0.6}
-                  strokeWidth={compact ? 0.55 : 0.35}
+                  fill={compact ? "#f4f2ed" : "#1c1c1c"}
+                  stroke={compact ? "#a7a39d" : "#444444"}
+                  strokeOpacity={compact ? 0.55 : 0.6}
+                  strokeWidth={compact ? 0.42 : 0.35}
                   style={{
                     default: { outline: "none" },
                     hover: { outline: "none", fill: compact ? "#ffffff" : "#2a2a2a" },
@@ -141,6 +147,16 @@ export function LiveWorldMap({ locations, compact = false }: Props) {
               ))
             }
           </Geographies>
+          {compact && (
+            <Graticule
+              stroke="#ffffff"
+              strokeOpacity={0.09}
+              strokeWidth={0.45}
+              step={[20, 20]}
+              fill="none"
+              pointerEvents="none"
+            />
+          )}
           {locations.map((loc, i) => {
             const intensity = Math.min(1, loc.userCount / maxUsers);
             const radius = 3 + intensity * 6;
@@ -154,7 +170,7 @@ export function LiveWorldMap({ locations, compact = false }: Props) {
                 style={{ default: { cursor: "pointer" }, hover: { cursor: "pointer" }, pressed: {} }}
               >
                 {topLocationKeys.has(`${loc.lat}-${loc.lng}`) && (
-                  <circle
+                <circle
                     className="playr1-map-pulse"
                     r={radius + 8}
                     fill="none"
@@ -164,10 +180,10 @@ export function LiveWorldMap({ locations, compact = false }: Props) {
                     pointerEvents="none"
                   />
                 )}
-                <circle
+                  <circle
                   r={radius + 4}
                   fill="#f97316"
-                  fillOpacity={0.12}
+                  fillOpacity={0.16}
                   pointerEvents="none"
                 />
                 <circle
