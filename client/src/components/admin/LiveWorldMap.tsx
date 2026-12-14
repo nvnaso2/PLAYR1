@@ -112,7 +112,7 @@ export function LiveWorldMap({ locations, compact = false }: Props) {
       >
         <ComposableMap
           projection="geoEqualEarth"
-          projectionConfig={{ scale: 155 }}
+          projectionConfig={{ scale: compact ? 235 : 155 }}
           style={{ width: "100%", height: "100%" }}
         >
           <Geographies geography={GEO_URL}>
@@ -195,15 +195,17 @@ export function LiveWorldMap({ locations, compact = false }: Props) {
             </div>
           </div>
         )}
-        <div className="absolute bottom-3 left-3 rounded-xl border border-zinc-800 bg-black/90 px-3 py-2 text-[9px] uppercase tracking-[0.14em] text-zinc-400">
-          <p className="mb-1 font-bold text-zinc-300">Activity</p>
-          <div className="flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-orange-500/50" />
-            <span className="h-2 w-2 rounded-full bg-orange-500/75" />
-            <span className="h-2.5 w-2.5 rounded-full bg-orange-500" />
-            <span>Less</span><span className="text-zinc-600">/</span><span>More</span>
+        {!compact && (
+          <div className="absolute bottom-3 left-3 rounded-xl border border-zinc-800 bg-black/90 px-3 py-2 text-[9px] uppercase tracking-[0.14em] text-zinc-400">
+            <p className="mb-1 font-bold text-zinc-300">Activity</p>
+            <div className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-orange-500/50" />
+              <span className="h-2 w-2 rounded-full bg-orange-500/75" />
+              <span className="h-2.5 w-2.5 rounded-full bg-orange-500" />
+              <span>Less</span><span className="text-zinc-600">/</span><span>More</span>
+            </div>
           </div>
-        </div>
+        )}
         {hovered && (
           <div
             className="pointer-events-none absolute bottom-3 right-3 min-w-[190px] max-w-[calc(100%-1.5rem)] rounded-xl border border-zinc-700 bg-[#111111]/95 px-3.5 py-3 text-xs shadow-2xl"
