@@ -51,8 +51,6 @@ type Details = {
     positions: string[] | null;
     aspiration: string | null;
     focusSkill: string | null;
-    level: number | null;
-    xp: number | null;
     primaryReason: string | null;
     onboardingCompleted: boolean | null;
   };
@@ -76,7 +74,6 @@ type Details = {
 const dash = "—";
 const dateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 const dateTimeFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
-const numberFormat = new Intl.NumberFormat("en-US");
 
 function display(value: unknown) {
   if (value === null || value === undefined || value === "") return dash;
@@ -111,7 +108,7 @@ function initials(username?: string | null) {
 function InfoCell({ label, value }: { label: string; value: unknown }) {
   return (
     <div className="min-w-0 border-b border-white/[0.07] px-1 py-1.5">
-      <div className="text-[9px] font-semibold uppercase tracking-[0.12em] text-orange-200/65">{label}</div>
+      <div className="text-[9px] font-semibold uppercase tracking-[0.12em] text-zinc-400">{label}</div>
       <div className="mt-0.5 break-words text-[11px] font-medium leading-snug text-zinc-100">{display(value)}</div>
     </div>
   );
@@ -120,7 +117,7 @@ function InfoCell({ label, value }: { label: string; value: unknown }) {
 function Metric({ label, value }: { label: string; value: unknown }) {
   return (
     <div className="min-w-0 border-l border-white/10 pl-3 first:border-0 first:pl-0">
-      <div className="font-mono text-lg font-bold leading-none text-orange-100">{display(value)}</div>
+      <div className="font-mono text-lg font-bold leading-none text-white">{display(value)}</div>
       <div className="mt-1 text-[9px] leading-tight text-zinc-500">{label}</div>
     </div>
   );
@@ -237,13 +234,13 @@ export default function AdminUserManagement() {
       )}
 
       <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open) setSelected(null); }}>
-        <DialogContent className="w-[calc(100vw-24px)] max-h-[calc(100dvh-24px)] max-w-[640px] gap-0 overflow-hidden rounded-2xl border-orange-400/20 bg-[#101011]/95 p-0 text-zinc-100 shadow-[0_25px_80px_rgba(0,0,0,0.75),0_0_36px_rgba(249,115,22,0.07)] backdrop-blur-2xl">
-          <div aria-hidden="true" className="h-px bg-gradient-to-r from-transparent via-orange-400/55 to-transparent" />
+        <DialogContent className="w-[calc(100vw-24px)] max-h-[calc(100dvh-24px)] max-w-[640px] gap-0 overflow-hidden rounded-2xl border-white/15 bg-black/80 p-0 text-zinc-100 shadow-2xl backdrop-blur-2xl">
+          <div aria-hidden="true" className="h-px bg-gradient-to-r from-transparent via-orange-500/70 to-transparent" />
           <DialogHeader className="border-b border-white/[0.08] px-4 py-3 pr-12 sm:px-5">
             <div className="flex items-center gap-3">
-              <Avatar className="h-9 w-9 border border-orange-300/30 bg-orange-400/[0.07]">
+              <Avatar className="h-9 w-9 border border-orange-500/45 bg-white/[0.04]">
                 {(account?.profilePhotoUrl || selected?.profilePhotoUrl) && <AvatarImage src={account?.profilePhotoUrl || selected?.profilePhotoUrl || ""} alt="" />}
-                <AvatarFallback className="bg-orange-400/10 text-xs font-bold text-orange-100">{initials(account?.username || selected?.username)}</AvatarFallback>
+                <AvatarFallback className="bg-orange-500/15 text-xs font-bold text-orange-400">{initials(account?.username || selected?.username)}</AvatarFallback>
               </Avatar>
               <div className="min-w-0">
                 <DialogTitle className="truncate text-sm font-bold text-white">{display(account?.username || selected?.username)}</DialogTitle>
@@ -279,7 +276,7 @@ export default function AdminUserManagement() {
                   <div className="grid grid-cols-2 items-center gap-3 pt-2">
                     <div className="flex min-h-9 items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
-                         <ShieldCheck className="h-3.5 w-3.5 text-orange-300" aria-hidden="true" />
+                          <ShieldCheck className="h-3.5 w-3.5 text-orange-500" aria-hidden="true" />
                         <span className="text-[11px] font-medium text-zinc-200">Admin access</span>
                       </div>
                       <Switch
@@ -290,10 +287,10 @@ export default function AdminUserManagement() {
                       />
                     </div>
                     <div className="flex items-center gap-2">
-                       <span className="shrink-0 text-[9px] font-semibold uppercase tracking-[0.12em] text-orange-200/65">Plan</span>
+                        <span className="shrink-0 text-[9px] font-semibold uppercase tracking-[0.12em] text-orange-500">Plan</span>
                       <Select value={account?.subscriptionPlan || "free"} onValueChange={(subscriptionPlan) => selected && planMutation.mutate({ id: selected.id, subscriptionPlan })} disabled={planMutation.isPending}>
-                        <SelectTrigger className="h-8 min-w-0 border-white/10 bg-white/[0.035] px-2 text-[11px] text-zinc-100"><SelectValue /></SelectTrigger>
-                        <SelectContent className="border-white/10 bg-[#171718] text-zinc-100">
+                         <SelectTrigger className="h-8 min-w-0 border-white/15 bg-white/[0.05] px-2 text-[11px] text-zinc-100"><SelectValue /></SelectTrigger>
+                         <SelectContent className="border-white/15 bg-zinc-950/85 text-zinc-100 backdrop-blur-xl">
                           <SelectItem value="free">Free</SelectItem>
                           <SelectItem value="pro">Pro</SelectItem>
                           <SelectItem value="pro-infinity">Pro Infinity</SelectItem>
@@ -305,11 +302,11 @@ export default function AdminUserManagement() {
                 </section>
 
                 <Tabs value={detailTab} onValueChange={(value) => setDetailTab(value as "profile" | "activity")} className="space-y-2">
-                   <TabsList className="grid h-9 w-full grid-cols-2 rounded-lg border border-orange-300/15 bg-white/[0.025] p-1">
-                     <TabsTrigger value="profile" className="h-7 gap-1.5 rounded-md text-[11px] data-[state=active]:bg-orange-400/15 data-[state=active]:text-orange-100 data-[state=active]:shadow-[inset_0_0_0_1px_rgba(249,115,22,0.18)]">
+                   <TabsList className="grid h-9 w-full grid-cols-2 rounded-lg border border-white/10 bg-white/[0.04] p-1">
+                     <TabsTrigger value="profile" className="h-7 gap-1.5 rounded-md text-[11px] data-[state=active]:bg-orange-500 data-[state=active]:text-black">
                       <Dumbbell className="h-3.5 w-3.5" aria-hidden="true" /> Player Profile
                     </TabsTrigger>
-                     <TabsTrigger value="activity" className="h-7 gap-1.5 rounded-md text-[11px] data-[state=active]:bg-orange-400/15 data-[state=active]:text-orange-100 data-[state=active]:shadow-[inset_0_0_0_1px_rgba(249,115,22,0.18)]">
+                     <TabsTrigger value="activity" className="h-7 gap-1.5 rounded-md text-[11px] data-[state=active]:bg-orange-500 data-[state=active]:text-black">
                       <Activity className="h-3.5 w-3.5" aria-hidden="true" /> Player Activity
                     </TabsTrigger>
                   </TabsList>
@@ -323,8 +320,6 @@ export default function AdminUserManagement() {
                       <InfoCell label="School" value={player?.schoolName} />
                       <InfoCell label="Focus skill" value={player?.focusSkill} />
                       <InfoCell label="Aspiration" value={player?.aspiration} />
-                      <InfoCell label="Training level" value={player?.level} />
-                      <InfoCell label="XP" value={player?.xp == null ? null : numberFormat.format(player.xp)} />
                       <InfoCell label="Workout logging" value={player?.preferredWorkoutLoggingMode} />
                       <InfoCell label="Profile complete" value={player?.fullProfileCompleted} />
                       <InfoCell label="Primary goal" value={player?.primaryReason} />
