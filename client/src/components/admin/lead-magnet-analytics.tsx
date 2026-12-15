@@ -156,13 +156,10 @@ export function LeadMagnetAnalyticsSubTab() {
     : [];
   const selectedSummary = summaries.find((summary) => summary.magnet.id === selectedMagnetId)
     ?? summaries[0];
-  const hasAnyResponses = summaries.some(
-    (summary) => summary.answerEvents > 0 || summary.completions > 0,
-  );
 
   return (
-    <div className="playr1-analytics space-y-4" data-testid="lead-magnet-analytics">
-      <div className="flex items-center justify-between gap-3">
+    <div className="playr1-analytics flex min-h-0 flex-1 flex-col gap-3 overflow-hidden sm:gap-4" data-testid="lead-magnet-analytics">
+      <div className="flex shrink-0 items-center justify-between gap-3">
         <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Period</span>
         <div
           role="group"
@@ -189,7 +186,7 @@ export function LeadMagnetAnalyticsSubTab() {
       </div>
 
       {analyticsQuery.isError ? (
-        <div className="flex min-h-28 items-center justify-center gap-3 border-y border-white/[0.08] px-3 text-center">
+        <div className="flex min-h-0 flex-1 items-center justify-center gap-3 border-y border-white/[0.08] px-3 text-center">
           <AlertCircle className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
           <span className="text-xs text-zinc-300">Lead magnet data unavailable</span>
           <Button
@@ -204,18 +201,14 @@ export function LeadMagnetAnalyticsSubTab() {
           </Button>
         </div>
       ) : analyticsQuery.isLoading || !analytics ? (
-        <div className="space-y-3" aria-label="Loading lead magnet analytics">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto" aria-label="Loading lead magnet analytics">
           {[0, 1, 2].map((item) => (
             <Skeleton key={item} className="h-10 w-full rounded-lg bg-white/[0.06]" />
           ))}
         </div>
-      ) : !hasAnyResponses ? (
-        <div className="flex min-h-32 items-center justify-center border-y border-white/[0.08] px-4 text-center">
-          <span className="text-xs text-zinc-500">No lead magnet responses in this period</span>
-        </div>
       ) : (
         <>
-          <div className="divide-y divide-white/[0.07] border-y border-white/[0.08]">
+          <div className="shrink-0 divide-y divide-white/[0.07] border-y border-white/[0.08]">
             {summaries.map(({ magnet, starts, completions }) => {
               const selected = magnet.id === selectedSummary?.magnet.id;
               return (
@@ -247,11 +240,11 @@ export function LeadMagnetAnalyticsSubTab() {
 
           {selectedSummary && (
             <section
-              className="space-y-4"
+              className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden sm:gap-4"
               data-testid={`lead-magnet-analytics-${selectedSummary.magnet.id}`}
               aria-label={selectedSummary.magnet.title}
             >
-              <div className="flex items-baseline justify-between gap-3 border-b border-white/[0.08] pb-2">
+              <div className="flex shrink-0 items-baseline justify-between gap-3 border-b border-white/[0.08] pb-2">
                 <h3 className="text-sm font-bold text-white">{selectedSummary.magnet.title}</h3>
                 <span className="shrink-0 text-[10px] text-zinc-500">
                   {number(selectedSummary.answerEvents)} answers
@@ -259,11 +252,17 @@ export function LeadMagnetAnalyticsSubTab() {
               </div>
 
               {selectedSummary.answerEvents === 0 && selectedSummary.completions === 0 ? (
-                <div className="py-6 text-center text-xs text-zinc-500">
+                <div className="flex min-h-0 flex-1 items-center justify-center py-6 text-center text-xs text-zinc-500">
                   No responses in this period
                 </div>
               ) : (
-                <>
+                <div
+                  className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1 scrollbar-thin scrollbar-thumb-white/20 scrollbar-track-transparent"
+                  role="region"
+                  aria-label={`${selectedSummary.magnet.title} answers and results`}
+                  data-testid="lead-magnet-detail-scroll-area"
+                  tabIndex={0}
+                >
                   <section className="space-y-3">
                     <div className="flex items-baseline justify-between gap-3">
                       <h4 className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400">Answers</h4>
@@ -313,7 +312,7 @@ export function LeadMagnetAnalyticsSubTab() {
                       <p className="py-2 text-xs text-zinc-600">No results in this period</p>
                     )}
                   </section>
-                </>
+                </div>
               )}
             </section>
           )}

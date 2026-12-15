@@ -168,8 +168,8 @@ export default function AdminUserManagement() {
   const mutationError = adminMutation.isError || planMutation.isError;
 
   return (
-    <section className="playr1-user-management mx-auto w-full max-w-5xl space-y-3 text-zinc-100" aria-label="User management">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <section className="playr1-user-management mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col gap-3 overflow-hidden text-zinc-100" aria-label="User management">
+      <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
           <Users className="h-4 w-4 text-zinc-500" aria-hidden="true" />
           <span className="text-xs font-semibold text-zinc-400">
@@ -190,12 +190,12 @@ export default function AdminUserManagement() {
       </div>
 
       {usersQuery.isError ? (
-        <div className="flex min-h-32 flex-col items-center justify-center border-y border-white/[0.08] px-4 text-center">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center border-y border-white/[0.08] px-4 text-center">
           <CircleAlert className="mb-2 h-5 w-5 text-orange-400" aria-hidden="true" />
           <Button variant="outline" size="sm" onClick={() => usersQuery.refetch()} className="border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08]">Retry</Button>
         </div>
       ) : usersQuery.isLoading ? (
-        <div className="divide-y divide-white/[0.06] border-y border-white/[0.08]" aria-label="Loading users">
+        <div className="min-h-0 flex-1 divide-y divide-white/[0.06] overflow-y-auto border-y border-white/[0.08]" aria-label="Loading users">
           {[0, 1, 2, 3, 4].map((item) => (
             <div key={item} className="flex items-center gap-3 px-2 py-3">
               <Skeleton className="h-8 w-8 rounded-full bg-white/[0.07]" />
@@ -205,12 +205,17 @@ export default function AdminUserManagement() {
           ))}
         </div>
       ) : filteredUsers.length === 0 ? (
-        <div className="flex min-h-32 flex-col items-center justify-center border-y border-white/[0.08] px-4 text-center">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center border-y border-white/[0.08] px-4 text-center">
           <Search className="mb-2 h-5 w-5 text-zinc-600" aria-hidden="true" />
           <p className="text-sm font-semibold text-zinc-300">{search ? "No matching users" : "No users yet"}</p>
         </div>
       ) : (
-        <ul className="divide-y divide-white/[0.07] border-y border-white/[0.08]">
+        <ul
+          className="min-h-0 flex-1 divide-y divide-white/[0.07] overflow-y-auto overscroll-contain border-y border-white/[0.08] scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-transparent"
+          aria-label="User list"
+          data-testid="user-list-scroll-area"
+          tabIndex={0}
+        >
           {filteredUsers.map((user) => (
             <li key={user.id}>
               <button

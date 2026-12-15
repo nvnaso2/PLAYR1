@@ -2789,7 +2789,7 @@ export default function AdminPage() {
     drills?.filter(d => d.category === category).length || 0;
 
   return (
-    <div className="p-4 sm:p-6 space-y-6 max-w-7xl mx-auto">
+    <div className={`mx-auto w-full max-w-7xl p-4 sm:p-6 ${activeTab === "users" ? "flex h-full min-h-0 flex-col gap-6 overflow-hidden" : "space-y-6"}`}>
       {!["home", "builds", "analytics"].includes(activeTab) && <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold" data-testid="text-admin-title">
@@ -2838,7 +2838,7 @@ export default function AdminPage() {
         )}
       </div>}
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className={activeTab === "users" ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "space-y-6"}>
         <TabsList className="hidden" aria-label="Admin sections">
           <TabsTrigger value="home">Admin Home</TabsTrigger>
           <TabsTrigger value="builds">Active Builds</TabsTrigger>
@@ -3899,7 +3899,7 @@ export default function AdminPage() {
           <TutorialVideosManager />
         </TabsContent>
 
-        <TabsContent value="users" className="space-y-6">
+        <TabsContent value="users" className="mt-0 flex min-h-0 flex-1 flex-col overflow-hidden">
           <AdminUserManagement />
         </TabsContent>
 

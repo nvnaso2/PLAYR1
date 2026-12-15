@@ -862,8 +862,8 @@ export function AdminAnalyticsDashboard() {
       </div>
 
       <Dialog open={leadMagnetOpen} onOpenChange={setLeadMagnetOpen}>
-        <DialogContent className="max-h-[88dvh] max-w-5xl overflow-y-auto border-white/15 bg-black/95 p-4 text-white backdrop-blur-xl sm:p-6">
-          <DialogHeader>
+        <DialogContent className="flex h-[88dvh] max-h-[calc(100dvh-24px)] w-[calc(100vw-24px)] max-w-5xl flex-col gap-3 overflow-hidden border-white/15 bg-black/95 p-4 text-white backdrop-blur-xl sm:gap-4 sm:p-6">
+          <DialogHeader className="shrink-0">
             <DialogTitle className="font-heading text-xl font-black uppercase">Lead magnet analytics</DialogTitle>
             <DialogDescription className="sr-only">Review lead magnet starts, responses, and completed results.</DialogDescription>
           </DialogHeader>
