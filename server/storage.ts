@@ -217,7 +217,6 @@ export interface IStorage {
   upsertBrandPrinciples(data: Partial<Omit<BrandPrinciples, 'id' | 'updatedAt'>>): Promise<BrandPrinciples>;
   getAllUsers(): Promise<AdminUserListItem[]>;
   getAdminUserDetails(userId: string): Promise<AdminUserDetails | undefined>;
-  deleteUser(userId: string): Promise<boolean>;
   setUserStaffRole(userId: string, staffRole: string | null): Promise<boolean>;
 
   // Training Logs
@@ -1301,20 +1300,6 @@ export class DatabaseStorage {
         completedPrograms: asNumber(row.completed_programs),
       },
     };
-  }
-
-  async deleteUser(userId: string): Promise<boolean> {
-    const conversations = await db.select({ id: coachPConversations.id })
-      .from(coachPConversations)
-      .where(eq(coachPConversations.userId, userId));
-    if (conversations.length > 0) {
-      await db.delete(coachPMessages).where(inArray(coachPMessages.conversationId, conversations.map(row => row.id)));
-      await db.delete(coachPRequests).where(inArray(coachPRequests.conversationId, conversations.map(row => row.id)));
-      await db.delete(coachPConversations).where(eq(coachPConversations.userId, userId));
-    }
-    await db.delete(coachPRequests).where(eq(coachPRequests.userId, userId));
-    await db.delete(users).where(eq(users.id, userId));
-    return true;
   }
 
   async getJournalPromptVotes(userId: string): Promise<string[]> {
