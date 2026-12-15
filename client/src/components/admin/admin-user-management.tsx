@@ -237,7 +237,8 @@ export default function AdminUserManagement() {
       )}
 
       <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open) setSelected(null); }}>
-        <DialogContent className="relative w-[calc(100vw-24px)] max-h-[calc(100dvh-24px)] max-w-[640px] gap-0 overflow-hidden rounded-2xl border-orange-400/20 bg-[#101011]/95 p-0 text-zinc-100 shadow-[0_25px_80px_rgba(0,0,0,0.75),0_0_36px_rgba(249,115,22,0.07)] backdrop-blur-2xl before:absolute before:inset-x-5 before:top-0 before:z-10 before:h-px before:bg-gradient-to-r before:from-transparent before:via-orange-400/55 before:to-transparent">
+        <DialogContent className="w-[calc(100vw-24px)] max-h-[calc(100dvh-24px)] max-w-[640px] gap-0 overflow-hidden rounded-2xl border-orange-400/20 bg-[#101011]/95 p-0 text-zinc-100 shadow-[0_25px_80px_rgba(0,0,0,0.75),0_0_36px_rgba(249,115,22,0.07)] backdrop-blur-2xl">
+          <div aria-hidden="true" className="h-px bg-gradient-to-r from-transparent via-orange-400/55 to-transparent" />
           <DialogHeader className="border-b border-white/[0.08] px-4 py-3 pr-12 sm:px-5">
             <div className="flex items-center gap-3">
               <Avatar className="h-9 w-9 border border-orange-300/30 bg-orange-400/[0.07]">
