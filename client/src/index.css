@@ -683,10 +683,6 @@ html.plt-capacitor textarea {
   stroke: rgba(255, 255, 255, 0.075);
 }
 
-.playr1-analytics [data-testid^="lead-magnet-analytics-"] {
-  border-radius: 1rem;
-}
-
 @media (max-width: 640px) {
   .playr1-analytics .analytics-tabs-list {
     display: grid;
