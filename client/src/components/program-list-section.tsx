@@ -27,22 +27,23 @@ export function ProgramListSection({ mode }: { mode: Mode }) {
   const [createOpen, setCreateOpen] = useState(false);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5 text-zinc-100" data-testid="admin-course-library">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h2 className="text-xl font-semibold" data-testid="text-programs-section-title">
-            {mode === "admin" ? "All Programs" : "My Programs"}
+          <p className="mb-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-orange-300">Structured training</p>
+          <h2 className="text-2xl font-black uppercase tracking-wide text-white" data-testid="text-programs-section-title">
+            {mode === "admin" ? "Courses" : "My Programs"}
           </h2>
-          <p className="text-sm text-muted-foreground">
-            {mode === "admin"
-              ? "Create and manage PLAYR1 system programs and review trainer-authored programs."
-              : "Programs you've created. Set them to public + published to make them visible to your players."}
-          </p>
+          {mode === "trainer" && (
+            <p className="mt-1 max-w-xl text-sm text-zinc-400">
+              Programs you've created. Set them to public + published to make them visible to your players.
+            </p>
+          )}
         </div>
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
           <DialogTrigger asChild>
-            <Button data-testid="button-new-program">
-              <Plus className="w-4 h-4 mr-1" /> New Program
+            <Button className="bg-orange-500 font-bold text-zinc-950 hover:bg-orange-400" data-testid="button-new-program">
+              <Plus className="w-4 h-4 mr-1" /> {mode === "admin" ? "New Course" : "New Program"}
             </Button>
           </DialogTrigger>
           <NewProgramDialog mode={mode} onClose={() => setCreateOpen(false)} />
@@ -50,14 +51,15 @@ export function ProgramListSection({ mode }: { mode: Mode }) {
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-xl" />)}
         </div>
       ) : (programs ?? []).length === 0 ? (
-        <Card><CardContent className="py-12 text-center text-muted-foreground">
-          {mode === "admin"
-            ? "No programs yet. Click \"New Program\" to create the first one."
-            : "You haven't authored any programs yet. Build your first one for your players."}
+        <Card className="border-dashed border-white/15 bg-white/[0.025]"><CardContent className="py-14 text-center text-zinc-400">
+          <Lock className="mx-auto mb-4 h-5 w-5 text-orange-300" />
+          <p>{mode === "admin"
+            ? "No courses yet."
+            : "You haven't authored any programs yet. Build your first one for your players."}</p>
         </CardContent></Card>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -72,48 +74,47 @@ export function ProgramListSection({ mode }: { mode: Mode }) {
 
 function ProgramRow({ program, mode }: { program: Program; mode: Mode }) {
   return (
-    <Card className="hover-elevate" data-testid={`row-program-${program.id}`}>
-      <CardContent className="p-4 space-y-2">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <div className="font-semibold truncate" data-testid={`text-program-title-${program.id}`}>
+    <Card className="group overflow-hidden rounded-2xl border-white/10 bg-white/[0.035] transition duration-200 hover:-translate-y-0.5 hover:border-orange-300/35 hover:bg-white/[0.055]" data-testid={`row-program-${program.id}`}>
+      <CardContent className="space-y-0 p-0">
+        <div className="relative flex min-h-36 flex-col justify-between overflow-hidden border-b border-white/[0.08] bg-black/30 p-4">
+          <div className="relative flex items-start justify-between gap-3">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-orange-300">{program.lengthDays} day path</span>
+            <div className="flex flex-col items-end gap-1">
+              {program.isPublished ? (
+                <Badge className="border border-emerald-300/20 bg-emerald-400/10 text-[10px] text-emerald-200">Published</Badge>
+              ) : (
+                <Badge variant="secondary" className="border border-white/10 bg-white/[0.08] text-[10px] text-zinc-300">Draft</Badge>
+              )}
+              {program.visibility !== "public" && <Badge variant="outline" className="border-white/15 text-[10px] text-zinc-400"><Lock className="mr-1 h-3 w-3" />{program.visibility}</Badge>}
+            </div>
+          </div>
+          <div className="relative min-w-0">
+            <div className="truncate font-heading text-2xl font-black uppercase leading-none tracking-wide text-white" data-testid={`text-program-title-${program.id}`}>
               {program.title}
             </div>
-            <div className="text-xs text-muted-foreground truncate">/{program.slug}</div>
-          </div>
-          <div className="flex flex-col gap-1 items-end">
-            {program.isPublished ? (
-              <Badge variant="default" className="text-xs">Published</Badge>
-            ) : (
-              <Badge variant="secondary" className="text-xs">Draft</Badge>
-            )}
-            {program.visibility !== "public" && (
-              <Badge variant="outline" className="text-xs">
-                <Lock className="w-3 h-3 mr-1" />{program.visibility}
-              </Badge>
-            )}
+            <div className="mt-1 truncate font-mono text-[10px] text-zinc-500">/{program.slug}</div>
           </div>
         </div>
-        <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
-          <Badge variant="outline" className="capitalize">{program.difficulty}</Badge>
-          <span>{program.lengthDays} days</span>
-          <span>·</span>
+        <div className="space-y-4 p-4">
+        <div className="flex items-center gap-2 flex-wrap text-xs text-zinc-400">
+          <Badge variant="outline" className="border-white/15 capitalize text-zinc-300">{program.difficulty}</Badge>
           <span>{program.enrollmentCount ?? 0} enrolled</span>
           {mode === "admin" && (
-            <Badge variant="outline" className="ml-auto capitalize">{program.authorType}</Badge>
+            <Badge variant="outline" className="ml-auto border-white/10 capitalize text-zinc-500">{program.authorType}</Badge>
           )}
         </div>
         <div className="flex gap-2 pt-2">
           <Link href={`/programs/${program.id}/edit`} className="flex-1">
-            <Button variant="outline" size="sm" className="w-full" data-testid={`button-edit-program-${program.id}`}>
+            <Button variant="outline" size="sm" className="w-full border-white/15 bg-white/[0.035] text-zinc-100 hover:bg-white/[0.09]" data-testid={`button-edit-program-${program.id}`}>
               <Pencil className="w-4 h-4 mr-1" /> Edit
             </Button>
           </Link>
           <Link href={`/programs/${program.slug}`}>
-            <Button variant="ghost" size="sm" data-testid={`button-preview-program-${program.id}`}>
+              <Button variant="ghost" size="sm" aria-label={`Preview ${program.title}`} className="text-zinc-300 hover:bg-white/[0.08] hover:text-white" data-testid={`button-preview-program-${program.id}`}>
               <ExternalLink className="w-4 h-4" />
             </Button>
           </Link>
+        </div>
         </div>
       </CardContent>
     </Card>
@@ -148,7 +149,7 @@ function NewProgramDialog({ mode, onClose }: { mode: Mode; onClose: () => void }
       queryClient.invalidateQueries({ queryKey: ["/api/admin/programs"] });
       queryClient.invalidateQueries({ queryKey: ["/api/trainer/programs"] });
       queryClient.invalidateQueries({ queryKey: ["/api/programs"] });
-      toast({ title: "Program created — opening editor" });
+      toast({ title: `${mode === "admin" ? "Course" : "Program"} created — opening editor` });
       onClose();
       // Hard navigate so editor mounts cleanly
       window.location.href = `/programs/${created.id}/edit`;
@@ -160,7 +161,7 @@ function NewProgramDialog({ mode, onClose }: { mode: Mode; onClose: () => void }
   return (
     <DialogContent className="max-w-md" data-testid="dialog-new-program">
       <DialogHeader>
-        <DialogTitle>New program</DialogTitle>
+        <DialogTitle>{mode === "admin" ? "New course" : "New program"}</DialogTitle>
       </DialogHeader>
       <div className="space-y-3">
         <div>

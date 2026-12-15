@@ -29,6 +29,7 @@ const activeBuilds: ActiveBuild[] = [
   { label: "3 Point Challenge", href: "/streak-challenges/fifty-in-a-row?returnTo=%2Fadmin%3Ftab%3Dbuilds", icon: Trophy },
   { label: "Onboarding Preview", href: "/admin/onboarding-preview", icon: Eye },
   { label: "Notification Lab", href: "/admin/notification-lab", icon: Smartphone },
+  { label: "Archetypes", href: "/admin?tab=training&training=archetypes", icon: Trophy },
 ];
 
 const activeBuildStorageKey = "playr1-admin-active-builds";

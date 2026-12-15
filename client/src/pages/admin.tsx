@@ -61,13 +61,13 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Plus, Pencil, Trash2, Video, Star, StarOff, ShieldAlert, Users, Shield, Settings2, Calculator, Hash, Upload, Loader2, Film, Ruler, Check, FileText, Play, ChevronDown, ChevronLeft, GraduationCap, MapPin, ListFilter, Search, Info, X, BarChart2, TrendingUp, TrendingDown, Activity, UserCheck, Wrench, Flame, Lightbulb, Zap, Globe, AlertTriangle, Trophy, Target, GitBranch, Clock, LogIn, ArrowDown, Flag, ToggleLeft, ToggleRight, UserPlus, Copy, RotateCcw, ExternalLink, MessageCircle, Dumbbell, Smartphone, Tags, Brain, type LucideIcon } from "lucide-react";
+import { Plus, Pencil, Trash2, Video, Star, StarOff, ShieldAlert, Users, Shield, Settings2, Calculator, Hash, Upload, Loader2, Film, Ruler, Check, FileText, Play, ChevronDown, ChevronLeft, GraduationCap, MapPin, ListFilter, Search, Info, X, BarChart2, TrendingUp, TrendingDown, Activity, UserCheck, Wrench, Flame, Lightbulb, Zap, Globe, AlertTriangle, Trophy, Target, GitBranch, Clock, LogIn, ArrowDown, Flag, ToggleLeft, ToggleRight, UserPlus, Copy, RotateCcw, ExternalLink, MessageCircle, Dumbbell, Smartphone, Brain, type LucideIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, AreaChart, Area, PieChart, Pie, Cell } from "recharts";
 import type { Drill, DrillCategory, DifficultyLevel, DrillMetric, VideoLibrary, PdfLibrary, MetricTemplate, Workout, WorkoutDrill, TrainingLocation, ShotLocationDB, ShotTypeDB } from "@shared/schema";
 import { DRILL_CATEGORIES, DIFFICULTY_LEVELS, METRIC_TYPES, US_STATES } from "@shared/schema";
 import { WORKOUT_FORMAT_OPTIONS, WORKOUT_SKILL_OPTIONS } from "@shared/workout-builder-taxonomy";
-import { Layers, GripVertical, Calendar, CalendarRange, Fingerprint } from "lucide-react";
+import { Layers, GripVertical, Calendar, CalendarRange } from "lucide-react";
 import { AdminEventsSection } from "@/components/admin-events-section";
 import { AdminActiveBuilds, AdminTools } from "@/components/admin-tools";
 import { AdminHubDashboard } from "@/components/admin/admin-hub-dashboard";
@@ -2369,13 +2369,21 @@ export default function AdminPage() {
   const [filterCategory, setFilterCategory] = useState<string>("all");
   const [drillSourceFilter, setDrillSourceFilter] = useState<"playr1" | "community" | "all">("playr1");
   const [activeTab, setActiveTab] = useState(() => getAdminPageSection(routeLocation));
-  const [trainingTab, setTrainingTab] = useState<"drills" | "workouts" | "programs" | "archetypes" | "analytics">("drills");
+  const [trainingTab, setTrainingTab] = useState<"drills" | "workouts" | "programs" | "archetypes" | "analytics">(() => {
+    const params = new URLSearchParams(routeLocation.split("?")[1] ?? "");
+    return params.get("training") === "archetypes" ? "archetypes" : "workouts";
+  });
   const [configurationTab, setConfigurationTab] = useState<"metrics" | "picklists">("metrics");
   const [repairingVideos, setRepairingVideos] = useState(false);
   const [repairResults, setRepairResults] = useState<{ fixed: number; skipped: number } | null>(null);
 
   useEffect(() => {
     setActiveTab(getAdminPageSection(routeLocation));
+  }, [routeLocation]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(routeLocation.split("?")[1] ?? "");
+    setTrainingTab(params.get("training") === "archetypes" ? "archetypes" : "workouts");
   }, [routeLocation]);
   
   // Workout state
@@ -2795,10 +2803,8 @@ export default function AdminPage() {
           <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold" data-testid="text-admin-title">
             {activeTab === "analytics" ? "Analytics" : activeTab === "users" ? "User Management" : activeTab === "configuration" ? "Training Configuration" : "Training"}
           </h1>
-          {activeTab !== "analytics" && activeTab !== "users" && <p className="text-sm sm:text-base text-muted-foreground">
-            {activeTab === "configuration"
-                  ? "Manage the metrics and picklists used across training."
-                  : "Manage drills, workouts, courses, and training resources."}
+          {activeTab === "configuration" && <p className="text-sm sm:text-base text-muted-foreground">
+            Manage the metrics and picklists used across training.
           </p>}
         </div>
         {activeTab === "users" && (
@@ -2815,20 +2821,22 @@ export default function AdminPage() {
           </Button>
         )}
         {activeTab === "training" && (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" className="gap-2" onClick={() => setLocation("/admin/drill-tags")}>
-              <Tags className="h-4 w-4" />
-              Drill Tags
-            </Button>
-            <Button variant="outline" className="gap-2" onClick={() => setLocation("/admin/brand-principles")}>
-              <Brain className="h-4 w-4" />
-              Brand Principles
-            </Button>
-            <Button variant="outline" className="gap-2" onClick={() => setLocation("/admin?tab=configuration")}>
-              <Settings2 className="h-4 w-4" />
-              Training Configuration
-            </Button>
-          </div>
+          <Popover>
+            <PopoverTrigger asChild>
+              <button type="button" aria-label="Training settings" title="Training settings" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-zinc-300 transition hover:border-orange-400/50 hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
+                <Settings2 className="h-4 w-4" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-56 border-white/10 bg-zinc-950/95 p-2 text-zinc-100 backdrop-blur-xl">
+              <p className="px-2 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-500">Training settings</p>
+              <button type="button" onClick={() => setLocation("/admin/brand-principles")} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-zinc-200 transition hover:bg-white/[0.06] hover:text-white">
+                <Brain className="h-4 w-4 text-orange-300" />Brand Principles
+              </button>
+              <button type="button" onClick={() => setLocation("/admin?tab=configuration")} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-zinc-200 transition hover:bg-white/[0.06] hover:text-white">
+                <Settings2 className="h-4 w-4 text-orange-300" />Training Configuration
+              </button>
+            </PopoverContent>
+          </Popover>
         )}
         {activeTab === "configuration" && (
           <Button variant="outline" className="gap-2" onClick={() => setLocation("/admin?tab=training")}>
@@ -2865,13 +2873,15 @@ export default function AdminPage() {
         </TabsList>
 
         <TabsContent value="training" className="mt-0">
-          <Tabs defaultValue="drills" value={trainingTab} onValueChange={(value) => setTrainingTab(value as typeof trainingTab)}>
-            <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-xl border border-zinc-800/60 bg-zinc-900/60 p-1">
-              <TabsTrigger value="drills" className="gap-1.5 text-xs data-[state=active]:bg-orange-500 data-[state=active]:text-black"><Video className="h-3.5 w-3.5" />Drills</TabsTrigger>
-              <TabsTrigger value="workouts" className="gap-1.5 text-xs data-[state=active]:bg-orange-500 data-[state=active]:text-black"><Play className="h-3.5 w-3.5" />Workouts</TabsTrigger>
-              <TabsTrigger value="programs" className="gap-1.5 text-xs data-[state=active]:bg-orange-500 data-[state=active]:text-black"><Calendar className="h-3.5 w-3.5" />Courses</TabsTrigger>
-              <TabsTrigger value="archetypes" className="gap-1.5 text-xs data-[state=active]:bg-orange-500 data-[state=active]:text-black"><Fingerprint className="h-3.5 w-3.5" />Archetypes</TabsTrigger>
-              <TabsTrigger value="analytics" className="gap-1.5 text-xs data-[state=active]:bg-orange-500 data-[state=active]:text-black"><BarChart2 className="h-3.5 w-3.5" />Analytics</TabsTrigger>
+          <Tabs defaultValue="drills" value={trainingTab} onValueChange={(value) => {
+            if (value === "drills") setLocation("/admin/drill-tags");
+            else setTrainingTab(value as typeof trainingTab);
+          }}>
+            <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-xl border border-white/10 bg-black/30 p-1 backdrop-blur-xl">
+              <TabsTrigger value="drills" className="gap-1.5 text-xs text-zinc-300 data-[state=active]:bg-orange-500 data-[state=active]:text-black"><Video className="h-3.5 w-3.5" />Drills</TabsTrigger>
+              <TabsTrigger value="workouts" className="gap-1.5 text-xs text-zinc-300 data-[state=active]:bg-orange-500 data-[state=active]:text-black"><Play className="h-3.5 w-3.5" />Workouts</TabsTrigger>
+              <TabsTrigger value="programs" className="gap-1.5 text-xs text-zinc-300 data-[state=active]:bg-orange-500 data-[state=active]:text-black"><Calendar className="h-3.5 w-3.5" />Courses</TabsTrigger>
+              <TabsTrigger value="analytics" className="gap-1.5 text-xs text-zinc-300 data-[state=active]:bg-orange-500 data-[state=active]:text-black"><BarChart2 className="h-3.5 w-3.5" />Analytics</TabsTrigger>
             </TabsList>
           </Tabs>
         </TabsContent>
@@ -3699,78 +3709,48 @@ export default function AdminPage() {
                   </Button>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Name</TableHead>
-                        <TableHead>Category</TableHead>
-                        <TableHead>Description</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {handlzWorkouts.map(workout => (
-                        <TableRow key={workout.id} data-testid={`workout-row-${workout.id}`}>
-                          <TableCell className="font-medium">{workout.name}</TableCell>
-                          <TableCell>
-                            {workout.category ? (
-                              <Badge variant="secondary">
-                                {workout.category.replace(/-/g, ' ')}
-                              </Badge>
-                            ) : (
-                              <span className="text-muted-foreground">—</span>
-                            )}
-                          </TableCell>
-                          <TableCell className="max-w-xs truncate">
-                            {workout.description || <span className="text-muted-foreground">No description</span>}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex gap-2 justify-end">
-                              <Button 
-                                size="icon" 
-                                variant="ghost"
-                                onClick={() => openWorkoutDialog(workout)}
-                                data-testid={`button-edit-workout-${workout.id}`}
-                              >
-                                <Pencil className="w-4 h-4" />
-                              </Button>
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                  <Button 
-                                    size="icon" 
-                                    variant="ghost"
-                                    data-testid={`button-delete-workout-${workout.id}`}
-                                  >
-                                    <Trash2 className="w-4 h-4 text-destructive" />
-                                  </Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                  <AlertDialogHeader>
-                                    <AlertDialogTitle>Delete Workout</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                      Are you sure you want to delete "{workout.name}"? This action cannot be undone.
-                                    </AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <AlertDialogFooter>
-                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                    <AlertDialogAction
-                                      destructive
-                                      onClick={() => deleteWorkoutMutation.mutate(workout.id)}
-                                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                                      data-testid={`button-confirm-delete-workout-${workout.id}`}
-                                    >
-                                      Delete
-                                    </AlertDialogAction>
-                                  </AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {handlzWorkouts.map((workout, index) => (
+                    <article key={workout.id} data-testid={`workout-row-${workout.id}`} className="group relative flex min-h-56 flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.035] transition duration-200 hover:-translate-y-0.5 hover:border-orange-300/35 hover:bg-white/[0.055]">
+                      <div className="relative flex min-h-32 flex-col justify-between overflow-hidden border-b border-white/[0.08] bg-black/30 p-4">
+                        <div className="relative flex items-start justify-between gap-3">
+                          <span className="font-mono text-[10px] font-bold tracking-[0.16em] text-orange-300">SESSION {String(index + 1).padStart(2, "0")}</span>
+                          {workout.category && <Badge variant="outline" className="border-white/15 bg-black/20 text-[10px] capitalize text-zinc-300">{workout.category.replace(/-/g, " ")}</Badge>}
+                        </div>
+                        <h3 className="relative mt-5 line-clamp-2 font-heading text-2xl font-black uppercase leading-none tracking-wide text-white">{workout.name}</h3>
+                      </div>
+                      <div className="flex flex-1 flex-col justify-between gap-4 p-4">
+                        {workout.description ? (
+                          <p className="line-clamp-2 min-h-10 text-sm leading-5 text-zinc-400">{workout.description}</p>
+                        ) : <div className="min-h-10" aria-hidden="true" />}
+                        <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] pt-3">
+                          <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">PLAYR1 training</span>
+                          <div className="flex items-center gap-1">
+                            <Button size="icon" variant="ghost" aria-label={`Edit ${workout.name}`} onClick={() => openWorkoutDialog(workout)} data-testid={`button-edit-workout-${workout.id}`} className="h-9 w-9 text-zinc-300 hover:bg-white/10 hover:text-white">
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button size="icon" variant="ghost" aria-label={`Delete ${workout.name}`} data-testid={`button-delete-workout-${workout.id}`} className="h-9 w-9 text-zinc-400 hover:bg-red-500/10 hover:text-red-300">
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Delete Workout</AlertDialogTitle>
+                                  <AlertDialogDescription>Are you sure you want to delete "{workout.name}"? This action cannot be undone.</AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction destructive onClick={() => deleteWorkoutMutation.mutate(workout.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90" data-testid={`button-confirm-delete-workout-${workout.id}`}>Delete</AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
                 </div>
               )}
             </CardContent>
@@ -7143,7 +7123,11 @@ function TrainingAnalyticsSubTab() {
     : 0;
 
   return (
-    <div className="space-y-7" data-testid="section-training-analytics">
+    <div className="playr1-analytics space-y-7" data-testid="section-training-analytics">
+      <div className="border-b border-white/10 pb-4">
+        <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-orange-300">Train / Signals</p>
+        <h2 className="mt-1 text-2xl font-black uppercase tracking-wide text-white">Training Analytics</h2>
+      </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <TrainingMetricCard label="Drill library" value={number(totals.drills)} sub={`${number(totals.drillCompletions)} finished all time`} icon={Target} accent="orange" testId="stat-training-drills" />
         <TrainingMetricCard label="Workout library" value={number(totals.workouts)} sub={`${number(sessions.sessionsAllTime)} sessions finished`} icon={Dumbbell} accent="blue" testId="stat-training-workouts" />
@@ -7153,7 +7137,7 @@ function TrainingAnalyticsSubTab() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[1.25fr_0.75fr]">
-        <Card className="overflow-hidden border-white/10 bg-zinc-950/70 shadow-[0_18px_50px_-35px_rgba(249,115,22,0.7)]">
+        <Card className="overflow-hidden border-white/10 bg-black/35 shadow-[0_18px_50px_-35px_rgba(249,115,22,0.42)] backdrop-blur-xl">
           <CardHeader className="border-b border-white/[0.07] bg-white/[0.02] pb-4">
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -7186,7 +7170,7 @@ function TrainingAnalyticsSubTab() {
           </CardContent>
         </Card>
 
-        <Card className="overflow-hidden border-white/10 bg-zinc-950/70">
+        <Card className="overflow-hidden border-white/10 bg-black/35 backdrop-blur-xl">
           <CardHeader className="border-b border-white/[0.07] bg-white/[0.02] pb-4">
             <CardTitle className="text-base tracking-tight">How sessions are logged</CardTitle>
           </CardHeader>
@@ -7218,7 +7202,7 @@ function TrainingAnalyticsSubTab() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Card className="overflow-hidden border-white/10 bg-zinc-950/70">
+        <Card className="overflow-hidden border-white/10 bg-black/35 backdrop-blur-xl">
           <CardHeader className="border-b border-white/[0.07] bg-white/[0.02] pb-4">
             <CardTitle className="text-base tracking-tight">Most popular drills · 28d</CardTitle>
           </CardHeader>
@@ -7346,31 +7330,30 @@ function TrainingMetricCard({
 }) {
   const styles = {
     orange: {
-      card: "border-orange-300/25 from-orange-400/15 to-orange-400/[0.02] hover:border-orange-200/50",
-      icon: "bg-orange-400/15 text-orange-200",
+      card: "border-orange-300/25 from-orange-400/10 to-white/[0.015] hover:border-orange-200/50",
+      icon: "border border-orange-300/20 bg-orange-400/10 text-orange-200",
       value: "text-orange-100",
     },
     blue: {
-      card: "border-sky-300/25 from-sky-400/15 to-sky-400/[0.02] hover:border-sky-200/50",
-      icon: "bg-sky-400/15 text-sky-200",
-      value: "text-sky-100",
+      card: "border-white/10 from-white/[0.06] to-white/[0.01] hover:border-white/20",
+      icon: "border border-white/10 bg-white/[0.06] text-zinc-200",
+      value: "text-white",
     },
     purple: {
-      card: "border-violet-300/25 from-violet-400/15 to-violet-400/[0.02] hover:border-violet-200/50",
-      icon: "bg-violet-400/15 text-violet-200",
-      value: "text-violet-100",
+      card: "border-white/10 from-white/[0.06] to-white/[0.01] hover:border-white/20",
+      icon: "border border-white/10 bg-white/[0.06] text-zinc-200",
+      value: "text-white",
     },
     green: {
-      card: "border-emerald-300/25 from-emerald-400/15 to-emerald-400/[0.02] hover:border-emerald-200/50",
-      icon: "bg-emerald-400/15 text-emerald-200",
-      value: "text-emerald-100",
+      card: "border-white/10 from-white/[0.06] to-white/[0.01] hover:border-white/20",
+      icon: "border border-white/10 bg-white/[0.06] text-zinc-200",
+      value: "text-white",
     },
   };
 
   return (
-    <Card data-testid={testId} className={`group overflow-hidden bg-gradient-to-br transition-all duration-200 hover:-translate-y-0.5 ${styles[accent].card}`}>
+    <Card data-testid={testId} className={`group overflow-hidden bg-gradient-to-br backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 ${styles[accent].card}`}>
       <CardContent className="relative p-4">
-        <div className="pointer-events-none absolute -right-7 -top-8 h-20 w-20 rounded-full bg-white/[0.04] blur-2xl transition-transform duration-300 group-hover:scale-150" />
         <div className="relative flex items-start justify-between gap-3">
           <p className="text-[10px] font-black uppercase tracking-[0.16em] text-zinc-400">{label}</p>
           <span className={`rounded-xl p-2 ${styles[accent].icon}`}><Icon className="h-4 w-4" /></span>

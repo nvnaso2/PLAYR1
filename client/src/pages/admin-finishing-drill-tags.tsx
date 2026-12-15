@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link, useSearch } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, Circle, Loader2, Pencil, X } from "lucide-react";
 import { DrillLibraryCard } from "@/components/drill-library-card";
@@ -41,14 +41,21 @@ function statusNeeds(drill: ReviewDrill, status: DrillTagReviewNeed | "complete"
 }
 
 export default function AdminFinishingDrillTagsPage() {
+  const [, setLocation] = useLocation();
   const search = useSearch();
   const section = new URLSearchParams(search).get("section");
-  if (section === "all") return <AdminDrillTagCatalogView view="all" />;
-  if (section === "all-shooting") return <AdminDrillTagCatalogView view="all-shooting" />;
-  if (section === "passing") return <AdminDrillTagCatalogView view="passing" />;
-  if (section === "finishing") return <AdminFinishingDrillTagsContent />;
-  if (section === "ball-handling") return <AdminBallHandlingBasicsPage />;
-  return <AdminShootingDrillTagsPage />;
+  const content = section === "all" ? <AdminDrillTagCatalogView view="all" />
+    : section === "all-shooting" ? <AdminDrillTagCatalogView view="all-shooting" />
+    : section === "passing" ? <AdminDrillTagCatalogView view="passing" />
+    : section === "finishing" ? <AdminFinishingDrillTagsContent />
+    : section === "ball-handling" ? <AdminBallHandlingBasicsPage />
+    : <AdminShootingDrillTagsPage />;
+  return <>
+    {content}
+    <Button type="button" variant="ghost" aria-label="Return to Train" title="Return to Train" onClick={() => setLocation("/admin?tab=training")} className="fixed right-3 top-[4.25rem] z-[80] h-10 w-10 rounded-full border border-white/15 bg-black/70 p-0 text-zinc-300 shadow-lg backdrop-blur-xl hover:border-orange-400/50 hover:bg-black hover:text-white sm:right-6" data-testid="button-return-to-train">
+      <X className="h-4 w-4" />
+    </Button>
+  </>;
 }
 
 function AdminFinishingDrillTagsContent() {
@@ -106,14 +113,17 @@ function AdminFinishingDrillTagsContent() {
   };
 
   return <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
+        <p className="mb-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-orange-300">Train · Drill review</p>
         <h1 className="whitespace-nowrap text-xl font-bold sm:text-2xl" data-testid="text-page-title">Drill Tags</h1>
         <div className="mt-3"><AdminDrillTagSectionTabs active="finishing" /></div>
       </div>
-      <div className="shrink-0 rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-right">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Completed</p>
-        <p className="text-lg font-bold tabular-nums"><span className="text-primary">{completedCount}</span> / {drills.length}</p>
+      <div className="flex shrink-0 items-start gap-2">
+        <div className="hidden rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-right sm:block">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">Completed</p>
+          <p className="text-lg font-bold tabular-nums text-white"><span className="text-orange-300">{completedCount}</span> / {drills.length}</p>
+        </div>
       </div>
     </div>
 
