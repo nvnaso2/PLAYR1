@@ -210,7 +210,7 @@ export interface IStorage {
   getAdminCommunityAnalytics(): Promise<any>;
   getAdminJournalAnalytics(): Promise<any>;
   getAdminLeadMagnetAnalytics(period?: string): Promise<any>;
-  getFirstOpenLocationDownloads(): Promise<Array<{ countryCode: string; regionCode: string | null; downloads: number }>>;
+  getFirstOpenLocationDownloads(excludeDemo?: boolean): Promise<Array<{ countryCode: string; regionCode: string | null; downloads: number }>>;
 
   // Brand Principles
   getBrandPrinciples(): Promise<BrandPrinciples | null>;
@@ -6891,7 +6891,7 @@ export class DatabaseStorage {
    *  - top 20 most engaged users
    *  - 20 at-risk users (recently engaged but slipping: score 15-40)
    */
-  async getEngagementScores(): Promise<{
+  async getEngagementScores(excludeDemo = false): Promise<{
     distribution: Array<{ bucket: string; count: number }>;
     users: Array<{ userId: string; name: string; email: string; role: string; score: number; logs28d: number; currentStreak: number; daysSinceLast: number | null; appDays28d: number; appEvents28d: number; createdAt: string | null; signedUpDaysAgo: number | null }>;
     topUsers: Array<{ userId: string; name: string; email: string; role: string; score: number; logs28d: number; currentStreak: number; daysSinceLast: number | null }>;
@@ -6900,19 +6900,24 @@ export class DatabaseStorage {
     activeUserCount: number;
   }> {
     const r = <T = any>(res: any): T[] => (res.rows ?? res) as T[];
+    const userDemoFilter = excludeDemo ? sql`u.id NOT LIKE 'playr1-demo-%'` : sql`TRUE`;
+    const eventDemoFilter = excludeDemo
+      ? sql`COALESCE(ae.metadata->>'demo', 'false') <> 'true' AND (ae.user_id IS NULL OR ae.user_id NOT LIKE 'playr1-demo-%')`
+      : sql`TRUE`;
 
     const rows = r(await db.execute(sql`
       WITH app_metrics AS (
         SELECT
-          user_id,
-          MAX(created_at) AS last_seen_at,
-          COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '28 days')::int AS app_events_28d,
-          COUNT(DISTINCT DATE(created_at)) FILTER (WHERE created_at >= NOW() - INTERVAL '28 days')::int AS app_days_28d,
-          COUNT(DISTINCT page) FILTER (WHERE created_at >= NOW() - INTERVAL '28 days' AND page IS NOT NULL)::int AS app_pages_28d,
-          COUNT(DISTINCT event) FILTER (WHERE created_at >= NOW() - INTERVAL '28 days')::int AS app_event_types_28d
-        FROM analytics_events
-        WHERE user_id IS NOT NULL
-        GROUP BY user_id
+          ae.user_id,
+          MAX(ae.created_at) AS last_seen_at,
+          COUNT(*) FILTER (WHERE ae.created_at >= NOW() - INTERVAL '28 days')::int AS app_events_28d,
+          COUNT(DISTINCT DATE(ae.created_at)) FILTER (WHERE ae.created_at >= NOW() - INTERVAL '28 days')::int AS app_days_28d,
+          COUNT(DISTINCT ae.page) FILTER (WHERE ae.created_at >= NOW() - INTERVAL '28 days' AND ae.page IS NOT NULL)::int AS app_pages_28d,
+          COUNT(DISTINCT ae.event) FILTER (WHERE ae.created_at >= NOW() - INTERVAL '28 days')::int AS app_event_types_28d
+        FROM analytics_events ae
+        WHERE ae.user_id IS NOT NULL
+          AND ${eventDemoFilter}
+        GROUP BY ae.user_id
       ),
       training_metrics AS (
         SELECT
@@ -6945,6 +6950,7 @@ export class DatabaseStorage {
         LEFT JOIN app_metrics a ON a.user_id = u.id
         LEFT JOIN training_metrics t ON t.user_id = u.id
         LEFT JOIN streak_metrics s ON s.user_id = u.id
+        WHERE ${userDemoFilter}
       )
       SELECT
         user_id,
@@ -8181,7 +8187,7 @@ export class DatabaseStorage {
    * Live activity feed — what's happening on the platform RIGHT NOW.
    * Designed to be polled every ~10 seconds from the admin Live tab.
    */
-  async getLiveActivity(): Promise<{
+  async getLiveActivity(excludeDemo = false): Promise<{
     activeNow: number;
     active15min: number;
     active60min: number;
@@ -8195,14 +8201,17 @@ export class DatabaseStorage {
   }> {
     const r = <T = any>(res: any): T[] => (res.rows ?? res) as T[];
     const r1 = (res: any): any => r(res)[0] ?? {};
+    const demoEventFilter = excludeDemo
+      ? sql`COALESCE(ae.metadata->>'demo', 'false') <> 'true' AND (ae.user_id IS NULL OR ae.user_id NOT LIKE 'playr1-demo-%')`
+      : sql`TRUE`;
 
     const counts = r1(await db.execute(sql`
       SELECT
-        (SELECT COUNT(DISTINCT user_id) FROM analytics_events WHERE created_at >= NOW() - INTERVAL '5 minutes' AND user_id IS NOT NULL)::int  AS active_now,
-        (SELECT COUNT(DISTINCT user_id) FROM analytics_events WHERE created_at >= NOW() - INTERVAL '15 minutes' AND user_id IS NOT NULL)::int AS active_15min,
-        (SELECT COUNT(DISTINCT user_id) FROM analytics_events WHERE created_at >= NOW() - INTERVAL '60 minutes' AND user_id IS NOT NULL)::int AS active_60min,
-        (SELECT COUNT(*) FROM analytics_events WHERE created_at >= NOW() - INTERVAL '15 minutes')::int AS events_15min,
-        (SELECT COUNT(*) FROM analytics_events WHERE created_at >= NOW() - INTERVAL '60 minutes')::int AS events_60min
+        (SELECT COUNT(DISTINCT ae.user_id) FROM analytics_events ae WHERE ae.created_at >= NOW() - INTERVAL '5 minutes' AND ae.user_id IS NOT NULL AND ${demoEventFilter})::int  AS active_now,
+        (SELECT COUNT(DISTINCT ae.user_id) FROM analytics_events ae WHERE ae.created_at >= NOW() - INTERVAL '15 minutes' AND ae.user_id IS NOT NULL AND ${demoEventFilter})::int AS active_15min,
+        (SELECT COUNT(DISTINCT ae.user_id) FROM analytics_events ae WHERE ae.created_at >= NOW() - INTERVAL '60 minutes' AND ae.user_id IS NOT NULL AND ${demoEventFilter})::int AS active_60min,
+        (SELECT COUNT(*) FROM analytics_events ae WHERE ae.created_at >= NOW() - INTERVAL '15 minutes' AND ${demoEventFilter})::int AS events_15min,
+        (SELECT COUNT(*) FROM analytics_events ae WHERE ae.created_at >= NOW() - INTERVAL '60 minutes' AND ${demoEventFilter})::int AS events_60min
     `));
 
     // Per-minute event counts for last 60 minutes (for sparkline)
@@ -8221,6 +8230,7 @@ export class DatabaseStorage {
       LEFT JOIN analytics_events ae
         ON date_trunc('minute', ae.created_at) = m.minute
        AND ae.created_at >= NOW() - INTERVAL '60 minutes'
+       AND ${demoEventFilter}
       GROUP BY m.minute
       ORDER BY m.minute ASC
     `));
@@ -8234,6 +8244,7 @@ export class DatabaseStorage {
       LEFT JOIN users u ON u.id = ae.user_id
       WHERE ae.created_at >= NOW() - INTERVAL '60 minutes'
         AND ae.user_id IS NOT NULL
+        AND ${demoEventFilter}
       GROUP BY ae.user_id, u.first_name, u.last_name, u.email
       ORDER BY event_count DESC, ae.user_id ASC
       LIMIT 10
@@ -8246,6 +8257,7 @@ export class DatabaseStorage {
         EXTRACT(EPOCH FROM (NOW() - ae.created_at))::int AS age_sec
       FROM analytics_events ae
       LEFT JOIN users u ON u.id = ae.user_id
+      WHERE ${demoEventFilter}
       ORDER BY ae.created_at DESC, ae.id DESC
       LIMIT 50
     `));
@@ -8267,6 +8279,7 @@ export class DatabaseStorage {
         FROM analytics_events ae
         WHERE ae.created_at >= NOW() - INTERVAL '60 minutes'
           AND ae.metadata ? 'geo'
+          AND ${demoEventFilter}
       )
       SELECT
         country,
@@ -8332,14 +8345,18 @@ export class DatabaseStorage {
    * Coarse location counts for each user's first authenticated app open.
    * This is the app's download proxy; raw IP addresses are never persisted.
    */
-  async getFirstOpenLocationDownloads(): Promise<Array<{ countryCode: string; regionCode: string | null; downloads: number }>> {
+  async getFirstOpenLocationDownloads(excludeDemo = false): Promise<Array<{ countryCode: string; regionCode: string | null; downloads: number }>> {
+    const demoEventFilter = excludeDemo
+      ? sql`COALESCE(ae.metadata->>'demo', 'false') <> 'true' AND ae.user_id NOT LIKE 'playr1-demo-%'`
+      : sql`TRUE`;
     const rows = ((await db.execute(sql`
       WITH first_opens AS (
-        SELECT user_id, MIN(created_at) AS first_open_at
-        FROM analytics_events
-        WHERE user_id IS NOT NULL
-          AND event = 'app_open'
-        GROUP BY user_id
+        SELECT ae.user_id, MIN(ae.created_at) AS first_open_at
+        FROM analytics_events ae
+        WHERE ae.user_id IS NOT NULL
+          AND ae.event = 'app_open'
+          AND ${demoEventFilter}
+        GROUP BY ae.user_id
       ),
       first_open_geo AS (
         SELECT DISTINCT ON (fo.user_id)
@@ -8351,6 +8368,7 @@ export class DatabaseStorage {
           ON ae.user_id = fo.user_id
          AND ae.created_at >= fo.first_open_at
          AND ae.created_at <= fo.first_open_at + INTERVAL '30 minutes'
+         AND ${demoEventFilter}
         WHERE ae.metadata ? 'geo'
           AND ae.metadata->'geo'->>'country' ~ '^[A-Za-z]{2}$'
         ORDER BY fo.user_id, ae.created_at ASC, ae.id ASC

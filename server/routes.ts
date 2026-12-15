@@ -14205,7 +14205,8 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       const userId = req.user!.claims.sub;
       const adminCheck = await storage.isUserAdmin(userId);
       if (!adminCheck) return res.status(403).json({ message: "Admins only" });
-      const data = await storage.getEngagementScores();
+      const excludeDemo = req.query.excludeDemo === "true";
+      const data = await storage.getEngagementScores(excludeDemo);
       res.json(data);
     } catch (err) {
       console.error("Error getting engagement scores:", err);
@@ -14293,7 +14294,8 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       const userId = req.user!.claims.sub;
       const adminCheck = await storage.isUserAdmin(userId);
       if (!adminCheck) return res.status(403).json({ message: "Admins only" });
-      const data = await storage.getLiveActivity();
+      const excludeDemo = req.query.excludeDemo === "true";
+      const data = await storage.getLiveActivity(excludeDemo);
       // Hint clients not to cache this
       res.setHeader("Cache-Control", "no-store");
       res.json(data);
@@ -14308,7 +14310,8 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       const userId = req.user!.claims.sub;
       const adminCheck = await storage.isUserAdmin(userId);
       if (!adminCheck) return res.status(403).json({ message: "Admins only" });
-      const locations = await storage.getFirstOpenLocationDownloads();
+      const excludeDemo = req.query.excludeDemo === "true";
+      const locations = await storage.getFirstOpenLocationDownloads(excludeDemo);
       res.setHeader("Cache-Control", "private, max-age=300");
       res.json({ locations });
     } catch (err) {
