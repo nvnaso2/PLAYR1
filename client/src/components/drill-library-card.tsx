@@ -6,11 +6,13 @@ export function DrillLibraryCard({
   link = true,
   href,
   fitContent = false,
+  onEdit,
 }: {
   drill: Drill;
   link?: boolean;
   href?: string;
   fitContent?: boolean;
+  onEdit?: () => void;
 }) {
-  return <DrillCard drill={drill} viewMode="grid" hubFeatured fitContent={fitContent} link={link} href={href} />;
+  return <DrillCard drill={drill} viewMode="grid" hubFeatured fitContent={fitContent} link={link} href={href} onEdit={onEdit} />;
 }

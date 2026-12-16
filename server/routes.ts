@@ -1786,10 +1786,10 @@ export async function registerRoutes(
   app.post("/api/drills", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
     try {
       const data = insertDrillSchema.parse(req.body);
+      const reviewState = buildDrillReviewStateUpdate(data, data.videoUrl ? [] : ["video"]);
       const drill = await storage.createDrill({
         ...data,
-        tagsReviewed: false,
-        tagReviewStage: "diagram-tags",
+        ...reviewState,
         variationOfDrillId: null,
       });
       

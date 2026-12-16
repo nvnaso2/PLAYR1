@@ -206,7 +206,15 @@ export default function TrainingLogPage() {
   const { openProOffer } = useProUpgrade();
   const { toast } = useToast();
   const searchParams = useSearch();
-  const showWorkoutChoiceOnReturn = new URLSearchParams(searchParams).get("workoutChoice") === "1";
+  const routeParams = new URLSearchParams(searchParams);
+  const isCatalogDrillCreate = routeParams.get("catalog") === "1";
+  const requestedCatalogReturnTo = routeParams.get("returnTo") ?? "";
+  const catalogCreateReturnTo = requestedCatalogReturnTo.startsWith("/admin/drill-tags")
+    ? requestedCatalogReturnTo
+    : "/admin/drill-tags";
+  const requestedDrillCategory = routeParams.get("category");
+  const createDrillDefaultCategory = DRILL_CATEGORIES.find((category) => category === requestedDrillCategory) ?? "ball-handling";
+  const showWorkoutChoiceOnReturn = routeParams.get("workoutChoice") === "1";
   const [location, setLocation] = useLocation();
   const [workoutReturnTo, setWorkoutReturnTo] = useState(() => {
     const params = new URLSearchParams(searchParams);
@@ -699,7 +707,7 @@ export default function TrainingLogPage() {
     defaultValues: {
       title: "",
       description: "",
-      category: "ball-handling",
+      category: createDrillDefaultCategory,
       difficulty: "beginner",
       trackShots: false,
       isShared: false,
@@ -712,6 +720,20 @@ export default function TrainingLogPage() {
     drillDiagramData?.elements.length
     && (isBallHandlingDrill ? drillDiagramData.mode === "ball-handling" : drillDiagramData.mode !== "ball-handling"),
   );
+
+  const resetCreateDrillDialog = () => {
+    setIsCreateDrillOpen(false);
+    setIsDrillDiagramOpen(false);
+    setIsMoreOptionsOpen(false);
+    createDrillForm.reset();
+    setSelectedMetricTemplateIds([]);
+    setPresetRounds([]);
+    setDrillDiagramData(null);
+    setDrillVideoFile(null);
+    setDrillVideoUploading(false);
+    setDrillVideoProgress(0);
+    if (isCatalogDrillCreate) setLocation(catalogCreateReturnTo);
+  };
 
   // Save workout form
   const saveWorkoutForm = useForm<SaveWorkoutFormData>({
@@ -751,7 +773,7 @@ export default function TrainingLogPage() {
         setDrillVideoUploading(false);
         videoUrl = objectPath;
       }
-      const response = await apiRequest("POST", "/api/user/drills", {
+      const response = await apiRequest("POST", isCatalogDrillCreate ? "/api/drills" : "/api/user/drills", {
         ...data,
         diagramData: drillDiagramData,
         ...(videoUrl ? { videoUrl } : {}),
@@ -768,15 +790,11 @@ export default function TrainingLogPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/drills'] });
       queryClient.invalidateQueries({ queryKey: ['/api/user/my-drills'] });
+      if (isCatalogDrillCreate) {
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/drill-tag-review"] });
+      }
       toast({ title: "Drill created successfully" });
-      setIsCreateDrillOpen(false);
-      createDrillForm.reset();
-      setSelectedMetricTemplateIds([]);
-      setPresetRounds([]);
-      setDrillDiagramData(null);
-      setDrillVideoFile(null);
-      setDrillVideoUploading(false);
-      setDrillVideoProgress(0);
+      resetCreateDrillDialog();
     },
     onError: (error: Error) => {
       toast({ title: "Failed to create drill", description: error.message, variant: "destructive" });
@@ -2631,16 +2649,8 @@ export default function TrainingLogPage() {
             History
           </Button>
           <Dialog open={isCreateDrillOpen} onOpenChange={(open) => {
-            setIsCreateDrillOpen(open);
-            if (!open) {
-              setIsDrillDiagramOpen(false);
-              setIsMoreOptionsOpen(false);
-              createDrillForm.reset();
-              setSelectedMetricTemplateIds([]);
-              setPresetRounds([]);
-              setDrillDiagramData(null);
-              setDrillVideoFile(null);
-            }
+            if (open) setIsCreateDrillOpen(true);
+            else resetCreateDrillDialog();
           }}>
             <DialogContent className={isDrillDiagramOpen
               ? "z-[120] box-border flex max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-[42rem] min-w-0 flex-col gap-0 overflow-hidden rounded-2xl border border-white/15 bg-black p-0 text-zinc-100 shadow-[0_24px_90px_rgba(0,0,0,.72)]"
@@ -2935,14 +2945,7 @@ export default function TrainingLogPage() {
                   </div>
 
                   <DialogFooter className="mt-3 flex-shrink-0 flex-col-reverse border-t border-zinc-800 pt-4 sm:flex-row">
-                    <Button className="w-full rounded-full border-zinc-700 bg-transparent text-zinc-300 hover:bg-zinc-900 sm:w-auto" type="button" variant="outline" onClick={() => {
-                      setIsCreateDrillOpen(false);
-                      setIsDrillDiagramOpen(false);
-                      setSelectedMetricTemplateIds([]);
-                      setPresetRounds([]);
-                      setDrillDiagramData(null);
-                      setDrillVideoFile(null);
-                    }}>
+                    <Button className="w-full rounded-full border-zinc-700 bg-transparent text-zinc-300 hover:bg-zinc-900 sm:w-auto" type="button" variant="outline" onClick={resetCreateDrillDialog}>
                       Cancel
                     </Button>
                     <Button className="w-full rounded-full bg-[#f26a1b] font-bold text-black hover:bg-[#ff7a2f] sm:w-auto" type="submit" disabled={createDrillMutation.isPending || drillVideoUploading || !hasCompatibleDrillDiagram} data-testid="button-save-drill">

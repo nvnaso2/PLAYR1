@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useSearch } from "wouter";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Check, Circle, Loader2, Pencil, X } from "lucide-react";
+import { Check, Circle, Loader2, X } from "lucide-react";
 import { DrillLibraryCard } from "@/components/drill-library-card";
 import { DrillDiagramBuilder } from "@/components/drill-diagram-builder";
 import type { DrillDiagram } from "@/components/drill-diagram-builder";
@@ -126,19 +126,8 @@ function AdminFinishingDrillTagsContent() {
             <span className="text-xs text-muted-foreground">{rowDrills.length}</span>
           </div>
           {rowDrills.length ? <div className="flex snap-x items-start gap-3 overflow-x-auto pb-3">
-            {rowDrills.map((drill) => <div key={`${row.id}-${drill.id}`} className="relative h-fit w-[190px] shrink-0 self-start snap-start sm:w-[220px]">
-              <DrillLibraryCard drill={drill} href={`/drill/${drill.id}?from=admin-drill-tags`} fitContent />
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                aria-label={`Edit ${drill.title}`}
-                title="Edit drill"
-                onClick={() => beginEdit(drill)}
-                className="absolute right-2 top-2 z-20 h-8 w-8 rounded-full border border-white/20 bg-black/85 text-white shadow-md backdrop-blur-sm hover:border-white/50 hover:bg-black"
-              >
-                <Pencil className="h-4 w-4" />
-              </Button>
+            {rowDrills.map((drill) => <div key={`${row.id}-${drill.id}`} className="h-fit w-[190px] shrink-0 self-start snap-start sm:w-[220px]">
+              <DrillLibraryCard drill={drill} href={`/drill/${drill.id}?from=admin-drill-tags`} fitContent onEdit={() => beginEdit(drill)} />
             </div>)}
           </div> : <p className="text-sm text-muted-foreground">No drills in this status.</p>}
         </section>;
