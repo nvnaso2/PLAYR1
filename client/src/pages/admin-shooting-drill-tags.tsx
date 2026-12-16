@@ -2,14 +2,13 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, Circle, Loader2, Pencil, X } from "lucide-react";
 import { DrillLibraryCard } from "@/components/drill-library-card";
-import { AdminDrillTagSectionTabs } from "@/components/admin-drill-tag-section-tabs";
 import { DrillDiagramBuilder } from "@/components/drill-diagram-builder";
 import type { DrillDiagram } from "@/components/drill-diagram-builder";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AdminDrillTagsHeader } from "@/components/admin-drill-tags-header";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { DRILL_TAG_CATALOG_IDS } from "@/lib/drill-tag-catalog";
 import type { Drill, DrillDiagramData, DrillTagReviewNeed } from "@shared/schema";
 import { WORKOUT_SKILL_OPTIONS, type WorkoutSkillTag } from "@shared/workout-builder-taxonomy";
 
@@ -165,8 +164,9 @@ export default function AdminShootingDrillTagsPage() {
   const [form, setForm] = useState<Partial<ReviewDrill>>({});
   const [needs, setNeeds] = useState<DrillTagReviewNeed[]>([]);
   const drills = useMemo(() => allDrills.filter((drill) =>
-    DRILL_TAG_CATALOG_IDS.has(drill.id) && DRILL_IDS.has(drill.id) && drill.category === "shooting",
-  ).map((drill) => ({ ...drill, tagReviewNeeds: drill.tagReviewNeeds ?? [] })), [allDrills]);
+    drill.category === "shooting",
+  ).map((drill) => ({ ...drill, tagReviewNeeds: drill.tagReviewNeeds ?? [] }))
+    .sort((a, b) => Number(DRILL_IDS.has(b.id)) - Number(DRILL_IDS.has(a.id))), [allDrills]);
   const categoryDrills = drills.filter((drill) => (drill.workoutTags ?? []).includes(activeTag));
   const completed = categoryDrills.filter((drill) => !drill.tagReviewNeeds.length).length;
   const shown = categoryDrills.filter((drill) => true);
@@ -205,10 +205,7 @@ export default function AdminShootingDrillTagsPage() {
   };
 
   return <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h1 className="text-xl font-bold sm:text-2xl">Drill Tags · Shooting</h1><div className="mt-3"><AdminDrillTagSectionTabs active="shooting" /></div></div>
-      <div className="rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-right"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Completed</p><p className="text-lg font-bold tabular-nums"><span className="text-primary">{completed}</span> / {categoryDrills.length}</p></div>
-    </div>
+    <AdminDrillTagsHeader active="shooting" completed={completed} total={categoryDrills.length} />
     <nav aria-label="Shooting drill tags" className="flex gap-2 overflow-x-auto pb-2">
       {FORMAT_TAGS.map((tag) => <button key={tag.value} type="button" aria-pressed={activeTag === tag.value} onClick={() => setActiveTag(tag.value)} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${activeTag === tag.value ? "border-orange-400 bg-orange-500 text-black" : "border-white/15 text-zinc-300 hover:border-orange-400/60"}`}>{tag.label}</button>)}
     </nav>

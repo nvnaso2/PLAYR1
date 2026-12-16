@@ -1,10 +1,10 @@
-import { Link } from "wouter";
+import { useLocation } from "wouter";
+import { ChevronDown } from "lucide-react";
 
-export type DrillTagSection = "all" | "all-shooting" | "finishing" | "shooting" | "ball-handling" | "passing";
+export type DrillTagSection = "all" | "finishing" | "shooting" | "ball-handling" | "passing";
 
 const SECTIONS: { id: DrillTagSection; label: string; href: string }[] = [
   { id: "all", label: "All", href: "/admin/drill-tags?section=all" },
-  { id: "all-shooting", label: "All Shooting", href: "/admin/drill-tags?section=all-shooting" },
   { id: "finishing", label: "Finishing", href: "/admin/drill-tags?section=finishing" },
   { id: "shooting", label: "Shooting", href: "/admin/drill-tags?section=shooting" },
   { id: "ball-handling", label: "Ball Handling", href: "/admin/drill-tags/ball-handling-basics" },
@@ -12,22 +12,22 @@ const SECTIONS: { id: DrillTagSection; label: string; href: string }[] = [
 ];
 
 export function AdminDrillTagSectionTabs({ active }: { active: DrillTagSection }) {
+  const [, setLocation] = useLocation();
   return (
-    <nav aria-label="Drill tag categories" className="flex w-fit flex-wrap gap-1 rounded-xl border border-white/10 bg-zinc-900/80 p-1">
-      {SECTIONS.map((section) => (
-        <Link
-          key={section.id}
-          href={section.href}
-          aria-current={active === section.id ? "page" : undefined}
-          className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-            active === section.id
-              ? "bg-orange-500 text-black shadow-sm"
-              : "text-zinc-300 hover:bg-white/10 hover:text-white"
-          }`}
-        >
-          {section.label}
-        </Link>
-      ))}
-    </nav>
+    <label className="relative inline-flex w-fit items-center">
+      <span className="sr-only">Drill tag category</span>
+      <select
+        aria-label="Drill tag category"
+        value={active}
+        onChange={(event) => {
+          const selected = SECTIONS.find((section) => section.id === event.target.value);
+          if (selected) setLocation(selected.href);
+        }}
+        className="h-10 min-w-40 appearance-none rounded-xl border border-white/10 bg-black/60 px-3 pr-10 text-sm font-semibold text-zinc-100 outline-none transition hover:border-orange-700/50 focus:ring-2 focus:ring-white"
+      >
+        {SECTIONS.map((section) => <option key={section.id} value={section.id} className="bg-zinc-900 text-zinc-100">{section.label}</option>)}
+      </select>
+      <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 h-4 w-4 text-orange-700" />
+    </label>
   );
 }

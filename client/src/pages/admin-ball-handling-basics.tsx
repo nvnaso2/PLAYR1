@@ -1,16 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, Circle, Loader2, Pencil, X } from "lucide-react";
-import { Link } from "wouter";
 import { DrillLibraryCard } from "@/components/drill-library-card";
 import { BallHandlingDiagramBuilder } from "@/components/ball-handling-diagram-builder";
 import type { BallHandlingDiagramData } from "@/components/ball-handling-diagram-builder";
 import { Button } from "@/components/ui/button";
-import { AdminDrillTagSectionTabs } from "@/components/admin-drill-tag-section-tabs";
+import { AdminDrillTagsHeader } from "@/components/admin-drill-tags-header";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { DRILL_TAG_CATALOG_IDS } from "@/lib/drill-tag-catalog";
 import type { Drill, DrillDiagramData, DrillTagReviewNeed, DrillVariation } from "@shared/schema";
 
 type ReviewDrill = Drill & { tagReviewNeeds: DrillTagReviewNeed[] };
@@ -72,7 +70,7 @@ export default function AdminBallHandlingBasicsPage() {
     void queryClient.invalidateQueries({ queryKey });
   }, []);
   const drills = useMemo(() => allDrills.filter((drill) =>
-    DRILL_TAG_CATALOG_IDS.has(drill.id) && drill.category === "ball-handling",
+    drill.category === "ball-handling",
   ).map((drill) => ({ ...drill, tagReviewNeeds: drill.tagReviewNeeds ?? [] })), [allDrills]);
   const [editing, setEditing] = useState<ReviewDrill | null>(null);
   const [form, setForm] = useState<Partial<ReviewDrill>>({});
@@ -130,10 +128,7 @@ export default function AdminBallHandlingBasicsPage() {
   };
 
   return <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h1 className="text-xl font-bold sm:text-2xl">Drill Tags · Ball Handling</h1><div className="mt-3"><AdminDrillTagSectionTabs active="ball-handling" /></div></div>
-      <div className="rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-right"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Completed</p><p className="text-lg font-bold tabular-nums"><span className="text-primary">{completed}</span> / {drills.length}</p></div>
-    </div>
+    <AdminDrillTagsHeader active="ball-handling" completed={completed} total={drills.length} />
     {isLoading && <div className={gridClass}>{Array.from({ length: 5 }, (_, i) => <div key={i} className="h-32 animate-pulse rounded-lg bg-muted/40" />)}</div>}
     {isError && <p role="alert" className="text-sm text-destructive">Could not load Ball Handling drills.</p>}
     {!isLoading && !isError && <div className="space-y-7">{STATUS_ROWS.map((row) => {

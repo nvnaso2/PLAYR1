@@ -130,14 +130,16 @@ function getAdminTrainingPage(routeLocation: string): AdminTrainingPage {
     : "home";
 }
 
-function DrillForm({ 
+export function DrillForm({
   drill, 
   onSuccess, 
-  onCancel 
+  onCancel,
+  defaultCategory,
 }: { 
   drill?: Drill; 
   onSuccess: () => void;
   onCancel: () => void;
+  defaultCategory?: DrillCategory;
 }) {
   const { toast } = useToast();
   const isEditing = !!drill;
@@ -259,7 +261,7 @@ function DrillForm({
     defaultValues: {
       title: drill?.title || "",
       description: drill?.description || "",
-      category: drill?.category || "ball-handling",
+      category: drill?.category || defaultCategory || "ball-handling",
       difficulty: drill?.difficulty || "beginner",
       skillTags: drill?.skillTags || [],
       workoutTags: drill?.workoutTags || [],
@@ -2828,17 +2830,17 @@ export default function AdminPage() {
         {activeTab === "training" && trainingTab === "home" && (
           <Popover>
             <PopoverTrigger asChild>
-              <button type="button" aria-label="Training settings" title="Training settings" className="flex h-10 w-10 items-center justify-center rounded-full border border-orange-300/70 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 text-zinc-950 shadow-[0_0_16px_rgba(249,115,22,0.2)] transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-[#080808]">
+              <button type="button" aria-label="Training settings" title="Training settings" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/50 text-orange-700 transition hover:border-orange-700/60 hover:bg-white/[0.04] focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-[#080808]">
                 <Settings2 className="h-4 w-4" />
               </button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-56 border-white/10 bg-zinc-950/95 p-2 text-zinc-100 backdrop-blur-xl">
               <p className="px-2 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-500">Training settings</p>
               <button type="button" onClick={() => setLocation("/admin/brand-principles")} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-zinc-200 transition hover:bg-white/[0.06] hover:text-white focus:outline-none focus:ring-2 focus:ring-white">
-                <Brain className="h-4 w-4 text-orange-500" />Brand Principles
+                <Brain className="h-4 w-4 text-orange-700" />Brand Principles
               </button>
               <button type="button" onClick={() => setLocation("/admin?tab=configuration")} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-zinc-200 transition hover:bg-white/[0.06] hover:text-white focus:outline-none focus:ring-2 focus:ring-white">
-                <Settings2 className="h-4 w-4 text-orange-500" />Training Configuration
+                <Settings2 className="h-4 w-4 text-orange-700" />Training Configuration
               </button>
             </PopoverContent>
           </Popover>
@@ -2904,11 +2906,11 @@ export default function AdminPage() {
                   key={label}
                   type="button"
                   onClick={() => setLocation(href)}
-                  className="group flex min-h-24 items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.035] px-5 py-5 text-left text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-xl transition hover:border-orange-500/60 hover:bg-white/[0.06] focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-[#080808] sm:min-h-28 sm:px-6"
+                  className="group flex min-h-24 items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.035] px-5 py-5 text-left text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-xl transition hover:border-orange-700/50 hover:bg-white/[0.06] focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-[#080808] sm:min-h-28 sm:px-6"
                   data-testid={`button-training-${label.toLowerCase()}`}
                 >
                   <span className="flex items-center gap-4">
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-orange-300/70 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 text-zinc-950 shadow-[0_0_14px_rgba(249,115,22,0.18)] transition group-hover:brightness-110">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-black/40 text-orange-700 transition group-hover:border-orange-700/40">
                       <Icon className="h-5 w-5" />
                     </span>
                     <span className="font-heading text-lg font-bold uppercase tracking-wide sm:text-xl">{label}</span>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link, useLocation, useSearch } from "wouter";
+import { useSearch } from "wouter";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, Circle, Loader2, Pencil, X } from "lucide-react";
 import { DrillLibraryCard } from "@/components/drill-library-card";
@@ -9,13 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { DRILL_TAG_CATALOG_IDS } from "@/lib/drill-tag-catalog";
 import type { Drill, DrillDiagramData, DrillTagReviewNeed } from "@shared/schema";
 import { WORKOUT_SKILL_OPTIONS } from "@shared/workout-builder-taxonomy";
 import { AdminDrillTagCatalogView } from "@/components/admin-drill-tag-catalog-view";
+import { AdminDrillTagsHeader } from "@/components/admin-drill-tags-header";
 import AdminBallHandlingBasicsPage from "@/pages/admin-ball-handling-basics";
 import AdminShootingDrillTagsPage from "@/pages/admin-shooting-drill-tags";
-import { AdminDrillTagSectionTabs } from "@/components/admin-drill-tag-section-tabs";
 
 type ReviewDrill = Drill & { tagReviewNeeds: DrillTagReviewNeed[] };
 
@@ -41,11 +40,10 @@ function statusNeeds(drill: ReviewDrill, status: DrillTagReviewNeed | "complete"
 }
 
 export default function AdminFinishingDrillTagsPage() {
-  const [, setLocation] = useLocation();
   const search = useSearch();
   const section = new URLSearchParams(search).get("section");
   const content = !section || section === "all" ? <AdminDrillTagCatalogView view="all" />
-    : section === "all-shooting" ? <AdminDrillTagCatalogView view="all-shooting" />
+    : section === "all-shooting" ? <AdminShootingDrillTagsPage />
     : section === "passing" ? <AdminDrillTagCatalogView view="passing" />
     : section === "finishing" ? <AdminFinishingDrillTagsContent />
     : section === "ball-handling" ? <AdminBallHandlingBasicsPage />
@@ -53,9 +51,6 @@ export default function AdminFinishingDrillTagsPage() {
     : <AdminDrillTagCatalogView view="all" />;
   return <>
     {content}
-    <Button type="button" variant="ghost" aria-label="Return to Train" title="Return to Train" onClick={() => setLocation("/admin?tab=training")} className="fixed right-3 top-[4.25rem] z-[80] h-10 w-10 rounded-full border border-white/15 bg-black/70 p-0 text-zinc-300 shadow-lg backdrop-blur-xl hover:border-orange-400/50 hover:bg-black hover:text-white sm:right-6" data-testid="button-return-to-train">
-      <X className="h-4 w-4" />
-    </Button>
   </>;
 }
 
@@ -66,7 +61,7 @@ function AdminFinishingDrillTagsContent() {
   const [form, setForm] = useState<Partial<ReviewDrill>>({});
   const [needs, setNeeds] = useState<DrillTagReviewNeed[]>([]);
   const drills = useMemo(() => allDrills.filter((drill) =>
-    DRILL_TAG_CATALOG_IDS.has(drill.id) && drill.category === "finishing",
+    drill.category === "finishing",
   ).map((drill) => ({
     ...drill,
     tagReviewNeeds: drill.tagReviewNeeds ?? [],
@@ -114,19 +109,7 @@ function AdminFinishingDrillTagsContent() {
   };
 
   return <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
-    <div className="flex items-start justify-between gap-3">
-      <div className="min-w-0">
-        <p className="mb-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-orange-300">Train · Drill review</p>
-        <h1 className="whitespace-nowrap text-xl font-bold sm:text-2xl" data-testid="text-page-title">Drill Tags</h1>
-        <div className="mt-3"><AdminDrillTagSectionTabs active="finishing" /></div>
-      </div>
-      <div className="flex shrink-0 items-start gap-2">
-        <div className="hidden rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-right sm:block">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">Completed</p>
-          <p className="text-lg font-bold tabular-nums text-white"><span className="text-orange-300">{completedCount}</span> / {drills.length}</p>
-        </div>
-      </div>
-    </div>
+    <AdminDrillTagsHeader active="finishing" completed={completedCount} total={drills.length} />
 
     {isLoading ? <div className={drillGridClass}>{Array.from({ length: 8 }, (_, index) => <div key={index} className="h-[128px] animate-pulse rounded-lg bg-muted/40" />)}</div> : null}
     {isError ? <p role="alert" className="text-sm text-destructive">Could not load the finishing drills.</p> : null}
