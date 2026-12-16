@@ -185,18 +185,18 @@ export function CohortBaselineWorkoutDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="!left-0 !top-auto !bottom-0 !translate-x-0 !translate-y-0 !max-w-none max-h-[90dvh] overflow-y-auto !rounded-t-[26px] border-white/10 bg-[#101010] p-0 text-white shadow-[0_-16px_60px_rgba(0,0,0,.55)] sm:!left-1/2 sm:!top-1/2 sm:!bottom-auto sm:!-translate-x-1/2 sm:!-translate-y-1/2 sm:!max-w-xl sm:!rounded-[24px]">
-        <div className="mx-auto mt-3 h-1.5 w-12 rounded-full bg-zinc-700 sm:hidden" aria-hidden="true" />
-        <div className="px-5 pb-6 pt-5 sm:px-7 sm:pb-7 sm:pt-7">
+      <DialogContent className="!left-0 !top-auto !bottom-0 !translate-x-0 !translate-y-0 !max-w-none max-h-[100dvh] overflow-y-hidden !rounded-t-[26px] border-white/10 bg-[#101010] p-0 text-white shadow-[0_-16px_60px_rgba(0,0,0,.55)] sm:!left-1/2 sm:!top-1/2 sm:!bottom-auto sm:!-translate-x-1/2 sm:!-translate-y-1/2 sm:!max-w-xl sm:!rounded-[24px]">
+        <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-zinc-700 sm:hidden" aria-hidden="true" />
+        <div className="px-4 pb-3 pt-3 sm:px-7 sm:pb-7 sm:pt-7">
           <DialogHeader className="pr-8 text-left">
-            <DialogTitle className="font-heading text-2xl uppercase tracking-wide text-white">Log Shooting</DialogTitle>
-            <DialogDescription className="text-sm text-zinc-400">
+            <DialogTitle className="font-heading text-xl uppercase tracking-wide text-white">Log Shooting</DialogTitle>
+            <DialogDescription className="text-xs text-zinc-400">
               {checkpoint?.label ?? "Your checkpoint"} · Complete this workout in the regular training log.
             </DialogDescription>
           </DialogHeader>
 
           {drillsQuery.isLoading ? (
-            <div className="mt-6 flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-black/40 py-10 text-sm text-zinc-400">
+            <div className="mt-3 flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-black/40 py-6 text-sm text-zinc-400">
               <Loader2 className="h-4 w-4 animate-spin" /> Loading your shooting drills…
             </div>
           ) : drillsQuery.isError ? (
@@ -212,35 +212,35 @@ export function CohortBaselineWorkoutDialog({
               The saved drill targets could not be loaded. Try again before starting so the workout uses the library targets.
             </p>
           ) : (
-            <div className="mt-5 space-y-3">
+            <div className="mt-3 space-y-2">
               {grouped.map(({ category, items }) => {
                 const style = sectionStyle[category];
                 const Icon = style.icon;
                 return (
                   <section
                     key={category}
-                    className="rounded-2xl border bg-black/45 p-4"
+                    className="rounded-xl border bg-black/45 px-3 py-2"
                     style={{ borderColor: `${style.color}55` }}
                     aria-label={style.label}
                   >
                     <div className="flex items-center justify-between gap-3">
-                      <h3 className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.16em]" style={{ color: style.color }}>
-                        <Icon className="h-4 w-4" aria-hidden="true" /> {style.label}
+                      <h3 className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.14em]" style={{ color: style.color }}>
+                        <Icon className="h-3.5 w-3.5" aria-hidden="true" /> {style.label}
                       </h3>
                       {category === "catchAndShoot" && <span className="text-sm font-black text-white">100 <span className="text-[9px] font-semibold text-zinc-500">SHOTS</span></span>}
                       {category === "freeThrows" && <span className="text-sm font-black text-white">50 <span className="text-[9px] font-semibold text-zinc-500">SHOTS</span></span>}
                     </div>
-                    <div className="mt-3 divide-y divide-white/[0.08]">
+                    <div className="mt-1.5 divide-y divide-white/[0.08]">
                       {items.map(({ item, drill, index }) => {
                         const target = item.fixedTarget ?? getPresetAttemptTarget(drill, metricQueries[index]?.data);
                         return (
-                          <div key={item.title} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                          <div key={item.title} className="flex items-center justify-between gap-3 py-1.5 first:pt-0 last:pb-0">
                             <div className="min-w-0">
-                              <p className="truncate text-sm font-semibold text-white">{item.title}</p>
-                              <p className="mt-0.5 text-[10px] text-zinc-500">{item.description}</p>
+                              <p className="truncate text-[13px] font-semibold leading-4 text-white">{item.title}</p>
+                              <p className="mt-0.5 text-[9px] leading-3 text-zinc-500">{item.description}</p>
                             </div>
                             {category === "onTheMove" && (
-                              <span className="shrink-0 text-right text-[10px] font-bold text-zinc-300">
+                              <span className="shrink-0 text-right text-[9px] font-bold text-zinc-300">
                                 {target ? `${target} shots` : "Saved drill target"}
                               </span>
                             )}
@@ -252,29 +252,29 @@ export function CohortBaselineWorkoutDialog({
                 );
               })}
 
-              <section className="rounded-2xl border bg-black/45 p-4" style={{ borderColor: `${sectionStyle.confidence.color}55` }} aria-label="Confidence quiz">
-                <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.16em]" style={{ color: sectionStyle.confidence.color }}>
-                  <Brain className="h-4 w-4" aria-hidden="true" /> Confidence
-                  <span className="ml-auto rounded-full border border-sky-300/20 px-2 py-1 text-[8px] tracking-wide text-sky-200">NEXT STEP</span>
+              <section className="rounded-xl border bg-black/45 px-3 py-2" style={{ borderColor: `${sectionStyle.confidence.color}55` }} aria-label="Confidence quiz">
+                <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.14em]" style={{ color: sectionStyle.confidence.color }}>
+                  <Brain className="h-3.5 w-3.5" aria-hidden="true" /> Confidence
+                  <span className="ml-auto rounded-full border border-sky-300/20 px-1.5 py-0.5 text-[7px] tracking-wide text-sky-200">NEXT STEP</span>
                 </div>
-                <p className="mt-2 text-xs leading-5 text-zinc-400">
+                <p className="mt-1 text-[10px] leading-4 text-zinc-400">
                   A short confidence quiz will be added after the shooting workout. No confidence score is recorded yet.
                 </p>
               </section>
             </div>
           )}
 
-          <div className="mt-5">
+          <div className="mt-3">
             <Button
               type="button"
               onClick={startWorkout}
               disabled={!canStart}
-              className="h-14 w-full rounded-full bg-gradient-to-r from-orange-500 to-amber-400 text-sm font-black uppercase tracking-[0.12em] text-black shadow-[0_8px_28px_rgba(249,115,22,.22)] hover:brightness-105 disabled:opacity-40"
+              className="h-12 w-full rounded-full bg-gradient-to-r from-orange-500 to-amber-400 text-sm font-black uppercase tracking-[0.12em] text-black shadow-[0_8px_28px_rgba(249,115,22,.22)] hover:brightness-105 disabled:opacity-40"
             >
               {targetsLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play className="mr-2 h-4 w-4 fill-current" />}
               Start This Workout
             </Button>
-            <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-[10px] text-zinc-500">
+            <p className="mt-1.5 flex items-center justify-center gap-1.5 text-center text-[9px] text-zinc-500">
               <CheckCircle2 className="h-3 w-3" /> Shooting results also appear in Training History
             </p>
           </div>

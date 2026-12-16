@@ -945,33 +945,31 @@ export default function ShootingConfidencePage() {
   if (mode === "types") {
     return (
       <div className="min-h-full bg-[#0b0b0a] text-[#f4f1eb]">
-        <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
-          <button type="button" onClick={goHome} className="mb-7 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-400 hover:text-white"><ArrowLeft className="h-4 w-4" /> Back to confidence</button>
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[.22em] text-orange-300">Sixteen ways to trust your shot</p>
-          <h1 className="mt-3 font-heading text-5xl uppercase leading-none text-white sm:text-7xl">The 16 shooter types</h1>
-          <p className="mt-4 max-w-2xl text-base leading-7 text-zinc-400">Every shooter has a confidence fingerprint. Tap any type to read its full profile.</p>
+        <div className="mx-auto max-w-6xl px-2.5 py-2.5 sm:px-8 sm:py-8">
+          <button type="button" onClick={goHome} className="mb-2 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-400 hover:text-white"><ArrowLeft className="h-3.5 w-3.5" /> Back to confidence</button>
+          <p className="font-mono text-[8px] font-bold uppercase tracking-[.2em] text-orange-300">Sixteen ways to trust your shot</p>
+          <h1 className="mt-1 font-heading text-3xl uppercase leading-none text-white sm:text-5xl">The 16 shooter types</h1>
+          <p className="mt-1.5 text-[11px] leading-4 text-zinc-400">Every shooter has a confidence fingerprint. Tap any type to read its full profile.</p>
           {Object.keys(SHOOTER_ROLES).map((roleName) => {
             const role = roleName as ShooterRole;
             const roleData = SHOOTER_ROLES[role];
             const types = SHOOTER_TYPE_CODES.filter((code) => SHOOTER_TYPES[code].role === role);
-            return <section key={role} className="mt-10">
-              <div className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-white/10 pb-3">
-                <div><p className="font-mono text-[9px] font-bold uppercase tracking-[.2em]" style={{ color: roleColors[role] }}>{roleData.label}</p><h2 className="mt-1 font-heading text-3xl uppercase text-white">{role}</h2></div>
-                <p className="max-w-lg text-sm text-zinc-500">{roleData.description}</p>
+            return <section key={role} className="mt-2">
+              <div className="mb-1 flex items-center gap-2 border-b border-white/10 pb-1">
+                <p className="shrink-0 font-mono text-[8px] font-bold uppercase tracking-[.16em]" style={{ color: roleColors[role] }}>{roleData.label}</p>
+                <h2 className="font-heading text-sm uppercase leading-none text-white">{role}</h2>
+                <p className="ml-auto truncate text-right text-[8px] text-zinc-500">{roleData.description}</p>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-4 gap-1 sm:gap-2">
                 {types.map((code) => {
                   const profile = SHOOTER_TYPES[code];
-                  return <button key={code} type="button" onClick={() => openProfile(code)} className="group overflow-hidden rounded-2xl border border-white/10 bg-[#151412] p-3 text-left transition-colors hover:border-orange-400/50 hover:bg-[#1b1916]">
-                    <div className="relative overflow-hidden rounded-xl border border-white/10 bg-[#f4f1eb]">
+                  return <button key={code} type="button" onClick={() => openProfile(code)} aria-label={`Open ${profile.name} (${code}) profile`} className="group min-w-0 overflow-hidden rounded-lg border border-white/10 bg-[#151412] p-1 text-left transition-colors hover:border-orange-400/50 hover:bg-[#1b1916] sm:rounded-xl sm:p-1.5">
+                    <div className="relative overflow-hidden rounded-md border border-white/10 bg-[#f4f1eb]">
                       <img src={getShooterArchetypeArt(code)} alt={`${profile.name} character artwork`} className="aspect-[4/3] w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]" />
-                      <span className="absolute left-2 top-2 rounded-sm bg-[#f26a1b] px-2 py-1 font-mono text-[9px] font-black tracking-widest text-black">{code}</span>
-                      <span className="absolute bottom-2 right-2 rounded-sm bg-black/90 px-2 py-1 font-mono text-[8px] font-bold uppercase tracking-wider text-white">{roleData.label}</span>
+                      <span className="absolute left-1 top-1 rounded-sm bg-[#f26a1b] px-1 py-0.5 font-mono text-[7px] font-black tracking-wider text-black sm:text-[9px]">{code}</span>
                     </div>
-                    <p className="mt-3 font-mono text-[9px] font-bold tracking-[.18em]" style={{ color: roleColors[role] }}>{code}</p>
-                    <p className="mt-1 font-heading text-xl uppercase text-white">{profile.name}</p>
-                    <p className="mt-1 text-xs leading-5 text-zinc-500">{profile.tagline}</p>
-                    <span className="mt-3 inline-flex items-center text-[10px] font-bold uppercase tracking-wider text-zinc-300 group-hover:text-white">Read profile <ChevronRight className="ml-1 h-3 w-3" /></span>
+                    <p className="mt-1 line-clamp-2 min-h-[20px] font-heading text-[9px] uppercase leading-[1.1] text-white sm:text-xs">{profile.name}</p>
+                    <p className="mt-0.5 font-mono text-[7px] font-bold tracking-wider text-zinc-500 sm:text-[8px]" style={{ color: roleColors[role] }}>{code}</p>
                   </button>;
                 })}
               </div>

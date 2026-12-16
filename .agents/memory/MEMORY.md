@@ -22,6 +22,7 @@
 - [Workout builder flow](workout-builder-flow.md) — Start and Create Workout both enter the Drill Library card selector before save or logging-mode choice
 - [Workout Library source and grouping](workout-library-sources.md) — hide demo/assigned rows; keep All plus focused skills, bookmark saves, and white text-only tab glow
 - [Training Log navigation](training-log-navigation.md) — keep My Challenges in Admin until its planned Profile move; show workout history as a popup with records only
+- [Feedback board layout](feedback-board-design.md) — keep card actions in a glass top row, content full-width, and category/comments/author/date together below
 - [Career Stats navigation](career-stats-navigation.md) — keep game entry primary, season creation secondary, and organize detailed stats and history behind one clear selector
 - [Workout-specific drill targets](workout-specific-tracking-targets.md) — keep shared drill defaults canonical; apply different targets and metrics per workout without seed drift
 - [PLAYR1 story sharing](workout-story-sharing.md) — workout, dashboard, and Career/Season/Game cards are distinct 9:16 flows with separate content
