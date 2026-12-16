@@ -44,12 +44,13 @@ export default function AdminFinishingDrillTagsPage() {
   const [, setLocation] = useLocation();
   const search = useSearch();
   const section = new URLSearchParams(search).get("section");
-  const content = section === "all" ? <AdminDrillTagCatalogView view="all" />
+  const content = !section || section === "all" ? <AdminDrillTagCatalogView view="all" />
     : section === "all-shooting" ? <AdminDrillTagCatalogView view="all-shooting" />
     : section === "passing" ? <AdminDrillTagCatalogView view="passing" />
     : section === "finishing" ? <AdminFinishingDrillTagsContent />
     : section === "ball-handling" ? <AdminBallHandlingBasicsPage />
-    : <AdminShootingDrillTagsPage />;
+    : section === "shooting" ? <AdminShootingDrillTagsPage />
+    : <AdminDrillTagCatalogView view="all" />;
   return <>
     {content}
     <Button type="button" variant="ghost" aria-label="Return to Train" title="Return to Train" onClick={() => setLocation("/admin?tab=training")} className="fixed right-3 top-[4.25rem] z-[80] h-10 w-10 rounded-full border border-white/15 bg-black/70 p-0 text-zinc-300 shadow-lg backdrop-blur-xl hover:border-orange-400/50 hover:bg-black hover:text-white sm:right-6" data-testid="button-return-to-train">
