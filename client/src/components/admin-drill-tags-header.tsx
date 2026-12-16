@@ -34,9 +34,9 @@ export function AdminDrillTagsHeader({
               aria-label="Create drill"
               title="Create drill"
               data-testid="button-create-drill"
-              className="h-9 shrink-0 gap-1.5 border border-white/10 bg-black/50 px-2.5 text-zinc-200 hover:border-orange-700/50 hover:bg-white/[0.04] hover:text-white focus:ring-2 focus:ring-white sm:px-3"
+              className="h-9 shrink-0 gap-1.5 border border-white/10 bg-black/50 px-2.5 text-zinc-200 hover:border-orange-500/50 hover:bg-white/[0.04] hover:text-white focus:ring-2 focus:ring-white sm:px-3"
             >
-              <Plus className="h-4 w-4 text-orange-700" />
+              <Plus className="h-4 w-4 text-orange-500" />
               <span className="hidden text-xs font-semibold sm:inline">Create</span>
             </Button>
             <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl">
@@ -57,7 +57,7 @@ export function AdminDrillTagsHeader({
         <div className="flex shrink-0 items-center gap-2">
           <div className="rounded-full border border-white/10 bg-black/50 px-3 py-1.5 text-[11px] font-semibold tabular-nums text-zinc-300" aria-label={`${completed} of ${total} drills completed`}>
             <span className="mr-1.5 uppercase tracking-wide text-zinc-500">Done</span>
-            <span className="text-orange-700">{completed}</span>
+            <span className="text-orange-500">{completed}</span>
             <span className="px-1 text-zinc-600">/</span>
             <span>{total}</span>
           </div>
@@ -69,7 +69,7 @@ export function AdminDrillTagsHeader({
             title="Back to Train"
             onClick={() => setLocation("/admin?tab=training")}
             data-testid="button-return-to-train"
-            className="h-10 w-10 rounded-full border border-white/15 bg-black/60 p-0 text-zinc-300 shadow-sm backdrop-blur-xl hover:border-orange-700/50 hover:bg-white/[0.04] hover:text-white focus:ring-2 focus:ring-white"
+            className="h-10 w-10 rounded-full border border-white/15 bg-black/60 p-0 text-zinc-300 shadow-sm backdrop-blur-xl hover:border-orange-500/50 hover:bg-white/[0.04] hover:text-white focus:ring-2 focus:ring-white"
           >
             <X className="h-4 w-4" />
           </Button>

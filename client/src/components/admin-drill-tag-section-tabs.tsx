@@ -23,11 +23,11 @@ export function AdminDrillTagSectionTabs({ active }: { active: DrillTagSection }
           const selected = SECTIONS.find((section) => section.id === event.target.value);
           if (selected) setLocation(selected.href);
         }}
-        className="h-10 min-w-40 appearance-none rounded-xl border border-white/10 bg-black/60 px-3 pr-10 text-sm font-semibold text-zinc-100 outline-none transition hover:border-orange-700/50 focus:ring-2 focus:ring-white"
+        className="h-10 min-w-40 appearance-none rounded-xl border border-white/10 bg-black/60 px-3 pr-10 text-sm font-semibold text-zinc-100 outline-none transition hover:border-orange-500/50 focus:ring-2 focus:ring-white"
       >
         {SECTIONS.map((section) => <option key={section.id} value={section.id} className="bg-zinc-900 text-zinc-100">{section.label}</option>)}
       </select>
-      <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 h-4 w-4 text-orange-700" />
+      <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 h-4 w-4 text-orange-500" />
     </label>
   );
 }
