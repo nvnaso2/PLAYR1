@@ -72,6 +72,7 @@ import { AdminEventsSection } from "@/components/admin-events-section";
 import { AdminActiveBuilds, AdminTools } from "@/components/admin-tools";
 import { AdminHubDashboard } from "@/components/admin/admin-hub-dashboard";
 import { AdminAnalyticsDashboard } from "@/components/admin/admin-analytics-dashboard";
+import { StatsCard } from "@/components/stats-card";
 import AdminUserManagement from "@/components/admin/admin-user-management";
 import { AdminStatChallengesSection } from "@/components/admin-stat-challenges-section";
 import { AdminArchetypesSection } from "@/components/admin-archetypes-section";
@@ -2819,7 +2820,7 @@ export default function AdminPage() {
     <div className={`mx-auto w-full max-w-7xl p-4 sm:p-6 ${activeTab === "users" ? "flex h-full min-h-0 flex-col gap-6 overflow-hidden" : "space-y-6"}`}>
       {!["home", "builds", "analytics"].includes(activeTab) && <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className={`text-xl sm:text-2xl lg:text-3xl font-bold ${activeTab === "training" && ["workouts", "programs"].includes(trainingTab) ? "font-heading text-2xl font-black uppercase tracking-wide text-white sm:text-3xl" : ""}`} data-testid="text-admin-title">
+          <h1 className={`text-xl sm:text-2xl lg:text-3xl font-bold ${activeTab === "training" && ["workouts", "programs", "analytics"].includes(trainingTab) ? "font-heading text-2xl font-black uppercase tracking-wide text-white sm:text-3xl" : ""}`} data-testid="text-admin-title">
             {activeTab === "analytics" ? "Analytics" : activeTab === "users" ? "User Management" : activeTab === "configuration" ? "Training Configuration" : activeTab === "training" ? trainingTab === "home" ? "Training" : trainingTab === "drills" ? "Drills" : trainingTab === "programs" ? "Courses" : trainingTab === "archetypes" ? "Archetypes" : trainingTab === "analytics" ? "Training Analytics" : "Workouts" : "Training"}
           </h1>
           {activeTab === "configuration" && <p className="text-sm sm:text-base text-muted-foreground">
@@ -7100,32 +7101,26 @@ function TrainingAnalyticsSubTab() {
   const shootingSeries = Array.isArray(data?.shootingSeries) ? data.shootingSeries : [];
 
   return (
-    <div className="playr1-analytics space-y-6 sm:space-y-7" data-testid="section-training-analytics">
-      <div className="flex flex-col gap-4 border-b border-white/10 pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-orange-300">Train / Signals</p>
-          <h2 className="mt-1 text-2xl font-black uppercase tracking-wide text-white">Training Analytics</h2>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="inline-flex rounded-xl border border-white/10 bg-white/[0.035] p-1" role="group" aria-label="Training analytics time period">
+    <div className="playr1-analytics training-analytics space-y-3" data-testid="section-training-analytics">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="grid w-full max-w-[520px] grid-cols-4 gap-1 rounded-xl border border-zinc-800/80 bg-zinc-950/80 p-0.5" role="group" aria-label="Training analytics time period">
             {(["day", "week", "month", "year"] as const).map((key) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setPeriod(key)}
                 aria-pressed={period === key}
-                className={`rounded-lg px-3 py-2 text-xs font-bold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${period === key ? "bg-orange-500 text-zinc-950" : "text-zinc-400 hover:bg-white/[0.06] hover:text-white"}`}
+                className={`h-8 rounded-lg text-[10px] font-bold uppercase tracking-[0.12em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${period === key ? "bg-white/[0.05] text-white shadow-[0_0_12px_rgba(255,255,255,0.08)]" : "text-zinc-400 hover:bg-white/[0.04] hover:text-white"}`}
                 data-testid={`training-period-${key}`}
               >
                 {key}
               </button>
             ))}
           </div>
-          <p className="min-w-[120px] text-xs text-zinc-400" aria-live="polite">
+          <p className="text-xs text-zinc-400" aria-live="polite">
             <span className="font-semibold text-white">{rangeLabel}</span>
             {isFetching && !isLoading ? <span className="ml-2 text-orange-300">Updating</span> : null}
           </p>
-        </div>
       </div>
 
       {isLoading ? (
@@ -7151,7 +7146,7 @@ function TrainingAnalyticsSubTab() {
         </Card>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6" aria-label="Training activity totals">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 sm:gap-3" aria-label="Training activity totals">
             <TrainingAnalyticsMetric label="Drill logs" value={number(totals.drillsCompleted)} icon={Target} testId="stat-training-drills" />
             <TrainingAnalyticsMetric label="Workout sessions" value={number(totals.workoutsCompleted)} icon={Dumbbell} testId="stat-training-workouts" />
             <TrainingAnalyticsMetric label="Course days" value={number(totals.courseDaysCompleted)} icon={CalendarRange} testId="stat-training-course-days" />
@@ -7160,40 +7155,36 @@ function TrainingAnalyticsSubTab() {
             <TrainingAnalyticsMetric label="Training minutes" value={number(totals.trainingMinutes)} icon={Clock} testId="stat-training-minutes" />
           </div>
 
-          <section className="min-w-0" aria-label="Session activity">
-            <Card className="min-w-0 overflow-hidden border-white/10 bg-black/35 backdrop-blur-xl">
-              <CardHeader className="border-b border-white/[0.08] pb-3">
-                <div className="flex items-center justify-between gap-3">
-                  <CardTitle className="text-base tracking-tight text-white">Session activity</CardTitle>
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">{rangeLabel}</span>
+          <section className="min-w-0 border-t border-white/10 py-3" aria-label="Session activity">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <h3 className="text-sm font-bold uppercase tracking-wide text-white">Session activity</h3>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">{rangeLabel}</span>
+            </div>
+            <div className="min-w-0 bg-gradient-to-r from-orange-400/[0.035] via-white/[0.018] to-transparent px-2 py-2 backdrop-blur-sm">
+              <div className="grid grid-cols-2 gap-x-5 gap-y-3 border-b border-white/10 pb-3">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-zinc-400">Tracked</p>
+                  <p className="mt-1 text-xl font-black tabular-nums text-white">{number(sessions.tracked)}</p>
                 </div>
-              </CardHeader>
-              <CardContent className="space-y-4 p-4 sm:p-5">
-                <div className="grid grid-cols-2 divide-x divide-white/10 border-y border-white/10">
-                  <div className="py-3 pr-3">
-                    <p className="text-xs text-zinc-400">Tracked</p>
-                    <p className="mt-1 text-2xl font-black tabular-nums text-white">{number(sessions.tracked)}</p>
-                  </div>
-                  <div className="py-3 pl-4">
-                    <p className="text-xs text-orange-200">Quick complete</p>
-                    <p className="mt-1 text-2xl font-black tabular-nums text-orange-200">{number(sessions.quickComplete)}</p>
-                  </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-orange-200">Quick complete</p>
+                  <p className="mt-1 text-xl font-black tabular-nums text-orange-200">{number(sessions.quickComplete)}</p>
                 </div>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-                  <TrainingAnalyticsSummaryMetric label="Avg drills / session" value={decimal(sessions.avgDrillsPerSession)} />
-                  <TrainingAnalyticsSummaryMetric label="Avg minutes / session" value={decimal(sessions.avgMinutesPerSession)} />
-                  <TrainingAnalyticsSummaryMetric label="Minutes in range" value={number(sessions.minutes)} />
-                  <TrainingAnalyticsSummaryMetric label="Sessions all time" value={number(sessions.sessionsAllTime)} />
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3 py-3 sm:grid-cols-4">
+                <TrainingAnalyticsSummaryMetric label="Avg drills / session" value={decimal(sessions.avgDrillsPerSession)} />
+                <TrainingAnalyticsSummaryMetric label="Avg minutes / session" value={decimal(sessions.avgMinutesPerSession)} />
+                <TrainingAnalyticsSummaryMetric label="Minutes in range" value={number(sessions.minutes)} />
+                <TrainingAnalyticsSummaryMetric label="Sessions all time" value={number(sessions.sessionsAllTime)} />
+              </div>
+              <div className="border-t border-white/10 pt-3" data-testid="workout-logging-preferences">
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-500">Logging preference totals</p>
+                <div className="grid grid-cols-2 gap-4">
+                  <TrainingAnalyticsSummaryMetric label="Quick complete" value={number(sessions.preferredQuickComplete)} />
+                  <TrainingAnalyticsSummaryMetric label="Track stats" value={number(sessions.preferredTrackStats)} />
                 </div>
-                <div className="border-t border-white/10 pt-3" data-testid="workout-logging-preferences">
-                  <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-500">Logging preference totals</p>
-                  <div className="grid grid-cols-2 gap-4">
-                    <TrainingAnalyticsSummaryMetric label="Quick complete" value={number(sessions.preferredQuickComplete)} />
-                    <TrainingAnalyticsSummaryMetric label="Track stats" value={number(sessions.preferredTrackStats)} />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+              </div>
+            </div>
           </section>
 
           <TrainingAnalyticsChartCarousel
@@ -7225,16 +7216,18 @@ function TrainingAnalyticsMetric({
   testId?: string;
 }) {
   return (
-    <Card data-testid={testId} className="min-w-0 border-white/10 bg-black/35 backdrop-blur-xl">
-      <CardContent className="p-3 sm:p-4">
-        <div className="flex items-start justify-between gap-2">
-          <p className="min-h-8 text-[10px] font-bold uppercase leading-4 tracking-[0.12em] text-zinc-400">{label}</p>
-          <Icon className="mt-0.5 h-4 w-4 shrink-0 text-zinc-300" aria-hidden="true" />
-        </div>
-        <p className="mt-3 truncate text-2xl font-black leading-none tracking-tight tabular-nums text-white sm:text-3xl">{value}</p>
-        {note ? <p className="mt-2 text-[10px] text-zinc-500">{note}</p> : null}
-      </CardContent>
-    </Card>
+    <div className="training-analytics-metric min-w-0">
+      <StatsCard
+        title={label}
+        value={value}
+        icon={<Icon aria-hidden="true" />}
+        testId={testId}
+        compact
+        iconAccent="white"
+        iconBorder="orange"
+      />
+      {note ? <p className="px-2 pt-1 text-[10px] text-zinc-500">{note}</p> : null}
+    </div>
   );
 }
 
@@ -7259,6 +7252,7 @@ function TrainingAnalyticsChartCarousel({ titles, children, storageKey }: { titl
   };
   const [index, setIndex] = useState(readIndex);
   const pointerStart = useRef<number | null>(null);
+  const wheelAt = useRef(0);
   const cycle = (delta: number) => setIndex((current) => (current + delta + children.length) % children.length);
 
   useEffect(() => {
@@ -7287,33 +7281,27 @@ function TrainingAnalyticsChartCarousel({ titles, children, storageKey }: { titl
         if (Math.abs(delta) > 55) cycle(delta < 0 ? 1 : -1);
       }}
       onPointerCancel={() => { pointerStart.current = null; }}
+      onWheel={(event) => {
+        if (Math.abs(event.deltaX) < 20 || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+        if (Date.now() - wheelAt.current < 450) return;
+        wheelAt.current = Date.now();
+        cycle(event.deltaX > 0 ? 1 : -1);
+      }}
     >
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <p className="truncate text-sm font-bold uppercase tracking-wide text-white">{titles[index]}</p>
-          <span className="shrink-0 font-mono text-[10px] text-zinc-500">{index + 1}/{children.length}</span>
+      <div className="min-w-0 touch-pan-y" aria-live="polite">{children[index]}</div>
+      <div className="mt-2 flex justify-center pt-1">
+        <div className="flex items-center justify-center gap-2" role="group" aria-label="Choose training analytics chart">
+          {titles.map((title, itemIndex) => (
+            <button
+              key={title}
+              type="button"
+              aria-label={`Show ${title}`}
+              aria-current={itemIndex === index ? "step" : undefined}
+              onClick={() => setIndex(itemIndex)}
+              className={`h-1.5 rounded-full transition-all ${itemIndex === index ? "w-6 bg-orange-600 shadow-[0_0_12px_rgba(249,115,22,.55)]" : "w-1.5 bg-white/25 hover:bg-white/55"}`}
+            />
+          ))}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <Button type="button" variant="ghost" size="icon" aria-label="Previous analytics chart" onClick={() => cycle(-1)} className="h-8 w-8 rounded-full text-zinc-300 hover:bg-white/[0.08] hover:text-white">
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon" aria-label="Next analytics chart" onClick={() => cycle(1)} className="h-8 w-8 rounded-full text-zinc-300 hover:bg-white/[0.08] hover:text-white">
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-        </div>
-      </div>
-      <div className="min-w-0 touch-pan-y">{children[index]}</div>
-      <div className="mt-3 flex justify-center gap-1.5">
-        {titles.map((title, itemIndex) => (
-          <button
-            key={title}
-            type="button"
-            aria-label={`Show ${title}`}
-            aria-current={itemIndex === index ? "true" : undefined}
-            onClick={() => setIndex(itemIndex)}
-            className={`h-1.5 rounded-full transition-all ${itemIndex === index ? "w-6 bg-orange-500" : "w-1.5 bg-white/25 hover:bg-white/50"}`}
-          />
-        ))}
       </div>
     </section>
   );
@@ -7321,18 +7309,14 @@ function TrainingAnalyticsChartCarousel({ titles, children, storageKey }: { titl
 
 function TrainingShootingChart({ data, period, number }: { data: Array<any>; period: string; number: (value: unknown) => string }) {
   return (
-    <Card className="min-w-0 overflow-hidden border-white/10 bg-black/35 backdrop-blur-xl">
-      <CardHeader className="border-b border-white/[0.08] pb-3">
-        <div className="flex items-center justify-between gap-3">
-          <CardTitle className="text-base tracking-tight text-white">Shooting activity</CardTitle>
-          <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">{period}</span>
-        </div>
-      </CardHeader>
-      <CardContent className="p-3 pt-4 sm:p-4">
+    <TrainingAnalyticsChartFrame title="Shooting activity" testId="training-shooting-chart-frame">
+      <div className="flex justify-end pb-1">
+        <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">{period}</span>
+      </div>
         {data.length === 0 ? (
           <TrainingAnalyticsChartEmpty label="No shooting activity in this range." />
         ) : (
-          <div className="h-[245px] min-w-0 sm:h-[280px]" data-testid="training-shooting-chart">
+          <div className="h-[240px] min-w-0" data-testid="training-shooting-chart">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: -18 }}>
                 <CartesianGrid stroke="rgba(255,255,255,0.08)" vertical={false} />
@@ -7352,8 +7336,18 @@ function TrainingShootingChart({ data, period, number }: { data: Array<any>; per
             </ResponsiveContainer>
           </div>
         )}
-      </CardContent>
-    </Card>
+    </TrainingAnalyticsChartFrame>
+  );
+}
+
+function TrainingAnalyticsChartFrame({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
+  return (
+    <section className="min-w-0 border-t border-white/10 py-3 first:border-t-0 first:pt-0" data-testid={testId}>
+      <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-white">{title}</h3>
+      <div className="min-w-0 bg-gradient-to-r from-orange-400/[0.035] via-white/[0.018] to-transparent px-1 py-1 backdrop-blur-sm sm:px-2">
+        {children}
+      </div>
+    </section>
   );
 }
 
@@ -7387,18 +7381,14 @@ function TrainingAnalyticsRankCard({
   }));
 
   return (
-    <Card className="min-w-0 overflow-hidden border-white/10 bg-black/35 backdrop-blur-xl" data-testid={testId}>
-      <CardHeader className="border-b border-white/[0.08] pb-3">
-        <div className="flex items-center justify-between gap-2">
-          <CardTitle className="text-base tracking-tight text-white">{title}</CardTitle>
-          <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">{period}</span>
-        </div>
-      </CardHeader>
-      <CardContent className="p-3 sm:p-4">
+    <TrainingAnalyticsChartFrame title={title} testId={testId}>
+      <div className="flex justify-end pb-1">
+        <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">{period}</span>
+      </div>
         {ranked.length === 0 ? (
           <TrainingAnalyticsChartEmpty label="No activity in this range." />
         ) : (
-          <div className="h-[250px] min-w-0" aria-label={`${title} ranked by usage`}>
+          <div className="h-[240px] min-w-0" aria-label={`${title} ranked by usage`}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={ranked} layout="vertical" margin={{ top: 2, right: 8, bottom: 0, left: 0 }}>
                 <CartesianGrid stroke="rgba(255,255,255,0.07)" horizontal={false} />
@@ -7413,8 +7403,7 @@ function TrainingAnalyticsRankCard({
             </ResponsiveContainer>
           </div>
         )}
-      </CardContent>
-    </Card>
+    </TrainingAnalyticsChartFrame>
   );
 }
 

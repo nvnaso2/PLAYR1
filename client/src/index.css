@@ -640,6 +640,15 @@ html.plt-capacitor textarea {
   backdrop-filter: blur(16px);
 }
 
+.playr1-analytics.training-analytics .training-analytics-metric .shadcn-card {
+  border-color: #27272a !important;
+  border-radius: 0.75rem !important;
+  background: #09090b !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 .playr1-analytics .analytics-tabs-list {
   border-color: rgba(247, 120, 24, 0.22) !important;
   background: rgba(12, 12, 13, 0.72) !important;
