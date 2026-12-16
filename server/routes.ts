@@ -1793,9 +1793,14 @@ export async function registerRoutes(
   app.put("/api/drills/:id", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
     try {
       const data = insertDrillSchema.partial().parse(req.body);
+      const requestedReviewNeeds = data.tagReviewNeeds;
       delete data.tagsReviewed;
       delete data.tagReviewStage;
+      delete data.tagReviewNeeds;
       delete data.variationOfDrillId;
+      if (requestedReviewNeeds) {
+        Object.assign(data, buildDrillReviewStateUpdate(requestedReviewNeeds));
+      }
       
       // Get old drill to check for PDF library changes
       const oldDrill = await storage.getDrillById(req.params.id);

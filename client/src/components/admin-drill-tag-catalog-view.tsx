@@ -1,12 +1,8 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Pencil } from "lucide-react";
+import { useLocation } from "wouter";
 import { DrillLibraryCard } from "@/components/drill-library-card";
 import { AdminDrillTagsHeader } from "@/components/admin-drill-tags-header";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DrillForm } from "@/pages/admin";
-import { queryClient } from "@/lib/queryClient";
 import type { Drill, DrillTagReviewNeed } from "@shared/schema";
 import { getDrillReviewNeeds, isDrillReviewComplete } from "@shared/drill-review-state";
 import type { DrillTagSection } from "@/components/admin-drill-tag-section-tabs";
@@ -26,7 +22,7 @@ const STATUS_ROWS: { id: DrillTagReviewNeed | "complete"; title: string }[] = [
 
 export function AdminDrillTagCatalogView({ view }: { view: CatalogView }) {
   const [search, setSearch] = useState("");
-  const [editing, setEditing] = useState<ReviewDrill | null>(null);
+  const [, setLocation] = useLocation();
   const { data: allDrills = [], isLoading, isError } = useQuery<ReviewDrill[]>({ queryKey });
   const drills = useMemo(() => allDrills
     .filter((drill) => view === "all"
@@ -36,6 +32,16 @@ export function AdminDrillTagCatalogView({ view }: { view: CatalogView }) {
     .sort((a, b) => a.title.localeCompare(b.title)), [allDrills, view]);
   const completed = drills.filter(isDrillReviewComplete).length;
   const filteredDrills = drills.filter((drill) => drill.title.toLowerCase().includes(search.trim().toLowerCase()));
+  const openDrillEditor = (drill: ReviewDrill) => {
+    const params = new URLSearchParams({
+      create: "1",
+      catalog: "1",
+      editDrillId: drill.id,
+      category: drill.category,
+      returnTo: `${window.location.pathname}${window.location.search}`,
+    });
+    setLocation(`/log?${params.toString()}`);
+  };
 
   return (
     <main className="min-h-[100dvh] w-full bg-[#11100f] px-3 pb-10 pt-4 text-zinc-100 sm:px-6 sm:pt-6">
@@ -70,23 +76,8 @@ export function AdminDrillTagCatalogView({ view }: { view: CatalogView }) {
                     {rowDrills.length ? (
                       <div className="flex snap-x items-start gap-3 overflow-x-auto pb-3">
                         {rowDrills.map((drill) => (
-                          <div key={`${row.id}-${drill.id}`} className="relative h-fit w-[190px] shrink-0 self-start snap-start sm:w-[220px]">
-                            <DrillLibraryCard drill={drill} href={`/drill/${drill.id}?from=admin-drill-tags`} fitContent />
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="icon"
-                              aria-label={`Edit ${drill.title}`}
-                              title="Edit drill"
-                              onClick={(event) => {
-                                event.preventDefault();
-                                event.stopPropagation();
-                                setEditing(drill);
-                              }}
-                              className="absolute right-2 top-2 z-20 h-8 w-8 rounded-full border border-white/20 bg-black/85 text-white shadow-md backdrop-blur-sm hover:border-white/50 hover:bg-black"
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </Button>
+                          <div key={`${row.id}-${drill.id}`} className="h-fit w-[190px] shrink-0 self-start snap-start sm:w-[220px]">
+                            <DrillLibraryCard drill={drill} href={`/drill/${drill.id}?from=admin-drill-tags`} fitContent onEdit={() => openDrillEditor(drill)} />
                           </div>
                         ))}
                       </div>
@@ -98,22 +89,6 @@ export function AdminDrillTagCatalogView({ view }: { view: CatalogView }) {
           </>
         )}
 
-        <Dialog open={!!editing} onOpenChange={(open) => { if (!open) setEditing(null); }}>
-          <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl">
-            <DialogHeader><DialogTitle>Edit Drill</DialogTitle></DialogHeader>
-            {editing && (
-              <DrillForm
-                drill={editing}
-                defaultCategory={view === "passing" ? "passing" : undefined}
-                onCancel={() => setEditing(null)}
-                onSuccess={() => {
-                  setEditing(null);
-                  void queryClient.invalidateQueries({ queryKey });
-                }}
-              />
-            )}
-          </DialogContent>
-        </Dialog>
       </div>
     </main>
   );

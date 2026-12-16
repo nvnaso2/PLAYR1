@@ -208,6 +208,8 @@ export default function TrainingLogPage() {
   const searchParams = useSearch();
   const routeParams = new URLSearchParams(searchParams);
   const isCatalogDrillCreate = routeParams.get("catalog") === "1";
+  const catalogEditDrillId = routeParams.get("editDrillId");
+  const isCatalogDrillEdit = isCatalogDrillCreate && Boolean(catalogEditDrillId);
   const requestedCatalogReturnTo = routeParams.get("returnTo") ?? "";
   const catalogCreateReturnTo = requestedCatalogReturnTo.startsWith("/admin/drill-tags")
     ? requestedCatalogReturnTo
@@ -231,6 +233,21 @@ export default function TrainingLogPage() {
     return "/log";
   });
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
+  const { data: catalogEditData, isLoading: isCatalogEditLoading, isError: isCatalogEditError } = useQuery<{
+    drill: Drill;
+    metrics: Array<{ metricTemplateId: string }>;
+  }>({
+    queryKey: ["/api/admin/catalog-drill-editor", catalogEditDrillId],
+    queryFn: async () => {
+      const [drillResponse, metricsResponse] = await Promise.all([
+        nativeFetch(`/api/drills/${catalogEditDrillId}`),
+        nativeFetch(`/api/drills/${catalogEditDrillId}/metrics`),
+      ]);
+      if (!drillResponse.ok || !metricsResponse.ok) throw new Error("Failed to load drill details");
+      return { drill: await drillResponse.json(), metrics: await metricsResponse.json() };
+    },
+    enabled: isCatalogDrillEdit && isAdmin && !isAdminLoading,
+  });
   const [selectedDrillIds, setSelectedDrillIds] = useState<Set<string>>(new Set());
   const [workoutInProgress, setWorkoutInProgress] = useState(false);
   const [workoutPaused, setWorkoutPaused] = useState(false);
@@ -245,7 +262,7 @@ export default function TrainingLogPage() {
   const [selectedTrackRoundByDrill, setSelectedTrackRoundByDrill] = useState<Record<string, number>>({});
   const [metricInputDrafts, setMetricInputDrafts] = useState<Record<string, string>>({});
   const [isCreateDrillOpen, setIsCreateDrillOpen] = useState(() => {
-    return new URLSearchParams(searchParams).get('create') === '1';
+    return routeParams.get("create") === "1" && !isCatalogDrillEdit;
   });
   const [isDrillDiagramOpen, setIsDrillDiagramOpen] = useState(false);
   const [isMoreOptionsOpen, setIsMoreOptionsOpen] = useState(false);
@@ -713,6 +730,33 @@ export default function TrainingLogPage() {
       isShared: false,
     },
   });
+  const initializedCatalogEditId = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isCatalogDrillEdit || !catalogEditDrillId || !catalogEditData || isCatalogEditLoading) return;
+    if (initializedCatalogEditId.current === catalogEditDrillId) return;
+    initializedCatalogEditId.current = catalogEditDrillId;
+    const drill = catalogEditData.drill;
+    createDrillForm.reset({
+      title: drill.title,
+      description: drill.description ?? "",
+      category: drill.category,
+      difficulty: drill.difficulty,
+      trackShots: drill.trackShots ?? false,
+      isShared: drill.isShared ?? false,
+    });
+    setDrillDiagramData(drill.diagramData ?? null);
+    setPresetRounds(((drill as Drill & { presetRounds?: Array<{ shotLocation?: string; metricValues: Record<string, number> }> }).presetRounds ?? []));
+    setSelectedMetricTemplateIds(catalogEditData.metrics.map((metric) => metric.metricTemplateId));
+    setIsCreateDrillOpen(true);
+  }, [catalogEditData, catalogEditDrillId, createDrillForm, isCatalogDrillEdit, isCatalogEditLoading]);
+  const failedCatalogEditRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isCatalogDrillEdit || !catalogEditDrillId || !isCatalogEditError || isCatalogEditLoading) return;
+    if (failedCatalogEditRef.current === catalogEditDrillId) return;
+    failedCatalogEditRef.current = catalogEditDrillId;
+    toast({ title: "Could not load this drill", variant: "destructive" });
+    setLocation(catalogCreateReturnTo);
+  }, [catalogCreateReturnTo, catalogEditDrillId, isCatalogDrillEdit, isCatalogEditError, isCatalogEditLoading, setLocation, toast]);
   const createDrillTrackShots = createDrillForm.watch("trackShots");
   const createDrillCategory = createDrillForm.watch("category");
   const isBallHandlingDrill = createDrillCategory === "ball-handling";
@@ -773,14 +817,24 @@ export default function TrainingLogPage() {
         setDrillVideoUploading(false);
         videoUrl = objectPath;
       }
-      const response = await apiRequest("POST", isCatalogDrillCreate ? "/api/drills" : "/api/user/drills", {
+      const method = isCatalogDrillEdit ? "PUT" : "POST";
+      const endpoint = isCatalogDrillCreate
+        ? isCatalogDrillEdit
+          ? `/api/drills/${catalogEditDrillId}`
+          : "/api/drills"
+        : "/api/user/drills";
+      const tagReviewNeeds = isCatalogDrillEdit && videoUrl && catalogEditData
+        ? (catalogEditData.drill.tagReviewNeeds ?? []).filter((need) => need !== "video")
+        : undefined;
+      const response = await apiRequest(method, endpoint, {
         ...data,
         diagramData: drillDiagramData,
         ...(videoUrl ? { videoUrl } : {}),
-        ...(presetRounds.length > 0 ? { presetRounds } : {}),
+        ...(isCatalogDrillEdit ? { presetRounds } : presetRounds.length > 0 ? { presetRounds } : {}),
+        ...(tagReviewNeeds ? { tagReviewNeeds } : {}),
       });
       const newDrill = await response.json();
-      if (selectedMetricTemplateIds.length > 0) {
+      if (selectedMetricTemplateIds.length > 0 || isCatalogDrillEdit) {
         await apiRequest("POST", `/api/drills/${newDrill.id}/metrics`, { 
           metricTemplateIds: selectedMetricTemplateIds 
         });
@@ -793,7 +847,11 @@ export default function TrainingLogPage() {
       if (isCatalogDrillCreate) {
         queryClient.invalidateQueries({ queryKey: ["/api/admin/drill-tag-review"] });
       }
-      toast({ title: "Drill created successfully" });
+      if (isCatalogDrillEdit && catalogEditDrillId) {
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/catalog-drill-editor", catalogEditDrillId] });
+        queryClient.invalidateQueries({ queryKey: ["/api/drills", catalogEditDrillId, "metrics"] });
+      }
+      toast({ title: isCatalogDrillEdit ? "Drill updated successfully" : "Drill created successfully" });
       resetCreateDrillDialog();
     },
     onError: (error: Error) => {
@@ -2678,7 +2736,9 @@ export default function TrainingLogPage() {
               ) : (
                 <>
               <DialogHeader className="mx-auto w-full max-w-xl min-w-0 text-center">
-                <DialogTitle className="font-heading text-2xl font-black uppercase tracking-wide text-zinc-50 sm:text-3xl">Create Your Own Drill</DialogTitle>
+                <DialogTitle className="font-heading text-2xl font-black uppercase tracking-wide text-zinc-50 sm:text-3xl">
+                  {isCatalogDrillEdit ? "Edit Drill" : "Create Your Own Drill"}
+                </DialogTitle>
                 <DialogDescription className="sr-only">Create a custom drill and choose its tracking settings.</DialogDescription>
               </DialogHeader>
               <Form {...createDrillForm}>
@@ -2728,6 +2788,9 @@ export default function TrainingLogPage() {
                         <FormLabel className="text-[11px] font-bold uppercase tracking-[0.16em] text-zinc-300">
                           Drill Video <span className="font-normal tracking-normal text-zinc-500">(optional)</span>
                         </FormLabel>
+                        {isCatalogDrillEdit && catalogEditData?.drill.videoUrl && !drillVideoFile && (
+                          <p className="text-xs text-zinc-400">Current video attached</p>
+                        )}
                         {drillVideoFile ? (
                           <div className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.02] p-3">
                             <Video className="h-5 w-5 shrink-0 text-zinc-400" />
@@ -2876,60 +2939,53 @@ export default function TrainingLogPage() {
                               </div>
 
                               {presetRounds.length > 0 && (
-                                <div className="overflow-x-auto rounded-md border border-white/10">
-                                  <table className="w-full text-sm">
-                                    <thead>
-                                      <tr className="border-b border-white/10 bg-white/[0.03]">
-                                        <th className="p-2 text-left text-xs font-medium text-muted-foreground">#</th>
-                                        {createDrillTrackShots && <th className="p-2 text-left text-xs font-medium text-muted-foreground">Location</th>}
-                                        {selectedMetricTemplateIds.map((id) => {
-                                          const metricTemplate = metricTemplates?.find((item) => item.id === id);
-                                          return metricTemplate ? <th key={id} className="p-2 text-center text-xs font-medium text-muted-foreground">{metricTemplate.label || metricTemplate.name}</th> : null;
-                                        })}
-                                        <th />
-                                      </tr>
-                                    </thead>
-                                    <tbody>
-                                      {presetRounds.map((round, roundIndex) => (
-                                        <tr key={roundIndex} className="border-b border-white/10 last:border-0 hover:bg-white/[0.03]">
-                                          <td className="p-2"><Badge variant="secondary" className="text-xs">{roundIndex + 1}</Badge></td>
-                                          {createDrillTrackShots && (
-                                            <td className="p-1">
-                                              <Select value={round.shotLocation || "__any__"} onValueChange={(value) => updatePresetRoundLocation(roundIndex, value)}>
-                                                <SelectTrigger className="h-8 w-32 text-xs" data-testid={`select-preset-round-loc-${roundIndex}`}>
-                                                  <SelectValue placeholder="Location" />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                  <SelectItem value="__any__">Any</SelectItem>
-                                                  {(shotLocationOptions ?? []).map((location) => (
-                                                    <SelectItem key={location.slug} value={location.slug}>{location.label}</SelectItem>
-                                                  ))}
-                                                </SelectContent>
-                                              </Select>
-                                            </td>
-                                          )}
-                                          {selectedMetricTemplateIds.map((templateId) => (
-                                            <td key={templateId} className="p-1">
+                                <div className="min-w-0 space-y-2">
+                                  {presetRounds.map((round, roundIndex) => (
+                                    <div key={roundIndex} className="min-w-0 space-y-2 rounded-lg border border-white/10 bg-black/30 p-2.5">
+                                      <div className="flex items-center justify-between">
+                                        <Badge variant="secondary" className="text-xs">Round {roundIndex + 1}</Badge>
+                                        <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => removePresetRound(roundIndex)} data-testid={`button-remove-preset-round-${roundIndex}`} aria-label={`Remove round ${roundIndex + 1}`}>
+                                          <Trash2 className="h-3.5 w-3.5" />
+                                        </Button>
+                                      </div>
+                                      <div className="grid min-w-0 grid-cols-2 gap-2">
+                                        {createDrillTrackShots && (
+                                          <label className="min-w-0 space-y-1">
+                                            <span className="block truncate text-[10px] font-medium text-muted-foreground">Location</span>
+                                            <Select value={round.shotLocation || "__any__"} onValueChange={(value) => updatePresetRoundLocation(roundIndex, value)}>
+                                              <SelectTrigger className="h-8 w-full min-w-0 text-xs" data-testid={`select-preset-round-loc-${roundIndex}`}>
+                                                <SelectValue placeholder="Location" />
+                                              </SelectTrigger>
+                                              <SelectContent>
+                                                <SelectItem value="__any__">Any</SelectItem>
+                                                {(shotLocationOptions ?? []).map((location) => (
+                                                  <SelectItem key={location.slug} value={location.slug}>{location.label}</SelectItem>
+                                                ))}
+                                              </SelectContent>
+                                            </Select>
+                                          </label>
+                                        )}
+                                        {selectedMetricTemplateIds.map((templateId) => {
+                                          const template = metricTemplates?.find((item) => item.id === templateId);
+                                          return (
+                                            <label key={templateId} className="min-w-0 space-y-1">
+                                              <span className="block truncate text-[10px] font-medium text-muted-foreground">{template?.label || template?.name || "Metric"}</span>
                                               <Input
                                                 type="number"
                                                 min={0}
                                                 placeholder="0"
                                                 value={round.metricValues[templateId] ?? ""}
                                                 onChange={(event) => updatePresetRoundMetric(roundIndex, templateId, event.target.value === "" ? 0 : Number(event.target.value))}
-                                                className="h-8 w-16 text-center text-sm"
+                                                className="h-8 w-full min-w-0 text-center text-sm"
                                                 data-testid={`input-preset-round-${roundIndex}-metric-${templateId}`}
+                                                aria-label={`${template?.label || template?.name || "Metric"} for round ${roundIndex + 1}`}
                                               />
-                                            </td>
-                                          ))}
-                                          <td className="p-1">
-                                            <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => removePresetRound(roundIndex)} data-testid={`button-remove-preset-round-${roundIndex}`}>
-                                              <Trash2 className="h-3.5 w-3.5" />
-                                            </Button>
-                                          </td>
-                                        </tr>
-                                      ))}
-                                    </tbody>
-                                  </table>
+                                            </label>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+                                  ))}
                                 </div>
                               )}
                             </div>
@@ -2949,7 +3005,7 @@ export default function TrainingLogPage() {
                       Cancel
                     </Button>
                     <Button className="w-full rounded-full bg-[#f26a1b] font-bold text-black hover:bg-[#ff7a2f] sm:w-auto" type="submit" disabled={createDrillMutation.isPending || drillVideoUploading || !hasCompatibleDrillDiagram} data-testid="button-save-drill">
-                      {drillVideoUploading ? "Uploading..." : createDrillMutation.isPending ? "Creating..." : "Create Drill"}
+                      {drillVideoUploading ? "Uploading..." : createDrillMutation.isPending ? (isCatalogDrillEdit ? "Saving..." : "Creating...") : isCatalogDrillEdit ? "Save Drill" : "Create Drill"}
                     </Button>
                   </DialogFooter>
                 </form>
