@@ -2396,6 +2396,7 @@ export default function AdminPage() {
   
   // Workout state
   const [isCreateWorkoutOpen, setIsCreateWorkoutOpen] = useState(false);
+  const [isCreateCourseOpen, setIsCreateCourseOpen] = useState(false);
   const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
   const [isCreateLocationOpen, setIsCreateLocationOpen] = useState(false);
   const [editingLocation, setEditingLocation] = useState<TrainingLocation | null>(null);
@@ -2706,6 +2707,16 @@ export default function AdminPage() {
     }
   };
 
+  const openAdminWorkoutBuilder = () => {
+    const params = new URLSearchParams({
+      build: "1",
+      intent: "save",
+      adminCatalogCreate: "1",
+      returnTo: "/admin?tab=training&training=workouts",
+    });
+    setLocation(`/drills?${params.toString()}`);
+  };
+
   const deleteWorkoutMutation = useMutation({
     mutationFn: async (id: string) => {
       return await apiRequest("DELETE", `/api/workouts/${id}`);
@@ -2808,7 +2819,7 @@ export default function AdminPage() {
     <div className={`mx-auto w-full max-w-7xl p-4 sm:p-6 ${activeTab === "users" ? "flex h-full min-h-0 flex-col gap-6 overflow-hidden" : "space-y-6"}`}>
       {!["home", "builds", "analytics"].includes(activeTab) && <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold" data-testid="text-admin-title">
+          <h1 className={`text-xl sm:text-2xl lg:text-3xl font-bold ${activeTab === "training" && ["workouts", "programs"].includes(trainingTab) ? "font-heading text-2xl font-black uppercase tracking-wide text-white sm:text-3xl" : ""}`} data-testid="text-admin-title">
             {activeTab === "analytics" ? "Analytics" : activeTab === "users" ? "User Management" : activeTab === "configuration" ? "Training Configuration" : activeTab === "training" ? trainingTab === "home" ? "Training" : trainingTab === "drills" ? "Drills" : trainingTab === "programs" ? "Courses" : trainingTab === "archetypes" ? "Archetypes" : trainingTab === "analytics" ? "Training Analytics" : "Workouts" : "Training"}
           </h1>
           {activeTab === "configuration" && <p className="text-sm sm:text-base text-muted-foreground">
@@ -2847,18 +2858,34 @@ export default function AdminPage() {
           </Popover>
         )}
         {activeTab === "training" && trainingTab !== "home" && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="h-10 w-10 rounded-full border border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
-            onClick={() => setLocation("/admin?tab=training")}
-            aria-label="Back to Training"
-            title="Back to Training"
-            data-testid="button-training-back"
-          >
-            <X className="h-5 w-5" />
-          </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            {["workouts", "programs"].includes(trainingTab) && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-10 w-10 rounded-full border border-white/15 bg-white/[0.04] text-zinc-300 hover:border-white/50 hover:bg-white/[0.08] hover:text-white hover:shadow-[0_0_12px_rgba(255,255,255,0.18)] focus-visible:ring-2 focus-visible:ring-white"
+                onClick={trainingTab === "workouts" ? openAdminWorkoutBuilder : () => setIsCreateCourseOpen(true)}
+                aria-label={trainingTab === "workouts" ? "Create workout" : "Create course"}
+                title={trainingTab === "workouts" ? "Create workout" : "Create course"}
+                data-testid={trainingTab === "workouts" ? "button-create-admin-workout" : "button-create-admin-course"}
+              >
+                <Plus className="h-5 w-5" />
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-10 w-10 rounded-full border border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
+              onClick={() => setLocation("/admin?tab=training")}
+              aria-label="Back to Training"
+              title="Back to Training"
+              data-testid="button-training-back"
+            >
+              <X className="h-5 w-5" />
+            </Button>
+          </div>
         )}
         {activeTab === "configuration" && (
           <Button variant="outline" className="gap-2" onClick={() => setLocation("/admin?tab=training")}>
@@ -3709,7 +3736,7 @@ export default function AdminPage() {
           <AdminWorkoutCatalogView
             workouts={handlzWorkouts ?? []}
             isLoading={workoutsLoading}
-            onCreate={() => openWorkoutDialog()}
+            onCreate={openAdminWorkoutBuilder}
             onEdit={(workout) => openWorkoutDialog(workout)}
             onDelete={(workout) => deleteWorkoutMutation.mutate(workout.id)}
           />
@@ -4027,7 +4054,12 @@ export default function AdminPage() {
         {/* Analytics Tab */}
         {activeTab === "training" && trainingTab === "programs" && (
         <div className="space-y-6">
-          <ProgramListSection mode="admin" />
+          <ProgramListSection
+            mode="admin"
+            hideHeader
+            createOpen={isCreateCourseOpen}
+            onCreateOpenChange={setIsCreateCourseOpen}
+          />
         </div>
         )}
 

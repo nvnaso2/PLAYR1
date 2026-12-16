@@ -352,7 +352,8 @@ export default function Drills() {
   const urlCategory = params.get("category") || "all";
   const urlTab = params.get("tab") || "handlz";
   const launchedFromTrain = params.get("build") === "1";
-  const saveTemplateMode = launchedFromTrain && params.get("intent") === "save";
+  const adminCatalogCreateMode = params.get("adminCatalogCreate") === "1";
+  const saveTemplateMode = launchedFromTrain && (params.get("intent") === "save" || adminCatalogCreateMode);
   const proBuildRequested = params.get("build") === "pro";
   const fromStartChoice = params.get("fromStartChoice") === "1";
   const workoutReturnTo = normalizeWorkoutReturnTo(params.get("returnTo"));
@@ -394,7 +395,7 @@ export default function Drills() {
   const { toast } = useToast();
   const adminCheckQuery = useQuery<{ isAdmin: boolean }>({
     queryKey: ["/api/admin/check"],
-    enabled: cohortBuilderMode && Boolean(user),
+    enabled: (cohortBuilderMode || adminCatalogCreateMode) && Boolean(user),
     retry: false,
   });
   const cohortEditAssignmentQuery = useQuery<CohortWorkoutAssignmentDetails>({
@@ -447,12 +448,14 @@ export default function Drills() {
 
   const { data: savedWorkouts, isLoading: savedWorkoutsLoading } = useQuery<Array<{ id: string; isAssigned?: boolean }>>({
     queryKey: ["/api/workouts/personal"],
+    enabled: !adminCatalogCreateMode,
   });
   const { data: subscription, isLoading: subscriptionLoading } = useQuery<{ plan?: string }>({
     queryKey: ["/api/billing/subscription"],
+    enabled: !adminCatalogCreateMode,
   });
   const savedWorkoutLimit = getSavedWorkoutLimit(subscription?.plan);
-  const savedWorkoutLimitReached = !savedWorkoutsLoading
+  const savedWorkoutLimitReached = !adminCatalogCreateMode && !savedWorkoutsLoading
     && !subscriptionLoading
     && isAtSavedWorkoutLimit(countSavedWorkouts(savedWorkouts ?? []), savedWorkoutLimit);
   const saveTemplateMutation = useMutation({
@@ -461,20 +464,29 @@ export default function Drills() {
       description: string;
       drillIds: string[];
       estimatedDuration?: number;
-    }) => apiRequest("POST", "/api/workouts", {
-      ...payload,
-      isFavorite: false,
-    }),
+    }) => adminCatalogCreateMode
+      ? apiRequest("POST", "/api/workouts/handlz", payload)
+      : apiRequest("POST", "/api/workouts", {
+        ...payload,
+        isFavorite: false,
+      }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/workouts/personal"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/workouts/library"] });
+      if (adminCatalogCreateMode) {
+        queryClient.invalidateQueries({ queryKey: ["/api/workouts/handlz"] });
+        toast({ title: "Workout added to the PLAYR1 library" });
+      } else {
+        queryClient.invalidateQueries({ queryKey: ["/api/workouts/personal"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/workouts/library"] });
+        toast({ title: "Workout saved" });
+      }
       track("drill_library_workout_saved", { drillCount: selectedDrillIds.size });
-      toast({ title: "Workout saved" });
       setIsSaveTemplateDialogOpen(false);
       setSaveTemplateName("");
       setSaveTemplateDescription("");
       setSelectedDrillIds(new Set());
-      setLocation("/log", { replace: true });
+      setLocation(adminCatalogCreateMode
+        ? workoutReturnTo ?? "/admin?tab=training&training=workouts"
+        : "/log", { replace: true });
     },
     onError: (error: Error) => {
       if (error.message.includes("WORKOUT_LIMIT_REACHED")) {
@@ -1061,8 +1073,12 @@ export default function Drills() {
   const activeFilterCount = selectedSkillTags.length + selectedFormatTags.length + Number(selectedCategory !== "all");
   const hasLibraryFilters = activeFilterCount > 0 || selectedCategory !== "all" || searchQuery.trim().length > 0;
 
-  if (cohortBuilderMode && adminCheckQuery.isLoading) {
+  if ((cohortBuilderMode || adminCatalogCreateMode) && adminCheckQuery.isLoading) {
     return <div className="mx-auto max-w-xl p-6 text-center text-sm text-zinc-400">Checking admin access…</div>;
+  }
+
+  if (adminCatalogCreateMode && adminCheckQuery.data?.isAdmin !== true) {
+    return <div className="mx-auto max-w-xl p-6 text-center text-sm text-zinc-300">Only an admin can add workouts to the PLAYR1 library.</div>;
   }
 
   if (cohortBuilderMode && adminCheckQuery.data?.isAdmin !== true) {
@@ -1249,7 +1265,7 @@ export default function Drills() {
       >
         <div className="flex flex-col gap-2">
           <TabsList
-            className={`grid h-auto w-full max-w-[560px] ${user ? "grid-cols-3" : "grid-cols-2"} gap-1 rounded-xl border border-border/60 bg-muted/30 p-1`}
+            className={`grid h-auto w-full max-w-[560px] ${adminCatalogCreateMode ? "grid-cols-1" : user ? "grid-cols-3" : "grid-cols-2"} gap-1 rounded-xl border border-border/60 bg-muted/30 p-1`}
             data-testid="tabs-drill-library"
           >
             <TabsTrigger
@@ -1260,15 +1276,15 @@ export default function Drills() {
             >
               <Playr1Logo className="h-4 w-[58px] object-contain" />
             </TabsTrigger>
-            <TabsTrigger
+            {!adminCatalogCreateMode && <TabsTrigger
               value="community"
               data-testid="tab-community-drills"
               className="group h-9 gap-1.5 rounded-lg px-2 text-xs transition-colors hover:bg-white/[0.03] hover:text-white data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none sm:gap-2 sm:px-4 sm:text-sm"
             >
               <Users className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-data-[state=active]:text-white/80 sm:h-4 sm:w-4" />
               <span className="transition-all group-data-[state=active]:drop-shadow-[0_0_8px_rgba(255,255,255,0.9)]">Community</span>
-            </TabsTrigger>
-            {user && (
+            </TabsTrigger>}
+            {user && !adminCatalogCreateMode && (
               <TabsTrigger
                 value="my-drills"
                 data-testid="tab-my-drills"

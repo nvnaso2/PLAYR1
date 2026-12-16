@@ -16,19 +16,45 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger,
 } from "@/components/ui/dialog";
-import { Plus, Pencil, ExternalLink, Lock } from "lucide-react";
+import { Plus, Pencil, ExternalLink, Lock, Search } from "lucide-react";
 import type { Program } from "@shared/schema";
 
 type Mode = "admin" | "trainer";
 
-export function ProgramListSection({ mode }: { mode: Mode }) {
+export function ProgramListSection({
+  mode,
+  hideHeader = false,
+  createOpen: controlledCreateOpen,
+  onCreateOpenChange,
+}: {
+  mode: Mode;
+  hideHeader?: boolean;
+  createOpen?: boolean;
+  onCreateOpenChange?: (open: boolean) => void;
+}) {
   const endpoint = mode === "admin" ? "/api/admin/programs" : "/api/trainer/programs";
   const { data: programs, isLoading } = useQuery<Program[]>({ queryKey: [endpoint] });
-  const [createOpen, setCreateOpen] = useState(false);
+  const [localCreateOpen, setLocalCreateOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const createOpen = controlledCreateOpen ?? localCreateOpen;
+  const setCreateOpen = onCreateOpenChange ?? setLocalCreateOpen;
+  const filteredPrograms = (programs ?? []).filter((program) => {
+    const query = search.trim().toLowerCase();
+    return !query || program.title.toLowerCase().includes(query) || program.slug.toLowerCase().includes(query);
+  });
+  const scrollable = hideHeader;
 
   return (
-    <div className="space-y-5 text-zinc-100" data-testid="admin-course-library">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
+    <div className={`${scrollable ? "flex h-[calc(100dvh-13rem)] min-h-[300px] flex-col overflow-hidden" : "space-y-5"} text-zinc-100`} data-testid="admin-course-library">
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        {!hideHeader && <DialogTrigger asChild>
+          <Button className="bg-orange-500 font-bold text-zinc-950 hover:bg-orange-400" data-testid="button-new-program">
+            <Plus className="w-4 h-4 mr-1" /> {mode === "admin" ? "New Course" : "New Program"}
+          </Button>
+        </DialogTrigger>}
+        <NewProgramDialog mode={mode} onClose={() => setCreateOpen(false)} />
+      </Dialog>
+      {!hideHeader && <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <p className="mb-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-orange-300">Structured training</p>
           <h2 className="text-2xl font-black uppercase tracking-wide text-white" data-testid="text-programs-section-title">
@@ -40,34 +66,39 @@ export function ProgramListSection({ mode }: { mode: Mode }) {
             </p>
           )}
         </div>
-        <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-          <DialogTrigger asChild>
-            <Button className="bg-orange-500 font-bold text-zinc-950 hover:bg-orange-400" data-testid="button-new-program">
-              <Plus className="w-4 h-4 mr-1" /> {mode === "admin" ? "New Course" : "New Program"}
-            </Button>
-          </DialogTrigger>
-          <NewProgramDialog mode={mode} onClose={() => setCreateOpen(false)} />
-        </Dialog>
-      </div>
+      </div>}
 
+      {scrollable && (
+        <div className="flex shrink-0 items-center justify-between gap-3 pb-3">
+          <label className="relative block w-full max-w-xs">
+            <span className="sr-only">Search courses</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search courses" className="h-10 border-white/10 bg-white/[0.035] pl-9 text-white placeholder:text-zinc-500 focus-visible:ring-white/60" data-testid="input-search-admin-courses" />
+          </label>
+          <span className="shrink-0 text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500">{filteredPrograms.length} {filteredPrograms.length === 1 ? "course" : "courses"}</span>
+        </div>
+      )}
+
+      <div className={scrollable ? "min-h-0 flex-1 overflow-y-auto overscroll-contain pb-16 pr-1" : ""}>
       {isLoading ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-xl" />)}
         </div>
-      ) : (programs ?? []).length === 0 ? (
+      ) : filteredPrograms.length === 0 ? (
         <Card className="border-dashed border-white/15 bg-white/[0.025]"><CardContent className="py-14 text-center text-zinc-400">
           <Lock className="mx-auto mb-4 h-5 w-5 text-orange-300" />
-          <p>{mode === "admin"
+          <p>{search.trim() ? "No matching courses." : mode === "admin"
             ? "No courses yet."
             : "You haven't authored any programs yet. Build your first one for your players."}</p>
         </CardContent></Card>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {(programs ?? []).map((p) => (
+        <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${scrollable ? "lg:grid-cols-3 xl:grid-cols-4" : "lg:grid-cols-3"}`}>
+          {filteredPrograms.map((p) => (
             <ProgramRow key={p.id} program={p} mode={mode} />
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 }

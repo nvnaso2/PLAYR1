@@ -89,24 +89,9 @@ export function AdminWorkoutCatalogView({
   };
 
   return (
-    <main className="min-h-[100dvh] w-full bg-[#11100f] px-3 pb-10 pt-4 text-zinc-100 sm:px-6 sm:pt-6">
-      <div className="mx-auto max-w-7xl space-y-5">
-        <header className="flex min-w-0 items-center justify-between gap-3">
-          <h1 className="truncate font-heading text-2xl font-black uppercase tracking-wide text-white sm:text-3xl" data-testid="text-admin-workouts-title">
-            Workouts
-          </h1>
-          <Button
-            type="button"
-            onClick={onCreate}
-            className="h-10 shrink-0 gap-1.5 border border-white/15 bg-white/[0.04] px-3 text-white hover:border-white/40 hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-white"
-            data-testid="button-create-admin-workout"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Create</span>
-          </Button>
-        </header>
-
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <main className="flex h-[calc(100dvh-13rem)] min-h-[300px] w-full flex-col overflow-hidden bg-[#11100f] px-3 pb-3 pt-1 text-zinc-100 sm:px-6">
+      <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col gap-4">
+        <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <label className="relative block w-full sm:max-w-xs">
             <span className="sr-only">Search workouts</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
@@ -123,6 +108,7 @@ export function AdminWorkoutCatalogView({
           </span>
         </div>
 
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-16 pr-1">
         {isLoading ? (
           <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
             {Array.from({ length: 4 }, (_, index) => (
@@ -131,10 +117,6 @@ export function AdminWorkoutCatalogView({
           </div>
         ) : filtered.length ? (
           <section aria-label="All workouts">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-heading text-lg font-black uppercase tracking-wide text-white">All Workouts</h2>
-              <span className="text-xs tabular-nums text-zinc-500">{filtered.length}</span>
-            </div>
             <div className="grid grid-cols-2 items-start gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
               {filtered.map(({ workout, number, drills }) => (
                 <WorkoutPreviewCard
@@ -211,6 +193,7 @@ export function AdminWorkoutCatalogView({
             )}
           </div>
         )}
+        </div>
       </div>
 
       <WorkoutPreviewDialog

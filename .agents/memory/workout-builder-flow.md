@@ -45,6 +45,12 @@ All of a player's saved workout templates, including Coach P-generated workouts,
 
 **How to apply:** Show the authenticated player's complete personal workout list and launch each saved template through the existing workout-start flow.
 
+Admin-created PLAYR1 workouts should use the same free drill-card selection builder as Start Workout, but save to the shared admin workout catalog rather than the signed-in admin's personal workout list.
+
+**Why:** The admin specifically asked for the free builder's selection experience while keeping created workouts in the catalog that every player sees.
+
+**How to apply:** Reuse the builder UI and selection behavior, gate catalog-save mode to admins, post to the admin catalog endpoint, then return to the Workouts page.
+
 Detailed stat tracking should omit per-round notes and per-round challenge selectors. Show timer entry only for drills with a required timer metric; keep challenge assignment at the workout or drill level.
 
 **Why:** The user asked to simplify round entry and show time only for actual required time drills.
