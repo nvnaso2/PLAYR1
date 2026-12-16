@@ -61,9 +61,9 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Plus, Pencil, Trash2, Video, Star, StarOff, ShieldAlert, Users, Shield, Settings2, Calculator, Hash, Upload, Loader2, Film, Ruler, Check, FileText, Play, ChevronDown, ChevronLeft, GraduationCap, MapPin, ListFilter, Search, Info, X, BarChart2, TrendingUp, TrendingDown, Activity, UserCheck, Wrench, Flame, Lightbulb, Zap, Globe, AlertTriangle, Trophy, Target, GitBranch, Clock, LogIn, ArrowDown, Flag, ToggleLeft, ToggleRight, UserPlus, Copy, RotateCcw, ExternalLink, MessageCircle, Dumbbell, Smartphone, Brain, type LucideIcon } from "lucide-react";
+import { Plus, Pencil, Trash2, Video, Star, StarOff, ShieldAlert, Users, Shield, Settings2, Calculator, Hash, Upload, Loader2, Film, Ruler, Check, FileText, Play, ChevronDown, ChevronLeft, ChevronRight, GraduationCap, MapPin, ListFilter, Search, Info, X, BarChart2, TrendingUp, TrendingDown, Activity, UserCheck, Wrench, Flame, Lightbulb, Zap, Globe, AlertTriangle, Trophy, Target, GitBranch, Clock, LogIn, ArrowDown, Flag, ToggleLeft, ToggleRight, UserPlus, Copy, RotateCcw, ExternalLink, MessageCircle, Dumbbell, Smartphone, Brain, type LucideIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, AreaChart, Area, PieChart, Pie, Cell } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, AreaChart, Area, PieChart, Pie, Cell, ComposedChart, Legend } from "recharts";
 import type { Drill, DrillCategory, DifficultyLevel, DrillMetric, VideoLibrary, PdfLibrary, MetricTemplate, Workout, WorkoutDrill, TrainingLocation, ShotLocationDB, ShotTypeDB } from "@shared/schema";
 import { DRILL_CATEGORIES, DIFFICULTY_LEVELS, METRIC_TYPES, US_STATES } from "@shared/schema";
 import { WORKOUT_FORMAT_OPTIONS, WORKOUT_SKILL_OPTIONS } from "@shared/workout-builder-taxonomy";
@@ -7072,6 +7072,353 @@ function UserActivityProfile({ userId, onBack }: { userId: string; onBack: () =>
 // ─── Training analytics sub-tab ────────────────────────────────────────────
 
 function TrainingAnalyticsSubTab() {
+  const [period, setPeriod] = useState<"day" | "week" | "month" | "year">("month");
+  const { data, isLoading, isFetching, isError, refetch } = useQuery<any>({
+    queryKey: ["/api/admin/analytics/training", period],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/admin/analytics/training?period=" + period);
+      return res.json();
+    },
+  });
+  const number = (value: unknown) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed.toLocaleString() : "0";
+  };
+  const decimal = (value: unknown) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed.toFixed(1) : "0.0";
+  };
+  const periodName = { day: "Today", week: "This week", month: "This month", year: "This year" }[period];
+  const rangeLabel = data?.windowDays
+    ? `Last ${number(data.windowDays)} ${Number(data.windowDays) === 1 ? "day" : "days"}`
+    : periodName;
+  const totals = data?.totals ?? {};
+  const sessions = data?.sessionSummary ?? {};
+  const topDrills = Array.isArray(data?.topDrills) ? data.topDrills : [];
+  const topWorkouts = Array.isArray(data?.topWorkouts) ? data.topWorkouts : [];
+  const topCourses = Array.isArray(data?.topCourses) ? data.topCourses : [];
+  const shootingSeries = Array.isArray(data?.shootingSeries) ? data.shootingSeries : [];
+
+  return (
+    <div className="playr1-analytics space-y-6 sm:space-y-7" data-testid="section-training-analytics">
+      <div className="flex flex-col gap-4 border-b border-white/10 pb-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-orange-300">Train / Signals</p>
+          <h2 className="mt-1 text-2xl font-black uppercase tracking-wide text-white">Training Analytics</h2>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex rounded-xl border border-white/10 bg-white/[0.035] p-1" role="group" aria-label="Training analytics time period">
+            {(["day", "week", "month", "year"] as const).map((key) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setPeriod(key)}
+                aria-pressed={period === key}
+                className={`rounded-lg px-3 py-2 text-xs font-bold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${period === key ? "bg-orange-500 text-zinc-950" : "text-zinc-400 hover:bg-white/[0.06] hover:text-white"}`}
+                data-testid={`training-period-${key}`}
+              >
+                {key}
+              </button>
+            ))}
+          </div>
+          <p className="min-w-[120px] text-xs text-zinc-400" aria-live="polite">
+            <span className="font-semibold text-white">{rangeLabel}</span>
+            {isFetching && !isLoading ? <span className="ml-2 text-orange-300">Updating</span> : null}
+          </p>
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="space-y-5" aria-label="Loading training analytics">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+            {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-28 rounded-xl bg-white/[0.06]" />)}
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Skeleton className="h-72 rounded-xl bg-white/[0.06]" />
+            <Skeleton className="h-72 rounded-xl bg-white/[0.06]" />
+          </div>
+        </div>
+      ) : isError || !data ? (
+        <Card className="border-red-400/25 bg-black/35 backdrop-blur-xl">
+          <CardContent className="flex flex-col items-center gap-3 p-9 text-center">
+            <AlertTriangle className="h-7 w-7 text-orange-300" aria-hidden="true" />
+            <div>
+              <p className="font-semibold text-white">Training activity could not load</p>
+              <p className="mt-1 text-sm text-zinc-400">Try again to refresh this range.</p>
+            </div>
+            <Button size="sm" variant="outline" onClick={() => refetch()} disabled={isFetching}>Retry</Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6" aria-label="Training activity totals">
+            <TrainingAnalyticsMetric label="Drill logs" value={number(totals.drillsCompleted)} icon={Target} testId="stat-training-drills" />
+            <TrainingAnalyticsMetric label="Workout sessions" value={number(totals.workoutsCompleted)} icon={Dumbbell} testId="stat-training-workouts" />
+            <TrainingAnalyticsMetric label="Course days" value={number(totals.courseDaysCompleted)} icon={CalendarRange} testId="stat-training-course-days" />
+            <TrainingAnalyticsMetric label="Courses completed" value={number(totals.coursesCompleted)} icon={GraduationCap} testId="stat-training-courses" />
+            <TrainingAnalyticsMetric label="Active enrollments" value={number(totals.activeEnrollments)} icon={Activity} note="Started in range" testId="stat-training-enrollments" />
+            <TrainingAnalyticsMetric label="Training minutes" value={number(totals.trainingMinutes)} icon={Clock} testId="stat-training-minutes" />
+          </div>
+
+          <section className="min-w-0" aria-label="Session activity">
+            <Card className="min-w-0 overflow-hidden border-white/10 bg-black/35 backdrop-blur-xl">
+              <CardHeader className="border-b border-white/[0.08] pb-3">
+                <div className="flex items-center justify-between gap-3">
+                  <CardTitle className="text-base tracking-tight text-white">Session activity</CardTitle>
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">{rangeLabel}</span>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4 p-4 sm:p-5">
+                <div className="grid grid-cols-2 divide-x divide-white/10 border-y border-white/10">
+                  <div className="py-3 pr-3">
+                    <p className="text-xs text-zinc-400">Tracked</p>
+                    <p className="mt-1 text-2xl font-black tabular-nums text-white">{number(sessions.tracked)}</p>
+                  </div>
+                  <div className="py-3 pl-4">
+                    <p className="text-xs text-orange-200">Quick complete</p>
+                    <p className="mt-1 text-2xl font-black tabular-nums text-orange-200">{number(sessions.quickComplete)}</p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+                  <TrainingAnalyticsSummaryMetric label="Avg drills / session" value={decimal(sessions.avgDrillsPerSession)} />
+                  <TrainingAnalyticsSummaryMetric label="Avg minutes / session" value={decimal(sessions.avgMinutesPerSession)} />
+                  <TrainingAnalyticsSummaryMetric label="Minutes in range" value={number(sessions.minutes)} />
+                  <TrainingAnalyticsSummaryMetric label="Sessions all time" value={number(sessions.sessionsAllTime)} />
+                </div>
+                <div className="border-t border-white/10 pt-3" data-testid="workout-logging-preferences">
+                  <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-500">Logging preference totals</p>
+                  <div className="grid grid-cols-2 gap-4">
+                    <TrainingAnalyticsSummaryMetric label="Quick complete" value={number(sessions.preferredQuickComplete)} />
+                    <TrainingAnalyticsSummaryMetric label="Track stats" value={number(sessions.preferredTrackStats)} />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </section>
+
+          <TrainingAnalyticsChartCarousel
+            titles={["Shooting activity", "Most-used drills", "Most-used workouts", "Most-used courses"]}
+            storageKey="playr1.admin.training-analytics.chart"
+          >
+            <TrainingShootingChart data={shootingSeries} period={rangeLabel} number={number} />
+            <TrainingAnalyticsRankCard title="Most-used drills" items={topDrills} nameKey="title" period={rangeLabel} countLabel="Drill logs" testId="training-top-drills" />
+            <TrainingAnalyticsRankCard title="Most-used workouts" items={topWorkouts} nameKey="name" period={rangeLabel} countLabel="Workout starts" testId="training-top-workouts" />
+            <TrainingAnalyticsRankCard title="Most-used courses" items={topCourses} nameKey="title" period={rangeLabel} countLabel="Enrollments" testId="training-top-courses" />
+          </TrainingAnalyticsChartCarousel>
+        </>
+      )}
+    </div>
+  );
+}
+
+function TrainingAnalyticsMetric({
+  label,
+  value,
+  icon: Icon,
+  note,
+  testId,
+}: {
+  label: string;
+  value: string;
+  icon: LucideIcon;
+  note?: string;
+  testId?: string;
+}) {
+  return (
+    <Card data-testid={testId} className="min-w-0 border-white/10 bg-black/35 backdrop-blur-xl">
+      <CardContent className="p-3 sm:p-4">
+        <div className="flex items-start justify-between gap-2">
+          <p className="min-h-8 text-[10px] font-bold uppercase leading-4 tracking-[0.12em] text-zinc-400">{label}</p>
+          <Icon className="mt-0.5 h-4 w-4 shrink-0 text-zinc-300" aria-hidden="true" />
+        </div>
+        <p className="mt-3 truncate text-2xl font-black leading-none tracking-tight tabular-nums text-white sm:text-3xl">{value}</p>
+        {note ? <p className="mt-2 text-[10px] text-zinc-500">{note}</p> : null}
+      </CardContent>
+    </Card>
+  );
+}
+
+function TrainingAnalyticsSummaryMetric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-[11px] leading-4 text-zinc-400">{label}</p>
+      <p className="mt-1 text-sm font-bold tabular-nums text-white">{value}</p>
+    </div>
+  );
+}
+
+function TrainingAnalyticsChartCarousel({ titles, children, storageKey }: { titles: string[]; children: ReactNode[]; storageKey: string }) {
+  const readIndex = () => {
+    if (typeof window === "undefined") return 0;
+    try {
+      const index = Number(window.localStorage.getItem(storageKey));
+      return Number.isInteger(index) && index >= 0 && index < children.length ? index : 0;
+    } catch {
+      return 0;
+    }
+  };
+  const [index, setIndex] = useState(readIndex);
+  const pointerStart = useRef<number | null>(null);
+  const cycle = (delta: number) => setIndex((current) => (current + delta + children.length) % children.length);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(storageKey, String(index));
+    } catch {
+      // Chart navigation remains available when local storage is unavailable.
+    }
+  }, [index, storageKey]);
+
+  return (
+    <section
+      className="min-w-0"
+      data-testid="training-analytics-chart-carousel"
+      role="region"
+      aria-roledescription="carousel"
+      aria-label="Training analytics charts"
+      onPointerDown={(event) => {
+        if (event.button !== 0 || (event.target instanceof HTMLElement && event.target.closest("button,input,select,[data-no-chart-swipe]"))) return;
+        pointerStart.current = event.clientX;
+      }}
+      onPointerUp={(event) => {
+        if (pointerStart.current == null) return;
+        const delta = event.clientX - pointerStart.current;
+        pointerStart.current = null;
+        if (Math.abs(delta) > 55) cycle(delta < 0 ? 1 : -1);
+      }}
+      onPointerCancel={() => { pointerStart.current = null; }}
+    >
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <p className="truncate text-sm font-bold uppercase tracking-wide text-white">{titles[index]}</p>
+          <span className="shrink-0 font-mono text-[10px] text-zinc-500">{index + 1}/{children.length}</span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button type="button" variant="ghost" size="icon" aria-label="Previous analytics chart" onClick={() => cycle(-1)} className="h-8 w-8 rounded-full text-zinc-300 hover:bg-white/[0.08] hover:text-white">
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon" aria-label="Next analytics chart" onClick={() => cycle(1)} className="h-8 w-8 rounded-full text-zinc-300 hover:bg-white/[0.08] hover:text-white">
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+      <div className="min-w-0 touch-pan-y">{children[index]}</div>
+      <div className="mt-3 flex justify-center gap-1.5">
+        {titles.map((title, itemIndex) => (
+          <button
+            key={title}
+            type="button"
+            aria-label={`Show ${title}`}
+            aria-current={itemIndex === index ? "true" : undefined}
+            onClick={() => setIndex(itemIndex)}
+            className={`h-1.5 rounded-full transition-all ${itemIndex === index ? "w-6 bg-orange-500" : "w-1.5 bg-white/25 hover:bg-white/50"}`}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function TrainingShootingChart({ data, period, number }: { data: Array<any>; period: string; number: (value: unknown) => string }) {
+  return (
+    <Card className="min-w-0 overflow-hidden border-white/10 bg-black/35 backdrop-blur-xl">
+      <CardHeader className="border-b border-white/[0.08] pb-3">
+        <div className="flex items-center justify-between gap-3">
+          <CardTitle className="text-base tracking-tight text-white">Shooting activity</CardTitle>
+          <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">{period}</span>
+        </div>
+      </CardHeader>
+      <CardContent className="p-3 pt-4 sm:p-4">
+        {data.length === 0 ? (
+          <TrainingAnalyticsChartEmpty label="No shooting activity in this range." />
+        ) : (
+          <div className="h-[245px] min-w-0 sm:h-[280px]" data-testid="training-shooting-chart">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: -18 }}>
+                <CartesianGrid stroke="rgba(255,255,255,0.08)" vertical={false} />
+                <XAxis dataKey="label" tick={{ fill: "#a1a1aa", fontSize: 10 }} axisLine={{ stroke: "rgba(255,255,255,0.14)" }} tickLine={false} minTickGap={18} />
+                <YAxis yAxisId="shots" tick={{ fill: "#a1a1aa", fontSize: 10 }} axisLine={false} tickLine={false} allowDecimals={false} width={38} />
+                <YAxis yAxisId="pct" orientation="right" domain={[0, 100]} tick={{ fill: "#a1a1aa", fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={(value: number) => `${value}%`} width={42} />
+                <Tooltip
+                  contentStyle={{ background: "rgba(12,12,12,0.96)", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 10, color: "#f4f4f5", fontSize: 12 }}
+                  labelStyle={{ color: "#d4d4d8" }}
+                  formatter={(value: number | string | Array<number | string> | null, name: string | number) => [value == null ? "—" : String(name) === "Shooting %" ? `${Number(value).toFixed(1)}%` : number(value), String(name)]}
+                />
+                <Legend wrapperStyle={{ color: "#a1a1aa", fontSize: 11, paddingTop: 8 }} />
+                <Bar yAxisId="shots" dataKey="shotsAttempted" name="Shots attempted" fill="#f4f4f5" fillOpacity={0.76} radius={[3, 3, 0, 0]} maxBarSize={22} />
+                <Bar yAxisId="shots" dataKey="shotsMade" name="Shots made" fill="#f97316" radius={[3, 3, 0, 0]} maxBarSize={22} />
+                <Line yAxisId="pct" type="monotone" dataKey="shootingPct" name="Shooting %" stroke="#fdba74" strokeWidth={2} dot={{ r: 2, fill: "#fdba74" }} connectNulls={false} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function TrainingAnalyticsChartEmpty({ label }: { label: string }) {
+  return (
+    <div className="flex min-h-[220px] items-center justify-center border-y border-white/[0.06] px-4 text-center text-sm text-zinc-500">
+      {label}
+    </div>
+  );
+}
+
+function TrainingAnalyticsRankCard({
+  title,
+  items,
+  nameKey,
+  period,
+  countLabel,
+  testId,
+}: {
+  title: string;
+  items: Array<{ id: string; title?: string; name?: string; count: number }>;
+  nameKey: "title" | "name";
+  period: string;
+  countLabel: string;
+  testId: string;
+}) {
+  const ranked = items.slice(0, 8).map((item) => ({
+    ...item,
+    displayName: item[nameKey] || "Untitled",
+    count: Number(item.count) || 0,
+  }));
+
+  return (
+    <Card className="min-w-0 overflow-hidden border-white/10 bg-black/35 backdrop-blur-xl" data-testid={testId}>
+      <CardHeader className="border-b border-white/[0.08] pb-3">
+        <div className="flex items-center justify-between gap-2">
+          <CardTitle className="text-base tracking-tight text-white">{title}</CardTitle>
+          <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">{period}</span>
+        </div>
+      </CardHeader>
+      <CardContent className="p-3 sm:p-4">
+        {ranked.length === 0 ? (
+          <TrainingAnalyticsChartEmpty label="No activity in this range." />
+        ) : (
+          <div className="h-[250px] min-w-0" aria-label={`${title} ranked by usage`}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={ranked} layout="vertical" margin={{ top: 2, right: 8, bottom: 0, left: 0 }}>
+                <CartesianGrid stroke="rgba(255,255,255,0.07)" horizontal={false} />
+                <XAxis type="number" allowDecimals={false} tick={{ fill: "#a1a1aa", fontSize: 10 }} axisLine={{ stroke: "rgba(255,255,255,0.12)" }} tickLine={false} />
+                <YAxis type="category" dataKey="displayName" width={106} tick={{ fill: "#d4d4d8", fontSize: 10 }} axisLine={false} tickLine={false} interval={0} />
+                <Tooltip
+                  contentStyle={{ background: "rgba(12,12,12,0.96)", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 10, color: "#f4f4f5", fontSize: 12 }}
+                  formatter={(value: number) => [Number(value).toLocaleString(), countLabel]}
+                />
+                <Bar dataKey="count" name={countLabel} fill="#f97316" radius={[0, 3, 3, 0]} maxBarSize={18} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+export function LegacyTrainingAnalyticsSubTab() {
   const { data, isLoading, isError, refetch } = useQuery<any>({
     queryKey: ["/api/admin/analytics/content"],
     queryFn: async () => {

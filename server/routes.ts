@@ -14297,6 +14297,21 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
   });
 
   // Content (drill) performance
+  app.get("/api/admin/analytics/training", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const adminCheck = await storage.isUserAdmin(userId);
+      if (!adminCheck) return res.status(403).json({ message: "Admins only" });
+      const requestedPeriod = String(req.query.period || "month");
+      const period = ["day", "week", "month", "year"].includes(requestedPeriod) ? requestedPeriod : "month";
+      const data = await storage.getAdminTrainingAnalytics(period);
+      res.json(data);
+    } catch (err) {
+      console.error("Error getting training analytics:", err);
+      res.status(500).json({ message: "Failed to get training analytics" });
+    }
+  });
+
   app.get("/api/admin/analytics/content", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.claims.sub;

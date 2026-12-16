@@ -210,6 +210,7 @@ export interface IStorage {
   getAdminCommunityAnalytics(): Promise<any>;
   getAdminJournalAnalytics(): Promise<any>;
   getAdminLeadMagnetAnalytics(period?: string): Promise<any>;
+  getAdminTrainingAnalytics(period?: string): Promise<any>;
   getFirstOpenLocationDownloads(excludeDemo?: boolean): Promise<Array<{ countryCode: string; regionCode: string | null; downloads: number }>>;
 
   // Brand Principles
@@ -7984,6 +7985,217 @@ export class DatabaseStorage {
       underperformers,
       categoryStats,
       dailyChallenge,
+    };
+  }
+
+  async getAdminTrainingAnalytics(period = "month"): Promise<any> {
+    const periodConfig = {
+      day: { days: 1, bucket: "hour", step: "1 hour" },
+      week: { days: 7, bucket: "day", step: "1 day" },
+      month: { days: 30, bucket: "day", step: "1 day" },
+      year: { days: 365, bucket: "month", step: "1 month" },
+    } as const;
+    const selectedPeriod = periodConfig[period as keyof typeof periodConfig] ? period as keyof typeof periodConfig : "month";
+    const config = periodConfig[selectedPeriod];
+    const rows = <T = any>(result: any): T[] => (result.rows ?? result) as T[];
+    const first = (result: any): any => rows(result)[0] ?? {};
+    const range = sql`NOW() - make_interval(days => ${config.days})`;
+    const bucket = sql.raw(`'${config.bucket}'`);
+    const step = sql.raw(`'${config.step}'::interval`);
+
+    const [summaryRow, sessionRow, preferencesRow, topDrills, topWorkouts, topCourses, shootingRows] = await Promise.all([
+      db.execute(sql`
+        SELECT
+          (SELECT COUNT(*) FROM training_logs WHERE completed_at >= ${range})::int AS drills_completed,
+          (SELECT COALESCE(SUM(duration), 0) FROM training_logs WHERE completed_at >= ${range})::int AS training_minutes,
+          (SELECT COUNT(*) FROM (
+            SELECT pe.id, pi.day_number
+            FROM program_enrollments pe
+            JOIN program_items pi ON pi.program_id = pe.program_id
+            LEFT JOIN program_item_completions pic
+              ON pic.enrollment_id = pe.id AND pic.program_item_id = pi.id
+            GROUP BY pe.id, pi.day_number
+            HAVING COUNT(DISTINCT pic.program_item_id) = COUNT(DISTINCT pi.id)
+              AND MAX(pic.completed_at) >= ${range}
+          ) completed_course_days)::int AS course_days_completed,
+          (SELECT COUNT(*) FROM program_enrollments
+            WHERE status = 'completed' AND completed_at >= ${range})::int AS courses_completed,
+          (SELECT COUNT(*) FROM program_enrollments
+            WHERE status = 'active' AND started_at >= ${range})::int AS active_enrollments,
+          (SELECT COUNT(*) FROM (
+            SELECT pe.id, pi.day_number
+            FROM program_enrollments pe
+            JOIN program_items pi ON pi.program_id = pe.program_id
+            LEFT JOIN program_item_completions pic
+              ON pic.enrollment_id = pe.id AND pic.program_item_id = pi.id
+            GROUP BY pe.id, pi.day_number
+            HAVING COUNT(DISTINCT pic.program_item_id) = COUNT(DISTINCT pi.id)
+          ) completed_course_days)::int AS course_days_all_time,
+          (SELECT COUNT(*) FROM program_enrollments WHERE status = 'completed')::int AS courses_completed_all_time
+      `),
+      db.execute(sql`
+        WITH session_logs AS (
+          SELECT
+            COALESCE(workout_session_id, id) AS session_id,
+            COUNT(*)::int AS drill_count,
+            MAX(completed_at) AS completed_at,
+            BOOL_OR(EXISTS (
+              SELECT 1 FROM training_log_metrics tlm
+              WHERE tlm.training_log_id = training_logs.id
+            )) AS has_metrics,
+            COALESCE(SUM(duration), 0)::int AS duration
+          FROM training_logs
+          GROUP BY COALESCE(workout_session_id, id)
+        )
+        SELECT
+          COUNT(*) FILTER (WHERE completed_at >= ${range})::int AS sessions,
+          COUNT(*) FILTER (WHERE completed_at >= ${range} AND has_metrics)::int AS tracked,
+          COUNT(*) FILTER (WHERE completed_at >= ${range} AND NOT has_metrics)::int AS quick_complete,
+          COALESCE(AVG(drill_count) FILTER (WHERE completed_at >= ${range}), 0)::float AS avg_drills_per_session,
+          COALESCE(AVG(duration) FILTER (WHERE completed_at >= ${range}), 0)::float AS avg_minutes_per_session,
+          COALESCE(SUM(duration) FILTER (WHERE completed_at >= ${range}), 0)::int AS minutes,
+          COUNT(*)::int AS sessions_all_time,
+          COUNT(DISTINCT session_id) FILTER (WHERE completed_at >= ${range})::int AS workouts_completed
+        FROM session_logs
+      `),
+      db.execute(sql`
+        SELECT
+          COUNT(*) FILTER (WHERE preferred_workout_logging_mode = 'complete')::int AS quick_complete_preferences,
+          COUNT(*) FILTER (WHERE preferred_workout_logging_mode = 'track')::int AS track_preferences
+        FROM user_profiles
+        WHERE preferred_workout_logging_mode IN ('complete', 'track')
+      `),
+      db.execute(sql`
+        SELECT d.id, d.title, COUNT(tl.id)::int AS count
+        FROM training_logs tl
+        JOIN drills d ON d.id = tl.drill_id
+        WHERE tl.completed_at >= ${range}
+        GROUP BY d.id, d.title
+        ORDER BY count DESC, d.title ASC
+        LIMIT 10
+      `),
+      db.execute(sql`
+        SELECT w.id, w.name, COUNT(ae.id)::int AS count
+        FROM analytics_events ae
+        JOIN workouts w ON w.id = ae.metadata->>'workoutId'
+        WHERE ae.event = 'workout_started'
+          AND ae.created_at >= ${range}
+        GROUP BY w.id, w.name
+        ORDER BY count DESC, w.name ASC
+        LIMIT 10
+      `),
+      db.execute(sql`
+        SELECT p.id, p.title, COUNT(pe.id)::int AS count
+        FROM program_enrollments pe
+        JOIN programs p ON p.id = pe.program_id
+        WHERE pe.started_at >= ${range}
+        GROUP BY p.id, p.title
+        ORDER BY count DESC, p.title ASC
+        LIMIT 10
+      `),
+      db.execute(sql`
+        WITH log_metrics AS (
+          SELECT
+            tl.id,
+            tl.completed_at,
+            COALESCE(
+              tl.shots_attempted,
+              SUM(tlm.value::numeric) FILTER (
+                WHERE LOWER(COALESCE(mt.label, mt.name, '')) LIKE '%attempt%'
+              )
+            ) AS shots_attempted,
+            COALESCE(
+              tl.shots_made,
+              SUM(tlm.value::numeric) FILTER (
+                WHERE LOWER(COALESCE(mt.label, mt.name, '')) LIKE '%made%'
+                  AND LOWER(COALESCE(mt.label, mt.name, '')) NOT LIKE '%attempt%'
+              )
+            ) AS shots_made
+          FROM training_logs tl
+          LEFT JOIN training_log_metrics tlm ON tlm.training_log_id = tl.id
+          LEFT JOIN drill_metrics dm ON dm.id = tlm.metric_id
+          LEFT JOIN metric_templates mt ON mt.id = dm.metric_template_id
+          WHERE tl.completed_at >= ${range}
+          GROUP BY tl.id, tl.completed_at, tl.shots_attempted, tl.shots_made
+        ),
+        totals AS (
+          SELECT
+            date_trunc(${bucket}, completed_at) AS bucket_at,
+            COALESCE(SUM(shots_attempted), 0)::int AS shots_attempted,
+            COALESCE(SUM(shots_made), 0)::int AS shots_made
+          FROM log_metrics
+          WHERE COALESCE(shots_attempted, 0) > 0
+          GROUP BY date_trunc(${bucket}, completed_at)
+        ),
+        bounds AS (
+          SELECT
+            date_trunc(${bucket}, NOW() - make_interval(days => ${config.days})) AS start_at,
+            date_trunc(${bucket}, NOW()) AS end_at
+        ),
+        buckets AS (
+          SELECT generate_series(start_at, end_at, ${step}) AS bucket_at
+          FROM bounds
+        )
+        SELECT
+          buckets.bucket_at,
+          COALESCE(totals.shots_attempted, 0)::int AS shots_attempted,
+          COALESCE(totals.shots_made, 0)::int AS shots_made
+        FROM buckets
+        LEFT JOIN totals ON totals.bucket_at = buckets.bucket_at
+        ORDER BY buckets.bucket_at
+      `),
+    ]);
+
+    const summary = first(summaryRow);
+    const sessions = first(sessionRow);
+    const preferences = first(preferencesRow);
+    const shootingSeries = rows<any>(shootingRows).map((row: any) => {
+      const shotsAttempted = Number(row.shots_attempted || 0);
+      const shotsMade = Number(row.shots_made || 0);
+      const timestamp = new Date(row.bucket_at).toISOString();
+      const date = new Date(row.bucket_at);
+      const label = selectedPeriod === "day"
+        ? date.toLocaleTimeString("en-US", { hour: "numeric" })
+        : selectedPeriod === "year"
+          ? date.toLocaleDateString("en-US", { month: "short", year: "2-digit" })
+          : date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      return {
+        timestamp,
+        label,
+        shotsAttempted,
+        shotsMade,
+        shootingPct: shotsAttempted > 0 ? Math.round((shotsMade / shotsAttempted) * 1000) / 10 : null,
+      };
+    });
+
+    return {
+      period: selectedPeriod,
+      windowDays: config.days,
+      totals: {
+        drillsCompleted: Number(summary.drills_completed || 0),
+        workoutsCompleted: Number(sessions.workouts_completed || 0),
+        courseDaysCompleted: Number(summary.course_days_completed || 0),
+        coursesCompleted: Number(summary.courses_completed || 0),
+        activeEnrollments: Number(summary.active_enrollments || 0),
+        trainingMinutes: Number(summary.training_minutes || 0),
+        courseDaysAllTime: Number(summary.course_days_all_time || 0),
+        coursesCompletedAllTime: Number(summary.courses_completed_all_time || 0),
+      },
+      sessionSummary: {
+        sessions: Number(sessions.sessions || 0),
+        tracked: Number(sessions.tracked || 0),
+        quickComplete: Number(sessions.quick_complete || 0),
+        avgDrillsPerSession: Math.round(Number(sessions.avg_drills_per_session || 0) * 10) / 10,
+        avgMinutesPerSession: Math.round(Number(sessions.avg_minutes_per_session || 0) * 10) / 10,
+        minutes: Number(sessions.minutes || 0),
+        sessionsAllTime: Number(sessions.sessions_all_time || 0),
+        preferredQuickComplete: Number(preferences.quick_complete_preferences || 0),
+        preferredTrackStats: Number(preferences.track_preferences || 0),
+      },
+      topDrills: rows<any>(topDrills).map((row: any) => ({ id: String(row.id), title: String(row.title), count: Number(row.count || 0) })),
+      topWorkouts: rows<any>(topWorkouts).map((row: any) => ({ id: String(row.id), name: String(row.name), count: Number(row.count || 0) })),
+      topCourses: rows<any>(topCourses).map((row: any) => ({ id: String(row.id), title: String(row.title), count: Number(row.count || 0) })),
+      shootingSeries,
     };
   }
 
