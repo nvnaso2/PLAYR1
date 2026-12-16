@@ -10,9 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Separator } from "@/components/ui/separator";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
@@ -24,7 +22,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
-  ArrowLeft, ArrowUp, ArrowDown, Plus, Trash2, Pencil, Save, ExternalLink, Eye, Upload, X,
+  ArrowLeft, ArrowUp, ArrowDown, Plus, Trash2, Pencil, Save, Eye, Upload, X,
 } from "lucide-react";
 import { AssignProgramDialog } from "@/components/assign-program-dialog";
 import { useUpload } from "@/hooks/use-upload";
@@ -61,7 +59,7 @@ export default function ProgramEditorPage() {
 
   // Edit-mode fetch — server allows author or admin and bypasses the public
   // visibility checks so unpublished/private programs can still be edited.
-  const { data: editData, isLoading } = useQuery<DetailResp>({
+  const { data: editData, isLoading, isError, refetch } = useQuery<DetailResp>({
     queryKey: ["/api/programs", programId, "edit"],
     queryFn: async () => {
       const res = await fetch(`/api/programs/${programId}/edit`, { credentials: "include" });
@@ -149,36 +147,62 @@ export default function ProgramEditorPage() {
   const dayList = Array.from({ length: Math.max(totalDays, 1) }, (_, i) => i + 1);
   const [selectedDay, setSelectedDay] = useState<number>(1);
 
+  if (isError) {
+    return (
+      <main className="mx-auto flex min-h-[70dvh] max-w-6xl flex-col items-start justify-center px-5 text-white sm:px-8" data-testid="program-editor-error">
+        <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-orange-400">PLAYR1 / Training</p>
+        <h1 className="mt-3 font-heading text-3xl font-black uppercase">Course unavailable</h1>
+        <p className="mt-2 text-sm text-white/50">We couldn’t load this course.</p>
+        <Button onClick={() => refetch()} className="mt-5 rounded-full bg-orange-500 font-bold text-black hover:bg-orange-400" data-testid="button-retry-program-editor">
+          Retry
+        </Button>
+      </main>
+    );
+  }
+
   if (isLoading || !program || !meta) {
     return (
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-        <Skeleton className="h-12 w-64" />
-        <Skeleton className="h-96 rounded-xl" />
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6" data-testid="program-editor-loading">
+        <Skeleton className="mb-8 h-10 w-56 bg-white/[0.08]" />
+        <Skeleton className="h-[34rem] rounded-2xl border border-white/10 bg-white/[0.035]" />
       </div>
     );
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div className="min-h-[100dvh] bg-[radial-gradient(ellipse_at_50%_-20%,rgba(255,255,255,0.08),transparent_55%)] px-4 py-5 text-white sm:px-6 lg:py-8">
+      <div className="mx-auto max-w-7xl space-y-7">
       {/* Header */}
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-3">
-          <Link href={fromEventId ? `/admin/events/${fromEventId}/edit` : (isAdmin ? "/admin" : "/trainer/programs")}>
-            <Button variant="ghost" size={fromEventId ? "sm" : "icon"} data-testid="button-back-from-editor">
-              <ArrowLeft className="w-4 h-4" />
-              {fromEventId && <span className="ml-1">Back to event</span>}
-            </Button>
-          </Link>
+      <div className="relative flex flex-wrap items-start justify-between gap-5 border-b border-white/10 pb-6 pr-14">
+        <div className="flex items-start gap-3">
+          {!isAdmin && (
+            <Link href={fromEventId ? `/admin/events/${fromEventId}/edit` : "/trainer/programs"} className="mt-1 inline-flex h-9 items-center gap-2 rounded-full border border-white/15 bg-white/[0.045] px-3 text-xs font-semibold text-white/70 transition hover:bg-white/10 hover:text-white" data-testid="button-back-from-editor">
+              <ArrowLeft className="h-4 w-4" />
+              {fromEventId ? "Event" : "Programs"}
+            </Link>
+          )}
           <div>
-            <h1 className="text-3xl font-heading tracking-wide uppercase leading-tight" data-testid="text-editor-title">Program Studio</h1>
-            <p className="text-sm text-muted-foreground">
-              {meta.title || "Untitled"}{" · "}{meta.authorType === "system" ? "PLAYR1 system" : "Trainer-authored"}
+            <p className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-orange-400">PLAYR1 / Training</p>
+            <h1 className="font-heading text-3xl font-black uppercase leading-none tracking-wide sm:text-4xl" data-testid="text-editor-title">{isAdmin ? "Course editor" : "Program editor"}</h1>
+            <p className="mt-2 max-w-xl truncate text-sm text-white/50">
+              {meta.title || "Untitled"} <span className="px-1 text-white/25">/</span> {meta.authorType === "system" ? "PLAYR1" : "Trainer"}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          onClick={() => setLocation(fromEventId ? `/admin/events/${fromEventId}/edit` : (isAdmin ? "/admin?tab=training&training=programs" : "/trainer/programs"))}
+          className="absolute right-0 top-0 h-10 w-10 rounded-full border-white/15 bg-white/[0.05] text-white/75 backdrop-blur-xl transition hover:border-white/60 hover:bg-white/10 hover:text-white hover:shadow-[0_0_12px_rgba(255,255,255,0.18)]"
+          aria-label={isAdmin ? "Close editor and return to Courses" : "Close editor and return to Programs"}
+          data-testid="button-close-program-editor"
+        >
+          <X className="h-4 w-4" />
+        </Button>
+        <div className="flex flex-wrap items-center gap-2">
           <Link href={`/programs/${meta.slug}`}>
-            <Button variant="outline" size="sm" data-testid="link-preview-program">
+            <Button variant="outline" size="sm" className="rounded-full border-white/15 bg-white/[0.045] text-white hover:bg-white/10" data-testid="link-preview-program">
               <Eye className="w-4 h-4 mr-1" /> Preview
             </Button>
           </Link>
@@ -187,7 +211,7 @@ export default function ProgramEditorPage() {
           ) : null}
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button variant="destructive" size="sm" data-testid="button-delete-program">
+              <Button variant="outline" size="sm" className="rounded-full border-white/15 bg-transparent text-white/65 hover:border-red-400/40 hover:bg-red-500/10 hover:text-red-300" data-testid="button-delete-program">
                 <Trash2 className="w-4 h-4 mr-1" /> Delete
               </Button>
             </AlertDialogTrigger>
@@ -213,42 +237,43 @@ export default function ProgramEditorPage() {
 
       {/* Metadata form */}
       {/* Program Studio — metadata */}
-      <div className="rounded-xl border border-border bg-card p-5 space-y-5">
-        <div className="space-y-1">
-          <label className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Title</label>
+      <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.035] shadow-[0_24px_80px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
+        <div className="grid gap-x-8 gap-y-5 p-5 sm:p-7 lg:grid-cols-12">
+        <div className="space-y-1 lg:col-span-8">
+          <label className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">Title</label>
           <Input
             value={meta.title ?? ""}
             onChange={(e) => setMeta({ ...meta, title: e.target.value })}
-            className="bg-background border-border text-base font-semibold h-12"
-            placeholder="Program title…"
+            className="h-14 border-0 border-b border-white/15 bg-transparent px-0 text-xl font-bold text-white shadow-none placeholder:text-white/25 focus-visible:border-orange-500 focus-visible:ring-0 sm:text-2xl"
+            placeholder="Course title"
             data-testid="input-program-title"
           />
         </div>
 
-        <div className="space-y-1">
-          <label className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Tagline</label>
+        <div className="space-y-1 lg:col-span-4">
+          <label className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">Tagline</label>
           <Input
             value={meta.tagline ?? ""}
             onChange={(e) => setMeta({ ...meta, tagline: e.target.value })}
-            className="bg-background border-border h-12"
-            placeholder="One-sentence hook…"
+            className="h-14 border-0 border-b border-white/15 bg-transparent px-0 text-sm text-white shadow-none placeholder:text-white/25 focus-visible:border-orange-500 focus-visible:ring-0"
+            placeholder="Short hook"
             data-testid="input-program-tagline"
           />
         </div>
 
-        <div className="space-y-1">
-          <label className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Cover image</label>
+        <div className="space-y-2 lg:col-span-5">
+          <label className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">Cover</label>
           <ProgramCoverPicker
             value={meta.coverImageUrl ?? ""}
             onChange={(value) => setMeta({ ...meta, coverImageUrl: value })}
           />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
           <div className="space-y-1">
-            <label className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Content type</label>
+            <label className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">Type</label>
             <Select value={meta.contentType ?? "program"} onValueChange={(v) => setMeta({ ...meta, contentType: v as any })}>
-              <SelectTrigger data-testid="select-program-content-type"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="border-white/15 bg-white/[0.04] text-white" data-testid="select-program-content-type"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="program">Program</SelectItem>
                 <SelectItem value="course">Course</SelectItem>
@@ -256,25 +281,25 @@ export default function ProgramEditorPage() {
             </Select>
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Trailer video URL</label>
+            <label className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">Trailer URL</label>
             <Input
               value={meta.trailerVideoUrl ?? ""}
               onChange={(e) => setMeta({ ...meta, trailerVideoUrl: e.target.value })}
-              className="bg-background border-border"
-              placeholder="Paste an uploaded video or hosted URL…"
+              className="border-white/15 bg-white/[0.04] text-white placeholder:text-white/25"
+              placeholder="Video URL"
               data-testid="input-program-trailer-url"
             />
           </div>
         </div>
 
         {/* Tier toggle */}
-        <div className="space-y-2">
-          <label className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Tier</label>
-          <div className="flex rounded-lg border border-border overflow-hidden">
+        <div className="space-y-2 lg:col-span-4">
+          <label className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">Tier</label>
+          <div className="flex overflow-hidden rounded-full border border-white/15 p-1">
             <button
               type="button"
               onClick={() => setMeta({ ...meta, isPro: false })}
-              className={`flex-1 py-3 text-sm font-bold uppercase tracking-wide transition-colors ${!meta.isPro ? "bg-background text-foreground" : "bg-transparent text-muted-foreground"}`}
+              className={`flex-1 rounded-full py-2 text-xs font-bold uppercase tracking-[0.14em] transition-colors ${!meta.isPro ? "bg-white text-black" : "bg-transparent text-white/45 hover:text-white"}`}
               data-testid="button-tier-free"
             >
               Free
@@ -282,7 +307,7 @@ export default function ProgramEditorPage() {
             <button
               type="button"
               onClick={() => setMeta({ ...meta, isPro: true })}
-              className={`flex-1 py-3 text-sm font-bold uppercase tracking-wide transition-colors ${meta.isPro ? "bg-primary text-white" : "bg-transparent text-muted-foreground"}`}
+              className={`flex-1 rounded-full py-2 text-xs font-bold uppercase tracking-[0.14em] transition-colors ${meta.isPro ? "bg-orange-500 text-black" : "bg-transparent text-white/45 hover:text-white"}`}
               data-testid="button-tier-pro"
             >
               Pro
@@ -291,11 +316,11 @@ export default function ProgramEditorPage() {
         </div>
 
         {/* Visibility + Published row */}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-4 lg:col-span-8">
           <div className="space-y-1">
-            <label className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Visibility</label>
+            <label className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">Visibility</label>
             <Select value={meta.visibility ?? "public"} onValueChange={(v) => setMeta({ ...meta, visibility: v as any })}>
-              <SelectTrigger data-testid="select-program-visibility"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="border-white/15 bg-white/[0.04] text-white" data-testid="select-program-visibility"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {PROGRAM_VISIBILITY.map((v) => (
                   <SelectItem key={v} value={v}>{VISIBILITY_LABELS[v] ?? v}</SelectItem>
@@ -304,57 +329,64 @@ export default function ProgramEditorPage() {
             </Select>
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Length (days)</label>
+            <label className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">Days</label>
             <Input
               type="number" min={1}
               value={meta.lengthDays ?? 7}
               onChange={(e) => setMeta({ ...meta, lengthDays: parseInt(e.target.value || "0", 10) })}
-              className="bg-background border-border"
+              className="border-white/15 bg-white/[0.04] text-white"
               data-testid="input-program-length"
             />
           </div>
         </div>
 
-        <div className="space-y-1">
-          <label className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Description</label>
+        <div className="space-y-1 lg:col-span-12">
+          <label className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">Description</label>
           <Textarea
             rows={3}
             value={meta.description ?? ""}
             onChange={(e) => setMeta({ ...meta, description: e.target.value })}
-            className="bg-background border-border resize-none"
-            placeholder="What will players learn?"
+            className="resize-y border-white/15 bg-white/[0.04] text-white placeholder:text-white/25"
+            placeholder="Course description"
             data-testid="input-program-description"
           />
         </div>
 
-        <div className="flex items-center gap-4 pt-1 flex-wrap">
+        <div className="flex flex-wrap items-center gap-5 border-t border-white/10 pt-5 lg:col-span-12">
           <div className="flex items-center gap-2">
             <Switch checked={!!meta.isPublished} onCheckedChange={(v) => setMeta({ ...meta, isPublished: v })} data-testid="switch-program-published" />
-            <span className="text-sm text-muted-foreground">Published</span>
+            <span className="text-xs font-semibold uppercase tracking-wide text-white/70">Published</span>
           </div>
           {isAdmin && (
             <div className="flex items-center gap-2">
               <Switch checked={!!meta.isFeatured} onCheckedChange={(v) => setMeta({ ...meta, isFeatured: v })} data-testid="switch-program-featured" />
-              <span className="text-sm text-muted-foreground">Featured</span>
+              <span className="text-xs font-semibold uppercase tracking-wide text-white/70">Featured</span>
             </div>
           )}
-          <Button onClick={handleMetaSave} disabled={updateMeta.isPending} className="ml-auto" data-testid="button-save-program">
+          <Button onClick={handleMetaSave} disabled={updateMeta.isPending} className="ml-auto rounded-full bg-orange-500 px-6 font-bold text-black hover:bg-orange-400" data-testid="button-save-program">
             <Save className="w-4 h-4 mr-1" /> Save details
           </Button>
+        </div>
         </div>
       </div>
 
       {/* Day selector + per-day editor */}
       <div className="space-y-4">
         <div className="space-y-2">
-          <h2 className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Select Day</h2>
-          <div className="flex gap-2 flex-wrap">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-orange-400">Build pathway</p>
+              <h2 className="mt-1 font-heading text-2xl font-black uppercase tracking-wide">Course days</h2>
+            </div>
+            <span className="font-mono text-xs text-white/40">{String(selectedDay).padStart(2, "0")} / {String(totalDays).padStart(2, "0")}</span>
+          </div>
+          <div className="flex gap-2 overflow-x-auto py-2">
             {dayList.map((day) => (
               <button
                 key={day}
                 type="button"
                 onClick={() => setSelectedDay(day)}
-                className={`w-10 h-10 rounded-lg text-sm font-bold transition-colors ${selectedDay === day ? "bg-primary text-white" : "bg-card border border-border text-muted-foreground hover:border-primary/50"}`}
+                className={`h-10 min-w-10 rounded-full border text-sm font-bold transition-colors ${selectedDay === day ? "border-orange-500 bg-orange-500 text-black" : "border-white/15 bg-white/[0.035] text-white/55 hover:border-white/35 hover:text-white"}`}
                 data-testid={`button-day-${day}`}
               >
                 {day}
@@ -372,6 +404,7 @@ export default function ProgramEditorPage() {
             accentColor={meta.accentColor ?? "#f97316"}
           />
         )}
+      </div>
       </div>
     </div>
   );
@@ -414,15 +447,15 @@ function ProgramCoverPicker({ value, onChange }: { value: string; onChange: (v: 
   return (
     <div className="space-y-2">
       {value ? (
-        <div className="relative overflow-hidden rounded-lg border border-border bg-muted" data-testid="preview-program-cover">
-          <img src={value} alt="Cover" className="h-32 w-full object-cover" />
+        <div className="relative overflow-hidden rounded-xl border border-white/10 bg-white/[0.04]" data-testid="preview-program-cover">
+          <img src={value} alt="Cover" className="h-40 w-full object-cover" />
           <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-black/60 px-3 py-2 text-xs text-white">
             <span className="truncate">Cover image selected</span>
             <Button
               type="button"
               size="sm"
               variant="secondary"
-              className="h-7 shrink-0 px-2 text-xs"
+              className="h-7 shrink-0 rounded-full border border-white/20 bg-white/10 px-3 text-xs text-white hover:bg-white/20"
               onClick={pickFile}
               disabled={isUploading}
               data-testid="button-replace-program-cover"
@@ -434,7 +467,7 @@ function ProgramCoverPicker({ value, onChange }: { value: string; onChange: (v: 
             type="button"
             size="icon"
             variant="secondary"
-            className="absolute right-2 top-2 h-7 w-7"
+            className="absolute right-2 top-2 h-8 w-8 rounded-full border border-white/20 bg-black/40 text-white backdrop-blur-md hover:bg-black/70"
             onClick={() => onChange("")}
             data-testid="button-clear-program-cover"
             aria-label="Remove cover image"
@@ -460,14 +493,13 @@ function ProgramCoverPicker({ value, onChange }: { value: string; onChange: (v: 
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
           className={`flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed px-5 py-6 text-center transition-colors ${
-            isDragging ? "border-primary bg-primary/10" : "border-border bg-background hover:border-primary/60 hover:bg-primary/[0.03]"
+            isDragging ? "border-orange-500 bg-orange-500/10" : "border-white/20 bg-white/[0.025] hover:border-orange-500/60 hover:bg-white/[0.05]"
           }`}
           data-testid="dropzone-program-cover"
         >
           <Upload className={`mb-2 h-5 w-5 ${isDragging ? "text-primary" : "text-muted-foreground"}`} />
-          <p className="text-sm font-medium">{isDragging ? "Drop image to upload" : "Drop a cover image here"}</p>
-          <p className="mt-1 text-xs text-muted-foreground">or click to browse Downloads and other files</p>
-          <p className="mt-2 text-[11px] text-muted-foreground">PNG, JPG, or WebP · up to 10 MB</p>
+          <p className="text-sm font-semibold text-white">{isDragging ? "Drop to upload" : "Choose cover image"}</p>
+          <p className="mt-2 text-[10px] uppercase tracking-widest text-white/40">PNG · JPG · WebP / 10 MB max</p>
         </div>
       )}
       <input
@@ -582,42 +614,43 @@ function DayBlock({
   };
 
   return (
-    <div className="border rounded-lg p-4 bg-card" data-testid={`day-block-${day}`}>
-      <div className="flex items-center justify-between mb-3">
+    <div className="border-y border-white/10 py-4 sm:py-5" data-testid={`day-block-${day}`}>
+      <div className="mb-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <div className="w-1 h-6 rounded" style={{ background: accentColor }} />
-          <h3 className="font-semibold">Day {day}</h3>
-          <Badge variant="secondary">{items.length} item{items.length === 1 ? "" : "s"}</Badge>
+          <div className="h-7 w-1 rounded-full" style={{ background: accentColor }} />
+          <h3 className="font-heading text-xl font-black uppercase tracking-wide">Day {day}</h3>
+          <span className="font-mono text-[10px] uppercase tracking-wider text-white/40">{items.length} items</span>
         </div>
-        <Button size="sm" variant="outline" onClick={() => setAddOpen(true)} data-testid={`button-add-item-day-${day}`}>
+        <Button size="sm" variant="outline" className="rounded-full border-white/15 bg-white/[0.04] text-white hover:border-orange-500/50 hover:bg-orange-500 hover:text-black" onClick={() => setAddOpen(true)} data-testid={`button-add-item-day-${day}`}>
           <Plus className="w-4 h-4 mr-1" /> {items.length === 0 ? "Build workout" : "Add workout"}
         </Button>
       </div>
 
       {items.length === 0 ? (
-        <p className="text-sm text-muted-foreground italic">Rest day or empty — build a workout to schedule something.</p>
+        <p className="py-5 text-sm text-white/40">No items scheduled.</p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-white/10 border-y border-white/10">
           {items.map((item, idx) => (
-            <li key={item.id} className="flex items-center gap-2 p-2 rounded border bg-background" data-testid={`item-row-${item.id}`}>
-              <Badge className="capitalize">{item.itemType}</Badge>
+            <li key={item.id} className="flex min-w-0 items-center gap-2 py-3 sm:gap-3" data-testid={`item-row-${item.id}`}>
+              <span className="w-7 shrink-0 font-mono text-[10px] text-white/35">{String(idx + 1).padStart(2, "0")}</span>
+              <Badge variant="outline" className="shrink-0 border-orange-500/30 bg-orange-500/10 capitalize text-orange-300">{item.itemType}</Badge>
               <div className="flex-1 min-w-0">
-                <div className="font-medium truncate">{item.title}</div>
-                {item.notes && <div className="text-xs text-muted-foreground truncate">{item.notes}</div>}
+                <div className="truncate text-sm font-semibold text-white">{item.title}</div>
+                {item.notes && <div className="truncate text-xs text-white/40">{item.notes}</div>}
               </div>
-              <Button size="icon" variant="ghost" onClick={() => moveItem(idx, -1)} disabled={idx === 0}
+              <Button size="icon" variant="ghost" className="h-8 w-8 text-white/50 hover:bg-white/10 hover:text-white" aria-label={`Move ${item.title} up`} onClick={() => moveItem(idx, -1)} disabled={idx === 0}
                 data-testid={`button-move-up-${item.id}`}>
                 <ArrowUp className="w-4 h-4" />
               </Button>
-              <Button size="icon" variant="ghost" onClick={() => moveItem(idx, 1)} disabled={idx === items.length - 1}
+              <Button size="icon" variant="ghost" className="h-8 w-8 text-white/50 hover:bg-white/10 hover:text-white" aria-label={`Move ${item.title} down`} onClick={() => moveItem(idx, 1)} disabled={idx === items.length - 1}
                 data-testid={`button-move-down-${item.id}`}>
                 <ArrowDown className="w-4 h-4" />
               </Button>
-              <Button size="icon" variant="ghost" onClick={() => setEditing(item)}
+              <Button size="icon" variant="ghost" className="h-8 w-8 text-white/50 hover:bg-white/10 hover:text-white" aria-label={`Edit ${item.title}`} onClick={() => setEditing(item)}
                 data-testid={`button-edit-item-${item.id}`}>
                 <Pencil className="w-4 h-4" />
               </Button>
-              <Button size="icon" variant="ghost" className="text-destructive" onClick={() => deleteItem.mutate(item.id)}
+              <Button size="icon" variant="ghost" className="h-8 w-8 text-white/40 hover:bg-red-500/10 hover:text-red-300" aria-label={`Delete ${item.title}`} onClick={() => deleteItem.mutate(item.id)}
                 data-testid={`button-delete-item-${item.id}`}>
                 <Trash2 className="w-4 h-4" />
               </Button>
@@ -808,86 +841,87 @@ function ItemEditorDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" data-testid="dialog-item-editor">
+      <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto border-white/10 bg-[#111111]/95 text-white shadow-2xl backdrop-blur-2xl" data-testid="dialog-item-editor">
         <DialogHeader>
-          <DialogTitle>{existingItem ? "Edit workout" : `Build Day ${day} workout`}</DialogTitle>
+          <DialogTitle className="font-heading text-xl font-black uppercase tracking-wide">{existingItem ? "Edit item" : `Day ${day} / new workout`}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">
           <div>
-            <Label>Workout title</Label>
+            <Label className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/55">Title</Label>
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={`Day ${day} workout`}
+              className="border-white/15 bg-white/[0.04] text-white placeholder:text-white/25"
               data-testid="input-item-title"
             />
           </div>
 
           <div>
-            <Label>Notes / coaching cues (optional)</Label>
+            <Label className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/55">Notes</Label>
             <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)}
+              className="border-white/15 bg-white/[0.04] text-white placeholder:text-white/25"
               data-testid="input-item-notes" />
           </div>
 
           <div>
-            <Label>Key takeaways (one per line, optional)</Label>
+            <Label className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/55">Key takeaways</Label>
             <Textarea
               rows={4}
               value={keyTakeaways}
               onChange={(e) => setKeyTakeaways(e.target.value)}
               placeholder={"Stay stacked through the finish.\nKeep the pickup compact."}
+              className="border-white/15 bg-white/[0.04] text-white placeholder:text-white/25"
               data-testid="input-item-key-takeaways"
             />
-            <p className="text-xs text-muted-foreground mt-1">Course lessons show these as the player’s recap points.</p>
           </div>
 
           <div>
-            <Label>YouTube / Watch URL (optional)</Label>
+            <Label className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/55">Watch URL</Label>
             <Input
               value={watchUrl}
               onChange={(e) => setWatchUrl(e.target.value)}
               placeholder="Paste a YouTube or video URL…"
+              className="border-white/15 bg-white/[0.04] text-white placeholder:text-white/25"
               data-testid="input-item-watch-url"
             />
-            <p className="text-xs text-muted-foreground mt-1">
-              Embeds a video on the Final Challenge tab when this item is the event's challenge.
-            </p>
           </div>
 
           <div>
-            <Label>Estimated minutes</Label>
+            <Label className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/55">Minutes</Label>
             <Input type="number" min={0} value={estMin}
               onChange={(e) => setEstMin(parseInt(e.target.value || "0", 10))}
+              className="border-white/15 bg-white/[0.04] text-white"
               data-testid="input-item-minutes" />
           </div>
 
-          {!isNonWorkout && <div className="border rounded-lg p-3 space-y-3 bg-muted/30">
+          {!isNonWorkout && <div className="space-y-3 border-t border-white/10 pt-4">
             <div className="flex items-center justify-between">
-              <Label className="text-base font-semibold">Drills in this workout</Label>
-              <Badge variant="secondary">{rows.length}</Badge>
+              <Label className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/55">Drills</Label>
+              <span className="font-mono text-xs text-white/45">{rows.length}</span>
             </div>
 
             {rows.length === 0 ? (
-              <p className="text-sm text-muted-foreground italic">No drills yet — pick one below.</p>
+              <p className="py-2 text-sm text-white/40">No drills added.</p>
             ) : (
-              <ul className="space-y-2">
+              <ul className="divide-y divide-white/10 border-y border-white/10">
                 {rows.map((row, idx) => {
                   const d = row.drillId ? drillById.get(row.drillId) : undefined;
                   return (
                     <li
                       key={`${row.drillId || "blank"}-${idx}`}
-                      className="rounded border bg-background p-2 space-y-2"
+                      className="space-y-2 py-3"
                       data-testid={`row-workout-drill-${idx}`}
                     >
                       <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="text-xs shrink-0">{idx + 1}</Badge>
+                        <span className="w-7 shrink-0 font-mono text-[10px] text-white/35">{String(idx + 1).padStart(2, "0")}</span>
                         <div className="flex-1 min-w-0">
-                          <div className="font-medium truncate text-sm" data-testid={`text-workout-drill-title-${idx}`}>
+                            <div className="truncate text-sm font-semibold text-white" data-testid={`text-workout-drill-title-${idx}`}>
                             {d?.title ?? (row.drillId ? "(drill removed)" : "(blank — revisit later)")}
                           </div>
                           {d?.category && (
-                            <div className="text-[11px] text-muted-foreground capitalize">{d.category}</div>
+                            <div className="text-[10px] uppercase tracking-wide text-white/40">{d.category}</div>
                           )}
                         </div>
                         <Button size="icon" variant="ghost" onClick={() => moveRow(idx, -1)} disabled={idx === 0}
@@ -906,9 +940,7 @@ function ItemEditorDialog({
                       {(() => {
                         const metrics = (drillMetricsCache[row.drillId] ?? []).filter(m => m.template.type !== 'calculated');
                         if (metrics.length === 0) return (
-                          <p className="text-[11px] text-muted-foreground italic pl-1">
-                            Metrics will load when you open the training log for this drill.
-                          </p>
+                          <span className="sr-only">No metrics configured for this drill.</span>
                         );
                         return (
                           <div className="flex flex-wrap gap-2 pl-1">
@@ -943,28 +975,29 @@ function ItemEditorDialog({
             )}
 
             <div className="space-y-2 pt-2 border-t">
-              <Label className="text-xs uppercase tracking-wide text-muted-foreground">Add drill from library</Label>
+              <Label className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/55">Add drill</Label>
               <Input
                 value={drillSearch}
                 onChange={(e) => setDrillSearch(e.target.value)}
-                placeholder="Search drill library by name or category…"
+                placeholder="Search drills"
+                className="border-white/15 bg-white/[0.04] text-white placeholder:text-white/25"
                 data-testid="input-drill-search"
               />
               {drillSearch && filteredDrills.length === 0 && (
                 <p className="text-xs text-muted-foreground italic">No drills match.</p>
               )}
               {(drillSearch || rows.length === 0) && (
-                <div className="max-h-48 overflow-y-auto space-y-1 border rounded bg-background">
+                <div className="max-h-48 space-y-1 overflow-y-auto border-y border-white/10">
                   {filteredDrills.map((d) => (
                     <button
                       key={d.id}
                       type="button"
                       onClick={() => addDrill(d.id)}
-                      className="w-full flex items-center justify-between text-left px-2 py-1.5 hover:bg-muted text-sm"
+                      className="flex w-full items-center justify-between border-b border-white/[0.06] px-2 py-2 text-left text-sm text-white/80 transition hover:bg-white/[0.06]"
                       data-testid={`button-add-drill-${d.id}`}
                     >
                       <span className="truncate">{d.title}</span>
-                      <span className="text-[11px] text-muted-foreground capitalize ml-2">{d.category}</span>
+                      <span className="ml-2 text-[10px] uppercase text-white/40">{d.category}</span>
                     </button>
                   ))}
                 </div>
@@ -974,8 +1007,8 @@ function ItemEditorDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose} data-testid="button-cancel-item">Cancel</Button>
-          <Button onClick={() => save.mutate()} disabled={save.isPending || (!isNonWorkout && rows.length === 0)} data-testid="button-save-item">
+          <Button variant="ghost" className="text-white/60 hover:bg-white/10 hover:text-white" onClick={onClose} data-testid="button-cancel-item">Cancel</Button>
+          <Button className="rounded-full bg-orange-500 font-bold text-black hover:bg-orange-400" onClick={() => save.mutate()} disabled={save.isPending || (!isNonWorkout && rows.length === 0)} data-testid="button-save-item">
             <Save className="w-4 h-4 mr-1" /> {isNonWorkout ? "Save item" : "Save workout"}
           </Button>
         </DialogFooter>

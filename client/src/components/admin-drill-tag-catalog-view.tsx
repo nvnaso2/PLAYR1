@@ -44,8 +44,8 @@ export function AdminDrillTagCatalogView({ view }: { view: CatalogView }) {
   };
 
   return (
-    <main className="min-h-[100dvh] w-full bg-[#11100f] px-3 pb-10 pt-4 text-zinc-100 sm:px-6 sm:pt-6">
-      <div className="mx-auto max-w-7xl space-y-5">
+    <main className="flex h-[calc(100dvh-13rem)] min-h-[320px] w-full flex-col overflow-hidden bg-[#11100f] px-3 pb-3 pt-4 text-zinc-100 sm:px-6 sm:pt-6">
+      <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col gap-5">
         <AdminDrillTagsHeader active={view} completed={completed} total={drills.length} />
 
         {isLoading && <p className="text-sm text-muted-foreground">Loading drills…</p>}
@@ -53,7 +53,7 @@ export function AdminDrillTagCatalogView({ view }: { view: CatalogView }) {
 
         {!isLoading && !isError && (
           <>
-            <label className="block w-full sm:w-72">
+            <label className="block w-full shrink-0 sm:w-72">
               <span className="sr-only">Search drills</span>
               <input
                 value={search}
@@ -62,7 +62,7 @@ export function AdminDrillTagCatalogView({ view }: { view: CatalogView }) {
                 className="h-10 w-full rounded-lg border border-white/10 bg-[#191817] px-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-orange-500"
               />
             </label>
-            <div className="space-y-7">
+            <div className="min-h-0 flex-1 space-y-7 overflow-y-auto overscroll-contain pb-16 pr-1">
               {STATUS_ROWS.map((row) => {
                 const rowDrills = filteredDrills.filter((drill) => row.id === "complete"
                   ? isDrillReviewComplete(drill)

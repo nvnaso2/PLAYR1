@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { Calendar, Clock, Dumbbell, Flame, Sparkles, Users, Lock, Play } from "lucide-react";
+import { Calendar, Clock, Dumbbell, Flame, Sparkles, Users, Lock, Pencil, Play } from "lucide-react";
 import type { Program } from "@shared/schema";
 
 const difficultyColors: Record<string, string> = {
@@ -27,9 +27,10 @@ interface ProgramCardProps {
   totalItems?: number;
   variant?: "grid" | "featured";
   hrefBase?: "/programs" | "/courses";
+  editHref?: string;
 }
 
-export function ProgramCard({ program, enrolledCount, totalItems, variant = "grid", hrefBase = "/programs" }: ProgramCardProps) {
+export function ProgramCard({ program, enrolledCount, totalItems, variant = "grid", hrefBase = "/programs", editHref }: ProgramCardProps) {
   const accent = program.accentColor || "#f97316";
   const isFeatured = variant === "featured";
   const progressPct =
@@ -39,9 +40,16 @@ export function ProgramCard({ program, enrolledCount, totalItems, variant = "gri
   const isCourse = program.contentType === "course" || hrefBase === "/courses";
 
   if (isCourse) {
-    return (
-      <Link href={`${hrefBase}/${program.slug}`} data-testid={`link-program-${program.slug}`}>
+    const courseCard = (
         <Card className="group relative h-full cursor-pointer overflow-hidden rounded-xl border border-white/15 bg-zinc-900 shadow-[0_14px_38px_rgba(0,0,0,0.55),0_2px_10px_rgba(249,115,22,0.08)] ring-1 ring-white/5 transition-all duration-200 hover:-translate-y-1 hover:border-white/25 hover:shadow-[0_20px_48px_rgba(0,0,0,0.65),0_4px_16px_rgba(249,115,22,0.12)] hover:ring-white/10 active:translate-y-0" data-testid={`card-program-${program.slug}`}>
+          {editHref && (
+            <Link
+              href={`${hrefBase}/${program.slug}`}
+              aria-label={`Preview ${program.title}`}
+              className="absolute inset-0 z-[1]"
+              data-testid={`link-program-${program.slug}`}
+            />
+          )}
           <div
             className="relative aspect-video w-full overflow-hidden"
             style={{
@@ -51,6 +59,17 @@ export function ProgramCard({ program, enrolledCount, totalItems, variant = "gri
             }}
           >
             <div className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/20" />
+            {editHref && (
+              <Link
+                href={editHref}
+                aria-label={`Edit ${program.title}`}
+                title="Edit course"
+                className="absolute right-3 top-3 z-[3] flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/70 text-zinc-100 shadow-lg backdrop-blur-xl transition hover:border-white/60 hover:bg-white/10 hover:text-white hover:shadow-[0_0_12px_rgba(255,255,255,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                data-testid={`button-edit-program-${program.id}`}
+              >
+                <Pencil className="h-4 w-4" />
+              </Link>
+            )}
             <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center">
               <span className="flex h-12 w-12 scale-90 items-center justify-center rounded-full border border-white/40 bg-black/65 text-white opacity-0 shadow-lg backdrop-blur-sm transition-all duration-200 group-hover:scale-100 group-hover:opacity-100">
                 <Play className="ml-0.5 h-5 w-5 fill-current" />
@@ -93,6 +112,10 @@ export function ProgramCard({ program, enrolledCount, totalItems, variant = "gri
             )}
           </div>
         </Card>
+    );
+    return editHref ? courseCard : (
+      <Link href={`${hrefBase}/${program.slug}`} data-testid={`link-program-${program.slug}`}>
+        {courseCard}
       </Link>
     );
   }

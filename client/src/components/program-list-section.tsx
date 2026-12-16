@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Plus, Pencil, ExternalLink, Lock, Search } from "lucide-react";
 import type { Program } from "@shared/schema";
+import { ProgramCard } from "@/components/program-card";
 
 type Mode = "admin" | "trainer";
 
@@ -38,7 +39,10 @@ export function ProgramListSection({
   const [search, setSearch] = useState("");
   const createOpen = controlledCreateOpen ?? localCreateOpen;
   const setCreateOpen = onCreateOpenChange ?? setLocalCreateOpen;
-  const filteredPrograms = (programs ?? []).filter((program) => {
+  const visiblePrograms = mode === "admin"
+    ? (programs ?? []).filter((program) => program.contentType === "course")
+    : programs ?? [];
+  const filteredPrograms = visiblePrograms.filter((program) => {
     const query = search.trim().toLowerCase();
     return !query || program.title.toLowerCase().includes(query) || program.slug.toLowerCase().includes(query);
   });
@@ -92,8 +96,10 @@ export function ProgramListSection({
             : "You haven't authored any programs yet. Build your first one for your players."}</p>
         </CardContent></Card>
       ) : (
-        <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${scrollable ? "lg:grid-cols-3 xl:grid-cols-4" : "lg:grid-cols-3"}`}>
-          {filteredPrograms.map((p) => (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid={mode === "admin" ? "grid-admin-courses" : undefined}>
+          {filteredPrograms.map((p) => mode === "admin" ? (
+            <ProgramCard key={p.id} program={p} hrefBase="/courses" editHref={`/programs/${p.id}/edit`} />
+          ) : (
             <ProgramRow key={p.id} program={p} mode={mode} />
           ))}
         </div>
@@ -172,6 +178,7 @@ function NewProgramDialog({ mode, onClose }: { mode: Mode; onClose: () => void }
         visibility: mode === "trainer" ? "private" : "public",
         isPublished: false,
         authorType: mode === "admin" ? "system" : "trainer",
+        contentType: mode === "admin" ? "course" : "program",
       };
       return await apiRequest("POST", "/api/programs", body);
     },

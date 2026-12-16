@@ -141,7 +141,7 @@ export function AdminWorkoutCatalogView({
                         aria-label={`Edit ${workout.name}`}
                         title="Edit workout"
                         onClick={() => onEdit(workout)}
-                        className="h-8 w-8 text-zinc-300 hover:bg-white/10 hover:text-white"
+                        className="h-10 w-10 rounded-full border border-white/15 bg-white/[0.04] text-zinc-300 transition hover:border-white/50 hover:bg-white/[0.08] hover:text-white hover:shadow-[0_0_12px_rgba(255,255,255,0.18)] focus-visible:ring-2 focus-visible:ring-white"
                         data-testid={`button-edit-workout-${workout.id}`}
                       >
                         <Pencil className="h-4 w-4" />
