@@ -1625,16 +1625,6 @@ export async function registerRoutes(
     }
   });
 
-  const completeDrillMissingContentMessage = (needs: string[]) => {
-    const labels: Record<string, string> = {
-      diagram: "a diagram",
-      "tags-time-difficulty": "skill tags, time, and difficulty",
-      description: "a description",
-      video: "a video",
-    };
-    return `Add ${needs.map((need) => labels[need] ?? need).join(", ")} before marking this drill complete.`;
-  };
-
   app.patch("/api/admin/finishing-drill-board/:id", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const fieldsSchema = insertDrillSchema.pick({
@@ -1656,13 +1646,10 @@ export async function registerRoutes(
       }
       const reviewState = parsed.tagReviewNeeds === undefined
         ? null
-        : buildDrillReviewStateUpdate({ ...current, ...parsed }, parsed.tagReviewNeeds);
-      if (reviewState && !reviewState.ok) {
-        return res.status(400).json({ message: completeDrillMissingContentMessage(reviewState.missing) });
-      }
+        : buildDrillReviewStateUpdate(parsed.tagReviewNeeds);
       const updated = await storage.updateDrill(current.id, {
         ...parsed,
-        ...(reviewState?.ok ? {
+        ...(reviewState ? {
           tagReviewNeeds: reviewState.tagReviewNeeds,
           tagReviewStage: reviewState.tagReviewStage,
           tagsReviewed: reviewState.tagsReviewed,
@@ -1709,13 +1696,10 @@ export async function registerRoutes(
       }
       const reviewState = parsed.tagReviewNeeds === undefined
         ? null
-        : buildDrillReviewStateUpdate({ ...current, ...parsed }, parsed.tagReviewNeeds);
-      if (reviewState && !reviewState.ok) {
-        return res.status(400).json({ message: completeDrillMissingContentMessage(reviewState.missing) });
-      }
+        : buildDrillReviewStateUpdate(parsed.tagReviewNeeds);
       const updated = await storage.updateDrill(current.id, {
         ...parsed,
-        ...(reviewState?.ok ? {
+        ...(reviewState ? {
           tagReviewNeeds: reviewState.tagReviewNeeds,
           tagReviewStage: reviewState.tagReviewStage,
           tagsReviewed: reviewState.tagsReviewed,
@@ -1760,13 +1744,10 @@ export async function registerRoutes(
       }
       const reviewState = parsed.tagReviewNeeds === undefined
         ? null
-        : buildDrillReviewStateUpdate({ ...current, ...parsed }, parsed.tagReviewNeeds);
-      if (reviewState && !reviewState.ok) {
-        return res.status(400).json({ message: completeDrillMissingContentMessage(reviewState.missing) });
-      }
+        : buildDrillReviewStateUpdate(parsed.tagReviewNeeds);
       const updated = await storage.updateDrill(current.id, {
         ...parsed,
-        ...(reviewState?.ok ? {
+        ...(reviewState ? {
           tagReviewNeeds: reviewState.tagReviewNeeds,
           tagReviewStage: reviewState.tagReviewStage,
           tagsReviewed: reviewState.tagsReviewed,
@@ -1786,7 +1767,7 @@ export async function registerRoutes(
   app.post("/api/drills", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
     try {
       const data = insertDrillSchema.parse(req.body);
-      const reviewState = buildDrillReviewStateUpdate(data, data.videoUrl ? [] : ["video"]);
+      const reviewState = buildDrillReviewStateUpdate(data.videoUrl ? [] : ["video"]);
       const drill = await storage.createDrill({
         ...data,
         ...reviewState,

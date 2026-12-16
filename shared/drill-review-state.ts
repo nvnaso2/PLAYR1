@@ -25,11 +25,7 @@ export function getDrillReviewStageForNeeds(needs: DrillTagReviewNeed[]): DrillR
   return "complete";
 }
 
-export function buildDrillReviewStateUpdate(
-  _drill: DrillReviewCandidate,
-  requestedNeeds: DrillTagReviewNeed[],
-): {
-  ok: true;
+export function buildDrillReviewStateUpdate(requestedNeeds: DrillTagReviewNeed[]): {
   tagReviewNeeds: DrillTagReviewNeed[];
   tagReviewStage: DrillReviewStage;
   tagsReviewed: boolean;
@@ -38,7 +34,6 @@ export function buildDrillReviewStateUpdate(
   const tagReviewStage = getDrillReviewStageForNeeds(tagReviewNeeds);
 
   return {
-    ok: true,
     tagReviewNeeds,
     tagReviewStage,
     tagsReviewed: tagReviewStage !== "diagram-tags",
