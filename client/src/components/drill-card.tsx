@@ -216,7 +216,7 @@ export function DrillCard({
             title="Edit drill"
             data-testid={`button-edit-drill-${drill.id}`}
             onClick={onEdit}
-            className="absolute right-2 top-2 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-black/80 text-white shadow-md backdrop-blur-sm transition hover:border-white/60 hover:bg-black"
+            className="absolute right-2 top-2 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-black/80 text-white shadow-none backdrop-blur-sm transition hover:border-white/70 hover:bg-black hover:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
           >
             <Pencil className="h-4 w-4" />
           </button>

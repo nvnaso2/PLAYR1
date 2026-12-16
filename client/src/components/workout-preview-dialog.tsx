@@ -19,9 +19,10 @@ type WorkoutPreviewDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onStart: () => void;
+  actionLabel?: string;
 };
 
-export function WorkoutPreviewDialog({ workout, open, onOpenChange, onStart }: WorkoutPreviewDialogProps) {
+export function WorkoutPreviewDialog({ workout, open, onOpenChange, onStart, actionLabel = "Start Workout" }: WorkoutPreviewDialogProps) {
   const summary = workout ? getWorkoutPreviewSummary(workout.estimatedDuration, workout.drills) : null;
   const summaryParts = summary ? [
     `${summary.drillCount} drill${summary.drillCount === 1 ? "" : "s"}`,
@@ -79,7 +80,7 @@ export function WorkoutPreviewDialog({ workout, open, onOpenChange, onStart }: W
                 data-testid={`button-start-preview-workout-${workout.number}`}
               >
                 <Play className="mr-2 h-4 w-4 fill-current" />
-                Start Workout
+                {actionLabel}
               </Button>
             </footer>
           </>

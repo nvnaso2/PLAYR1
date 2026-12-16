@@ -76,6 +76,7 @@ import AdminUserManagement from "@/components/admin/admin-user-management";
 import { AdminStatChallengesSection } from "@/components/admin-stat-challenges-section";
 import { AdminArchetypesSection } from "@/components/admin-archetypes-section";
 import { ProgramListSection } from "@/components/program-list-section";
+import { AdminWorkoutCatalogView } from "@/components/admin-workout-catalog-view";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useUpload } from "@/hooks/use-upload";
 import { LiveWorldMap } from "@/components/admin/LiveWorldMap";
@@ -3598,18 +3599,7 @@ export default function AdminPage() {
         {/* Workouts Tab */}
         {activeTab === "training" && trainingTab === "workouts" && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between gap-4 flex-wrap">
-            <div>
-              <h2 className="text-xl font-semibold">PLAYR1 Workouts</h2>
-              <p className="text-sm text-muted-foreground">Create workout routines by combining drills</p>
-            </div>
-            <Dialog open={isCreateWorkoutOpen} onOpenChange={(open) => { if (!open) closeWorkoutDialog(); }}>
-              <DialogTrigger asChild>
-                <Button className="gap-2" data-testid="button-add-workout" onClick={() => openWorkoutDialog()}>
-                  <Plus className="w-4 h-4" />
-                  Create Workout
-                </Button>
-              </DialogTrigger>
+          <Dialog open={isCreateWorkoutOpen} onOpenChange={(open) => { if (!open) closeWorkoutDialog(); }}>
               <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>{editingWorkout ? "Edit Workout" : "Create Workout"}</DialogTitle>
@@ -3715,82 +3705,14 @@ export default function AdminPage() {
                   </div>
                 </div>
               </DialogContent>
-            </Dialog>
-          </div>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Layers className="w-5 h-5" />
-                Workout Library
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {workoutsLoading ? (
-                <div className="space-y-4">
-                  {[...Array(3)].map((_, i) => (
-                    <Skeleton key={i} className="h-16 w-full" />
-                  ))}
-                </div>
-              ) : !handlzWorkouts || handlzWorkouts.length === 0 ? (
-                <div className="text-center py-12">
-                  <Layers className="w-12 h-12 mx-auto text-muted-foreground/30 mb-4" />
-                  <h3 className="font-semibold mb-2">No Workouts Yet</h3>
-                  <p className="text-muted-foreground text-sm mb-4">
-                    Create your first PLAYR1 workout by combining drills
-                  </p>
-                  <Button onClick={() => openWorkoutDialog()} className="gap-2">
-                    <Plus className="w-4 h-4" />
-                    Create Workout
-                  </Button>
-                </div>
-              ) : (
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {handlzWorkouts.map((workout, index) => (
-                    <article key={workout.id} data-testid={`workout-row-${workout.id}`} className="group relative flex min-h-56 flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.035] transition duration-200 hover:-translate-y-0.5 hover:border-orange-300/35 hover:bg-white/[0.055]">
-                      <div className="relative flex min-h-32 flex-col justify-between overflow-hidden border-b border-white/[0.08] bg-black/30 p-4">
-                        <div className="relative flex items-start justify-between gap-3">
-                          <span className="font-mono text-[10px] font-bold tracking-[0.16em] text-orange-300">SESSION {String(index + 1).padStart(2, "0")}</span>
-                          {workout.category && <Badge variant="outline" className="border-white/15 bg-black/20 text-[10px] capitalize text-zinc-300">{workout.category.replace(/-/g, " ")}</Badge>}
-                        </div>
-                        <h3 className="relative mt-5 line-clamp-2 font-heading text-2xl font-black uppercase leading-none tracking-wide text-white">{workout.name}</h3>
-                      </div>
-                      <div className="flex flex-1 flex-col justify-between gap-4 p-4">
-                        {workout.description ? (
-                          <p className="line-clamp-2 min-h-10 text-sm leading-5 text-zinc-400">{workout.description}</p>
-                        ) : <div className="min-h-10" aria-hidden="true" />}
-                        <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] pt-3">
-                          <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">PLAYR1 training</span>
-                          <div className="flex items-center gap-1">
-                            <Button size="icon" variant="ghost" aria-label={`Edit ${workout.name}`} onClick={() => openWorkoutDialog(workout)} data-testid={`button-edit-workout-${workout.id}`} className="h-9 w-9 text-zinc-300 hover:bg-white/10 hover:text-white">
-                              <Pencil className="h-4 w-4" />
-                            </Button>
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <Button size="icon" variant="ghost" aria-label={`Delete ${workout.name}`} data-testid={`button-delete-workout-${workout.id}`} className="h-9 w-9 text-zinc-400 hover:bg-red-500/10 hover:text-red-300">
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>Delete Workout</AlertDialogTitle>
-                                  <AlertDialogDescription>Are you sure you want to delete "{workout.name}"? This action cannot be undone.</AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                  <AlertDialogAction destructive onClick={() => deleteWorkoutMutation.mutate(workout.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90" data-testid={`button-confirm-delete-workout-${workout.id}`}>Delete</AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                          </div>
-                        </div>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          </Dialog>
+          <AdminWorkoutCatalogView
+            workouts={handlzWorkouts ?? []}
+            isLoading={workoutsLoading}
+            onCreate={() => openWorkoutDialog()}
+            onEdit={(workout) => openWorkoutDialog(workout)}
+            onDelete={(workout) => deleteWorkoutMutation.mutate(workout.id)}
+          />
         </div>
         )}
 

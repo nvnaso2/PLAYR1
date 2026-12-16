@@ -56,7 +56,7 @@ export function AdminDrillTagsHeader({
             title="Back to Train"
             onClick={() => setLocation("/admin?tab=training")}
             data-testid="button-return-to-train"
-            className="h-10 w-10 rounded-full border border-white/15 bg-black/60 p-0 text-zinc-300 shadow-sm backdrop-blur-xl hover:border-orange-500/50 hover:bg-white/[0.04] hover:text-white focus:ring-2 focus:ring-white"
+            className="h-10 w-10 rounded-full border border-white/15 bg-black/60 p-0 text-zinc-300 shadow-sm backdrop-blur-xl transition hover:border-white/70 hover:bg-white/[0.06] hover:text-white hover:shadow-[0_0_14px_rgba(255,255,255,0.22)] focus:ring-2 focus:ring-white"
           >
             <X className="h-4 w-4" />
           </Button>
