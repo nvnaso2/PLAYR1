@@ -1574,16 +1574,11 @@ async function seedTrainingAnalyticsDemo() {
     { key: "game-day-prep", name: "Game-Day Prep", category: "workouts", description: "A compact full-court tune-up for game speed, touch, and confidence.", drillOffset: 6, duration: 24 },
   ];
 
-  const workoutRows = workoutDefinitions.map((workout) => ({
-    id: `${prefix}workout-${workout.key}`,
-    name: workout.name,
-    description: workout.description,
-    userId: null,
-    category: workout.category as any,
-    estimatedDuration: workout.duration,
-    isFavorite: false,
-  }));
-  await db.insert(workouts).values(workoutRows as any);
+  const coreWorkoutIds = [
+    DAY_TWO_RANGE_WORKOUT_ID,
+    DAY_THREE_VOLUME_WORKOUT_ID,
+    DAY_FIVE_GAME_LIKE_WORKOUT_ID,
+  ];
 
   const workoutDrillRows = workoutDefinitions.flatMap((workout) =>
     Array.from({ length: 4 }, (_, index) => {
@@ -1599,7 +1594,6 @@ async function seedTrainingAnalyticsDemo() {
       };
     }),
   );
-  await db.insert(workoutDrills).values(workoutDrillRows as any);
 
   const programDefinitions = [
     { key: "guard-foundation", title: "Guard Foundation", tagline: "Build the habits that make the game slow down.", description: "A four-week progression for ball-handlers who want better control, reads, and finishing decisions.", lengthDays: 28, difficulty: "beginner", tags: ["ball-handling", "passing"], minutes: 30, accent: "#f97316" },
@@ -1664,7 +1658,7 @@ async function seedTrainingAnalyticsDemo() {
       for (let sessionIndex = 0; sessionIndex < sessionCount; sessionIndex++) {
         const sessionId = `${prefix}session-${userIndex}-${day}-${sessionIndex}`;
         const workoutId = (userIndex + day + sessionIndex) % 3 === 0
-          ? `${prefix}workout-${workoutDefinitions[(userIndex + day) % workoutDefinitions.length].key}`
+          ? coreWorkoutIds[(userIndex + day + sessionIndex) % coreWorkoutIds.length]
           : null;
         const drillCount = workoutId ? 4 : 2 + ((userIndex + day) % 2);
         const sessionMode = (userIndex + day + sessionIndex) % 4 === 0 ? "track" : "complete";
@@ -1768,10 +1762,10 @@ async function seedTrainingAnalyticsDemo() {
       addEvent(userId, "drill_viewed", "/drills", new Date(eventDate.getTime() + 4 * 60 * 1000), { drillId: drillIds[(userIndex + day + 3) % drillIds.length] });
       addEvent(userId, "drill_viewed", "/drills", new Date(eventDate.getTime() + 5 * 60 * 1000), { drillId: drillIds[(userIndex + day + 4) % drillIds.length] });
       if (day % 3 === 0) addEvent(userId, "program_view", "/programs", new Date(eventDate.getTime() + 4 * 60 * 1000), { programId: `${prefix}program-${programDefinitions[(userIndex + day) % programDefinitions.length].key}` });
-      if (day % 5 === 0) addEvent(userId, "workout_viewed", "/training-log", new Date(eventDate.getTime() + 5 * 60 * 1000), { workoutId: `${prefix}workout-${workoutDefinitions[(userIndex + day) % workoutDefinitions.length].key}` });
+       if (day % 5 === 0) addEvent(userId, "workout_viewed", "/training-log", new Date(eventDate.getTime() + 5 * 60 * 1000), { workoutId: coreWorkoutIds[(userIndex + day) % coreWorkoutIds.length] });
       if (day % 7 === 0) {
         addEvent(userId, "workout_started", "/training-log", new Date(eventDate.getTime() + 6 * 60 * 1000), {
-          workoutId: `${prefix}workout-${workoutDefinitions[(userIndex + day + 2) % workoutDefinitions.length].key}`,
+           workoutId: coreWorkoutIds[(userIndex + day + 2) % coreWorkoutIds.length],
           drillCount: 4,
           abandoned: true,
         });
@@ -1808,11 +1802,6 @@ async function seedTrainingAnalyticsDemo() {
     await db.insert(analyticsEvents).values(eventRows.slice(offset, offset + 400) as any);
   }
 
-  await db.execute(sql`
-    UPDATE workouts
-    SET updated_at = NOW()
-    WHERE id LIKE ${`${prefix}%`}
-  `);
   await db.execute(sql`
     UPDATE programs
     SET enrollment_count = (

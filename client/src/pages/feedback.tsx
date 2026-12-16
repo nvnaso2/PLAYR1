@@ -308,18 +308,17 @@ export default function FeedbackPage() {
   };
 
   return (
-    <main className="min-h-[100dvh] px-4 py-5 text-zinc-100 sm:px-6 sm:py-6">
-      <div className="mx-auto max-w-4xl space-y-5 sm:space-y-6">
+    <main className="flex h-full min-h-0 flex-col px-4 py-4 text-zinc-100 sm:px-6 sm:py-5">
+      <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col">
       {/* Header */}
-      <div className="flex flex-col items-start justify-between gap-4 border-b border-white/[0.08] pb-5 sm:flex-row sm:items-end">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
         <div>
           <h1 className="font-heading text-3xl font-bold uppercase tracking-wide text-white sm:text-4xl" data-testid="text-feedback-title">Feedback &amp; Ideas</h1>
         </div>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild>
-            <Button className="min-h-11 w-full gap-2 rounded-full border border-orange-300/25 bg-gradient-to-br from-orange-400 via-orange-500 to-orange-700 px-5 font-heading text-base uppercase tracking-wide text-black transition hover:brightness-110 sm:w-auto" data-testid="button-new-feedback">
-              <Plus className="h-4 w-4" />
-              Submit Feedback
+            <Button type="button" aria-label="Submit feedback" title="Submit feedback" className="h-11 w-11 shrink-0 rounded-full border border-orange-300/25 bg-gradient-to-br from-orange-400 via-orange-500 to-orange-700 p-0 text-black transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-orange-200" data-testid="button-new-feedback">
+              <Plus className="h-5 w-5" aria-hidden="true" />
             </Button>
           </DialogTrigger>
           <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-3xl border border-white/15 bg-zinc-950/90 text-zinc-100 shadow-2xl backdrop-blur-2xl sm:max-w-lg">
@@ -377,9 +376,9 @@ export default function FeedbackPage() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2 py-3">
         <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-          <SelectTrigger className="min-h-11 w-full rounded-full border-white/[0.1] bg-white/[0.04] text-zinc-200 focus:ring-orange-400 sm:w-48" data-testid="select-filter-category">
+          <SelectTrigger className="h-10 min-h-0 min-w-0 flex-1 rounded-full border-white/[0.1] bg-white/[0.04] text-xs text-zinc-200 focus:ring-orange-400 sm:h-11 sm:flex-none sm:w-48 sm:text-sm" data-testid="select-filter-category">
             <SelectValue placeholder="All Categories" />
           </SelectTrigger>
           <SelectContent className="rounded-2xl border-white/15 bg-zinc-950 text-white">
@@ -390,12 +389,12 @@ export default function FeedbackPage() {
           </SelectContent>
         </Select>
 
-        <div className="flex min-h-11 overflow-hidden rounded-full border border-white/[0.1] bg-white/[0.04] p-0.5 text-sm">
+        <div className="flex h-10 shrink-0 overflow-hidden rounded-full border border-white/[0.1] bg-white/[0.04] p-0.5 text-xs sm:h-11 sm:text-sm">
           {(["top", "new"] as const).map(s => (
             <button
               key={s}
               onClick={() => setSortBy(s)}
-              className={`min-w-24 rounded-full px-3 py-1.5 font-heading uppercase tracking-wide transition-colors ${sortBy === s ? "bg-orange-500 text-black" : "text-zinc-500 hover:bg-white/[0.08] hover:text-zinc-200"}`}
+              className={`rounded-full px-2.5 py-1.5 font-heading uppercase tracking-wide transition-colors sm:min-w-24 sm:px-3 ${sortBy === s ? "bg-orange-500 text-black" : "text-zinc-500 hover:bg-white/[0.08] hover:text-zinc-200"}`}
               data-testid={`button-sort-${s}`}
             >
               {s === "top" ? "Top Voted" : "Newest"}
@@ -405,6 +404,7 @@ export default function FeedbackPage() {
       </div>
 
       {/* List */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1">
       {isLoading ? (
         <div className="space-y-1.5">
           {[1, 2, 3].map(i => <Skeleton key={i} className="h-32 w-full rounded-[1.35rem] border border-white/[0.08] bg-white/[0.035]" />)}
@@ -503,6 +503,7 @@ export default function FeedbackPage() {
           })}
         </div>
       )}
+      </div>
       </div>
     </main>
   );

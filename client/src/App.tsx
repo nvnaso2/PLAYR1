@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useRole, RoleProvider } from "@/hooks/use-role";
 import { pageLoaders, preloadCommonPages } from "@/lib/pageLoaders";
 import { usePageViewTracking } from "@/lib/track";
-import { ArrowRight, ClipboardPenLine, MessageCircleMore, Shield, Target, UserCircle } from "lucide-react";
+import { ArrowRight, ClipboardPenLine, Crosshair, LayoutDashboard, UserRound } from "lucide-react";
 import { PausedWorkoutDock } from "@/components/paused-workout-dock";
 import { normalizeWorkoutReturnTo, WORKOUT_RETURN_TO_KEY } from "@/lib/workout-draft";
 import { useAdmin } from "@/hooks/use-admin";
@@ -206,14 +206,14 @@ function HeaderShortcut() {
         disabled={roleLoading}
         aria-label={isAdmin ? (isAdminMode ? "Return to Player mode" : "Enter Admin mode") : isParentOnly ? "Open Parent Dashboard" : "Open Shooting Cohort"}
         title={isAdmin ? (isAdminMode ? "Player mode" : "Admin") : isParentOnly ? "Parent Dashboard" : "Shooting Cohort"}
-        className={`h-9 shrink-0 ${isAdmin && isAdminMode ? "w-9 rounded-full p-0 text-zinc-400 hover:bg-orange-500/10 hover:text-orange-300" : isAdmin ? "w-9 p-0 text-white hover:bg-white/10 hover:text-white" : "w-9 px-0 text-white hover:bg-white/10 hover:text-white"}`}
+        className="h-9 w-9 shrink-0 rounded-full p-0 text-white transition-all hover:bg-white/10 hover:text-white hover:ring-1 hover:ring-white/70 hover:shadow-[0_0_18px_rgba(255,255,255,0.5)] active:bg-white/15 active:ring-1 active:ring-white/80 active:shadow-[0_0_20px_rgba(255,255,255,0.6)] focus-visible:ring-2 focus-visible:ring-white"
         data-testid="button-role-shortcut"
       >
         {isAdmin
           ? isAdminMode
-            ? <UserCircle aria-hidden="true" className="h-5 w-5 text-current" strokeWidth={1.8} />
-            : <Shield aria-hidden="true" className="h-5 w-5 text-white" />
-          : <Target aria-hidden="true" className="h-4 w-4 text-orange-300" />}
+            ? <UserRound aria-hidden="true" className="h-5 w-5 text-white" strokeWidth={1.8} />
+            : <LayoutDashboard aria-hidden="true" className="h-5 w-5 text-white" strokeWidth={1.8} />
+          : <Crosshair aria-hidden="true" className="h-5 w-5 text-white" strokeWidth={1.8} />}
         {!isAdmin && <span className="max-[359px]:sr-only">{roleLoading ? "…" : isParentOnly ? "Parent" : "Cohort"}</span>}
       </Button>
       <Dialog open={applicationPromptOpen} onOpenChange={setApplicationPromptOpen}>
@@ -453,9 +453,7 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
 
 function HeaderFeedbackShortcut() {
   const [, setLocation] = useLocation();
-  const { isAdmin } = useAdmin();
-  const { isAdminMode } = useAdminAppMode();
-  const FeedbackIcon = isAdmin && isAdminMode ? ClipboardPenLine : MessageCircleMore;
+  const FeedbackIcon = ClipboardPenLine;
 
   return (
     <Button
@@ -465,7 +463,7 @@ function HeaderFeedbackShortcut() {
       onClick={() => setLocation("/feedback")}
       aria-label="Send feedback"
       title="Send feedback"
-      className="mr-[-2px] translate-x-1 justify-self-end text-zinc-400 transition-all hover:bg-white/10 hover:text-white hover:shadow-[0_0_14px_rgba(255,255,255,0.28)] active:bg-white/10 active:text-white active:shadow-[0_0_14px_rgba(255,255,255,0.28)] focus-visible:ring-2 focus-visible:ring-white"
+      className="translate-x-[5px] justify-self-end rounded-full text-zinc-400 transition-all hover:bg-white/10 hover:text-white hover:ring-1 hover:ring-white/70 hover:shadow-[0_0_20px_rgba(255,255,255,0.55)] active:bg-white/10 active:text-white active:ring-1 active:ring-white/80 active:shadow-[0_0_20px_rgba(255,255,255,0.6)] focus-visible:ring-2 focus-visible:ring-white"
       data-testid="button-header-feedback"
     >
       <FeedbackIcon className="h-5 w-5" aria-hidden="true" />
