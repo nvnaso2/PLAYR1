@@ -31,7 +31,7 @@
 - [Wouter search routing](wouter-search-routing.md) — pathname and query are separate, and useSearch omits the leading question mark
 - [Capacitor API requests](capacitor-api-requests.md) — use the native-aware API helper for reads; relative fetches can resolve against the bundled file origin and look like 404s
 - [Business analytics sources](business-analytics-sources.md) — separate Stripe revenue, app subscription state, tracked AI costs, and unavailable platform billing
-- [Analytics chart navigation](analytics-chart-navigation.md) — keep section tabs fixed; swipe between one visible chart at a time instead of stacking charts into a long page
+- [Analytics chart navigation](analytics-chart-navigation.md) — keep one-chart carousels and put training session usage in its first slide to keep the overview compact
 - [Activity duration estimates](activity-analytics-duration.md) — report usage time as an event-span estimate; heartbeats improve future precision without rewriting history
 - [Analytics demo fixture](analytics-demo-fixture.md) — dense analytics sample data is development-only and marked as demo to keep production metrics clean
 - [Activation measurement](activation-measurement.md) — first authenticated app open is the download proxy until a native install event exists

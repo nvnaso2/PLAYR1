@@ -7089,10 +7089,6 @@ function TrainingAnalyticsSubTab() {
     const parsed = Number(value);
     return Number.isFinite(parsed) ? parsed.toFixed(1) : "0.0";
   };
-  const periodName = { day: "Today", week: "This week", month: "This month", year: "This year" }[period];
-  const rangeLabel = data?.windowDays
-    ? `Last ${number(data.windowDays)} ${Number(data.windowDays) === 1 ? "day" : "days"}`
-    : periodName;
   const totals = data?.totals ?? {};
   const sessions = data?.sessionSummary ?? {};
   const topDrills = Array.isArray(data?.topDrills) ? data.topDrills : [];
@@ -7118,8 +7114,7 @@ function TrainingAnalyticsSubTab() {
             ))}
           </div>
           <p className="text-xs text-zinc-400" aria-live="polite">
-            <span className="font-semibold text-white">{rangeLabel}</span>
-            {isFetching && !isLoading ? <span className="ml-2 text-orange-300">Updating</span> : null}
+            {isFetching && !isLoading ? <span className="font-semibold text-orange-300">Updating</span> : null}
           </p>
       </div>
 
@@ -7155,46 +7150,15 @@ function TrainingAnalyticsSubTab() {
             <TrainingAnalyticsMetric label="Training minutes" value={number(totals.trainingMinutes)} icon={Clock} testId="stat-training-minutes" />
           </div>
 
-          <section className="min-w-0 border-t border-white/10 py-3" aria-label="Session activity">
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <h3 className="text-sm font-bold uppercase tracking-wide text-white">Session activity</h3>
-              <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">{rangeLabel}</span>
-            </div>
-            <div className="min-w-0 bg-gradient-to-r from-orange-400/[0.035] via-white/[0.018] to-transparent px-2 py-2 backdrop-blur-sm">
-              <div className="grid grid-cols-2 gap-x-5 gap-y-3 border-b border-white/10 pb-3">
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-zinc-400">Tracked</p>
-                  <p className="mt-1 text-xl font-black tabular-nums text-white">{number(sessions.tracked)}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-orange-200">Quick complete</p>
-                  <p className="mt-1 text-xl font-black tabular-nums text-orange-200">{number(sessions.quickComplete)}</p>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-3 py-3 sm:grid-cols-4">
-                <TrainingAnalyticsSummaryMetric label="Avg drills / session" value={decimal(sessions.avgDrillsPerSession)} />
-                <TrainingAnalyticsSummaryMetric label="Avg minutes / session" value={decimal(sessions.avgMinutesPerSession)} />
-                <TrainingAnalyticsSummaryMetric label="Minutes in range" value={number(sessions.minutes)} />
-                <TrainingAnalyticsSummaryMetric label="Sessions all time" value={number(sessions.sessionsAllTime)} />
-              </div>
-              <div className="border-t border-white/10 pt-3" data-testid="workout-logging-preferences">
-                <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-500">Logging preference totals</p>
-                <div className="grid grid-cols-2 gap-4">
-                  <TrainingAnalyticsSummaryMetric label="Quick complete" value={number(sessions.preferredQuickComplete)} />
-                  <TrainingAnalyticsSummaryMetric label="Track stats" value={number(sessions.preferredTrackStats)} />
-                </div>
-              </div>
-            </div>
-          </section>
-
           <TrainingAnalyticsChartCarousel
-            titles={["Shooting activity", "Most-used drills", "Most-used workouts", "Most-used courses"]}
-            storageKey="playr1.admin.training-analytics.chart"
+            titles={["Session activity", "Shooting activity", "Most-used drills", "Most-used workouts", "Most-used courses"]}
+            storageKey="playr1.admin.training-analytics.chart.v2"
           >
-            <TrainingShootingChart data={shootingSeries} period={rangeLabel} number={number} />
-            <TrainingAnalyticsRankCard title="Most-used drills" items={topDrills} nameKey="title" period={rangeLabel} countLabel="Drill logs" testId="training-top-drills" />
-            <TrainingAnalyticsRankCard title="Most-used workouts" items={topWorkouts} nameKey="name" period={rangeLabel} countLabel="Workout starts" testId="training-top-workouts" />
-            <TrainingAnalyticsRankCard title="Most-used courses" items={topCourses} nameKey="title" period={rangeLabel} countLabel="Enrollments" testId="training-top-courses" />
+            <TrainingSessionActivitySlide sessions={sessions} number={number} decimal={decimal} />
+            <TrainingShootingChart data={shootingSeries} number={number} />
+            <TrainingAnalyticsRankCard title="Most-used drills" items={topDrills} nameKey="title" countLabel="Drill logs" testId="training-top-drills" />
+            <TrainingAnalyticsRankCard title="Most-used workouts" items={topWorkouts} nameKey="name" countLabel="Workout starts" testId="training-top-workouts" />
+            <TrainingAnalyticsRankCard title="Most-used courses" items={topCourses} nameKey="title" countLabel="Enrollments" testId="training-top-courses" />
           </TrainingAnalyticsChartCarousel>
         </>
       )}
@@ -7234,9 +7198,73 @@ function TrainingAnalyticsMetric({
 function TrainingAnalyticsSummaryMetric({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
-      <p className="text-[11px] leading-4 text-zinc-400">{label}</p>
-      <p className="mt-1 text-sm font-bold tabular-nums text-white">{value}</p>
+      <p className="truncate text-[9px] leading-3 text-zinc-400 sm:text-[10px]">{label}</p>
+      <p className="mt-0.5 text-xs font-bold tabular-nums text-white sm:text-sm">{value}</p>
     </div>
+  );
+}
+
+function TrainingSessionActivitySlide({
+  sessions,
+  number,
+  decimal,
+}: {
+  sessions: Record<string, any>;
+  number: (value: unknown) => string;
+  decimal: (value: unknown) => string;
+}) {
+  const tracked = Math.max(0, Number(sessions.tracked) || 0);
+  const quickComplete = Math.max(0, Number(sessions.quickComplete) || 0);
+  const total = tracked + quickComplete;
+  const chartData = total > 0
+    ? [{ name: "Tracked", value: tracked, color: "#f4f4f5" }, { name: "Quick complete", value: quickComplete, color: "#f97316" }]
+    : [{ name: "No sessions", value: 1, color: "rgba(255,255,255,0.12)" }];
+
+  return (
+    <TrainingAnalyticsChartFrame title="Session activity" testId="training-session-activity">
+      <div className="grid grid-cols-[104px_minmax(0,1fr)] items-center gap-3 border-b border-white/[0.08] pb-2 sm:grid-cols-[128px_minmax(0,1fr)] sm:gap-5">
+        <div className="relative mx-auto h-[104px] w-[104px] sm:h-[124px] sm:w-[124px]" data-testid="training-session-activity-donut">
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie data={chartData} dataKey="value" nameKey="name" innerRadius="69%" outerRadius="92%" paddingAngle={total > 0 ? 3 : 0} stroke="none">
+                {chartData.map((item) => <Cell key={item.name} fill={item.color} />)}
+              </Pie>
+            </PieChart>
+          </ResponsiveContainer>
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+            <span className="text-[8px] font-bold uppercase tracking-[0.14em] text-zinc-500">Total</span>
+            <span className="mt-0.5 text-lg font-black leading-none tabular-nums text-white">{number(total)}</span>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+          <div className="min-w-0">
+            <span className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.1em] text-zinc-400">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-100" aria-hidden="true" />Tracked
+            </span>
+            <p className="mt-1 text-base font-black tabular-nums text-white">{number(tracked)}</p>
+          </div>
+          <div className="min-w-0">
+            <span className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.08em] text-orange-200">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-orange-500" aria-hidden="true" />Quick complete
+            </span>
+            <p className="mt-1 text-base font-black tabular-nums text-orange-200">{number(quickComplete)}</p>
+          </div>
+          <div className="col-span-2 grid grid-cols-2 gap-x-3 border-t border-white/[0.07] pt-2">
+            <TrainingAnalyticsSummaryMetric label="Avg drills / session" value={decimal(sessions.avgDrillsPerSession)} />
+            <TrainingAnalyticsSummaryMetric label="Avg minutes / session" value={decimal(sessions.avgMinutesPerSession)} />
+            <TrainingAnalyticsSummaryMetric label="Minutes in range" value={number(sessions.minutes)} />
+            <TrainingAnalyticsSummaryMetric label="Sessions all time" value={number(sessions.sessionsAllTime)} />
+          </div>
+        </div>
+      </div>
+      <div className="flex items-center justify-between gap-3 pt-2" data-testid="workout-logging-preferences">
+        <p className="text-[9px] font-bold uppercase tracking-[0.11em] text-zinc-500">Logging preference totals</p>
+        <div className="flex gap-4">
+          <TrainingAnalyticsSummaryMetric label="Quick complete" value={number(sessions.preferredQuickComplete)} />
+          <TrainingAnalyticsSummaryMetric label="Track stats" value={number(sessions.preferredTrackStats)} />
+        </div>
+      </div>
+    </TrainingAnalyticsChartFrame>
   );
 }
 
@@ -7307,12 +7335,9 @@ function TrainingAnalyticsChartCarousel({ titles, children, storageKey }: { titl
   );
 }
 
-function TrainingShootingChart({ data, period, number }: { data: Array<any>; period: string; number: (value: unknown) => string }) {
+function TrainingShootingChart({ data, number }: { data: Array<any>; number: (value: unknown) => string }) {
   return (
     <TrainingAnalyticsChartFrame title="Shooting activity" testId="training-shooting-chart-frame">
-      <div className="flex justify-end pb-1">
-        <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">{period}</span>
-      </div>
         {data.length === 0 ? (
           <TrainingAnalyticsChartEmpty label="No shooting activity in this range." />
         ) : (
@@ -7363,14 +7388,12 @@ function TrainingAnalyticsRankCard({
   title,
   items,
   nameKey,
-  period,
   countLabel,
   testId,
 }: {
   title: string;
   items: Array<{ id: string; title?: string; name?: string; count: number }>;
   nameKey: "title" | "name";
-  period: string;
   countLabel: string;
   testId: string;
 }) {
@@ -7382,9 +7405,6 @@ function TrainingAnalyticsRankCard({
 
   return (
     <TrainingAnalyticsChartFrame title={title} testId={testId}>
-      <div className="flex justify-end pb-1">
-        <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">{period}</span>
-      </div>
         {ranked.length === 0 ? (
           <TrainingAnalyticsChartEmpty label="No activity in this range." />
         ) : (
