@@ -218,10 +218,10 @@ export default function AdminShootingDrillTagsPage() {
         ? isDrillReviewComplete(drill)
         : getDrillReviewNeeds(drill).includes(row.id));
       return <section key={row.id}><div className="mb-3 flex justify-between"><h2 className="font-heading text-lg font-black uppercase tracking-wide">{row.title}</h2><span className="text-xs text-muted-foreground">{rowDrills.length}</span></div>
-        {rowDrills.length ? <div className="flex snap-x gap-3 overflow-x-auto pb-3">{rowDrills.map((drill) => <div key={`${row.id}-${drill.id}`} className="relative w-[190px] shrink-0 snap-start sm:w-[220px]">
-          <DrillLibraryCard drill={drill} href={`/drill/${drill.id}?from=admin-drill-tags`} />
+        {rowDrills.length ? <div className="flex snap-x items-start gap-3 overflow-x-auto pb-3">{rowDrills.map((drill) => <div key={`${row.id}-${drill.id}`} className="relative h-fit w-[190px] shrink-0 self-start snap-start sm:w-[220px]">
+          <DrillLibraryCard drill={drill} href={`/drill/${drill.id}?from=admin-drill-tags`} fitContent />
           <DrillLibraryMembershipLabel drillId={drill.id} />
-          <Button type="button" variant="secondary" size="icon" aria-label={`Edit ${drill.title}`} onClick={() => beginEdit(drill)} className="absolute right-1.5 top-1.5 z-10 h-8 w-8 border border-white/20 bg-zinc-950/85 text-white"><Pencil className="h-4 w-4" /></Button>
+          <Button type="button" variant="secondary" size="icon" aria-label={`Edit ${drill.title}`} onClick={() => beginEdit(drill)} className="absolute right-2 top-2 z-20 h-8 w-8 rounded-full border border-white/20 bg-black/85 text-white shadow-md backdrop-blur-sm hover:border-white/50 hover:bg-black"><Pencil className="h-4 w-4" /></Button>
         </div>)}</div> : <p className="text-sm text-muted-foreground">No drills in this status.</p>}
       </section>;
     })}</div>}
