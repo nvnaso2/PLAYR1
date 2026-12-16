@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useRole, RoleProvider } from "@/hooks/use-role";
 import { pageLoaders, preloadCommonPages } from "@/lib/pageLoaders";
 import { usePageViewTracking } from "@/lib/track";
-import { ArrowRight, MessageSquarePlus, Shield, Target, UserCircle } from "lucide-react";
+import { ArrowRight, ClipboardPenLine, MessageCircleMore, Shield, Target, UserCircle } from "lucide-react";
 import { PausedWorkoutDock } from "@/components/paused-workout-dock";
 import { normalizeWorkoutReturnTo, WORKOUT_RETURN_TO_KEY } from "@/lib/workout-draft";
 import { useAdmin } from "@/hooks/use-admin";
@@ -432,18 +432,7 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
             <div className="flex min-w-0 items-center justify-center">
               <Playr1Logo className="h-8 w-auto" />
             </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => setLocation("/feedback")}
-              aria-label="Send feedback"
-              title="Send feedback"
-              className="justify-self-end text-zinc-400 hover:bg-orange-500/10 hover:text-orange-300"
-              data-testid="button-header-feedback"
-            >
-              <MessageSquarePlus className="h-5 w-5" />
-            </Button>
+            <HeaderFeedbackShortcut />
           </header>}
 
           {/* Scrollable page content */}
@@ -459,6 +448,28 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
           {!hideBottomTabBar && <BottomTabBar />}
         </div>
       </div>
+  );
+}
+
+function HeaderFeedbackShortcut() {
+  const [, setLocation] = useLocation();
+  const { isAdmin } = useAdmin();
+  const { isAdminMode } = useAdminAppMode();
+  const FeedbackIcon = isAdmin && isAdminMode ? ClipboardPenLine : MessageCircleMore;
+
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      onClick={() => setLocation("/feedback")}
+      aria-label="Send feedback"
+      title="Send feedback"
+      className="mr-[-2px] translate-x-1 justify-self-end text-zinc-400 transition-all hover:bg-white/10 hover:text-white hover:shadow-[0_0_14px_rgba(255,255,255,0.28)] active:bg-white/10 active:text-white active:shadow-[0_0_14px_rgba(255,255,255,0.28)] focus-visible:ring-2 focus-visible:ring-white"
+      data-testid="button-header-feedback"
+    >
+      <FeedbackIcon className="h-5 w-5" aria-hidden="true" />
+    </Button>
   );
 }
 
