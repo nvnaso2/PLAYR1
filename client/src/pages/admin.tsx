@@ -121,6 +121,15 @@ type WorkoutWithDrills = {
   drills: Array<WorkoutDrill & { drill: Drill }>;
 };
 
+type AdminTrainingPage = "home" | "drills" | "workouts" | "programs" | "archetypes" | "analytics";
+
+function getAdminTrainingPage(routeLocation: string): AdminTrainingPage {
+  const value = new URLSearchParams(routeLocation.split("?")[1] ?? "").get("training");
+  return ["drills", "workouts", "programs", "archetypes", "analytics"].includes(value ?? "")
+    ? value as AdminTrainingPage
+    : "home";
+}
+
 function DrillForm({ 
   drill, 
   onSuccess, 
@@ -2369,10 +2378,7 @@ export default function AdminPage() {
   const [filterCategory, setFilterCategory] = useState<string>("all");
   const [drillSourceFilter, setDrillSourceFilter] = useState<"playr1" | "community" | "all">("playr1");
   const [activeTab, setActiveTab] = useState(() => getAdminPageSection(routeLocation));
-  const [trainingTab, setTrainingTab] = useState<"drills" | "workouts" | "programs" | "archetypes" | "analytics">(() => {
-    const params = new URLSearchParams(routeLocation.split("?")[1] ?? "");
-    return params.get("training") === "archetypes" ? "archetypes" : "workouts";
-  });
+  const [trainingTab, setTrainingTab] = useState<AdminTrainingPage>(() => getAdminTrainingPage(routeLocation));
   const [configurationTab, setConfigurationTab] = useState<"metrics" | "picklists">("metrics");
   const [repairingVideos, setRepairingVideos] = useState(false);
   const [repairResults, setRepairResults] = useState<{ fixed: number; skipped: number } | null>(null);
@@ -2382,8 +2388,7 @@ export default function AdminPage() {
   }, [routeLocation]);
 
   useEffect(() => {
-    const params = new URLSearchParams(routeLocation.split("?")[1] ?? "");
-    setTrainingTab(params.get("training") === "archetypes" ? "archetypes" : "workouts");
+    setTrainingTab(getAdminTrainingPage(routeLocation));
   }, [routeLocation]);
   
   // Workout state
@@ -2801,7 +2806,7 @@ export default function AdminPage() {
       {!["home", "builds", "analytics"].includes(activeTab) && <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold" data-testid="text-admin-title">
-            {activeTab === "analytics" ? "Analytics" : activeTab === "users" ? "User Management" : activeTab === "configuration" ? "Training Configuration" : "Training"}
+            {activeTab === "analytics" ? "Analytics" : activeTab === "users" ? "User Management" : activeTab === "configuration" ? "Training Configuration" : activeTab === "training" ? trainingTab === "home" ? "Training" : trainingTab === "drills" ? "Drills" : trainingTab === "programs" ? "Courses" : trainingTab === "archetypes" ? "Archetypes" : trainingTab === "analytics" ? "Training Analytics" : "Workouts" : "Training"}
           </h1>
           {activeTab === "configuration" && <p className="text-sm sm:text-base text-muted-foreground">
             Manage the metrics and picklists used across training.
@@ -2820,7 +2825,7 @@ export default function AdminPage() {
             <X className="h-5 w-5" />
           </Button>
         )}
-        {activeTab === "training" && (
+        {activeTab === "training" && trainingTab === "home" && (
           <Popover>
             <PopoverTrigger asChild>
               <button type="button" aria-label="Training settings" title="Training settings" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-zinc-300 transition hover:border-orange-400/50 hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
@@ -2837,6 +2842,20 @@ export default function AdminPage() {
               </button>
             </PopoverContent>
           </Popover>
+        )}
+        {activeTab === "training" && trainingTab !== "home" && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-10 w-10 rounded-full border border-white/15 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white"
+            onClick={() => setLocation("/admin?tab=training")}
+            aria-label="Back to Training"
+            title="Back to Training"
+            data-testid="button-training-back"
+          >
+            <X className="h-5 w-5" />
+          </Button>
         )}
         {activeTab === "configuration" && (
           <Button variant="outline" className="gap-2" onClick={() => setLocation("/admin?tab=training")}>
@@ -2873,17 +2892,32 @@ export default function AdminPage() {
         </TabsList>
 
         <TabsContent value="training" className="mt-0">
-          <Tabs defaultValue="drills" value={trainingTab} onValueChange={(value) => {
-            if (value === "drills") setLocation("/admin/drill-tags");
-            else setTrainingTab(value as typeof trainingTab);
-          }}>
-            <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-xl border border-white/10 bg-black/30 p-1 backdrop-blur-xl">
-              <TabsTrigger value="drills" className="gap-1.5 text-xs text-zinc-300 data-[state=active]:bg-orange-500 data-[state=active]:text-black"><Video className="h-3.5 w-3.5" />Drills</TabsTrigger>
-              <TabsTrigger value="workouts" className="gap-1.5 text-xs text-zinc-300 data-[state=active]:bg-orange-500 data-[state=active]:text-black"><Play className="h-3.5 w-3.5" />Workouts</TabsTrigger>
-              <TabsTrigger value="programs" className="gap-1.5 text-xs text-zinc-300 data-[state=active]:bg-orange-500 data-[state=active]:text-black"><Calendar className="h-3.5 w-3.5" />Courses</TabsTrigger>
-              <TabsTrigger value="analytics" className="gap-1.5 text-xs text-zinc-300 data-[state=active]:bg-orange-500 data-[state=active]:text-black"><BarChart2 className="h-3.5 w-3.5" />Analytics</TabsTrigger>
-            </TabsList>
-          </Tabs>
+          {trainingTab === "home" && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4" data-testid="training-main-navigation">
+              {[
+                { label: "Drills", icon: Video, href: "/admin/drill-tags" },
+                { label: "Workouts", icon: Play, href: "/admin?tab=training&training=workouts" },
+                { label: "Courses", icon: Calendar, href: "/admin?tab=training&training=programs" },
+                { label: "Analytics", icon: BarChart2, href: "/admin?tab=training&training=analytics" },
+              ].map(({ label, icon: Icon, href }) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => setLocation(href)}
+                  className="group flex min-h-24 items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.035] px-5 py-5 text-left text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-xl transition hover:border-orange-400/40 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 sm:min-h-28 sm:px-6"
+                  data-testid={`button-training-${label.toLowerCase()}`}
+                >
+                  <span className="flex items-center gap-4">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-black/30 text-orange-300 transition group-hover:border-orange-300/25 group-hover:bg-orange-400/10">
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <span className="font-heading text-lg font-bold uppercase tracking-wide sm:text-xl">{label}</span>
+                  </span>
+                  <ChevronLeft className="h-5 w-5 rotate-180 text-zinc-500 transition group-hover:translate-x-0.5 group-hover:text-white" />
+                </button>
+              ))}
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="configuration" className="mt-0">
