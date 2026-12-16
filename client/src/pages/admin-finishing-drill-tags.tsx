@@ -13,7 +13,6 @@ import type { Drill, DrillDiagramData, DrillTagReviewNeed } from "@shared/schema
 import { WORKOUT_SKILL_OPTIONS } from "@shared/workout-builder-taxonomy";
 import { AdminDrillTagCatalogView } from "@/components/admin-drill-tag-catalog-view";
 import { AdminDrillTagsHeader } from "@/components/admin-drill-tags-header";
-import { DrillLibraryMembershipLabel } from "@/components/drill-library-membership-label";
 import AdminBallHandlingBasicsPage from "@/pages/admin-ball-handling-basics";
 import AdminShootingDrillTagsPage from "@/pages/admin-shooting-drill-tags";
 import { getDrillReviewNeeds, isDrillReviewComplete } from "@shared/drill-review-state";
@@ -129,7 +128,6 @@ function AdminFinishingDrillTagsContent() {
           {rowDrills.length ? <div className="flex snap-x items-start gap-3 overflow-x-auto pb-3">
             {rowDrills.map((drill) => <div key={`${row.id}-${drill.id}`} className="relative h-fit w-[190px] shrink-0 self-start snap-start sm:w-[220px]">
               <DrillLibraryCard drill={drill} href={`/drill/${drill.id}?from=admin-drill-tags`} fitContent />
-              <DrillLibraryMembershipLabel drillId={drill.id} />
               <Button
                 type="button"
                 variant="secondary"
