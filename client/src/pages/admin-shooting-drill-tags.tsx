@@ -7,10 +7,12 @@ import type { DrillDiagram } from "@/components/drill-diagram-builder";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AdminDrillTagsHeader } from "@/components/admin-drill-tags-header";
+import { DrillLibraryMembershipLabel } from "@/components/drill-library-membership-label";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Drill, DrillDiagramData, DrillTagReviewNeed } from "@shared/schema";
 import { WORKOUT_SKILL_OPTIONS, type WorkoutSkillTag } from "@shared/workout-builder-taxonomy";
+import { getDrillReviewNeeds, isDrillReviewComplete } from "@shared/drill-review-state";
 
 type ReviewDrill = Drill & { tagReviewNeeds: DrillTagReviewNeed[] };
 const DRILL_IDS = new Set([
@@ -168,7 +170,7 @@ export default function AdminShootingDrillTagsPage() {
   ).map((drill) => ({ ...drill, tagReviewNeeds: drill.tagReviewNeeds ?? [] }))
     .sort((a, b) => Number(DRILL_IDS.has(b.id)) - Number(DRILL_IDS.has(a.id))), [allDrills]);
   const categoryDrills = drills.filter((drill) => (drill.workoutTags ?? []).includes(activeTag));
-  const completed = categoryDrills.filter((drill) => !drill.tagReviewNeeds.length).length;
+  const completed = categoryDrills.filter(isDrillReviewComplete).length;
   const shown = categoryDrills.filter((drill) => true);
   const save = useMutation({
     mutationFn: async () => {
@@ -179,7 +181,7 @@ export default function AdminShootingDrillTagsPage() {
     onSuccess: (updated) => {
       queryClient.setQueryData<ReviewDrill[]>(queryKey, (current = []) => current.map((drill) => drill.id === updated.id ? updated : drill));
       void queryClient.invalidateQueries({ queryKey: ["/api/drills"] });
-      toast({ title: needs.length ? "Drill updated" : "Drill marked complete" });
+      toast({ title: isDrillReviewComplete(updated) ? "Drill marked complete" : "Drill updated" });
       setEditing(null);
     },
     onError: (error: Error) => toast({ title: "Could not save drill", description: error.message, variant: "destructive" }),
@@ -190,7 +192,7 @@ export default function AdminShootingDrillTagsPage() {
       : "shooting";
     setEditing(drill);
     setForm({ title: drill.title, description: drill.description, duration: drill.duration, difficulty: drill.difficulty, videoUrl: drill.videoUrl, diagramData: drill.diagramData, skillTags: drill.skillTags?.length ? drill.skillTags : [defaultSkillTag], workoutTags: drill.workoutTags ?? [], drillVariations: drill.drillVariations?.length ? drill.drillVariations : VARIATION_TEMPLATES[drill.id] ?? [] });
-    setNeeds([...drill.tagReviewNeeds]);
+    setNeeds(getDrillReviewNeeds(drill));
   };
   const setField = (key: keyof ReviewDrill, value: unknown) => setForm((current) => ({ ...current, [key]: value }));
   const toggleTag = (value: string) => {
@@ -212,10 +214,13 @@ export default function AdminShootingDrillTagsPage() {
     {isLoading && <p className="text-sm text-muted-foreground">Loading shooting drills…</p>}
     {isError && <p role="alert" className="text-sm text-destructive">Could not load shooting drills.</p>}
     {!isLoading && !isError && <div className="space-y-7">{STATUS_ROWS.map((row) => {
-      const rowDrills = shown.filter((drill) => row.id === "complete" ? !drill.tagReviewNeeds.length : drill.tagReviewNeeds.includes(row.id));
+      const rowDrills = shown.filter((drill) => row.id === "complete"
+        ? isDrillReviewComplete(drill)
+        : getDrillReviewNeeds(drill).includes(row.id));
       return <section key={row.id}><div className="mb-3 flex justify-between"><h2 className="font-heading text-lg font-black uppercase tracking-wide">{row.title}</h2><span className="text-xs text-muted-foreground">{rowDrills.length}</span></div>
         {rowDrills.length ? <div className="flex snap-x gap-3 overflow-x-auto pb-3">{rowDrills.map((drill) => <div key={`${row.id}-${drill.id}`} className="relative w-[190px] shrink-0 snap-start sm:w-[220px]">
           <DrillLibraryCard drill={drill} href={`/drill/${drill.id}?from=admin-drill-tags`} />
+          <DrillLibraryMembershipLabel drillId={drill.id} />
           <Button type="button" variant="secondary" size="icon" aria-label={`Edit ${drill.title}`} onClick={() => beginEdit(drill)} className="absolute right-1.5 top-1.5 z-10 h-8 w-8 border border-white/20 bg-zinc-950/85 text-white"><Pencil className="h-4 w-4" /></Button>
         </div>)}</div> : <p className="text-sm text-muted-foreground">No drills in this status.</p>}
       </section>;

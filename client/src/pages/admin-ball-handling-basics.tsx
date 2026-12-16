@@ -6,10 +6,12 @@ import { BallHandlingDiagramBuilder } from "@/components/ball-handling-diagram-b
 import type { BallHandlingDiagramData } from "@/components/ball-handling-diagram-builder";
 import { Button } from "@/components/ui/button";
 import { AdminDrillTagsHeader } from "@/components/admin-drill-tags-header";
+import { DrillLibraryMembershipLabel } from "@/components/drill-library-membership-label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Drill, DrillDiagramData, DrillTagReviewNeed, DrillVariation } from "@shared/schema";
+import { getDrillReviewNeeds, isDrillReviewComplete } from "@shared/drill-review-state";
 
 type ReviewDrill = Drill & { tagReviewNeeds: DrillTagReviewNeed[] };
 const TWO_BALL_POUND_PARENT_ID = "c8f3bbd4-c4a0-4d44-9b35-e2b0c5b16dce";
@@ -75,7 +77,7 @@ export default function AdminBallHandlingBasicsPage() {
   const [editing, setEditing] = useState<ReviewDrill | null>(null);
   const [form, setForm] = useState<Partial<ReviewDrill>>({});
   const [needs, setNeeds] = useState<DrillTagReviewNeed[]>([]);
-  const completed = drills.filter((drill) => !drill.tagReviewNeeds.length).length;
+  const completed = drills.filter(isDrillReviewComplete).length;
 
   const save = useMutation({
     mutationFn: async () => {
@@ -89,7 +91,7 @@ export default function AdminBallHandlingBasicsPage() {
     onSuccess: (updated) => {
       queryClient.setQueryData<ReviewDrill[]>(queryKey, (current = []) => current.map((drill) => drill.id === updated.id ? updated : drill));
       void queryClient.invalidateQueries({ queryKey: ["/api/drills"] });
-      toast({ title: needs.length ? "Ball Handling drill updated" : "Drill marked complete" });
+      toast({ title: isDrillReviewComplete(updated) ? "Drill marked complete" : "Ball Handling drill updated" });
       setEditing(null);
     },
     onError: (error: Error) => toast({ title: "Could not save drill", description: error.message, variant: "destructive" }),
@@ -114,7 +116,7 @@ export default function AdminBallHandlingBasicsPage() {
           ? (drill.drillVariations?.length ? drill.drillVariations : tennisBallVariationTemplate)
         : drill.drillVariations ?? [],
     });
-    setNeeds([...drill.tagReviewNeeds]);
+    setNeeds(getDrillReviewNeeds(drill));
   };
   const setField = (key: keyof ReviewDrill, value: unknown) => setForm((current) => ({ ...current, [key]: value }));
   const toggle = (key: "skillTags" | "workoutTags", value: string) => {
@@ -132,10 +134,13 @@ export default function AdminBallHandlingBasicsPage() {
     {isLoading && <div className={gridClass}>{Array.from({ length: 5 }, (_, i) => <div key={i} className="h-32 animate-pulse rounded-lg bg-muted/40" />)}</div>}
     {isError && <p role="alert" className="text-sm text-destructive">Could not load Ball Handling drills.</p>}
     {!isLoading && !isError && <div className="space-y-7">{STATUS_ROWS.map((row) => {
-      const rowDrills = drills.filter((drill) => row.id === "complete" ? !drill.tagReviewNeeds.length : drill.tagReviewNeeds.includes(row.id));
+      const rowDrills = drills.filter((drill) => row.id === "complete"
+        ? isDrillReviewComplete(drill)
+        : getDrillReviewNeeds(drill).includes(row.id));
       return <section key={row.id}><div className="mb-3 flex justify-between"><h2 className="font-heading text-lg font-black uppercase tracking-wide">{row.title}</h2><span className="text-xs text-muted-foreground">{rowDrills.length}</span></div>
-        {rowDrills.length ? <div className="flex snap-x gap-3 overflow-x-auto pb-3">{rowDrills.map((drill) => <div key={`${row.id}-${drill.id}`} className="relative w-[190px] shrink-0 snap-start sm:w-[220px]">
+          {rowDrills.length ? <div className="flex snap-x gap-3 overflow-x-auto pb-3">{rowDrills.map((drill) => <div key={`${row.id}-${drill.id}`} className="relative w-[190px] shrink-0 snap-start sm:w-[220px]">
             <DrillLibraryCard drill={drill} href={`/drill/${drill.id}?from=admin-ball-handling-basics`} />
+            <DrillLibraryMembershipLabel drillId={drill.id} />
             <Button type="button" variant="secondary" size="icon" aria-label={`Edit ${drill.title}`} onClick={() => beginEdit(drill)} className="absolute right-1.5 top-1.5 z-10 h-8 w-8 border border-white/20 bg-zinc-950/85 text-white"><Pencil className="h-4 w-4" /></Button>
           </div>)}</div> : <p className="text-sm text-muted-foreground">No drills in this status.</p>}
       </section>;

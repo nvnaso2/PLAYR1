@@ -13,8 +13,10 @@ import type { Drill, DrillDiagramData, DrillTagReviewNeed } from "@shared/schema
 import { WORKOUT_SKILL_OPTIONS } from "@shared/workout-builder-taxonomy";
 import { AdminDrillTagCatalogView } from "@/components/admin-drill-tag-catalog-view";
 import { AdminDrillTagsHeader } from "@/components/admin-drill-tags-header";
+import { DrillLibraryMembershipLabel } from "@/components/drill-library-membership-label";
 import AdminBallHandlingBasicsPage from "@/pages/admin-ball-handling-basics";
 import AdminShootingDrillTagsPage from "@/pages/admin-shooting-drill-tags";
+import { getDrillReviewNeeds, isDrillReviewComplete } from "@shared/drill-review-state";
 
 type ReviewDrill = Drill & { tagReviewNeeds: DrillTagReviewNeed[] };
 
@@ -36,7 +38,9 @@ const FINISHING_FORMAT_TAGS = [
 ];
 
 function statusNeeds(drill: ReviewDrill, status: DrillTagReviewNeed | "complete") {
-  return status === "complete" ? drill.tagReviewNeeds.length === 0 : drill.tagReviewNeeds.includes(status);
+  return status === "complete"
+    ? isDrillReviewComplete(drill)
+    : getDrillReviewNeeds(drill).includes(status);
 }
 
 export default function AdminFinishingDrillTagsPage() {
@@ -66,7 +70,7 @@ function AdminFinishingDrillTagsContent() {
     ...drill,
     tagReviewNeeds: drill.tagReviewNeeds ?? [],
   })), [allDrills]);
-  const completedCount = drills.filter((drill) => drill.tagReviewNeeds.length === 0).length;
+  const completedCount = drills.filter(isDrillReviewComplete).length;
 
   const save = useMutation({
     mutationFn: async () => {
@@ -80,7 +84,7 @@ function AdminFinishingDrillTagsContent() {
     onSuccess: (updated) => {
       queryClient.setQueryData<ReviewDrill[]>(queryKey, (current = []) => current.map((drill) => drill.id === updated.id ? updated : drill));
       void queryClient.invalidateQueries({ queryKey: ["/api/drills"] });
-      toast({ title: needs.length ? "Finishing drill updated" : "Drill marked complete" });
+      toast({ title: isDrillReviewComplete(updated) ? "Drill marked complete" : "Finishing drill updated" });
       setEditing(null);
     },
     onError: (error: Error) => toast({ title: "Could not save drill", description: error.message, variant: "destructive" }),
@@ -98,7 +102,7 @@ function AdminFinishingDrillTagsContent() {
       skillTags: drill.skillTags?.length ? drill.skillTags : ["finishing"],
       workoutTags: drill.workoutTags ?? [],
     });
-    setNeeds([...drill.tagReviewNeeds]);
+    setNeeds(getDrillReviewNeeds(drill));
   };
 
   const setField = <K extends keyof ReviewDrill>(key: K, value: ReviewDrill[K]) => setForm((current) => ({ ...current, [key]: value }));
@@ -125,6 +129,7 @@ function AdminFinishingDrillTagsContent() {
           {rowDrills.length ? <div className="flex snap-x gap-3 overflow-x-auto pb-3">
             {rowDrills.map((drill) => <div key={`${row.id}-${drill.id}`} className="relative w-[190px] shrink-0 snap-start sm:w-[220px]">
               <DrillLibraryCard drill={drill} href={`/drill/${drill.id}?from=admin-drill-tags`} />
+              <DrillLibraryMembershipLabel drillId={drill.id} />
               <Button
                 type="button"
                 variant="secondary"

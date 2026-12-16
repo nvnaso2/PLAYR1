@@ -12,6 +12,7 @@ import { getCoachPEditPrefix } from "@shared/coach-p-chat-controls";
 import { getLockedCourseDays } from "@shared/course-access";
 import { calculateWeeklyTrainingGoalStreak, getWeeklyTrainingTarget } from "@shared/training-goal-streak";
 import { DRILL_TAG_CATALOG_IDS } from "../shared/drill-tag-catalog";
+import { buildDrillReviewStateUpdate } from "@shared/drill-review-state";
 import {
   buildWorkoutShareDrills,
   calculateWorkoutShareTotals,
@@ -1624,6 +1625,16 @@ export async function registerRoutes(
     }
   });
 
+  const completeDrillMissingContentMessage = (needs: string[]) => {
+    const labels: Record<string, string> = {
+      diagram: "a diagram",
+      "tags-time-difficulty": "skill tags, time, and difficulty",
+      description: "a description",
+      video: "a video",
+    };
+    return `Add ${needs.map((need) => labels[need] ?? need).join(", ")} before marking this drill complete.`;
+  };
+
   app.patch("/api/admin/finishing-drill-board/:id", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const fieldsSchema = insertDrillSchema.pick({
@@ -1643,7 +1654,20 @@ export async function registerRoutes(
       if (!current || current.category !== "finishing" || current.userId || current.isAiGenerated) {
         return res.status(404).json({ message: "Finishing drill not found" });
       }
-      const updated = await storage.updateDrill(current.id, parsed);
+      const reviewState = parsed.tagReviewNeeds === undefined
+        ? null
+        : buildDrillReviewStateUpdate({ ...current, ...parsed }, parsed.tagReviewNeeds);
+      if (reviewState && !reviewState.ok) {
+        return res.status(400).json({ message: completeDrillMissingContentMessage(reviewState.missing) });
+      }
+      const updated = await storage.updateDrill(current.id, {
+        ...parsed,
+        ...(reviewState?.ok ? {
+          tagReviewNeeds: reviewState.tagReviewNeeds,
+          tagReviewStage: reviewState.tagReviewStage,
+          tagsReviewed: reviewState.tagsReviewed,
+        } : {}),
+      });
       if (!updated) return res.status(404).json({ message: "Finishing drill not found" });
       invalidateCoachPCache("drills");
       res.json(updated);
@@ -1683,7 +1707,20 @@ export async function registerRoutes(
       if (!current || !["shooting", "ball-handling", "finishing", "passing"].includes(current.category) || current.userId || current.isAiGenerated) {
         return res.status(404).json({ message: "Drill not found" });
       }
-      const updated = await storage.updateDrill(current.id, parsed);
+      const reviewState = parsed.tagReviewNeeds === undefined
+        ? null
+        : buildDrillReviewStateUpdate({ ...current, ...parsed }, parsed.tagReviewNeeds);
+      if (reviewState && !reviewState.ok) {
+        return res.status(400).json({ message: completeDrillMissingContentMessage(reviewState.missing) });
+      }
+      const updated = await storage.updateDrill(current.id, {
+        ...parsed,
+        ...(reviewState?.ok ? {
+          tagReviewNeeds: reviewState.tagReviewNeeds,
+          tagReviewStage: reviewState.tagReviewStage,
+          tagsReviewed: reviewState.tagsReviewed,
+        } : {}),
+      });
       if (!updated) return res.status(404).json({ message: "Drill not found" });
       invalidateCoachPCache("drills");
       res.json(updated);
@@ -1721,7 +1758,20 @@ export async function registerRoutes(
       if (!current || current.category !== "ball-handling" || current.userId || current.isAiGenerated) {
         return res.status(404).json({ message: "Ball Handling drill not found" });
       }
-      const updated = await storage.updateDrill(current.id, parsed);
+      const reviewState = parsed.tagReviewNeeds === undefined
+        ? null
+        : buildDrillReviewStateUpdate({ ...current, ...parsed }, parsed.tagReviewNeeds);
+      if (reviewState && !reviewState.ok) {
+        return res.status(400).json({ message: completeDrillMissingContentMessage(reviewState.missing) });
+      }
+      const updated = await storage.updateDrill(current.id, {
+        ...parsed,
+        ...(reviewState?.ok ? {
+          tagReviewNeeds: reviewState.tagReviewNeeds,
+          tagReviewStage: reviewState.tagReviewStage,
+          tagsReviewed: reviewState.tagsReviewed,
+        } : {}),
+      });
       if (!updated) return res.status(404).json({ message: "Ball Handling drill not found" });
       invalidateCoachPCache("drills");
       res.json(updated);

@@ -8,10 +8,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { DrillForm } from "@/pages/admin";
 import { queryClient } from "@/lib/queryClient";
 import type { Drill, DrillTagReviewNeed } from "@shared/schema";
+import { getDrillReviewNeeds, isDrillReviewComplete } from "@shared/drill-review-state";
 import type { DrillTagSection } from "@/components/admin-drill-tag-section-tabs";
+import { DrillLibraryMembershipLabel, isInPlayerDrillLibrary } from "@/components/drill-library-membership-label";
 
 type ReviewDrill = Drill & { tagReviewNeeds: DrillTagReviewNeed[] };
 type CatalogView = Extract<DrillTagSection, "all" | "passing">;
+type LibraryScope = "all" | "library" | "outside";
 
 const queryKey = ["/api/admin/drill-tag-review"];
 const CATEGORY_DRILLS = new Set(["shooting", "finishing", "ball-handling", "passing"]);
@@ -25,6 +28,7 @@ const STATUS_ROWS: { id: DrillTagReviewNeed | "complete"; title: string }[] = [
 
 export function AdminDrillTagCatalogView({ view }: { view: CatalogView }) {
   const [search, setSearch] = useState("");
+  const [libraryScope, setLibraryScope] = useState<LibraryScope>("all");
   const [editing, setEditing] = useState<ReviewDrill | null>(null);
   const { data: allDrills = [], isLoading, isError } = useQuery<ReviewDrill[]>({ queryKey });
   const drills = useMemo(() => allDrills
@@ -33,8 +37,15 @@ export function AdminDrillTagCatalogView({ view }: { view: CatalogView }) {
       : drill.category === "passing")
     .map((drill) => ({ ...drill, tagReviewNeeds: drill.tagReviewNeeds ?? [] }))
     .sort((a, b) => a.title.localeCompare(b.title)), [allDrills, view]);
-  const completed = drills.filter((drill) => drill.tagReviewNeeds.length === 0).length;
-  const filteredDrills = drills.filter((drill) => drill.title.toLowerCase().includes(search.trim().toLowerCase()));
+  const inLibraryCount = drills.filter((drill) => isInPlayerDrillLibrary(drill.id)).length;
+  const outsideLibraryCount = drills.length - inLibraryCount;
+  const scopedDrills = libraryScope === "library"
+    ? drills.filter((drill) => isInPlayerDrillLibrary(drill.id))
+    : libraryScope === "outside"
+      ? drills.filter((drill) => !isInPlayerDrillLibrary(drill.id))
+      : drills;
+  const completed = scopedDrills.filter(isDrillReviewComplete).length;
+  const filteredDrills = scopedDrills.filter((drill) => drill.title.toLowerCase().includes(search.trim().toLowerCase()));
 
   return (
     <main className="min-h-[100dvh] w-full bg-[#11100f] px-3 pb-10 pt-4 text-zinc-100 sm:px-6 sm:pt-6">
@@ -46,6 +57,30 @@ export function AdminDrillTagCatalogView({ view }: { view: CatalogView }) {
 
         {!isLoading && !isError && (
           <>
+            {view === "all" && (
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by player library">
+                {([
+                  ["all", `All ${drills.length}`],
+                  ["library", `In Library ${inLibraryCount}`],
+                  ["outside", `Not in Library ${outsideLibraryCount}`],
+                ] as const).map(([scope, label]) => (
+                  <button
+                    key={scope}
+                    type="button"
+                    aria-pressed={libraryScope === scope}
+                    onClick={() => setLibraryScope(scope)}
+                    className={`min-h-9 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                      libraryScope === scope
+                        ? "border-orange-500 bg-orange-500 text-black"
+                        : "border-white/10 bg-black/40 text-zinc-300 hover:border-white/30 hover:text-white"
+                    }`}
+                    data-testid={`button-drill-library-scope-${scope}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
             <label className="block w-full sm:w-72">
               <span className="sr-only">Search drills</span>
               <input
@@ -58,8 +93,8 @@ export function AdminDrillTagCatalogView({ view }: { view: CatalogView }) {
             <div className="space-y-7">
               {STATUS_ROWS.map((row) => {
                 const rowDrills = filteredDrills.filter((drill) => row.id === "complete"
-                  ? drill.tagReviewNeeds.length === 0
-                  : drill.tagReviewNeeds.includes(row.id));
+                  ? isDrillReviewComplete(drill)
+                  : getDrillReviewNeeds(drill).includes(row.id));
                 return (
                   <section key={row.id} aria-label={`${row.title} drills`}>
                     <div className="mb-3 flex items-center justify-between gap-3">
@@ -71,6 +106,7 @@ export function AdminDrillTagCatalogView({ view }: { view: CatalogView }) {
                         {rowDrills.map((drill) => (
                           <div key={`${row.id}-${drill.id}`} className="relative w-[190px] shrink-0 snap-start sm:w-[220px]">
                             <DrillLibraryCard drill={drill} href={`/drill/${drill.id}?from=admin-drill-tags`} />
+                            <DrillLibraryMembershipLabel drillId={drill.id} />
                             <Button
                               type="button"
                               variant="secondary"
