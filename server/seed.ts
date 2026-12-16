@@ -7,6 +7,7 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import { JOURNAL_PROMPTS } from "@shared/journalPrompts";
 import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
+import { DRILL_TAG_CATALOG_IDS } from "@shared/drill-tag-catalog";
 
 async function retainOnlyMechanicalFoundationCourse() {
   await db.transaction(async (tx) => {
@@ -392,26 +393,10 @@ export async function ensureDayTwoRangeWorkout() {
   const metricAssociations: Array<{ drillId: string; metricTemplateId: string; isRequired: boolean; sortOrder: number }> = [];
   for (const item of dayTwoRangeWorkoutDrills) {
     const rounds = spotRounds[item.key];
-    const presetRounds = rounds?.map(([shotLocation, attempts]) => ({
-      ...(shotLocation ? { shotLocation } : {}),
-      metricValues: { [makesId]: 0, [attemptsId]: attempts, ...(extraPresetMetrics[item.key] ?? {}) },
-    }));
-    let [drill] = await db.select().from(drills).where(and(eq(drills.title, item.title), isNull(drills.userId))).limit(1);
-    if (!drill) {
-      [drill] = await db.insert(drills).values({
-        title: item.title,
-        description: item.description,
-        category: item.category,
-        difficulty: item.difficulty,
-        duration: item.duration,
-        equipment: [...item.equipment],
-        tips: [...item.tips],
-        isFeatured: false,
-        trackShots: Boolean(rounds),
-        ...(presetRounds ? { presetRounds } : {}),
-        userId: null,
-      }).returning();
-    }
+    const catalogTitle = item.key === "mid-range-pull-ups" ? "Mid Range Pull-ups" : item.title;
+    const [drill] = await db.select().from(drills).where(and(eq(drills.title, catalogTitle), isNull(drills.userId))).limit(1);
+    if (!drill || !DRILL_TAG_CATALOG_IDS.has(drill.id)) continue;
+
     savedDrills.push({ drill, reps: item.reps, duration: Math.ceil(item.duration / 60) });
     if (rounds) {
       metricAssociations.push(
@@ -473,17 +458,8 @@ async function ensureDayThreeVolumeWorkout() {
   const metricAssociations: Array<{ drillId: string; metricTemplateId: string; isRequired: boolean; sortOrder: number }> = [];
   for (const item of dayThreeVolumeDrills) {
     let [drill] = await db.select().from(drills).where(and(eq(drills.title, item.title), isNull(drills.userId))).limit(1);
-    const presetRounds = item.rounds.map(([shotLocation, attempts]) => ({
-      ...(shotLocation ? { shotLocation } : {}),
-      metricValues: { [makesId]: 0, [attemptsId]: attempts ?? 0 },
-    }));
-    if (!drill) {
-      [drill] = await db.insert(drills).values({
-        title: item.title, description: item.description, category: "shooting", difficulty: "intermediate",
-        duration: item.duration, equipment: ["Basketball", "Hoop"], tips: [],
-        isFeatured: false, trackShots: true, presetRounds, userId: null,
-      }).returning();
-    }
+    if (!drill || !DRILL_TAG_CATALOG_IDS.has(drill.id)) continue;
+
     const totalReps = item.rounds.reduce((total, [, attempts]) => total + (attempts ?? 0), 0);
     savedDrills.push({ drill, reps: totalReps, duration: Math.ceil(item.duration / 60) });
     metricAssociations.push(
@@ -565,18 +541,10 @@ export async function ensureDayFiveGameLikeWorkout() {
 
   const saved: Array<{ drill: Drill; reps: number; duration: number; description: string }> = [];
   for (const item of dayFiveGameLikeDrills) {
-    let [drill] = await db.select().from(drills).where(and(eq(drills.title, item.title), isNull(drills.userId))).limit(1);
-    const presetRounds = item.rounds.map(([shotLocation, attempts]) => ({
-      ...(shotLocation ? { shotLocation } : {}),
-      metricValues: { [makesId]: 0, [attemptsId]: attempts },
-    }));
-    if (!drill) {
-      [drill] = await db.insert(drills).values({
-        title: item.title, description: item.description, category: "shooting", difficulty: "advanced",
-        duration: item.duration, equipment: ["Basketball", "Hoop"], tips: [], isFeatured: false,
-        trackShots: true, presetRounds, diagramData: item.diagramData as any, userId: null,
-      }).returning();
-    }
+    const catalogTitle = item.title === "Mid-Range Pull-ups" ? "Mid Range Pull-ups" : item.title;
+    const [drill] = await db.select().from(drills).where(and(eq(drills.title, catalogTitle), isNull(drills.userId))).limit(1);
+    if (!drill || !DRILL_TAG_CATALOG_IDS.has(drill.id)) continue;
+
     saved.push({ drill, reps: item.reps, duration: Math.ceil(item.duration / 60), description: item.description });
   }
 

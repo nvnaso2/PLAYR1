@@ -1,7 +1,8 @@
 import { db } from "./db";
 import { programs, programItems, drills, type ProgramItemType } from "@shared/schema";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { mechanicalFoundationWorkouts } from "./mechanical-foundation-workouts";
+import { DRILL_TAG_CATALOG_IDS } from "@shared/drill-tag-catalog";
 
 // ─── Drill ID lookups (resolved at runtime by slug-like title match) ──────
 // Keeps the seed resilient if drill IDs change between environments.
@@ -36,9 +37,10 @@ const TITLE_BY_KEY: Record<DrillKey, string> = {
 };
 
 async function resolveDrillIds(): Promise<Partial<Record<DrillKey, string>>> {
-  const wanted = Object.values(TITLE_BY_KEY);
   const rows = await db.select().from(drills);
-  const byTitle = new Map(rows.map((d) => [d.title.trim(), d.id]));
+  const byTitle = new Map(rows
+    .filter((drill) => DRILL_TAG_CATALOG_IDS.has(drill.id))
+    .map((drill) => [drill.title.trim(), drill.id]));
   const resolved: Partial<Record<DrillKey, string>> = {};
   for (const [key, title] of Object.entries(TITLE_BY_KEY) as [DrillKey, string][]) {
     const id = byTitle.get(title.trim());
@@ -688,72 +690,11 @@ const PROGRAMS: SeedProgram[] = [
 // ─── Seed function ────────────────────────────────────────────────────────
 
 export async function seedPrograms() {
-  const courseDrillTitles = [...new Set(
-    Object.values(mechanicalFoundationWorkouts).flat()
-      .filter((entry) => !entry.entryType && (!entry.matchTitle || entry.matchTitle.trim().toLowerCase() === entry.title.trim().toLowerCase()))
-      .map((entry) => entry.title),
-  )].filter((title) => title !== "Baseline to Baseline 3's");
-  const courseDrillTitleKeys = new Set(courseDrillTitles.map((title) => title.trim().toLowerCase()));
-  const existingDrillRows = await db.select({ id: drills.id, title: drills.title }).from(drills).where(and(
-    isNull(drills.userId),
-    or(eq(drills.isAiGenerated, false), isNull(drills.isAiGenerated)),
-  ));
-  const existingCatalogIds = new Set((await db.select({ id: drills.id }).from(drills)).map((drill) => drill.id));
-  const existingDrillTitles = new Set(existingDrillRows.map((drill) => drill.title.trim().toLowerCase()));
-  const [mechanicalFoundationProgram] = await db.select({ id: programs.id }).from(programs)
-    .where(eq(programs.slug, "mechanical-foundation-14"))
-    .limit(1);
-  const intentionallyRemovedCourseTitles = new Set<string>();
-  if (mechanicalFoundationProgram) {
-    const existingWorkoutSpecs = await db.select({ workoutSpec: programItems.workoutSpec }).from(programItems)
-      .where(and(
-        eq(programItems.programId, mechanicalFoundationProgram.id),
-        eq(programItems.itemType, "workout"),
-      ));
-    for (const { workoutSpec } of existingWorkoutSpecs) {
-      for (const item of workoutSpec ?? []) {
-        const titleKey = item.title?.trim().toLowerCase();
-        // A stale course drill ID records an intentional deletion. Do not
-        // recreate that template on the next app startup.
-        if (titleKey && courseDrillTitleKeys.has(titleKey) && item.drillId && !existingCatalogIds.has(item.drillId)) {
-          intentionallyRemovedCourseTitles.add(titleKey);
-        }
-      }
-    }
-  }
-  const missingCourseDrills = courseDrillTitles.filter((title) => {
-    const titleKey = title.trim().toLowerCase();
-    return !existingDrillTitles.has(titleKey) && !intentionallyRemovedCourseTitles.has(titleKey);
-  });
-  if (missingCourseDrills.length) {
-    const templates = missingCourseDrills.map((title) => {
-      const normalized = title.toLowerCase();
-      const category: "workouts" | "finishing" | "ball-handling" | "shooting" = /pick[- ]?up games|make your own/.test(normalized)
-        ? "workouts"
-        : /layup|mikan|floater|finish|scoop|reverse/.test(normalized)
-          ? "finishing"
-          : /pounds|crossover|crossovers|between|behind|tween|in[- &]*out|walking|zig[- ]?zag/.test(normalized)
-            ? "ball-handling"
-            : "shooting";
-      return {
-        title,
-        category,
-        difficulty: "beginner" as const,
-        skillTags: [] as string[],
-        workoutTags: [] as string[],
-        tagsReviewed: false,
-        tagReviewStage: "diagram-tags" as const,
-        isAiGenerated: false,
-      };
-    });
-    await db.insert(drills).values(templates);
-    console.log(`Added ${templates.length} Mechanical Foundation drills to Station 1`);
-  }
-
   const existing = await db.select({ id: programs.id, slug: programs.slug }).from(programs);
   const existingBySlug = new Map(existing.map((r) => [r.slug, r.id]));
   const drillIds = await resolveDrillIds();
-  const catalog = await db.select({ id: drills.id, title: drills.title }).from(drills);
+  const catalog = (await db.select({ id: drills.id, title: drills.title }).from(drills))
+    .filter((drill) => DRILL_TAG_CATALOG_IDS.has(drill.id));
   const drillIdByTitle = new Map(catalog.map((d) => [d.title.trim().toLowerCase(), d.id]));
   const freeThrowsId = drillIdByTitle.get("free throws");
   if (freeThrowsId) {
