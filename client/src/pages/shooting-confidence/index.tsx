@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
-import { ArrowLeft, ArrowRight, ChevronRight, Loader2, Target } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, Crosshair, FlaskConical, Loader2, Radio, ScanLine, Target, X } from "lucide-react";
 import {
   CartesianGrid,
   Line,
@@ -52,6 +52,18 @@ const roleColors: Record<ShooterRole, string> = {
   Conductors: "#63c9f2",
   Marksmen: "#a78bfa",
   Engineers: "#70f06a",
+};
+const roleIcons = {
+  Shotmakers: Crosshair,
+  Conductors: Radio,
+  Marksmen: ScanLine,
+  Engineers: FlaskConical,
+} satisfies Record<ShooterRole, typeof Crosshair>;
+const familyDescriptions: Record<ShooterRole, string> = {
+  Shotmakers: "Create your own looks and trust your instinct when it’s time to score.",
+  Conductors: "Read the floor, find the rhythm, and turn good possessions into great shots.",
+  Marksmen: "Build confidence through repetition, reliable mechanics, and a routine you trust.",
+  Engineers: "Study what works, adjust what doesn’t, and rebuild your shot with purpose.",
 };
 
 const confidencePillarColors = ["#ff5364", "#63c9f2", "#70f06a", "#a78bfa", "#f26a1b"] as const;
@@ -945,31 +957,37 @@ export default function ShootingConfidencePage() {
   if (mode === "types") {
     return (
       <div className="min-h-full bg-[#0b0b0a] text-[#f4f1eb]">
-        <div className="mx-auto max-w-6xl px-2.5 py-2.5 sm:px-8 sm:py-8">
-          <button type="button" onClick={goHome} className="mb-2 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-400 hover:text-white"><ArrowLeft className="h-3.5 w-3.5" /> Back to confidence</button>
-          <p className="font-mono text-[8px] font-bold uppercase tracking-[.2em] text-orange-300">Sixteen ways to trust your shot</p>
-          <h1 className="mt-1 font-heading text-3xl uppercase leading-none text-white sm:text-5xl">The 16 shooter types</h1>
-          <p className="mt-1.5 text-[11px] leading-4 text-zinc-400">Every shooter has a confidence fingerprint. Tap any type to read its full profile.</p>
+        <div className="mx-auto max-w-6xl px-2.5 pb-3 pt-2.5 sm:px-8 sm:py-8">
+          <div className="mb-2 flex items-start justify-between gap-3">
+            <h1 className="font-heading text-3xl uppercase leading-none text-white sm:text-5xl">The 16 shooter types</h1>
+            <button type="button" onClick={goHome} aria-label="Return to confidence overview" title="Return to confidence overview" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-zinc-300 transition-colors hover:border-white/40 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
           {Object.keys(SHOOTER_ROLES).map((roleName) => {
             const role = roleName as ShooterRole;
-            const roleData = SHOOTER_ROLES[role];
+            const FamilyIcon = roleIcons[role];
             const types = SHOOTER_TYPE_CODES.filter((code) => SHOOTER_TYPES[code].role === role);
-            return <section key={role} className="mt-2">
-              <div className="mb-1 flex items-center gap-2 border-b border-white/10 pb-1">
-                <p className="shrink-0 font-mono text-[8px] font-bold uppercase tracking-[.16em]" style={{ color: roleColors[role] }}>{roleData.label}</p>
-                <h2 className="font-heading text-sm uppercase leading-none text-white">{role}</h2>
-                <p className="ml-auto truncate text-right text-[8px] text-zinc-500">{roleData.description}</p>
+            return <section key={role} className="mt-2.5 sm:mt-4">
+              <div className="mb-1.5 border-b border-white/10 pb-1.5 sm:mb-2 sm:pb-2">
+                <div className="flex items-center gap-1.5">
+                  <FamilyIcon aria-hidden="true" className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" style={{ color: roleColors[role] }} />
+                  <h2 className="font-heading text-xs uppercase leading-none text-white sm:text-sm">{role}</h2>
+                </div>
+                <p className="mt-1 text-[10px] leading-snug text-zinc-400 sm:mt-1.5 sm:text-xs">{familyDescriptions[role]}</p>
               </div>
-              <div className="grid grid-cols-4 gap-1 sm:gap-2">
+              <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
                 {types.map((code) => {
                   const profile = SHOOTER_TYPES[code];
                   return <button key={code} type="button" onClick={() => openProfile(code)} aria-label={`Open ${profile.name} (${code}) profile`} className="group min-w-0 overflow-hidden rounded-lg border border-white/10 bg-[#151412] p-1 text-left transition-colors hover:border-orange-400/50 hover:bg-[#1b1916] sm:rounded-xl sm:p-1.5">
                     <div className="relative overflow-hidden rounded-md border border-white/10 bg-[#f4f1eb]">
                       <img src={getShooterArchetypeArt(code)} alt={`${profile.name} character artwork`} className="aspect-[4/3] w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]" />
-                      <span className="absolute left-1 top-1 rounded-sm bg-[#f26a1b] px-1 py-0.5 font-mono text-[7px] font-black tracking-wider text-black sm:text-[9px]">{code}</span>
+                      <span className="absolute left-1 top-1 rounded-sm px-1 py-0.5 font-mono text-[7px] font-black tracking-wider text-[#100f0d] shadow-sm sm:text-[9px]" style={{ backgroundColor: roleColors[role] }}>{code}</span>
                     </div>
-                    <p className="mt-1 line-clamp-2 min-h-[20px] font-heading text-[9px] uppercase leading-[1.1] text-white sm:text-xs">{profile.name}</p>
-                    <p className="mt-0.5 font-mono text-[7px] font-bold tracking-wider text-zinc-500 sm:text-[8px]" style={{ color: roleColors[role] }}>{code}</p>
+                    <div className="mt-1 flex min-h-[12px] items-center gap-1 sm:mt-1.5">
+                      <FamilyIcon aria-hidden="true" className="h-2.5 w-2.5 shrink-0 transition-[filter] duration-200 ease-out group-hover:drop-shadow-[0_0_4px_currentColor] group-focus-visible:drop-shadow-[0_0_4px_currentColor] group-active:drop-shadow-[0_0_5px_currentColor] sm:h-3 sm:w-3" style={{ color: roleColors[role] }} />
+                      <p className="line-clamp-1 font-heading text-[8px] uppercase leading-tight text-white sm:text-[11px]">{profile.name}</p>
+                    </div>
                   </button>;
                 })}
               </div>

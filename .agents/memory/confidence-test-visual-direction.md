@@ -5,7 +5,7 @@ description: User-approved color palette and score placement for Shooting Confid
 
 Use black surfaces with red, light blue, green, purple, and orange accents across the confidence test, score summary, and archetype views. Keep trait glows faint at rest and brighten them only on hover, keyboard focus, or active detail. Keep the cohort confidence series light blue. Remove weekly pulses. Open each full test at cohort Days 1, 28, and 56 and keep it available until that checkpoint is submitted once. Plot results at the assigned milestone day, not the submission day.
 
-Keep the 16 shooter-type catalog compact on mobile: four role rows, each showing its four type cards in one row, with full profiles opening on tap. Keep the cohort Log Shooting sheet compact enough to fit the phone viewport without internal scrolling.
+Keep the 16 shooter-type catalog compact on mobile: four role rows, each showing its four type cards in one row, with full profiles opening on tap. In the type catalog, keep only the main title, use a circular top-right close control, color image code tags by family, and show family icons/names on cards without individual descriptions. Put concise descriptive copy at the family level. Give card icons a subtle glow in their family color on hover, focus, and press. Keep the cohort Log Shooting sheet compact enough to fit the phone viewport without internal scrolling.
 
 **Why:** The user requested five distinct confidence colors, hover/focus-only trait glow, a light-blue cohort confidence line, one full test per milestone that remains available after its due date, and no weekly-pulse feature. They also asked for the shooter-type catalog and cohort shooting sheet to fit on one mobile screen.
 
