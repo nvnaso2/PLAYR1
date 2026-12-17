@@ -247,7 +247,6 @@ function ProfileContent({
   onBack,
   onShowTypes,
   onRetake,
-  onTakeTest,
 }: {
   code: string;
   record?: ShootingConfidenceRecord;
@@ -255,9 +254,9 @@ function ProfileContent({
   onBack?: () => void;
   onShowTypes?: () => void;
   onRetake?: () => void;
-  onTakeTest?: () => void;
 }) {
   const [copyMessage, setCopyMessage] = useState("");
+  const [activeSection, setActiveSection] = useState<string | null>(null);
   const validCode = (SHOOTER_TYPE_CODES.includes(cleanTypeCode(code) as ShooterTypeCode)
     ? cleanTypeCode(code)
     : "IFGS") as ShooterTypeCode;
@@ -295,28 +294,28 @@ function ProfileContent({
   };
 
   return (
-    <div className="min-h-full bg-[#080808] text-[#f4f1eb]">
+    <div className="min-h-full bg-[#080808] text-[#f4f1eb]" style={{ "--profile-accent": color } as React.CSSProperties}>
       <main className="mx-auto max-w-4xl px-4 pb-10 pt-4 sm:px-7 sm:pt-6">
-        <header className="border-b border-white/10 pb-5">
+        <header className="relative border-b border-white/10 pb-6 pt-8 sm:pt-3">
           {onBack && (
             <button
               type="button"
               onClick={onBack}
-              className="mb-5 inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 bg-[#111] px-2.5 text-[10px] font-bold uppercase tracking-wide text-zinc-300 transition hover:border-white/30 hover:bg-[#191919] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              aria-label="Close profile and return"
+              className="absolute right-0 top-0 z-10 grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-[#111]/90 text-zinc-300 transition hover:border-[var(--profile-accent)] hover:bg-[#191919] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--profile-accent)]"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back
+              <X className="h-4 w-4" />
             </button>
           )}
-          <div className="grid grid-cols-[minmax(0,1fr)_104px] items-center gap-4 sm:grid-cols-[minmax(0,1fr)_164px] sm:gap-7">
+          <div className="grid grid-cols-[minmax(0,1fr)_100px] items-center gap-4 sm:grid-cols-[minmax(0,1fr)_164px] sm:gap-8">
             <div className="min-w-0">
               <p className="font-mono text-[9px] font-bold uppercase tracking-[.2em] text-zinc-500">
                 {record ? "Your shooter archetype" : "Shooter archetype"}
               </p>
-              <h1 className="mt-1 font-heading text-4xl uppercase leading-[.92] text-white sm:text-6xl">{profile.name}</h1>
-              <p className="mt-2 font-mono text-[11px] font-bold tracking-[.16em] text-zinc-400">{fullCode}</p>
+              <h1 className="mt-2 font-heading text-[2.35rem] uppercase leading-[.9] text-white sm:text-6xl">{profile.name}</h1>
+              <p className="mt-3 inline-flex rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold tracking-[.16em]" style={{ color, borderColor: `${color}66`, backgroundColor: `${color}12` }}>{fullCode} <span className="ml-2 opacity-70">· {profile.role}</span></p>
             </div>
-            <div className="overflow-hidden rounded-lg border border-white/10 bg-[#111]">
+            <div className="overflow-hidden rounded-xl border bg-[#111]" style={{ borderColor: `${color}66`, boxShadow: `0 14px 42px ${color}18` }}>
               <img src={archetypeArt} alt={`${profile.name} archetype artwork`} className="aspect-[4/5] w-full object-cover object-top" />
             </div>
           </div>
@@ -355,13 +354,14 @@ function ProfileContent({
           </section>
         )}
 
-        <div className="mt-4 space-y-2">
-          <details id="profile-read" className="group overflow-hidden rounded-xl border border-white/10 bg-[#101010]">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 [&::-webkit-details-marker]:hidden">
-              <span className="font-heading text-lg uppercase tracking-wide text-white">Archetype overview</span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500 transition-transform group-open:rotate-90 group-open:text-white" />
-            </summary>
-            <div className="border-t border-white/[.08] px-4 pb-4 pt-3">
+        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <button type="button" onClick={() => setActiveSection("overview")} className="group flex min-h-[76px] flex-col justify-between rounded-xl border border-white/10 bg-[#101010] p-3 text-left transition hover:border-[var(--profile-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--profile-accent)] sm:col-span-1">
+            <span className="font-mono text-[8px] font-bold uppercase tracking-[.16em]" style={{ color }}>01 / The type</span><span className="flex w-full items-center justify-between font-heading text-sm uppercase text-white sm:text-base">Archetype overview <ChevronRight className="h-4 w-4 text-zinc-500 transition group-hover:translate-x-1" /></span>
+          </button>
+          <Dialog open={activeSection === "overview"} onOpenChange={(open) => !open && setActiveSection(null)}>
+            <DialogContent className="max-h-[88dvh] overflow-y-auto border-white/10 bg-[#101010] text-[#f4f1eb] sm:max-w-2xl">
+              <DialogHeader><DialogTitle className="font-heading text-2xl uppercase" style={{ color }}>Archetype overview</DialogTitle><DialogDescription className="text-zinc-400">{profile.tagline}</DialogDescription></DialogHeader>
+            <div className="px-1 pb-2 pt-1">
               <p className="text-xs font-semibold leading-5 text-zinc-300">{profile.tagline}</p>
               {profile.introduction.map((paragraph) => <p key={paragraph} className="mt-2 text-sm leading-6 text-zinc-300 first:mt-0">{paragraph}</p>)}
               <blockquote className="mt-4 border-l-2 pl-3 font-heading text-xl uppercase leading-tight text-white" style={{ borderColor: color }}>“{profile.motto}”</blockquote>
@@ -375,16 +375,18 @@ function ProfileContent({
                   <p className="mt-1 text-xs leading-5 text-zinc-300">{record ? strategy.description : identityCopy}</p>
                 </article>
               </div>
-            </div>
-          </details>
+            </div></DialogContent>
+          </Dialog>
 
           {record && (
-            <details id="profile-confidence" className="group overflow-hidden rounded-xl border border-white/10 bg-[#101010]">
-              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 [&::-webkit-details-marker]:hidden">
-                <span className="font-heading text-lg uppercase tracking-wide text-white">Confidence history</span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500 transition-transform group-open:rotate-90 group-open:text-white" />
-              </summary>
-              <div className="border-t border-white/[.08] px-4 pb-4 pt-3">
+            <>
+            <button type="button" onClick={() => setActiveSection("history")} className="group flex min-h-[76px] flex-col justify-between rounded-xl border border-white/10 bg-[#101010] p-3 text-left transition hover:border-[var(--profile-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--profile-accent)]">
+              <span className="font-mono text-[8px] font-bold uppercase tracking-[.16em]" style={{ color }}>02 / The read</span><span className="flex w-full items-center justify-between font-heading text-sm uppercase text-white sm:text-base">Confidence history <ChevronRight className="h-4 w-4 text-zinc-500 transition group-hover:translate-x-1" /></span>
+            </button>
+            <Dialog open={activeSection === "history"} onOpenChange={(open) => !open && setActiveSection(null)}>
+              <DialogContent className="max-h-[88dvh] overflow-y-auto border-white/10 bg-[#101010] text-[#f4f1eb] sm:max-w-2xl">
+              <DialogHeader><DialogTitle className="font-heading text-2xl uppercase" style={{ color }}>Confidence history</DialogTitle><DialogDescription className="text-zinc-400">A snapshot of how your confidence is building.</DialogDescription></DialogHeader>
+              <div className="px-1 pb-2 pt-1">
                 <p className="text-xs leading-5 text-zinc-400">
                   Your type is <i>how</i> your confidence works. This score is <i>how strong</i> it is right now. It comes from 20 separate statements, so no type scores higher just because of its type.
                 </p>
@@ -406,20 +408,20 @@ function ProfileContent({
                 )}
                 <h3 className="mt-4 font-heading text-base uppercase text-white">Your confidence over time</h3>
                 <div className="mt-2 rounded-lg bg-[#080808] p-2"><ConfidenceHistoryChart records={historyRecords} /></div>
-                <details className="mt-3 rounded-lg bg-[#171717] p-3">
-                  <summary className="cursor-pointer text-xs font-bold text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">How the score works</summary>
-                  <p className="mt-2 text-[11px] leading-5 text-zinc-400">{SHOOTER_TYPE_COPY.scoreMethod}</p>
-                </details>
+                <div className="mt-3 rounded-lg border border-white/[.08] bg-[#171717] p-3"><h3 className="font-mono text-[9px] font-bold uppercase tracking-[.15em]" style={{ color }}>How the score works</h3><p className="mt-2 text-[11px] leading-5 text-zinc-400">{SHOOTER_TYPE_COPY.scoreMethod}</p></div>
               </div>
-            </details>
+              </DialogContent>
+            </Dialog>
+            </>
           )}
 
-          <details id="profile-traits" className="group overflow-hidden rounded-xl border border-white/10 bg-[#101010]">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 [&::-webkit-details-marker]:hidden">
-              <span className="font-heading text-lg uppercase tracking-wide text-white">{record?.dimensionScores ? "Your five traits" : "What the letters mean"}</span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500 transition-transform group-open:rotate-90 group-open:text-white" />
-            </summary>
-            <div className="border-t border-white/[.08] px-4 pb-4 pt-3">
+          <button type="button" onClick={() => setActiveSection("traits")} className="group flex min-h-[76px] flex-col justify-between rounded-xl border border-white/10 bg-[#101010] p-3 text-left transition hover:border-[var(--profile-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--profile-accent)]">
+            <span className="font-mono text-[8px] font-bold uppercase tracking-[.16em]" style={{ color }}>03 / The details</span><span className="flex w-full items-center justify-between font-heading text-sm uppercase text-white sm:text-base">{record?.dimensionScores ? "Your five traits" : "What the letters mean"} <ChevronRight className="h-4 w-4 text-zinc-500 transition group-hover:translate-x-1" /></span>
+          </button>
+          <Dialog open={activeSection === "traits"} onOpenChange={(open) => !open && setActiveSection(null)}>
+            <DialogContent className="max-h-[88dvh] overflow-y-auto border-white/10 bg-[#101010] text-[#f4f1eb] sm:max-w-2xl">
+              <DialogHeader><DialogTitle className="font-heading text-2xl uppercase" style={{ color }}>{record?.dimensionScores ? "Your five traits" : "What the letters mean"}</DialogTitle><DialogDescription className="text-zinc-400">The dimensions behind this shooter type.</DialogDescription></DialogHeader>
+            <div className="px-1 pb-2 pt-1">
               {record?.dimensionScores ? (
                 <>
                   <p className="text-xs leading-5 text-zinc-400">This is where you sit on each spectrum. The further from the middle, the more strongly the trait shapes your shooting.</p>
@@ -462,15 +464,16 @@ function ProfileContent({
                   </article>
                 </div>
               )}
-            </div>
-          </details>
+            </div></DialogContent>
+          </Dialog>
 
-          <details id="profile-strengths" className="group overflow-hidden rounded-xl border border-white/10 bg-[#101010]">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 [&::-webkit-details-marker]:hidden">
-              <span className="font-heading text-lg uppercase tracking-wide text-white">Strengths &amp; game response</span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500 transition-transform group-open:rotate-90 group-open:text-white" />
-            </summary>
-            <div className="border-t border-white/[.08] px-4 pb-4 pt-3">
+          <button type="button" onClick={() => setActiveSection("strengths")} className="group flex min-h-[76px] flex-col justify-between rounded-xl border border-white/10 bg-[#101010] p-3 text-left transition hover:border-[var(--profile-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--profile-accent)]">
+            <span className="font-mono text-[8px] font-bold uppercase tracking-[.16em]" style={{ color }}>04 / In game</span><span className="flex w-full items-center justify-between font-heading text-sm uppercase text-white sm:text-base">Strengths &amp; game response <ChevronRight className="h-4 w-4 text-zinc-500 transition group-hover:translate-x-1" /></span>
+          </button>
+          <Dialog open={activeSection === "strengths"} onOpenChange={(open) => !open && setActiveSection(null)}>
+            <DialogContent className="max-h-[88dvh] overflow-y-auto border-white/10 bg-[#101010] text-[#f4f1eb] sm:max-w-2xl">
+              <DialogHeader><DialogTitle className="font-heading text-2xl uppercase" style={{ color }}>Strengths &amp; game response</DialogTitle><DialogDescription className="text-zinc-400">How this archetype shows up in competition.</DialogDescription></DialogHeader>
+            <div className="px-1 pb-2 pt-1">
               <div className="grid gap-2 sm:grid-cols-2">
                 <article className="rounded-lg bg-[#171717] p-3">
                   <p className="mb-3 font-mono text-[8px] font-bold uppercase tracking-[.15em] text-zinc-300">Strengths</p>
@@ -489,15 +492,16 @@ function ProfileContent({
                 <h3 className="font-mono text-[8px] font-bold uppercase tracking-[.15em] text-zinc-300">When the shots stop falling</h3>
                 <p className="mt-1 text-xs leading-5 text-zinc-300">{profile.cold}</p>
               </article>
-            </div>
-          </details>
+            </div></DialogContent>
+          </Dialog>
 
-          <details id="profile-training" className="group overflow-hidden rounded-xl border border-white/10 bg-[#101010]">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 [&::-webkit-details-marker]:hidden">
-              <span className="font-heading text-lg uppercase tracking-wide text-white">Training &amp; next level</span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500 transition-transform group-open:rotate-90 group-open:text-white" />
-            </summary>
-            <div className="border-t border-white/[.08] px-4 pb-4 pt-3">
+          <button type="button" onClick={() => setActiveSection("training")} className="group flex min-h-[76px] flex-col justify-between rounded-xl border border-white/10 bg-[#101010] p-3 text-left transition hover:border-[var(--profile-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--profile-accent)]">
+            <span className="font-mono text-[8px] font-bold uppercase tracking-[.16em]" style={{ color }}>05 / What’s next</span><span className="flex w-full items-center justify-between font-heading text-sm uppercase text-white sm:text-base">Training &amp; next level <ChevronRight className="h-4 w-4 text-zinc-500 transition group-hover:translate-x-1" /></span>
+          </button>
+          <Dialog open={activeSection === "training"} onOpenChange={(open) => !open && setActiveSection(null)}>
+            <DialogContent className="max-h-[88dvh] overflow-y-auto border-white/10 bg-[#101010] text-[#f4f1eb] sm:max-w-2xl">
+              <DialogHeader><DialogTitle className="font-heading text-2xl uppercase" style={{ color }}>Training &amp; next level</DialogTitle><DialogDescription className="text-zinc-400">Turn your instincts into the next stage of your game.</DialogDescription></DialogHeader>
+            <div className="px-1 pb-2 pt-1">
               <h3 className="font-mono text-[8px] font-bold uppercase tracking-[.15em] text-zinc-300">How you should practice</h3>
               <ol className="mt-2 space-y-2">{profile.practice.map((item, index) => (
                 <li key={item} className="flex gap-3 rounded-lg bg-[#171717] p-3 text-[11px] leading-5 text-zinc-300">
@@ -509,27 +513,20 @@ function ProfileContent({
               <p className="mt-2 rounded-lg bg-[#171717] p-3 text-xs leading-5 text-zinc-300">{profile.coach}</p>
               <h3 id="profile-next" className="mt-4 font-mono text-[8px] font-bold uppercase tracking-[.15em] text-zinc-300">Your next level</h3>
               <p className="mt-2 text-sm leading-6 text-white">{profile.nextLevel}</p>
-            </div>
-          </details>
+            </div></DialogContent>
+          </Dialog>
         </div>
 
-        <footer className="mt-5 border-t border-white/10 pt-4">
+        {record && <footer className="mt-5 border-t border-white/10 pt-4">
           <div className="flex flex-wrap gap-2">
-            {record ? (
-              <>
-                <Button type="button" onClick={() => void copyResult()} className="h-9 rounded-md bg-[#f26a1b] px-4 text-xs font-bold text-black hover:bg-[#ff7a2f]">Copy my result</Button>
-                <Button type="button" variant="outline" onClick={onShowTypes} className="h-9 rounded-md border-white/15 bg-transparent px-4 text-xs font-bold text-white hover:bg-white/10">Compare all 16 types</Button>
-                {onRetake && <Button type="button" variant="outline" onClick={onRetake} className="h-9 rounded-md border-white/15 bg-transparent px-4 text-xs font-bold text-white hover:bg-white/10">Retake the test</Button>}
-              </>
-            ) : (
-              <>
-                {onTakeTest && <Button type="button" onClick={onTakeTest} className="h-9 rounded-md bg-[#f26a1b] px-4 text-xs font-bold text-black hover:bg-[#ff7a2f]">Take the test</Button>}
-                <Button type="button" variant="outline" onClick={onShowTypes} className="h-9 rounded-md border-white/15 bg-transparent px-4 text-xs font-bold text-white hover:bg-white/10">All types</Button>
-              </>
-            )}
+            <>
+              <Button type="button" onClick={() => void copyResult()} className="h-9 rounded-md bg-[#f26a1b] px-4 text-xs font-bold text-black hover:bg-[#ff7a2f]">Copy my result</Button>
+              <Button type="button" variant="outline" onClick={onShowTypes} className="h-9 rounded-md border-white/15 bg-transparent px-4 text-xs font-bold text-white hover:bg-white/10">Compare all 16 types</Button>
+              {onRetake && <Button type="button" variant="outline" onClick={onRetake} className="h-9 rounded-md border-white/15 bg-transparent px-4 text-xs font-bold text-white hover:bg-white/10">Retake the test</Button>}
+            </>
           </div>
           {copyMessage && <p aria-live="polite" className="mt-2 text-[10px] text-zinc-400">{copyMessage}</p>}
-        </footer>
+        </footer>}
       </main>
     </div>
   );
@@ -653,6 +650,7 @@ export default function ShootingConfidencePage() {
     return [50, 50, 50, 50, 50] as const;
   }, [latestFull]);
   const [mode, setMode] = useState<Mode>("home");
+  const [profileReturnMode, setProfileReturnMode] = useState<Mode>("home");
   const [selectedDimensionIndex, setSelectedDimensionIndex] = useState<number | null>(null);
   const [hoveredDimensionIndex, setHoveredDimensionIndex] = useState<number | null>(null);
   const [selectedCode, setSelectedCode] = useState("IFGS");
@@ -681,6 +679,7 @@ export default function ShootingConfidencePage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const openProfile = (code: string) => {
+    setProfileReturnMode(mode === "types" ? "types" : "home");
     setSelectedCode(cleanTypeCode(code));
     setMode("profile");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -709,10 +708,12 @@ export default function ShootingConfidencePage() {
       code={selectedCode}
       record={resultRecord}
       historyRecords={records}
-      onBack={goHome}
+      onBack={() => {
+        setMode(profileReturnMode);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }}
       onShowTypes={openTypes}
       onRetake={canTakeTest ? startTest : undefined}
-      onTakeTest={canTakeTest ? startTest : undefined}
     />;
   }
 
