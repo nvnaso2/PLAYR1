@@ -104,29 +104,35 @@ function StatusBadge({ status }: { status: string }) {
 
 // ─── Admin Status Picker ──────────────────────────────────────────────────────
 function AdminStatusPicker({ postId, current, onUpdate }: { postId: string; current: string; onUpdate: (val: string) => void }) {
+  const cfg = STATUS_CONFIG[current] ?? STATUS_CONFIG.open;
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-      {FEEDBACK_STATUSES.map(s => {
-        const cfg = STATUS_CONFIG[s];
-        const Icon = cfg.icon;
-        const isActive = s === current;
-        return (
-          <button
-            key={s}
-            onClick={event => {
-              event.stopPropagation();
-              onUpdate(s);
-            }}
-            aria-label={`Set status to ${cfg.label}`}
-            title={cfg.label}
-            className={`flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border px-3 text-[10px] font-semibold leading-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:text-[11px] ${isActive ? `${cfg.btnClass} ring-1 ${cfg.ringClass} shadow-[inset_0_1px_0_rgba(255,255,255,.12)]` : `${cfg.btnClass} opacity-70 hover:opacity-100`}`}
-            data-testid={`button-status-${s}-${postId}`}
-          >
-            <Icon className="h-3.5 w-3.5" />
-            <span>{cfg.label}</span>
-          </button>
-        );
-      })}
+    <div className="shrink-0" onClick={event => event.stopPropagation()}>
+      <Select
+        value={current}
+        onValueChange={value => onUpdate(value)}
+      >
+        <SelectTrigger
+          aria-label="Update feedback status"
+          className={`h-9 w-[138px] gap-2 rounded-full border px-3 text-[10px] font-semibold uppercase tracking-wide focus:ring-2 focus:ring-white/50 sm:text-[11px] ${cfg.badgeClass}`}
+          data-testid={`select-status-${postId}`}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="rounded-2xl border-white/15 bg-zinc-950 text-white">
+          {FEEDBACK_STATUSES.map(status => {
+            const statusCfg = STATUS_CONFIG[status];
+            const StatusIcon = statusCfg.icon;
+            return (
+              <SelectItem key={status} value={status} className="focus:bg-white/[0.08] focus:text-white">
+                <span className="flex items-center gap-2">
+                  <StatusIcon className="h-3.5 w-3.5" />
+                  {statusCfg.label}
+                </span>
+              </SelectItem>
+            );
+          })}
+        </SelectContent>
+      </Select>
     </div>
   );
 }
@@ -171,37 +177,50 @@ function CommentThread({ postId }: { postId: string }) {
     <div className="mt-4 space-y-3 border-t border-white/[0.08] pt-4">
       {isLoading ? (
         <div className="space-y-2">
-          {[1, 2].map(i => <Skeleton key={i} className="h-10 w-full rounded bg-zinc-800" />)}
+          {[1, 2].map(i => <Skeleton key={i} className="h-12 w-3/4 rounded-2xl bg-zinc-800" />)}
         </div>
       ) : comments.length > 0 ? (
-        <div className="space-y-2">
-          {comments.map(c => (
-            <div key={c.id} className="group flex gap-2 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3" data-testid={`comment-${c.id}`}>
-              <Avatar className="mt-0.5 h-8 w-8 shrink-0">
-                <AvatarFallback className="bg-orange-500/10 text-xs text-orange-300">
-                  {(c.authorName || "U").charAt(0).toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-baseline gap-2">
-                  <span className="text-xs font-semibold text-zinc-200">{c.authorName}</span>
-                  <span className="text-[10px] text-zinc-600">
-                    {new Date(c.createdAt!).toLocaleDateString()}
-                  </span>
-                  {(isAdmin || c.userId === user?.id) && (
-                    <button
-                      onClick={() => deleteMutation.mutate(c.id)}
-                      className="ml-auto flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 opacity-0 transition-all hover:bg-white/[0.08] hover:text-red-300 group-hover:opacity-100 focus-visible:opacity-100"
-                      data-testid={`button-delete-comment-${c.id}`}
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  )}
+        <div className="space-y-3 py-1">
+          {comments.map(c => {
+            const isMe = c.userId === user?.id;
+            const canDelete = isAdmin || isMe;
+            return (
+              <div
+                key={c.id}
+                className={`group flex ${isMe ? "justify-end" : "justify-start"}`}
+                data-testid={`comment-${c.id}`}
+              >
+                <div className={`flex max-w-[80%] items-end gap-2 ${isMe ? "flex-row-reverse" : "flex-row"}`}>
+                  <Avatar className="mb-4 h-7 w-7 shrink-0">
+                    <AvatarFallback className={`text-[10px] font-semibold ${isMe ? "bg-orange-400/20 text-orange-200" : "bg-white/[0.08] text-zinc-300"}`}>
+                      {(c.authorName || "U").charAt(0).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className={`min-w-0 ${isMe ? "text-right" : "text-left"}`}>
+                    <div className={`mb-1 flex items-center gap-2 px-1 ${isMe ? "justify-end" : "justify-start"}`}>
+                      <span className="max-w-[160px] truncate text-[11px] font-semibold text-zinc-300">{c.authorName}</span>
+                      {canDelete && (
+                        <button
+                          onClick={() => deleteMutation.mutate(c.id)}
+                          aria-label={`Delete comment by ${c.authorName}`}
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-zinc-500 transition-colors hover:bg-white/[0.08] hover:text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 sm:opacity-0 sm:group-hover:opacity-100"
+                          data-testid={`button-delete-comment-${c.id}`}
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
+                    <div className={`inline-block max-w-full rounded-md px-3 py-2 text-left ${isMe ? "bg-orange-500/[0.16] text-orange-50" : "bg-white/[0.07] text-zinc-200"}`}>
+                      <p className="whitespace-pre-wrap break-words text-sm leading-5">{c.content}</p>
+                      <p className={`mt-1 text-[10px] ${isMe ? "text-orange-100/55" : "text-zinc-500"}`}>
+                        {new Date(c.createdAt!).toLocaleString()}
+                      </p>
+                    </div>
+                  </div>
                 </div>
-                <p className="mt-0.5 text-sm text-zinc-400">{c.content}</p>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <p className="py-2 text-center text-xs text-zinc-500">No comments yet</p>
@@ -437,7 +456,7 @@ export default function FeedbackPage() {
               >
                 <CardContent className="p-4 sm:p-6">
                   <div className="min-w-0">
-                    <div className="flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:items-center">
+                    <div className="flex min-w-0 flex-row flex-wrap items-center gap-2">
                       <button
                         onClick={event => {
                           event.stopPropagation();
@@ -445,7 +464,7 @@ export default function FeedbackPage() {
                         }}
                         disabled={voteMutation.isPending}
                         aria-label={`Upvote, ${post.voteCount} votes`}
-                        className={`flex h-9 shrink-0 items-center justify-center gap-1 rounded-full border px-3 backdrop-blur-md transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${post.hasVoted ? "border-orange-300/40 bg-orange-400/[0.15] text-orange-100 shadow-[inset_0_1px_0_rgba(255,255,255,.16)]" : "border-white/[0.14] bg-black/20 text-zinc-300 hover:border-white/25 hover:bg-white/[0.09] hover:text-white"}`}
+                         className={`flex h-9 shrink-0 items-center justify-center gap-1 rounded-full border px-3 backdrop-blur-md transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200 ${post.hasVoted ? "border-orange-200/70 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-600 text-[#231006] shadow-[inset_0_1px_0_rgba(255,255,255,.45),0_3px_14px_rgba(249,115,22,.24)] hover:brightness-110" : "border-white/[0.14] bg-black/20 text-zinc-300 hover:border-white/25 hover:bg-white/[0.09] hover:text-white"}`}
                         data-testid={`button-vote-${post.id}`}
                       >
                          <ChevronUp className="h-4 w-4" />
@@ -455,7 +474,7 @@ export default function FeedbackPage() {
 
                       {!isAdmin && <StatusBadge status={post.status} />}
                       {isAdmin && (
-                        <div className="min-w-0 w-full sm:w-auto" onClick={event => event.stopPropagation()}>
+                         <div className="shrink-0" onClick={event => event.stopPropagation()}>
                           <AdminStatusPicker
                             postId={post.id}
                             current={post.status}
@@ -488,7 +507,7 @@ export default function FeedbackPage() {
                           data-testid={`button-toggle-comments-${post.id}`}
                         >
                           <MessageSquare className="h-3.5 w-3.5" />
-                          <span>Open discussion</span>
+                          <span>Comment</span>
                           <ChevronRight className="h-3.5 w-3.5" />
                         </button>
                         <span className="ml-auto flex min-w-0 items-center justify-end gap-1.5 text-[10px] text-zinc-400 sm:text-[11px]">
