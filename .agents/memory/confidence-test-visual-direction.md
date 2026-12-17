@@ -7,7 +7,7 @@ Use black surfaces with red, light blue, green, purple, and orange accents acros
 
 Keep the 16 shooter-type catalog compact on mobile: four role rows, each showing its four type cards in one row, with full profiles opening on tap. In the type catalog, keep only the main title, use a circular top-right close control, color image code tags by family, and show family icons/names on cards without individual descriptions. Put concise descriptive copy at the family level. On hover, focus, or press, highlight each card border in its family color; keep icons simple and static. Keep the cohort Log Shooting sheet compact enough to fit the phone viewport without internal scrolling.
 
-On an individual shooter profile, use the family color for visual accents, make the top-right circular X return to the internal view that opened the profile, and open profile sections in dialogs rather than accordions. Do not show “Take the test” or “All types” actions on an unsaved type profile.
+On an individual shooter profile, use the family color for visual accents, make the top-right circular X return to the internal view that opened the profile, and open profile sections in glass-styled dialogs rather than accordions. Use the available viewport height for the hero, result summary, and section launchers, and do not show copy/compare/retake actions on the saved-result profile.
 
 **Why:** The user requested five distinct confidence colors, hover/focus-only trait glow, a light-blue cohort confidence line, one full test per milestone that remains available after its due date, and no weekly-pulse feature. They also asked for the shooter-type catalog and cohort shooting sheet to fit on one mobile screen.
 
