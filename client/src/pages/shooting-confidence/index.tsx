@@ -53,6 +53,12 @@ const roleColors: Record<ShooterRole, string> = {
   Marksmen: "#a78bfa",
   Engineers: "#70f06a",
 };
+const roleBorderClasses: Record<ShooterRole, string> = {
+  Shotmakers: "hover:border-[#ff5364] focus-visible:border-[#ff5364] active:border-[#ff5364]",
+  Conductors: "hover:border-[#63c9f2] focus-visible:border-[#63c9f2] active:border-[#63c9f2]",
+  Marksmen: "hover:border-[#a78bfa] focus-visible:border-[#a78bfa] active:border-[#a78bfa]",
+  Engineers: "hover:border-[#70f06a] focus-visible:border-[#70f06a] active:border-[#70f06a]",
+};
 const roleIcons = {
   Shotmakers: Crosshair,
   Conductors: Radio,
@@ -979,13 +985,13 @@ export default function ShootingConfidencePage() {
               <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
                 {types.map((code) => {
                   const profile = SHOOTER_TYPES[code];
-                  return <button key={code} type="button" onClick={() => openProfile(code)} aria-label={`Open ${profile.name} (${code}) profile`} className="group min-w-0 overflow-hidden rounded-lg border border-white/10 bg-[#151412] p-1 text-left transition-colors hover:border-orange-400/50 hover:bg-[#1b1916] sm:rounded-xl sm:p-1.5">
+                  return <button key={code} type="button" onClick={() => openProfile(code)} aria-label={`Open ${profile.name} (${code}) profile`} className={`group min-w-0 overflow-hidden rounded-lg border border-white/10 bg-[#151412] p-1 text-left transition-colors hover:bg-[#1b1916] sm:rounded-xl sm:p-1.5 ${roleBorderClasses[role]}`}>
                     <div className="relative overflow-hidden rounded-md border border-white/10 bg-[#f4f1eb]">
                       <img src={getShooterArchetypeArt(code)} alt={`${profile.name} character artwork`} className="aspect-[4/3] w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]" />
                       <span className="absolute left-1 top-1 rounded-sm px-1 py-0.5 font-mono text-[7px] font-black tracking-wider text-[#100f0d] shadow-sm sm:text-[9px]" style={{ backgroundColor: roleColors[role] }}>{code}</span>
                     </div>
                     <div className="mt-1 flex min-h-[12px] items-center gap-1 sm:mt-1.5">
-                      <FamilyIcon aria-hidden="true" className="h-2.5 w-2.5 shrink-0 transition-[filter] duration-200 ease-out group-hover:drop-shadow-[0_0_4px_currentColor] group-focus-visible:drop-shadow-[0_0_4px_currentColor] group-active:drop-shadow-[0_0_5px_currentColor] sm:h-3 sm:w-3" style={{ color: roleColors[role] }} />
+                      <FamilyIcon aria-hidden="true" className="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" style={{ color: roleColors[role] }} />
                       <p className="line-clamp-1 font-heading text-[8px] uppercase leading-tight text-white sm:text-[11px]">{profile.name}</p>
                     </div>
                   </button>;
