@@ -704,6 +704,7 @@ export default function ShootingConfidencePage() {
     const currentProfile = currentTypeCode
       ? SHOOTER_TYPES[currentTypeCode as ShooterTypeCode] ?? null
       : null;
+    const currentRoleColor = currentProfile ? roleColors[currentProfile.role] : "#f26a1b";
     const selectedDimension = selectedDimensionIndex === null
       ? null
       : SHOOTER_DIMENSIONS[selectedDimensionIndex];
@@ -793,28 +794,29 @@ export default function ShootingConfidencePage() {
 
           <button
             type="button"
-            onClick={openTypes}
-            className="mt-2 flex min-h-[60px] w-full items-center gap-3 rounded-xl border border-white/15 bg-[#10100f] px-3 text-left transition hover:border-orange-500/60 hover:bg-[#14110f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
-            aria-label={latestFull ? `View archetype ${currentProfile?.name ?? "profile"} and all 16 types` : "Explore all 16 shooter archetypes"}
+            onClick={() => latestFull ? openProfile(latestFull.typeCode) : openTypes()}
+            className="mt-2 flex min-h-[60px] w-full items-center gap-3 rounded-xl border bg-[#10100f] px-3 text-left transition hover:!border-[var(--archetype-accent)] hover:bg-[#14110f] focus-visible:!border-[var(--archetype-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--archetype-accent)]"
+            style={{ "--archetype-accent": currentRoleColor, borderColor: `${currentRoleColor}55` } as React.CSSProperties}
+            aria-label={latestFull ? `View saved archetype ${currentProfile?.name ?? "profile"}` : "Explore all 16 shooter archetypes"}
           >
-            <span aria-hidden="true" className="h-10 w-1 shrink-0 rounded-full bg-[#f26a1b]" />
+            <span aria-hidden="true" className="h-10 w-1 shrink-0 rounded-full" style={{ backgroundColor: currentRoleColor }} />
             <div className="min-w-0 flex-1">
               <p className="font-mono text-[8px] font-bold uppercase tracking-[.17em] text-white/60">{latestFull ? "Your archetype" : "Archetype"}</p>
               <p className="mt-0.5 truncate font-heading text-[20px] uppercase leading-none tracking-wide text-white">{latestFull ? currentProfile?.name ?? "Your saved profile" : "Discover your shooter type"}</p>
               <p className="mt-1 truncate text-[9px] leading-none text-white/60">{latestFull ? currentProfile?.tagline ?? "Your saved confidence profile" : "Explore all 16 confidence styles."}</p>
             </div>
-            {latestFull && <img src={getShooterArchetypeArt(latestFull.typeCode)} alt="" className="h-11 w-14 shrink-0 rounded-lg border border-white/10 bg-[#f4f1eb] object-cover object-top" />}
-            {latestFull && <span className="shrink-0 font-mono text-[9px] font-bold tracking-wider text-[#f26a1b]">{formattedTypeCode(latestFull.typeCode)}</span>}
+            {latestFull && <img src={getShooterArchetypeArt(latestFull.typeCode)} alt="" className="h-11 w-14 shrink-0 rounded-lg border bg-[#f4f1eb] object-cover object-top" style={{ borderColor: currentRoleColor }} />}
+            {latestFull && <span className="shrink-0 font-mono text-[9px] font-bold tracking-wider" style={{ color: currentRoleColor }}>{formattedTypeCode(latestFull.typeCode)}</span>}
             <ChevronRight className="h-4 w-4 shrink-0 text-white/70" />
           </button>
 
           {latestFull && (
             <button
               type="button"
-              onClick={() => openProfile(latestFull.typeCode)}
+              onClick={openTypes}
               className="mx-auto mt-1 block min-h-4 px-3 font-mono text-[8px] uppercase tracking-[.12em] text-zinc-400 underline decoration-white/20 underline-offset-2 hover:text-zinc-200"
             >
-              View full result · {latestFull.overallScore}/100
+              See all archetypes
             </button>
           )}
 
