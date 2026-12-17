@@ -16,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   ChevronUp, Plus, Trash2, MessageSquare, Lightbulb, Bug, Megaphone,
-  CheckCircle2, Clock, Circle, BookOpen, XCircle, Send, ChevronDown, ChevronRight, X
+  CheckCircle2, Clock, Circle, BookOpen, XCircle, Send, ChevronRight, X
 } from "lucide-react";
 import type { FeedbackPost, FeedbackCategory, FeedbackComment } from "@shared/schema";
 import { FEEDBACK_CATEGORIES, FEEDBACK_STATUSES } from "@shared/schema";
@@ -73,7 +73,7 @@ const STATUS_CONFIG: Record<string, {
     ringClass: "ring-sky-300/50",
   },
   "done": {
-    label: "Done ✓",
+    label: "Done",
     icon: CheckCircle2,
     badgeClass: "bg-emerald-400/[0.08] text-emerald-200 border-emerald-200/20",
     btnClass: "border-emerald-300/25 bg-emerald-400/[0.08] text-emerald-200 hover:bg-emerald-400/[0.15]",
@@ -94,8 +94,8 @@ function StatusBadge({ status }: { status: string }) {
   const Icon = cfg.icon;
   return (
     <div className="flex min-w-0 items-center">
-      <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-white/[0.14] bg-black/20 px-2.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-200 shadow-[inset_0_1px_0_rgba(255,255,255,.06)]">
-        <Icon className="w-3 h-3" />
+      <span className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[10px] font-semibold uppercase tracking-wide shadow-[inset_0_1px_0_rgba(255,255,255,.06)] sm:text-[11px] ${cfg.badgeClass}`}>
+        <Icon className="h-3.5 w-3.5" />
         {cfg.label}
       </span>
     </div>
@@ -105,7 +105,7 @@ function StatusBadge({ status }: { status: string }) {
 // ─── Admin Status Picker ──────────────────────────────────────────────────────
 function AdminStatusPicker({ postId, current, onUpdate }: { postId: string; current: string; onUpdate: (val: string) => void }) {
   return (
-    <div className="flex min-w-0 shrink-0 items-center gap-1">
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
       {FEEDBACK_STATUSES.map(s => {
         const cfg = STATUS_CONFIG[s];
         const Icon = cfg.icon;
@@ -113,14 +113,17 @@ function AdminStatusPicker({ postId, current, onUpdate }: { postId: string; curr
         return (
           <button
             key={s}
-            onClick={() => onUpdate(s)}
+            onClick={event => {
+              event.stopPropagation();
+              onUpdate(s);
+            }}
             aria-label={`Set status to ${cfg.label}`}
             title={cfg.label}
-            className={`flex h-8 min-w-8 shrink-0 items-center justify-center gap-0.5 rounded-full border px-1.5 text-[8px] font-semibold leading-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:gap-1 sm:px-2 sm:text-[9px] ${isActive ? `${cfg.btnClass} ring-1 ${cfg.ringClass} shadow-[inset_0_1px_0_rgba(255,255,255,.12)]` : `${cfg.btnClass} opacity-70 hover:opacity-100`}`}
+            className={`flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border px-3 text-[10px] font-semibold leading-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:text-[11px] ${isActive ? `${cfg.btnClass} ring-1 ${cfg.ringClass} shadow-[inset_0_1px_0_rgba(255,255,255,.12)]` : `${cfg.btnClass} opacity-70 hover:opacity-100`}`}
             data-testid={`button-status-${s}-${postId}`}
           >
-            <Icon className="w-3 h-3" />
-            <span>{s === "in-review" ? "Review" : s === "planned" ? "Plan" : s === "done" ? "Done" : cfg.label}</span>
+            <Icon className="h-3.5 w-3.5" />
+            <span>{cfg.label}</span>
           </button>
         );
       })}
@@ -245,7 +248,7 @@ export default function FeedbackPage() {
   const [newTitle, setNewTitle] = useState("");
   const [newContent, setNewContent] = useState("");
   const [newCategory, setNewCategory] = useState<FeedbackCategory>("general");
-  const [expandedComments, setExpandedComments] = useState<Set<string>>(new Set());
+  const [selectedPost, setSelectedPost] = useState<FeedbackPostWithMeta | null>(null);
 
   const { data: posts = [], isLoading } = useQuery<FeedbackPostWithMeta[]>({
     queryKey: ["/api/feedback", categoryFilter, sortBy],
@@ -289,26 +292,6 @@ export default function FeedbackPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/feedback"] }),
     onError: () => toast({ title: "Failed to update status", variant: "destructive" }),
   });
-
-  const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await apiRequest("DELETE", `/api/feedback/${id}`);
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/feedback"] });
-      toast({ title: "Post deleted" });
-    },
-    onError: () => toast({ title: "Failed to delete", variant: "destructive" }),
-  });
-
-  const toggleComments = (id: string) => {
-    setExpandedComments(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  };
 
   const goBack = () => {
     if (window.history.length > 1) {
@@ -445,71 +428,68 @@ export default function FeedbackPage() {
         <div className="space-y-3">
           {posts.map(post => {
             const CatIcon = CATEGORY_ICONS[post.category] || Megaphone;
-            const isExpanded = expandedComments.has(post.id);
             return (
-              <Card key={post.id} className="group rounded-[1.35rem] border border-white/[0.1] bg-white/[0.035] text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,.055)] backdrop-blur-xl transition-colors hover:border-white/[0.18] hover:bg-white/[0.045]" data-testid={`card-feedback-${post.id}`}>
-                <CardContent className="p-3.5 sm:p-5">
+              <Card
+                key={post.id}
+                onClick={() => setSelectedPost(post)}
+                className={`group relative cursor-pointer overflow-hidden rounded-[1.5rem] border text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,.055)] backdrop-blur-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${post.category === "bug" ? "border-rose-300/[0.18] bg-rose-500/[0.035] hover:bg-rose-500/[0.06]" : post.category === "feature-request" ? "border-orange-300/[0.18] bg-orange-500/[0.035] hover:bg-orange-500/[0.06]" : post.category === "suggestion" ? "border-white/[0.14] bg-white/[0.04] hover:bg-white/[0.065]" : "border-white/[0.09] bg-white/[0.025] hover:bg-white/[0.045]"}`}
+                data-testid={`card-feedback-${post.id}`}
+              >
+                <CardContent className="p-4 sm:p-6">
                   <div className="min-w-0">
-                    {/* Compact action row */}
-                    <div className="flex min-w-0 items-center gap-1.5">
+                    <div className="flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:items-center">
                       <button
-                        onClick={() => voteMutation.mutate(post.id)}
+                        onClick={event => {
+                          event.stopPropagation();
+                          voteMutation.mutate(post.id);
+                        }}
                         disabled={voteMutation.isPending}
                         aria-label={`Upvote, ${post.voteCount} votes`}
-                        className={`flex h-8 shrink-0 items-center justify-center gap-0.5 rounded-full border px-2.5 backdrop-blur-md transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${post.hasVoted ? "border-white/30 bg-white/[0.14] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.16)]" : "border-white/[0.14] bg-black/20 text-zinc-300 hover:border-white/25 hover:bg-white/[0.09] hover:text-white"}`}
+                        className={`flex h-9 shrink-0 items-center justify-center gap-1 rounded-full border px-3 backdrop-blur-md transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${post.hasVoted ? "border-orange-300/40 bg-orange-400/[0.15] text-orange-100 shadow-[inset_0_1px_0_rgba(255,255,255,.16)]" : "border-white/[0.14] bg-black/20 text-zinc-300 hover:border-white/25 hover:bg-white/[0.09] hover:text-white"}`}
                         data-testid={`button-vote-${post.id}`}
                       >
                          <ChevronUp className="h-4 w-4" />
                          <span className="text-xs font-semibold tabular-nums">{post.voteCount}</span>
+                         <span className="text-[9px] font-semibold uppercase tracking-wider">Votes</span>
                       </button>
 
                       {!isAdmin && <StatusBadge status={post.status} />}
                       {isAdmin && (
-                        <>
-                          <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                            <AdminStatusPicker
-                              postId={post.id}
-                              current={post.status}
-                              onUpdate={val => statusMutation.mutate({ id: post.id, status: val })}
-                            />
-                          </div>
-                          <button
-                            onClick={() => deleteMutation.mutate(post.id)}
-                            aria-label="Delete feedback"
-                            title="Delete feedback"
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/[0.1] bg-black/20 text-zinc-500 transition-all hover:border-rose-300/30 hover:bg-rose-400/[0.1] hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
-                            data-testid={`button-delete-${post.id}`}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </>
+                        <div className="min-w-0 w-full sm:w-auto" onClick={event => event.stopPropagation()}>
+                          <AdminStatusPicker
+                            postId={post.id}
+                            current={post.status}
+                            onUpdate={val => statusMutation.mutate({ id: post.id, status: val })}
+                          />
+                        </div>
                       )}
                     </div>
 
-                    {/* Full-width feedback content */}
-                    <div className="mt-2.5 min-w-0">
-                      <h3 className="font-heading text-lg uppercase leading-snug tracking-wide text-white" data-testid={`text-post-title-${post.id}`}>
+                    <div className="mt-4 min-w-0 sm:mt-5">
+                      <h3 className="font-heading text-xl uppercase leading-tight tracking-wide text-white sm:text-2xl" data-testid={`text-post-title-${post.id}`}>
                         {post.title}
                       </h3>
-                      <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-zinc-300">
+                      <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-7 text-zinc-300 sm:text-[15px]">
                         {post.content}
                       </p>
                     </div>
 
-                    {/* Compact footer: category, comments, author and date */}
-                    <div className="mt-2.5 flex min-w-0 items-center gap-1.5">
-                        <Badge variant="outline" className={`h-7 shrink-0 rounded-full px-2 py-0 text-[9px] font-semibold uppercase tracking-wide sm:text-[10px] ${CATEGORY_COLORS[post.category]}`}>
-                          <CatIcon className="mr-1 h-3 w-3 shrink-0" />
+                    <div className="mt-5 flex min-w-0 flex-wrap items-center gap-2 border-t border-white/[0.08] pt-3.5">
+                        <Badge variant="outline" className={`h-8 shrink-0 rounded-full px-3 py-0 text-[10px] font-semibold uppercase tracking-wide sm:text-[11px] ${CATEGORY_COLORS[post.category]}`}>
+                          <CatIcon className="mr-1.5 h-3.5 w-3.5 shrink-0" />
                           {CATEGORY_LABELS[post.category]}
                         </Badge>
                         <button
-                          onClick={() => toggleComments(post.id)}
-                          className="flex h-7 shrink-0 items-center gap-1 rounded-full border border-white/[0.12] bg-black/20 px-2 text-[9px] font-semibold uppercase tracking-wide text-zinc-300 transition-colors hover:border-white/[0.2] hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 sm:gap-1.5 sm:px-2.5 sm:text-[10px]"
+                          onClick={event => {
+                            event.stopPropagation();
+                            setSelectedPost(post);
+                          }}
+                          className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-white/[0.12] bg-black/20 px-3 text-[10px] font-semibold uppercase tracking-wide text-zinc-300 transition-colors hover:border-white/[0.2] hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 sm:text-[11px]"
                           data-testid={`button-toggle-comments-${post.id}`}
                         >
-                          <MessageSquare className="h-3 w-3" />
-                          <span>Comments</span>
-                          {isExpanded ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+                          <MessageSquare className="h-3.5 w-3.5" />
+                          <span>Open discussion</span>
+                          <ChevronRight className="h-3.5 w-3.5" />
                         </button>
                         <span className="ml-auto flex min-w-0 items-center justify-end gap-1.5 text-[10px] text-zinc-400 sm:text-[11px]">
                           <span className="min-w-0 truncate">{post.authorName}</span>
@@ -518,7 +498,6 @@ export default function FeedbackPage() {
                         </span>
                     </div>
 
-                    {isExpanded && <CommentThread postId={post.id} />}
                   </div>
                 </CardContent>
               </Card>
@@ -527,6 +506,46 @@ export default function FeedbackPage() {
         </div>
       )}
       </div>
+      <Dialog open={!!selectedPost} onOpenChange={open => !open && setSelectedPost(null)}>
+        <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-3xl border border-white/15 bg-zinc-950/95 text-zinc-100 shadow-2xl backdrop-blur-2xl sm:max-w-2xl">
+          {selectedPost && (() => {
+            const SelectedIcon = CATEGORY_ICONS[selectedPost.category] || Megaphone;
+            const statusConfig = STATUS_CONFIG[selectedPost.status] ?? STATUS_CONFIG.open;
+            const StatusIcon = statusConfig.icon;
+            return (
+              <div className="pr-2">
+                <DialogHeader className="space-y-4 text-left">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline" className={`h-8 rounded-full px-3 text-[10px] font-semibold uppercase tracking-wide sm:text-[11px] ${CATEGORY_COLORS[selectedPost.category]}`}>
+                      <SelectedIcon className="mr-1.5 h-3.5 w-3.5" />
+                      {CATEGORY_LABELS[selectedPost.category]}
+                    </Badge>
+                    <span className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[10px] font-semibold uppercase tracking-wide sm:text-[11px] ${statusConfig.badgeClass}`}>
+                      <StatusIcon className="h-3.5 w-3.5" />
+                      {statusConfig.label}
+                    </span>
+                    <span className="ml-auto text-[11px] text-zinc-500">{new Date(selectedPost.createdAt!).toLocaleDateString()}</span>
+                  </div>
+                  <DialogTitle className="font-heading text-2xl uppercase leading-tight tracking-wide text-white sm:text-3xl">
+                    {selectedPost.title}
+                  </DialogTitle>
+                  <p className="text-xs font-medium text-zinc-400">Posted by {selectedPost.authorName}</p>
+                </DialogHeader>
+                <div className="mt-5 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 sm:p-5">
+                  <p className="whitespace-pre-wrap break-words text-sm leading-7 text-zinc-200 sm:text-[15px]">{selectedPost.content}</p>
+                </div>
+                <div className="mt-5">
+                  <div className="mb-3 flex items-center gap-2">
+                    <MessageSquare className="h-4 w-4 text-orange-300" />
+                    <h3 className="font-heading text-sm font-semibold uppercase tracking-wider text-white">Discussion</h3>
+                  </div>
+                  <CommentThread postId={selectedPost.id} />
+                </div>
+              </div>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
       </div>
     </main>
   );
