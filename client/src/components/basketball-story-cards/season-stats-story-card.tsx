@@ -89,8 +89,8 @@ export function SeasonStatsStoryCard({ data }: { data: SeasonStatsStoryData }) {
         flexDirection: "column",
         justifyContent: "space-between",
         padding: "25px 30px",
-        borderLeft: "4px solid #f36b21",
-        background: "linear-gradient(100deg, rgba(255,255,255,0.045), rgba(255,255,255,0.018) 62%, transparent)",
+        borderLeft: "5px solid #e9681d",
+        background: "linear-gradient(100deg, #ffffff, #f5f3ee 72%, transparent)",
       }}>
         <div>
           <div style={{ color: C.quiet, fontSize: 32, fontWeight: 900, letterSpacing: "0.19em", textTransform: "uppercase" }}>Selected</div>
@@ -170,10 +170,10 @@ export function SeasonStatsStoryCard({ data }: { data: SeasonStatsStoryData }) {
             gridTemplateColumns: "82px minmax(0, 1fr) 130px",
             alignItems: "center",
             gap: 12,
-            borderBottom: index < shooting.length - 1 ? "1px solid rgba(255,244,232,0.08)" : "none",
+            borderBottom: index < shooting.length - 1 ? "1px solid rgba(23,23,20,0.11)" : "none",
           }}>
             <span style={{ color: C.orangeLight, fontSize: 33, fontWeight: 900 }}>{item.label}</span>
-            <div style={{ minWidth: 0, height: 8, borderRadius: 5, background: "rgba(255,255,255,0.08)", overflow: "hidden" }}>
+            <div style={{ minWidth: 0, height: 8, borderRadius: 2, background: "rgba(23,23,20,0.10)", overflow: "hidden" }}>
               {item.pct != null && <div style={{ width: `${Math.max(0, Math.min(100, Number(item.pct)))}%`, height: "100%", background: C.orange }} />}
             </div>
             <div style={{ textAlign: "right" }}>
@@ -186,7 +186,7 @@ export function SeasonStatsStoryCard({ data }: { data: SeasonStatsStoryData }) {
         ))}
       </StoryPanel>
 
-      {data.topGame && <StoryPanel style={{ flex: "1 1 194px", borderColor: "rgba(243,107,33,0.3)" }}>
+      {data.topGame && <StoryPanel style={{ flex: "1 1 194px", borderColor: "rgba(233,104,29,0.3)" }}>
         <StorySectionTitle detail={data.topGame.date || undefined}>Top game</StorySectionTitle>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
           <div style={{ minWidth: 0 }}>

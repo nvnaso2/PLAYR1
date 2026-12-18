@@ -104,7 +104,7 @@ export function BasketballStatsShareDialog({
       width: BASKETBALL_STORY_SIZE.width,
       height: BASKETBALL_STORY_SIZE.height,
       scale: 1,
-      backgroundColor: "#090a09",
+      backgroundColor: "#f4f2ed",
       useCORS: true,
       logging: false,
     });
@@ -190,7 +190,7 @@ export function BasketballStatsShareDialog({
             </div>
           ) : storyDataExists ? (
             <>
-              <div className="flex justify-center overflow-hidden rounded-xl border border-zinc-800 bg-[#080808] p-3">
+              <div className="flex justify-center overflow-hidden rounded-xl border border-[#d8d5cd] bg-[#e9e7e1] p-3">
                 <div
                   aria-label={`${modeLabels[mode]} stats story preview`}
                   style={{ width: 324, height: 576, flex: "0 0 auto", position: "relative", overflow: "hidden" }}

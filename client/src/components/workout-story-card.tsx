@@ -23,15 +23,15 @@ export type WorkoutStoryData = {
 type WorkoutStoryCardProps = { data: WorkoutStoryData };
 
 const C = {
-  background: "#080808",
-  panel: "#111111",
-  panelDeep: "#090909",
-  orange: "#F36B21",
-  orangeLight: "#FF9A55",
-  ink: "#F6F1EB",
-  secondary: "#BDB8B2",
-  quiet: "#817C77",
-  line: "rgba(255,255,255,0.13)",
+  background: "#f4f2ed",
+  panel: "#ffffff",
+  panelDeep: "#f6f4ef",
+  orange: "#e9681d",
+  orangeLight: "#d95612",
+  ink: "#171714",
+  secondary: "#45443f",
+  quiet: "#73716a",
+  line: "rgba(23,23,20,0.16)",
 } as const;
 
 const HEAT_COLORS = [
@@ -114,9 +114,9 @@ function MetricIcon({ kind }: { kind: "time" | "attempts" | "made" | "accuracy" 
       flex: "0 0 46px",
       display: "grid",
       placeItems: "center",
-      border: "1px solid rgba(243,107,33,0.34)",
+      border: "1px solid rgba(233,104,29,0.34)",
       borderRadius: 9,
-      background: "rgba(243,107,33,0.055)",
+      background: "rgba(233,104,29,0.07)",
       boxSizing: "border-box",
     }}>
       <svg aria-hidden="true" viewBox="0 0 24 24" width="27" height="27" {...common}>
@@ -162,9 +162,9 @@ function MetricCard({
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
-      border: "1px solid rgba(255,255,255,0.13)",
+      border: "1px solid rgba(23,23,20,0.14)",
       borderRadius: 12,
-      background: "#080808",
+      background: "#ffffff",
     }}>
       <div style={{
         minWidth: 0,
@@ -243,8 +243,8 @@ function DrillTile({
       gap: veryDense ? 5 : 8,
       padding: veryDense ? "2px 5px" : dense ? "4px 7px" : "6px 9px",
       borderRadius: 6,
-      border: "1px solid rgba(255,244,232,0.065)",
-      background: index % 2 === 0 ? "rgba(255,255,255,0.035)" : "rgba(255,255,255,0.014)",
+      border: "1px solid rgba(23,23,20,0.10)",
+      background: index % 2 === 0 ? "#ffffff" : "#f7f6f2",
     }}>
       <span style={{
         color: C.quiet,
@@ -361,7 +361,7 @@ export function WorkoutStoryCard({ data }: WorkoutStoryCardProps) {
         flexDirection: "column",
         gap: 16,
         color: C.ink,
-        background: `linear-gradient(155deg, #0b0b0b 0%, ${C.background} 48%, #060606 100%)`,
+        background: `linear-gradient(155deg, #ffffff 0%, ${C.background} 52%, #eeece6 100%)`,
         fontFamily: "'Aptos', 'Trebuchet MS', sans-serif",
         WebkitFontSmoothing: "antialiased",
         textRendering: "geometricPrecision",
@@ -371,8 +371,8 @@ export function WorkoutStoryCard({ data }: WorkoutStoryCardProps) {
         position: "absolute",
         inset: 0,
         pointerEvents: "none",
-        border: "1px solid rgba(255,244,232,0.07)",
-        boxShadow: "inset 0 0 0 11px rgba(0,0,0,0.14)",
+        border: "1px solid rgba(23,23,20,0.08)",
+        boxShadow: "inset 0 0 0 11px rgba(23,23,20,0.025)",
       }} />
 
       <header style={{
@@ -406,9 +406,9 @@ export function WorkoutStoryCard({ data }: WorkoutStoryCardProps) {
             flex: "0 0 auto",
             maxWidth: 380,
             padding: "11px 15px",
-            border: "1px solid rgba(255,244,232,0.14)",
-            borderRadius: 10,
-            background: "rgba(255,255,255,0.035)",
+            border: "1px solid rgba(23,23,20,0.14)",
+            borderRadius: 4,
+            background: "#ffffff",
             color: C.secondary,
             fontSize: 13,
             lineHeight: 1.3,
@@ -427,9 +427,9 @@ export function WorkoutStoryCard({ data }: WorkoutStoryCardProps) {
               flex: "0 0 132px",
               objectFit: "contain",
               borderRadius: 26,
-              border: "1px solid rgba(255,255,255,0.16)",
+              border: "1px solid rgba(23,23,20,0.16)",
               background: "#050505",
-              boxShadow: "0 14px 28px rgba(0,0,0,0.44), 0 5px 10px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.12)",
+              boxShadow: "0 5px 14px rgba(23,23,20,0.12)",
             }}
           />
           <div style={{ minWidth: 0, flex: 1 }}>
@@ -477,8 +477,8 @@ export function WorkoutStoryCard({ data }: WorkoutStoryCardProps) {
         display: "flex",
         flexDirection: "column",
         border: `1px solid ${C.line}`,
-        borderRadius: 14,
-        background: `linear-gradient(135deg, ${C.panel} 0%, ${C.panelDeep} 100%)`,
+        borderRadius: 4,
+        background: "#ffffff",
       }}>
         <div style={{
           flex: "0 0 52px",
@@ -621,7 +621,7 @@ export function WorkoutStoryCard({ data }: WorkoutStoryCardProps) {
             aspectRatio: "500 / 470",
             flex: "0 1 auto",
           }}>
-            <WorkoutShootingCourt shotData={data.shotData} blendIntoBackground />
+            <WorkoutShootingCourt shotData={data.shotData} blendIntoBackground lightSurface />
           </div>
           {attempts === 0 && (
             <div style={{
@@ -631,10 +631,10 @@ export function WorkoutStoryCard({ data }: WorkoutStoryCardProps) {
               transform: "translate(-50%, -50%)",
               width: "min(72%, 540px)",
               padding: "23px 28px",
-              border: "1px solid rgba(243,107,33,0.62)",
-              borderRadius: 12,
-              background: "rgba(17,18,16,0.96)",
-              boxShadow: "0 14px 36px rgba(0,0,0,0.44)",
+              border: "1px solid rgba(233,104,29,0.50)",
+              borderRadius: 4,
+              background: "rgba(255,255,255,0.97)",
+              boxShadow: "0 8px 22px rgba(23,23,20,0.12)",
               textAlign: "center",
               boxSizing: "border-box",
             }}>
@@ -661,9 +661,9 @@ export function WorkoutStoryCard({ data }: WorkoutStoryCardProps) {
               transform: "translate(-50%, -50%)",
               width: "min(72%, 540px)",
               padding: "23px 28px",
-              border: "1px solid rgba(243,107,33,0.56)",
-              borderRadius: 12,
-              background: "rgba(17,18,16,0.96)",
+              border: "1px solid rgba(233,104,29,0.50)",
+              borderRadius: 4,
+              background: "rgba(255,255,255,0.97)",
               textAlign: "center",
               boxSizing: "border-box",
             }}>

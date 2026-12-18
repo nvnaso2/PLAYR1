@@ -61,7 +61,7 @@ export function GameStatsStoryCard({ data }: { data: GameStatsStoryData }) {
         padding: "22px 28px",
         borderTop: `1px solid ${C.line}`,
         borderBottom: `1px solid ${C.line}`,
-        background: "linear-gradient(100deg, rgba(255,255,255,0.025), rgba(255,255,255,0.045) 50%, rgba(255,255,255,0.025))",
+        background: "linear-gradient(100deg, #f5f3ee, #ffffff 50%, #f5f3ee)",
       }}>
         <div style={{ color: C.secondary, fontSize: 36, fontWeight: 850, letterSpacing: "0.12em", textTransform: "uppercase" }}>
           {data.opponent?.trim() ? `vs ${data.opponent.trim()}` : "Opponent not recorded"}
@@ -121,8 +121,8 @@ export function GameStatsStoryCard({ data }: { data: GameStatsStoryData }) {
         gridTemplateColumns: "1.08fr 0.92fr",
         overflow: "hidden",
         border: `1px solid ${C.line}`,
-        borderRadius: 13,
-        background: "linear-gradient(130deg, rgba(255,255,255,0.045), #111310 58%)",
+        borderRadius: 4,
+        background: "linear-gradient(130deg, #ffffff, #f5f3ee 72%)",
       }}>
         <div style={{ padding: "27px 32px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
           <div style={{ color: C.orangeLight, fontSize: 33, fontWeight: 900, letterSpacing: "0.2em", textTransform: "uppercase" }}>Points</div>
@@ -142,8 +142,8 @@ export function GameStatsStoryCard({ data }: { data: GameStatsStoryData }) {
           alignContent: "center",
           gap: 8,
           padding: "24px 22px",
-          borderLeft: "1px solid rgba(243,107,33,0.24)",
-          background: "rgba(0,0,0,0.2)",
+          borderLeft: "1px solid rgba(233,104,29,0.24)",
+          background: "rgba(23,23,20,0.025)",
         }}>
           {[
             { label: "Rebounds", value: data.rebounds },
@@ -164,7 +164,7 @@ export function GameStatsStoryCard({ data }: { data: GameStatsStoryData }) {
               gridTemplateColumns: "76px minmax(0, 1fr) 125px 125px",
               alignItems: "center",
               gap: 13,
-              borderBottom: index < shots.length - 1 ? "1px solid rgba(255,244,232,0.08)" : "none",
+              borderBottom: index < shots.length - 1 ? "1px solid rgba(23,23,20,0.11)" : "none",
             }}>
                <span style={{ color: C.orangeLight, fontSize: 31, fontWeight: 950, letterSpacing: "0.08em" }}>{shot.tag}</span>
                <span style={{ color: C.secondary, fontSize: 33, fontWeight: 750 }}>{shot.label}</span>

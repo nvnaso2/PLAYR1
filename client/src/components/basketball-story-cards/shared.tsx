@@ -15,17 +15,17 @@ export type BasketballStoryIdentity = {
 export type MaybeNumber = number | null | undefined;
 
 const C = {
-  bg: "#090a09",
-  panel: "#111311",
-  panelDeep: "#0c0e0d",
-  orange: "#f36b21",
-  orangeLight: "#ff9a55",
-  ink: "#f6f1eb",
-  secondary: "#bdb8b2",
-  quiet: "#817c77",
-  line: "rgba(255,244,232,0.13)",
-  green: "#91bd83",
-  red: "#d77969",
+  bg: "#f4f2ed",
+  panel: "#ffffff",
+  panelDeep: "#f6f4ef",
+  orange: "#e9681d",
+  orangeLight: "#d95612",
+  ink: "#171714",
+  secondary: "#45443f",
+  quiet: "#73716a",
+  line: "rgba(23,23,20,0.16)",
+  green: "#527344",
+  red: "#a34b3e",
 } as const;
 
 export { C as STORY_COLORS };
@@ -88,7 +88,7 @@ export function StoryFrame({
         flexDirection: "column",
          gap: 16,
         color: C.ink,
-        background: "linear-gradient(155deg, #111210 0%, #090a09 48%, #070807 100%)",
+        background: "linear-gradient(155deg, #ffffff 0%, #f4f2ed 54%, #eeece6 100%)",
         fontFamily: "'Aptos', 'Trebuchet MS', sans-serif",
         WebkitFontSmoothing: "antialiased",
         textRendering: "geometricPrecision",
@@ -98,14 +98,14 @@ export function StoryFrame({
         position: "absolute",
         inset: 0,
         pointerEvents: "none",
-        border: "1px solid rgba(255,244,232,0.07)",
-        boxShadow: "inset 0 0 0 11px rgba(0,0,0,0.14)",
+        border: "1px solid rgba(23,23,20,0.08)",
+        boxShadow: "inset 0 0 0 11px rgba(23,23,20,0.025)",
       }} />
       <div aria-hidden="true" style={{
         position: "absolute",
         top: 98,
         right: 40,
-        color: "rgba(255,244,232,0.025)",
+        color: "rgba(23,23,20,0.025)",
         fontFamily: "'Arial Narrow', Impact, sans-serif",
         fontSize: 260,
         lineHeight: 0.8,
@@ -136,7 +136,7 @@ export function StoryBrandHeader({ label }: { label: string }) {
           src={playr1Logo}
           alt="PLAYR1"
           crossOrigin="anonymous"
-           style={{ width: 52, height: 52, objectFit: "contain", borderRadius: 10, background: "#050605" }}
+          style={{ width: 52, height: 52, objectFit: "contain", borderRadius: 10, background: "#050605", border: "1px solid rgba(23,23,20,0.12)" }}
         />
          <span style={{ color: C.ink, fontSize: 29, fontWeight: 950, letterSpacing: "0.16em" }}>PLAYR1</span>
       </div>
@@ -252,10 +252,10 @@ export function StoryPanel({
       position: "relative",
       zIndex: 1,
       boxSizing: "border-box",
-       padding: "23px 25px",
+      padding: "23px 25px",
       border: `1px solid ${C.line}`,
-      borderRadius: 12,
-      background: "linear-gradient(140deg, rgba(20,22,19,0.98), rgba(10,12,11,0.98))",
+      borderRadius: 4,
+      background: "linear-gradient(140deg, #ffffff, #f6f4ef)",
       ...style,
     }}>{children}</section>
   );
@@ -275,11 +275,11 @@ export function MetricCell({
   return (
     <div style={{
       minWidth: 0,
-       minHeight: 108,
+      minHeight: 108,
       boxSizing: "border-box",
-       padding: "14px 13px",
-      borderLeft: `2px solid ${accent ? C.orange : "rgba(255,244,232,0.11)"}`,
-      background: accent ? "rgba(243,107,33,0.07)" : "rgba(255,255,255,0.025)",
+      padding: "14px 13px",
+      borderLeft: `2px solid ${accent ? C.orange : "rgba(23,23,20,0.12)"}`,
+      background: accent ? "rgba(233,104,29,0.07)" : "#ffffff",
     }}>
       <div style={{
         color: C.quiet,

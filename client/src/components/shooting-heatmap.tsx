@@ -471,17 +471,20 @@ function HeatmapCourtSVG({
   blendIntoBackground = false,
   glassCourt = false,
   personalizedScale = false,
+  lightSurface = false,
 }: {
   zoneData: Record<string, HeatmapZoneData>;
   showLogo?: boolean;
   blendIntoBackground?: boolean;
   glassCourt?: boolean;
   personalizedScale?: boolean;
+  lightSurface?: boolean;
 }) {
   const maxTotal = useMemo(
     () => Math.max(1, ...Object.values(zoneData).map(d => d.made + d.missed)),
     [zoneData]
   );
+  const courtLineColor = lightSurface ? "#45443f" : "white";
 
   return (
     <svg
@@ -533,11 +536,11 @@ function HeatmapCourtSVG({
         <polygon
           key={`base-${zoneName}`}
           points={toSvgPoints(zone.points)}
-          fill={glassCourt ? "url(#dashboard-heatmap-glass)" : "#1a1a2e"}
-          opacity={glassCourt ? 1 : blendIntoBackground ? 0.32 : 0.85}
-          stroke={glassCourt || zone.noStroke ? "none" : "white"}
+          fill={glassCourt ? "url(#dashboard-heatmap-glass)" : lightSurface ? "#eeece6" : "#1a1a2e"}
+          opacity={glassCourt || lightSurface ? 1 : blendIntoBackground ? 0.32 : 0.85}
+          stroke={glassCourt || zone.noStroke ? "none" : courtLineColor}
           strokeWidth={glassCourt || zone.noStroke ? "0" : "0.8"}
-          strokeOpacity={glassCourt || zone.noStroke ? "0" : blendIntoBackground ? "0.12" : "0.25"}
+          strokeOpacity={glassCourt || zone.noStroke ? "0" : lightSurface ? "0.12" : blendIntoBackground ? "0.12" : "0.25"}
         />
       ))}
 
@@ -575,9 +578,9 @@ function HeatmapCourtSVG({
               points={toSvgPoints(zone.points)}
               fill={color}
               opacity={alpha * (glassCourt ? 0.9 : 1)}
-              stroke={glassCourt || zone.noStroke ? "none" : "white"}
+              stroke={glassCourt || zone.noStroke ? "none" : courtLineColor}
               strokeWidth={glassCourt || zone.noStroke ? "0" : "1"}
-              strokeOpacity={glassCourt || zone.noStroke ? "0" : blendIntoBackground ? "0.28" : "0.5"}
+              strokeOpacity={glassCourt || zone.noStroke ? "0" : lightSurface ? "0.24" : blendIntoBackground ? "0.28" : "0.5"}
             >
               <title>{`${zone.label}: ${data.made}/${total} (${data.percentage}%)${comparisonText}`}</title>
             </polygon>
@@ -628,64 +631,64 @@ function HeatmapCourtSVG({
       })}
 
       {/* ── White court lines (drawn ON TOP of zone fills) ── */}
-      <g opacity={blendIntoBackground ? 0.68 : 1}>
+      <g opacity={lightSurface ? 0.8 : blendIntoBackground ? 0.68 : 1}>
         {/* Court border */}
-        <rect x="5" y="5" width="490" height="460" fill="none" stroke="white" strokeWidth="2.5" />
+        <rect x="5" y="5" width="490" height="460" fill="none" stroke={courtLineColor} strokeWidth="2.5" />
 
         {/* Baseline */}
-        <line x1="5" y1="435" x2="495" y2="435" stroke="white" strokeWidth="2" />
+        <line x1="5" y1="435" x2="495" y2="435" stroke={courtLineColor} strokeWidth="2" />
 
         {/* Three-point arc */}
         <path
           d="M 30 435 L 30 285 Q 30 100, 250 70 Q 470 100, 470 285 L 470 435"
-          fill="none" stroke="white" strokeWidth="2"
+          fill="none" stroke={courtLineColor} strokeWidth="2"
         />
 
         {/* Key / paint rectangle */}
-        <rect x="170" y="245" width="160" height="190" fill="none" stroke="white" strokeWidth="2" />
+        <rect x="170" y="245" width="160" height="190" fill="none" stroke={courtLineColor} strokeWidth="2" />
 
         {/* Lane blocks (filled rectangles — court branding) */}
-        <rect x="151" y="311" width="19" height="8" fill="white" />
-        <rect x="330" y="311" width="19" height="8" fill="white" />
-        <rect x="151" y="343" width="19" height="8" fill="white" />
-        <rect x="330" y="343" width="19" height="8" fill="white" />
-        <rect x="151" y="373" width="19" height="8" fill="white" />
-        <rect x="330" y="373" width="19" height="8" fill="white" />
+        <rect x="151" y="311" width="19" height="8" fill={courtLineColor} />
+        <rect x="330" y="311" width="19" height="8" fill={courtLineColor} />
+        <rect x="151" y="343" width="19" height="8" fill={courtLineColor} />
+        <rect x="330" y="343" width="19" height="8" fill={courtLineColor} />
+        <rect x="151" y="373" width="19" height="8" fill={courtLineColor} />
+        <rect x="330" y="373" width="19" height="8" fill={courtLineColor} />
 
         {/* Hash marks on sides of key (at block edges) */}
-        <line x1="170" y1="320" x2="151" y2="320" stroke="white" strokeWidth="1.5" />
-        <line x1="330" y1="320" x2="349" y2="320" stroke="white" strokeWidth="1.5" />
-        <line x1="170" y1="350" x2="151" y2="350" stroke="white" strokeWidth="1.5" />
-        <line x1="330" y1="350" x2="349" y2="350" stroke="white" strokeWidth="1.5" />
-        <line x1="170" y1="380" x2="151" y2="380" stroke="white" strokeWidth="1.5" />
-        <line x1="330" y1="380" x2="349" y2="380" stroke="white" strokeWidth="1.5" />
+        <line x1="170" y1="320" x2="151" y2="320" stroke={courtLineColor} strokeWidth="1.5" />
+        <line x1="330" y1="320" x2="349" y2="320" stroke={courtLineColor} strokeWidth="1.5" />
+        <line x1="170" y1="350" x2="151" y2="350" stroke={courtLineColor} strokeWidth="1.5" />
+        <line x1="330" y1="350" x2="349" y2="350" stroke={courtLineColor} strokeWidth="1.5" />
+        <line x1="170" y1="380" x2="151" y2="380" stroke={courtLineColor} strokeWidth="1.5" />
+        <line x1="330" y1="380" x2="349" y2="380" stroke={courtLineColor} strokeWidth="1.5" />
 
         {/* Free-throw circle (solid top arc) */}
         <path
           d="M 170 245 A 80 80 0 0 1 330 245"
-          fill="none" stroke="white" strokeWidth="2"
+          fill="none" stroke={courtLineColor} strokeWidth="2"
         />
 
         {/* Free-throw circle (dashed bottom arc) */}
         <path
           d="M 330 245 A 80 80 0 0 1 170 245"
-          fill="none" stroke="white" strokeWidth="1.5" strokeDasharray="8,6"
+          fill="none" stroke={courtLineColor} strokeWidth="1.5" strokeDasharray="8,6"
         />
 
         {/* Restricted area arc */}
         <path
           d="M 210 435 A 40 40 0 0 1 290 435"
-          fill="none" stroke="white" strokeWidth="1.5"
+          fill="none" stroke={courtLineColor} strokeWidth="1.5"
         />
 
         {/* Backboard */}
-        <rect x="215" y="418" width="70" height="5" fill="white" />
+        <rect x="215" y="418" width="70" height="5" fill={courtLineColor} />
 
         {/* Rim — orange */}
         <circle cx="250" cy="405" r="10" fill="none" stroke="#E55039" strokeWidth="2.5" />
 
         {/* Top mid-court line */}
-        <line x1="5" y1="5" x2="495" y2="5" stroke="white" strokeWidth="2" />
+        <line x1="5" y1="5" x2="495" y2="5" stroke={courtLineColor} strokeWidth="2" />
       </g>
 
     </svg>
@@ -700,9 +703,11 @@ function HeatmapCourtSVG({
 export function WorkoutShootingCourt({
   shotData,
   blendIntoBackground = false,
+  lightSurface = false,
 }: {
   shotData: Array<{ location: string; made: number; attempted: number }>;
   blendIntoBackground?: boolean;
+  lightSurface?: boolean;
 }) {
   const zoneData = useMemo(
     () => getZoneData(shotData.map(shot => ({ ...shot, missed: Math.max(0, shot.attempted - shot.made) }))),
@@ -714,7 +719,7 @@ export function WorkoutShootingCourt({
       data-testid="workout-shooting-court"
       style={{ width: "100%", height: "100%" }}
     >
-      <HeatmapCourtSVG zoneData={zoneData} showLogo={false} blendIntoBackground={blendIntoBackground} />
+      <HeatmapCourtSVG zoneData={zoneData} showLogo={false} blendIntoBackground={blendIntoBackground} lightSurface={lightSurface} />
     </div>
   );
 }

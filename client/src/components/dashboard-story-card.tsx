@@ -34,14 +34,14 @@ const PERIOD_LABELS: Record<DashboardStoryPeriod, string> = {
 };
 
 const COLORS = {
-  background: "#080808",
-  panel: "#111111",
-  orange: "#F36B21",
-  orangeLight: "#FF9A55",
-  ink: "#F6F1EB",
-  secondary: "#BDB8B2",
-  quiet: "#817C77",
-  line: "rgba(255,255,255,0.13)",
+  background: "#f4f2ed",
+  panel: "#ffffff",
+  orange: "#e9681d",
+  orangeLight: "#d95612",
+  ink: "#171714",
+  secondary: "#45443f",
+  quiet: "#73716a",
+  line: "rgba(23,23,20,0.16)",
 };
 
 const TRAINING_LABELS: Record<string, string> = {
@@ -148,7 +148,7 @@ function OverviewTile({ label, value, icon }: { label: string; value: string | n
       padding: "14px 16px",
       borderRadius: 10,
       border: `1px solid ${COLORS.line}`,
-      background: "linear-gradient(145deg, #131313, #090909)",
+      background: "linear-gradient(145deg, #ffffff, #f5f3ee)",
       display: "flex",
       alignItems: "center",
       gap: 14,
@@ -161,8 +161,8 @@ function OverviewTile({ label, value, icon }: { label: string; value: string | n
         placeItems: "center",
         borderRadius: 9,
         color: COLORS.orange,
-        border: "1px solid rgba(243,107,33,0.34)",
-        background: "rgba(243,107,33,0.06)",
+        border: "1px solid rgba(233,104,29,0.34)",
+        background: "rgba(233,104,29,0.07)",
       }}><Icon size={23} strokeWidth={1.8} /></div>
       <div style={{ minWidth: 0 }}>
         <div style={{
@@ -224,7 +224,7 @@ export function DashboardStoryCard({ data }: DashboardStoryCardProps) {
         flexDirection: "column",
         gap: 14,
         color: COLORS.ink,
-        background: "linear-gradient(155deg, #10100f 0%, #080808 48%, #060606 100%)",
+        background: "linear-gradient(155deg, #ffffff 0%, #f4f2ed 54%, #eeece6 100%)",
         fontFamily: "'Aptos', 'Trebuchet MS', sans-serif",
         WebkitFontSmoothing: "antialiased",
         textRendering: "geometricPrecision",
@@ -234,8 +234,8 @@ export function DashboardStoryCard({ data }: DashboardStoryCardProps) {
         position: "absolute",
         inset: 0,
         pointerEvents: "none",
-        border: "1px solid rgba(255,244,232,0.07)",
-        boxShadow: "inset 0 0 0 11px rgba(0,0,0,0.14)",
+        border: "1px solid rgba(23,23,20,0.08)",
+        boxShadow: "inset 0 0 0 11px rgba(23,23,20,0.025)",
       }} />
 
       <header style={{
@@ -266,7 +266,7 @@ export function DashboardStoryCard({ data }: DashboardStoryCardProps) {
             padding: "10px 14px",
             borderRadius: 9,
             border: `1px solid ${COLORS.line}`,
-            background: "rgba(255,255,255,0.035)",
+            background: "#ffffff",
             color: COLORS.secondary,
             fontSize: 14,
             fontWeight: 750,
@@ -284,9 +284,9 @@ export function DashboardStoryCard({ data }: DashboardStoryCardProps) {
               flex: "0 0 116px",
               objectFit: "contain",
               borderRadius: 24,
-              border: "1px solid rgba(255,255,255,0.16)",
+              border: "1px solid rgba(23,23,20,0.16)",
               background: "#050505",
-              boxShadow: "0 14px 28px rgba(0,0,0,0.44), 0 5px 10px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.12)",
+              boxShadow: "0 5px 14px rgba(23,23,20,0.12)",
             }}
           />
           <div style={{ minWidth: 0, flex: 1 }}>
@@ -338,7 +338,7 @@ export function DashboardStoryCard({ data }: DashboardStoryCardProps) {
         padding: "14px 17px",
         border: `1px solid ${COLORS.line}`,
         borderRadius: 12,
-        background: `linear-gradient(135deg, ${COLORS.panel}, #090909)`,
+        background: `linear-gradient(135deg, ${COLORS.panel}, #f5f3ee)`,
         overflow: "hidden",
       }}>
         <SectionHeading title="Training Metrics" detail={`${trainingMetrics.length} tracked`} />
@@ -354,8 +354,8 @@ export function DashboardStoryCard({ data }: DashboardStoryCardProps) {
               padding: "5px 7px",
               boxSizing: "border-box",
               borderRadius: 6,
-              background: "rgba(255,255,255,0.035)",
-              border: "1px solid rgba(255,255,255,0.06)",
+              background: "#ffffff",
+              border: "1px solid rgba(23,23,20,0.09)",
             }}>
               <div style={{
                 color: COLORS.quiet,
@@ -389,7 +389,7 @@ export function DashboardStoryCard({ data }: DashboardStoryCardProps) {
         padding: "13px 17px",
         border: `1px solid ${COLORS.line}`,
         borderRadius: 12,
-        background: `linear-gradient(135deg, ${COLORS.panel}, #090909)`,
+        background: `linear-gradient(135deg, ${COLORS.panel}, #f5f3ee)`,
         overflow: "hidden",
       }}>
         <SectionHeading title="Time by Category" detail={categories.length ? `${categories.length} categories` : undefined} />
@@ -405,7 +405,7 @@ export function DashboardStoryCard({ data }: DashboardStoryCardProps) {
             justifyContent: "space-between",
             gap: 10,
             minHeight: 28,
-            borderBottom: "1px solid rgba(255,255,255,0.055)",
+            borderBottom: "1px solid rgba(23,23,20,0.10)",
           }}>
             <span style={{ minWidth: 0, color: COLORS.secondary, fontSize: 12, fontWeight: 750, overflowWrap: "anywhere" }}>
               {CATEGORY_LABELS[item.category] || humanizeKey(item.category)}
@@ -475,7 +475,7 @@ export function DashboardStoryCard({ data }: DashboardStoryCardProps) {
             aspectRatio: "500 / 470",
             flex: "0 1 auto",
           }}>
-            <WorkoutShootingCourt shotData={courtData} blendIntoBackground />
+            <WorkoutShootingCourt shotData={courtData} blendIntoBackground lightSurface />
           </div>
           {(attempts === 0 || !hasMappedShots) && <div style={{
             position: "absolute",
@@ -485,10 +485,10 @@ export function DashboardStoryCard({ data }: DashboardStoryCardProps) {
             width: "min(72%, 540px)",
             padding: "23px 28px",
             boxSizing: "border-box",
-            border: "1px solid rgba(243,107,33,0.56)",
-            borderRadius: 12,
-            background: "rgba(17,18,16,0.96)",
-            boxShadow: "0 14px 36px rgba(0,0,0,0.44)",
+            border: "1px solid rgba(233,104,29,0.50)",
+            borderRadius: 4,
+            background: "rgba(255,255,255,0.97)",
+            boxShadow: "0 8px 22px rgba(23,23,20,0.12)",
             textAlign: "center",
           }}>
             <div style={{ color: COLORS.orangeLight, fontSize: 11, fontWeight: 900, letterSpacing: "0.19em" }}>

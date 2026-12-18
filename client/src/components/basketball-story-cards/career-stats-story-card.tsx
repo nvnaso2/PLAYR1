@@ -71,9 +71,9 @@ export function CareerStatsStoryCard({ data }: { data: CareerStatsStoryData }) {
         overflow: "hidden",
         border: `1px solid ${C.line}`,
         borderRadius: 14,
-        background: "linear-gradient(125deg, rgba(255,255,255,0.045), rgba(17,19,17,0.96) 58%)",
+        background: "linear-gradient(125deg, #ffffff, #f5f3ee 72%)",
       }}>
-        <div style={{ minWidth: 0, padding: "31px 33px", borderLeft: "4px solid #f36b21", display: "flex", flexDirection: "column", justifyContent: "center" }}>
+        <div style={{ minWidth: 0, padding: "31px 33px", borderLeft: "5px solid #e9681d", display: "flex", flexDirection: "column", justifyContent: "center" }}>
           <div style={{
             color: C.orangeLight,
              fontSize: 34,
@@ -106,8 +106,8 @@ export function CareerStatsStoryCard({ data }: { data: CareerStatsStoryData }) {
           flexDirection: "column",
           justifyContent: "center",
           padding: "27px 30px",
-          borderLeft: "1px solid rgba(243,107,33,0.24)",
-          background: "rgba(0,0,0,0.2)",
+          borderLeft: "1px solid rgba(233,104,29,0.24)",
+          background: "rgba(23,23,20,0.025)",
         }}>
            <div style={{ color: C.quiet, fontSize: 31, fontWeight: 900, letterSpacing: "0.15em", textTransform: "uppercase" }}>Games played</div>
           <div style={{
@@ -162,7 +162,7 @@ export function CareerStatsStoryCard({ data }: { data: CareerStatsStoryData }) {
               gridTemplateColumns: "minmax(0, 1fr) max-content max-content",
               alignItems: "center",
               gap: 10,
-              borderBottom: index < shooting.length - 1 ? "1px solid rgba(255,244,232,0.08)" : "none",
+              borderBottom: index < shooting.length - 1 ? "1px solid rgba(23,23,20,0.11)" : "none",
             }}>
               <span style={{ minWidth: 0, color: C.secondary, fontSize: 35, fontWeight: 750 }}>{item.label}</span>
               <span style={{

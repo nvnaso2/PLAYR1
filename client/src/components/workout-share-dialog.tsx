@@ -263,8 +263,8 @@ function KPIRow({ items, pad, tall }: {
 }
 
 // ─── Shot type bar ────────────────────────────────────────────────────────────
-function ShotTypeBar({ label, made, attempted, emoji, h }: {
-  label: string; made: number; attempted: number; emoji: string; h: number;
+function ShotTypeBar({ label, made, attempted, h }: {
+  label: string; made: number; attempted: number; h: number;
 }) {
   if (attempted === 0) return null;
   const pct = Math.round((made / attempted) * 100);
@@ -274,7 +274,6 @@ function ShotTypeBar({ label, made, attempted, emoji, h }: {
   const small = Math.round(h * 0.095);
   return (
     <div style={{ display: "flex", alignItems: "center", gap: Math.round(h * 0.18) }}>
-      <span style={{ fontSize: Math.round(h * 0.16), lineHeight: 1, flexShrink: 0 }}>{emoji}</span>
       <div style={{ minWidth: Math.round(h * 1.8), color: W60, fontSize: small, fontWeight: 600, flexShrink: 0 }}>
         {label}
       </div>
@@ -350,7 +349,7 @@ function CardFtr({ pad, streak, showBest = false }: {
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         {streak && streak.currentStreak > 0 && (
           <span style={{ fontSize: "0.58em", color: W60, letterSpacing: "0.05em", fontWeight: 600 }}>
-            {"🔥"} {streak.currentStreak}{showBest && streak.longestStreak > streak.currentStreak ? ` · Best ${streak.longestStreak}` : ""} day streak
+            {streak.currentStreak}{showBest && streak.longestStreak > streak.currentStreak ? ` · Best ${streak.longestStreak}` : ""} day streak
           </span>
         )}
         <span style={{ color: W30, fontSize: "0.55em" }}>playr1.app</span>
@@ -606,10 +605,10 @@ function PeriodCard({ data, platform, streak }: { data: PeriodData; platform: Pl
             background:"rgba(0,0,0,0.20)", flexShrink:0 }}>
             <SecLabel fs={isTT ? 13 : 11}>Shot Breakdown</SecLabel>
             <div style={{ display:"flex", flexDirection:"column", gap:isTT ? 10 : 8 }}>
-              <ShotTypeBar label="3-Pointers" made={stb!.threePoint.made} attempted={stb!.threePoint.attempted} emoji="🎯" h={barRowH} />
-              <ShotTypeBar label="Mid-Range"  made={stb!.midRange.made}   attempted={stb!.midRange.attempted}   emoji="🏀" h={barRowH} />
-              <ShotTypeBar label="Layups"     made={stb!.layup.made}     attempted={stb!.layup.attempted}      emoji="⚡" h={barRowH} />
-              <ShotTypeBar label="Free Throws" made={stb!.freeThrow.made} attempted={stb!.freeThrow.attempted}  emoji="🎽" h={barRowH} />
+              <ShotTypeBar label="3-Pointers" made={stb!.threePoint.made} attempted={stb!.threePoint.attempted} h={barRowH} />
+              <ShotTypeBar label="Mid-Range"  made={stb!.midRange.made}   attempted={stb!.midRange.attempted} h={barRowH} />
+              <ShotTypeBar label="Layups"     made={stb!.layup.made}     attempted={stb!.layup.attempted} h={barRowH} />
+              <ShotTypeBar label="Free Throws" made={stb!.freeThrow.made} attempted={stb!.freeThrow.attempted} h={barRowH} />
             </div>
           </div>
         )}
@@ -836,7 +835,7 @@ function SeasonCard({ data, platform }: { data: SeasonData; platform: Platform }
           {data.topGame && data.topGame.points > 0 && (
             <div style={{ flexShrink:0, width: isTT ? Math.round(W*0.36) : Math.round(W*0.32),
               display:"flex", flexDirection:"column" }}>
-              <SecLabel fs={secFs}>Best Game 🏆</SecLabel>
+              <SecLabel fs={secFs}>Best Game</SecLabel>
               <div style={{ flex:1, background:OR15, border:`1px solid ${OR30}`,
                 borderRadius:14, padding:`${isTT?20:16}px ${isTT?20:16}px`,
                 display:"flex", flexDirection:"column", justifyContent:"center", gap:isTT?12:8 }}>
@@ -1076,7 +1075,7 @@ export function WorkoutShareDialog({ open, overlayAbove = false, onOpenChange, w
             </DialogTitle>
           </DialogHeader>
 
-          <div className="flex justify-center overflow-hidden rounded-xl border border-border bg-[#111] p-2 sm:p-3">
+          <div className="flex justify-center overflow-hidden rounded-xl border border-[#d8d5cd] bg-[#e9e7e1] p-2 sm:p-3">
             {lW ? (
               <Skeleton className="w-full max-w-[324px] aspect-[9/16] rounded-lg" />
             ) : workoutData ? (
@@ -1174,7 +1173,7 @@ export function WorkoutShareDialog({ open, overlayAbove = false, onOpenChange, w
               {(() => {
                 const card = renderCard(tab.value);
                 return (
-                  <div className="flex justify-center items-center bg-[#111] border border-border rounded-xl overflow-hidden" style={{ minHeight:240 }}>
+                  <div className="flex justify-center items-center bg-[#e9e7e1] border border-[#d8d5cd] rounded-xl overflow-hidden" style={{ minHeight:240 }}>
                     {isLoading ? <Skeleton className="w-full h-52 rounded-lg" />
                       : card ? card
                       : <p className="text-muted-foreground text-sm text-center py-10 px-4">

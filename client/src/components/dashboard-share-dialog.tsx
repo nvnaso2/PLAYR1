@@ -133,7 +133,7 @@ export function DashboardShareDialog({
       width: DASHBOARD_STORY_SIZE.width,
       height: DASHBOARD_STORY_SIZE.height,
       scale: 1,
-      backgroundColor: "#080808",
+      backgroundColor: "#f4f2ed",
       useCORS: true,
       logging: false,
     });
@@ -229,7 +229,7 @@ export function DashboardShareDialog({
             <>
               <div
                 ref={previewViewportRef}
-                className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-zinc-800 bg-[#080808] p-2 sm:p-3"
+                className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-[#d8d5cd] bg-[#e9e7e1] p-2 sm:p-3"
               >
                 <div
                   aria-label={`${PERIODS.find((item) => item.value === period)?.label} story preview`}
