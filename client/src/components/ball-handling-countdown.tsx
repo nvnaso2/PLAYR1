@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Pause, Play, RotateCcw, Timer } from "lucide-react";
+import { Check, ChevronDown, Pause, Play, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 type BallHandlingCountdownProps = {
   onComplete: () => void;
@@ -18,6 +24,7 @@ export function BallHandlingCountdown({
   const [targetSeconds, setTargetSeconds] = useState<30 | 60>(30);
   const [remaining, setRemaining] = useState(30);
   const [isRunning, setIsRunning] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [isDone, setIsDone] = useState(false);
   const deadlineRef = useRef<number | null>(null);
   const onCompleteRef = useRef(onComplete);
@@ -32,6 +39,7 @@ export function BallHandlingCountdown({
       if (secondsLeft === 0) {
         window.clearInterval(interval);
         setIsRunning(false);
+        setIsPaused(false);
         setIsDone(true);
         deadlineRef.current = null;
         onCompleteRef.current();
@@ -40,16 +48,14 @@ export function BallHandlingCountdown({
     return () => window.clearInterval(interval);
   }, [isRunning]);
 
-  const chooseDuration = (seconds: 30 | 60) => {
-    if (isRunning) return;
-    setTargetSeconds(seconds);
-    setRemaining(seconds);
-    setIsDone(false);
-  };
-
-  const start = () => {
-    if (isDone || remaining === 0) setRemaining(targetSeconds);
-    deadlineRef.current = Date.now() + (isDone || remaining === 0 ? targetSeconds : remaining) * 1000;
+  const start = (seconds: 30 | 60 = targetSeconds, resume = false) => {
+    const duration = resume ? remaining : seconds;
+    if (!resume) {
+      setTargetSeconds(seconds);
+      setRemaining(seconds);
+    }
+    deadlineRef.current = Date.now() + duration * 1000;
+    setIsPaused(false);
     setIsDone(false);
     setIsRunning(true);
   };
@@ -59,68 +65,54 @@ export function BallHandlingCountdown({
     setRemaining(secondsLeft);
     deadlineRef.current = null;
     setIsRunning(false);
+    setIsPaused(true);
   };
 
   const reset = () => {
     deadlineRef.current = null;
     setIsRunning(false);
+    setIsPaused(false);
     setIsDone(false);
     setRemaining(targetSeconds);
   };
 
+  const buttonClass = "h-9 w-[78px] shrink-0 gap-1.5 border border-zinc-700 bg-[#111] px-2 text-[11px] font-bold text-white shadow-none hover:border-zinc-500 hover:bg-[#202020] hover:text-white focus-visible:ring-zinc-500";
+
   return (
-    <div className="flex shrink-0 items-center gap-1" data-testid={testId}>
-      {!isRunning && !isDone && (
-        <div className="flex items-center rounded-md border border-zinc-200 bg-zinc-50 p-0.5" role="group" aria-label="Timer length">
-          <button
-            type="button"
-            aria-pressed={targetSeconds === 30}
-            onClick={() => chooseDuration(30)}
-            className={`rounded px-1.5 py-1 text-[10px] font-bold tabular-nums transition ${targetSeconds === 30 ? "bg-zinc-900 text-white" : "text-zinc-500 hover:text-zinc-900"}`}
-            data-testid={`${testId}-choose-30`}
-          >
-            30s
-          </button>
-          <button
-            type="button"
-            aria-pressed={targetSeconds === 60}
-            onClick={() => chooseDuration(60)}
-            className={`rounded px-1.5 py-1 text-[10px] font-bold tabular-nums transition ${targetSeconds === 60 ? "bg-zinc-900 text-white" : "text-zinc-500 hover:text-zinc-900"}`}
-            data-testid={`${testId}-choose-60`}
-          >
-            1 min
-          </button>
-        </div>
-      )}
+    <div className="shrink-0" data-testid={testId}>
       {isRunning ? (
-        <>
-          <span className="min-w-[38px] text-center font-mono text-xs font-bold tabular-nums text-orange-700" role="timer" aria-live="off">
-            {formatCountdown(remaining)}
-          </span>
-          <Button type="button" size="icon" variant="outline" onClick={pause} className="h-8 w-8 border-zinc-200 bg-white" aria-label="Pause timer" data-testid={`${testId}-pause`}>
-            <Pause className="h-3.5 w-3.5" />
-          </Button>
-          <Button type="button" size="icon" variant="ghost" onClick={reset} className="h-8 w-8 text-zinc-500" aria-label="Reset timer" data-testid={`${testId}-reset`}>
-            <RotateCcw className="h-3.5 w-3.5" />
-          </Button>
-        </>
-      ) : isDone ? (
-        <>
-          <span className="min-w-[38px] text-center font-mono text-xs font-bold text-emerald-700" role="status">Done</span>
-          <Button type="button" size="icon" variant="outline" onClick={reset} className="h-8 w-8 border-zinc-200 bg-white" aria-label="Reset timer" data-testid={`${testId}-reset`}>
-            <RotateCcw className="h-3.5 w-3.5" />
-          </Button>
-        </>
-      ) : (
-        <Button type="button" size="sm" onClick={start} className="h-8 shrink-0 gap-1.5 bg-orange-100 px-2.5 text-[11px] font-bold text-orange-900 hover:bg-orange-200" data-testid={`${testId}-start`}>
-          <Timer className="h-3.5 w-3.5" />
-          Timer
+        <Button type="button" variant="outline" onClick={pause} className={buttonClass} aria-label="Pause ball-handling timer" data-testid={`${testId}-pause`}>
+          <Pause className="h-3.5 w-3.5" />
+          <span className="font-mono tabular-nums">{formatCountdown(remaining)}</span>
         </Button>
-      )}
-      {!isRunning && isDone && (
-        <Button type="button" size="icon" variant="ghost" onClick={start} className="h-8 w-8 text-zinc-500" aria-label="Start timer again" data-testid={`${testId}-restart`}>
+      ) : isPaused ? (
+        <Button type="button" variant="outline" onClick={() => start(targetSeconds, true)} className={buttonClass} aria-label="Resume ball-handling timer" data-testid={`${testId}-resume`}>
           <Play className="h-3.5 w-3.5" />
+          <span className="font-mono tabular-nums">{formatCountdown(remaining)}</span>
         </Button>
+      ) : isDone ? (
+        <Button type="button" variant="outline" onClick={reset} className={buttonClass} aria-label="Reset ball-handling timer" data-testid={`${testId}-reset`}>
+          <Check className="h-3.5 w-3.5" />
+          Done
+        </Button>
+      ) : (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="outline" className={buttonClass} aria-label={`Choose timer length, currently ${targetSeconds} seconds`} data-testid={`${testId}-start`}>
+              <Timer className="h-3.5 w-3.5" />
+              {targetSeconds === 30 ? "30s" : "1m"}
+              <ChevronDown className="h-3 w-3 opacity-70" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-32 border-zinc-700 bg-[#111] text-white">
+            <DropdownMenuItem onSelect={() => start(30)} className="cursor-pointer text-white focus:bg-white/10 focus:text-white" data-testid={`${testId}-choose-30`}>
+              Start 30 seconds
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => start(60)} className="cursor-pointer text-white focus:bg-white/10 focus:text-white" data-testid={`${testId}-choose-60`}>
+              Start 1 minute
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
     </div>
   );

@@ -1902,6 +1902,10 @@ export default function TrainingLogPage() {
     for (const [entryIndex, entry] of workoutEntries.entries()) {
       const requiredMetrics = entry.drillMetrics.filter(dm => dm.isRequired);
       for (const metric of requiredMetrics) {
+        const metricLabel = `${metric.template.name} ${metric.template.label}`;
+        const isOptionalTimerControl = entry.drill.category === "ball-handling"
+          && /time|timer/i.test(metricLabel);
+        if (isOptionalTimerControl) continue;
         const isOptionalTimedDribble = entry.drill.category === "ball-handling"
           && trackedEntryIndexes.has(entryIndex)
           && isDribbleMetric(metric.template);
@@ -2476,7 +2480,14 @@ export default function TrainingLogPage() {
       .filter(({ entry }) => getWorkoutEntryKey(entry) === groupKey);
     if (!rows.length) return null;
     const metricColumns = rows[0].entry.drillMetrics
-      .filter((metric) => (metric.template.type as string) !== "calculated" && ((metric.template.type as string) !== "timer" || metric.isRequired))
+      .filter((metric) => {
+        const metricLabel = `${metric.template.name} ${metric.template.label}`;
+        const isBallHandlingTimeMetric = rows[0].entry.drill.category === "ball-handling"
+          && /time|timer/i.test(metricLabel);
+        return !isBallHandlingTimeMetric
+          && (metric.template.type as string) !== "calculated"
+          && ((metric.template.type as string) !== "timer" || metric.isRequired);
+      })
       .sort((a, b) => Number(/attempt/i.test(`${a.template.name} ${a.template.label}`)) - Number(/attempt/i.test(`${b.template.name} ${b.template.label}`)));
     const dribbleMetrics = metricColumns.filter((metric) => isDribbleMetric(metric.template));
     const selectedIndex = selectedTrackRoundByDrill[groupKey];
@@ -2547,8 +2558,8 @@ export default function TrainingLogPage() {
               const actual = Number(entry.metrics[metric.metricTemplateId] ?? 0);
               const inputId = `track-dribbles-${index}-${metric.metricTemplateId}`;
               return (
-                <div key={metric.metricTemplateId} className="flex min-w-0 flex-wrap items-center justify-end gap-2 sm:justify-start">
-                  <div className="mr-auto min-w-0">
+                <div key={metric.metricTemplateId} className="flex min-w-0 flex-nowrap items-center gap-2">
+                  <div className="mr-auto min-w-0 flex-1">
                     <p className="truncate text-[9px] font-bold uppercase tracking-wider text-zinc-500">{metric.template.label}</p>
                     <p className="font-mono text-xs font-bold tabular-nums text-zinc-900">
                       {target ? `${actual} / ${target} dribbles` : `${actual} dribbles`}
