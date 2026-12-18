@@ -2581,7 +2581,11 @@ export default function TrainingLogPage() {
                   {entry.drill.category === "ball-handling" && (
                     <BallHandlingCountdown
                       onComplete={() => {
-                        setTrackedEntryIndexes((current) => new Set(current).add(index));
+                        if (target && target > 0) {
+                          completeMetricTarget(index, metric.metricTemplateId, target);
+                        } else {
+                          setTrackedEntryIndexes((current) => new Set(current).add(index));
+                        }
                         selectTrackRoundForInput(groupKey, index);
                       }}
                       data-testid={`ball-handling-timer-${index}`}

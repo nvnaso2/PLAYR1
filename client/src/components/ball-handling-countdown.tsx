@@ -1,12 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronDown, Pause, Play, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 
 type BallHandlingCountdownProps = {
   onComplete: () => void;
@@ -26,9 +21,38 @@ export function BallHandlingCountdown({
   const [isRunning, setIsRunning] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [isDone, setIsDone] = useState(false);
+  const [durationMenuOpen, setDurationMenuOpen] = useState(false);
+  const [durationMenuPosition, setDurationMenuPosition] = useState({ left: 0, top: 0 });
   const deadlineRef = useRef<number | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const durationMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const durationMenuRef = useRef<HTMLDivElement | null>(null);
+  const firstDurationOptionRef = useRef<HTMLButtonElement | null>(null);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
+
+  useEffect(() => {
+    if (!durationMenuOpen) return;
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      const target = event.target;
+      if (
+        target instanceof Node
+        && (durationMenuRef.current?.contains(target) || durationMenuTriggerRef.current?.contains(target))
+      ) return;
+      setDurationMenuOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setDurationMenuOpen(false);
+      durationMenuTriggerRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [durationMenuOpen]);
 
   useEffect(() => {
     if (!isRunning) return;
@@ -42,13 +66,54 @@ export function BallHandlingCountdown({
         setIsPaused(false);
         setIsDone(true);
         deadlineRef.current = null;
+        playCompletionSound();
         onCompleteRef.current();
       }
     }, 200);
     return () => window.clearInterval(interval);
   }, [isRunning]);
 
+  const unlockCompletionSound = () => {
+    try {
+      const audioWindow = window as Window & { webkitAudioContext?: typeof AudioContext };
+      const AudioContextConstructor = window.AudioContext ?? audioWindow.webkitAudioContext;
+      if (!AudioContextConstructor) return;
+      const audioContext = audioContextRef.current ?? new AudioContextConstructor();
+      audioContextRef.current = audioContext;
+      if (audioContext.state === "suspended") void audioContext.resume().catch(() => undefined);
+    } catch {
+      // Keep the timer functional in browsers that block or do not support Web Audio.
+    }
+  };
+
+  const playCompletionSound = () => {
+    const audioContext = audioContextRef.current;
+    if (!audioContext || audioContext.state === "closed") return;
+    const scheduleChime = () => {
+      [880, 1174].forEach((frequency, index) => {
+        const startAt = audioContext.currentTime + index * 0.17;
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(frequency, startAt);
+        gain.gain.setValueAtTime(0.0001, startAt);
+        gain.gain.exponentialRampToValueAtTime(0.16, startAt + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.15);
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+        oscillator.start(startAt);
+        oscillator.stop(startAt + 0.16);
+      });
+    };
+    if (audioContext.state === "suspended") {
+      void audioContext.resume().then(scheduleChime).catch(() => undefined);
+      return;
+    }
+    scheduleChime();
+  };
+
   const start = (seconds: 30 | 60 = targetSeconds, resume = false) => {
+    unlockCompletionSound();
     const duration = resume ? remaining : seconds;
     if (!resume) {
       setTargetSeconds(seconds);
@@ -74,6 +139,30 @@ export function BallHandlingCountdown({
     setIsPaused(false);
     setIsDone(false);
     setRemaining(targetSeconds);
+  };
+
+  const toggleDurationMenu = () => {
+    if (durationMenuOpen) {
+      setDurationMenuOpen(false);
+      return;
+    }
+    const trigger = durationMenuTriggerRef.current;
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const menuWidth = 168;
+    const menuHeight = 92;
+    const left = Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8));
+    const top = rect.top >= menuHeight + 8
+      ? rect.top - menuHeight - 8
+      : Math.min(window.innerHeight - menuHeight - 8, rect.bottom + 8);
+    setDurationMenuPosition({ left, top });
+    setDurationMenuOpen(true);
+    window.requestAnimationFrame(() => firstDurationOptionRef.current?.focus());
+  };
+
+  const chooseDuration = (seconds: 30 | 60) => {
+    setDurationMenuOpen(false);
+    start(seconds);
   };
 
   const buttonClass = "h-9 w-[78px] shrink-0 gap-1.5 border border-zinc-700 bg-[#111] px-2 text-[11px] font-bold text-white shadow-none hover:border-zinc-500 hover:bg-[#202020] hover:text-white focus-visible:ring-zinc-500";
@@ -108,27 +197,50 @@ export function BallHandlingCountdown({
             <Timer className="h-3.5 w-3.5" />
             {targetSeconds === 30 ? "30s" : "1m"}
           </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
+          <Button
+            ref={durationMenuTriggerRef}
+            type="button"
+            variant="ghost"
+            onClick={toggleDurationMenu}
+            className="h-full min-h-0 w-7 shrink-0 rounded-none border-0 border-l border-zinc-700 bg-transparent px-0 text-white shadow-none hover:bg-[#202020] hover:text-white focus-visible:ring-inset focus-visible:ring-zinc-500"
+            aria-label="Choose timer length"
+            aria-haspopup="menu"
+            aria-expanded={durationMenuOpen}
+            data-testid={`${testId}-duration-menu`}
+          >
+            <ChevronDown className="h-3 w-3 opacity-80" />
+          </Button>
+          {durationMenuOpen && typeof document !== "undefined" && createPortal(
+            <div
+              ref={durationMenuRef}
+              role="menu"
+              aria-label="Timer duration"
+              className="fixed z-[100] w-[168px] rounded-lg border border-zinc-700 bg-[#111] p-1.5 text-white shadow-[0_12px_36px_rgba(0,0,0,.6)]"
+              style={durationMenuPosition}
+              data-testid={`${testId}-duration-options`}
+            >
+              <button
+                ref={firstDurationOptionRef}
                 type="button"
-                variant="ghost"
-                className="h-full min-h-0 w-5 shrink-0 rounded-none border-0 border-l border-zinc-700 bg-transparent px-0 text-white shadow-none hover:bg-[#202020] hover:text-white focus-visible:ring-inset focus-visible:ring-zinc-500"
-                aria-label="Choose timer length"
-                data-testid={`${testId}-duration-menu`}
+                role="menuitem"
+                onClick={() => chooseDuration(30)}
+                className="flex h-10 w-full items-center rounded-md px-3 text-left text-sm font-semibold text-white hover:bg-white/10 focus:bg-white/10 focus:outline-none"
+                data-testid={`${testId}-choose-30`}
               >
-                <ChevronDown className="h-3 w-3 opacity-80" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-32 border-zinc-700 bg-[#111] text-white">
-              <DropdownMenuItem onSelect={() => start(30)} className="cursor-pointer text-white focus:bg-white/10 focus:text-white" data-testid={`${testId}-choose-30`}>
                 Start 30 seconds
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => start(60)} className="cursor-pointer text-white focus:bg-white/10 focus:text-white" data-testid={`${testId}-choose-60`}>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => chooseDuration(60)}
+                className="flex h-10 w-full items-center rounded-md px-3 text-left text-sm font-semibold text-white hover:bg-white/10 focus:bg-white/10 focus:outline-none"
+                data-testid={`${testId}-choose-60`}
+              >
                 Start 1 minute
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </button>
+            </div>,
+            document.body,
+          )}
         </div>
       )}
     </div>
