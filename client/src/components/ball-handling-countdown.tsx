@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, Pause, Play, Timer } from "lucide-react";
+import { Check, ChevronDown, Pause, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 type BallHandlingCountdownProps = {
@@ -161,8 +161,10 @@ export function BallHandlingCountdown({
   };
 
   const chooseDuration = (seconds: 30 | 60) => {
+    setTargetSeconds(seconds);
+    setRemaining(seconds);
     setDurationMenuOpen(false);
-    start(seconds);
+    window.requestAnimationFrame(() => durationMenuTriggerRef.current?.focus());
   };
 
   const buttonClass = "h-9 w-[78px] shrink-0 gap-1.5 border border-zinc-700 bg-[#111] px-2 text-[11px] font-bold text-white shadow-none hover:border-zinc-500 hover:bg-[#202020] hover:text-white focus-visible:ring-zinc-500";
@@ -194,7 +196,7 @@ export function BallHandlingCountdown({
             aria-label={`Start ${targetSeconds === 30 ? "30-second" : "1-minute"} ball-handling timer`}
             data-testid={`${testId}-start`}
           >
-            <Timer className="h-3.5 w-3.5" />
+            <Play className="h-3.5 w-3.5" />
             {targetSeconds === 30 ? "30s" : "1m"}
           </Button>
           <Button
@@ -222,21 +224,25 @@ export function BallHandlingCountdown({
               <button
                 ref={firstDurationOptionRef}
                 type="button"
-                role="menuitem"
+                role="menuitemradio"
+                aria-checked={targetSeconds === 30}
                 onClick={() => chooseDuration(30)}
-                className="flex h-10 w-full items-center rounded-md px-3 text-left text-sm font-semibold text-white hover:bg-white/10 focus:bg-white/10 focus:outline-none"
+                className="flex h-10 w-full items-center justify-between rounded-md px-3 text-left text-sm font-semibold text-white hover:bg-white/10 focus:bg-white/10 focus:outline-none"
                 data-testid={`${testId}-choose-30`}
               >
-                Start 30 seconds
+                30 seconds
+                {targetSeconds === 30 && <Check className="h-4 w-4" />}
               </button>
               <button
                 type="button"
-                role="menuitem"
+                role="menuitemradio"
+                aria-checked={targetSeconds === 60}
                 onClick={() => chooseDuration(60)}
-                className="flex h-10 w-full items-center rounded-md px-3 text-left text-sm font-semibold text-white hover:bg-white/10 focus:bg-white/10 focus:outline-none"
+                className="flex h-10 w-full items-center justify-between rounded-md px-3 text-left text-sm font-semibold text-white hover:bg-white/10 focus:bg-white/10 focus:outline-none"
                 data-testid={`${testId}-choose-60`}
               >
-                Start 1 minute
+                1 minute
+                {targetSeconds === 60 && <Check className="h-4 w-4" />}
               </button>
             </div>,
             document.body,
