@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import type { WorkoutCoverDrill } from "@/components/workout-cover";
 import { WorkoutPreviewCard } from "@/components/workout-preview-card";
 import { WorkoutPreviewDialog } from "@/components/workout-preview-dialog";
+import { getWorkoutPreviewSummary } from "@/lib/workout-preview-summary";
 import type { WorkoutDrill } from "@shared/schema";
 import { Playr1Logo } from "@/components/playr1-logo";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -168,8 +169,8 @@ function sortWorkouts(workouts: WorkoutLibraryItem[], order: SortOrder): Workout
       const rankOrder = aRank - bRank;
       return (order === "difficulty-asc" ? rankOrder : -rankOrder) || titleOrder;
     }
-    const aDuration = a.estimatedDuration ?? null;
-    const bDuration = b.estimatedDuration ?? null;
+    const aDuration = getWorkoutPreviewSummary(a.estimatedDuration, a.drills).duration;
+    const bDuration = getWorkoutPreviewSummary(b.estimatedDuration, b.drills).duration;
     if (aDuration == null || bDuration == null) {
       if (aDuration == null && bDuration == null) return titleOrder;
       return aDuration == null ? 1 : -1;

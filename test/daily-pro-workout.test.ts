@@ -6,6 +6,7 @@ import {
   type DailyProWorkoutDrill,
   type DailyProWorkoutProfile,
 } from "../shared/daily-pro-workout";
+import { getEstimatedDrillDurationSeconds } from "../shared/drill-duration";
 
 const catalogIds = [...DRILL_TAG_CATALOG_IDS];
 
@@ -69,23 +70,23 @@ test("daily Pro workouts include all core skills and respect profile level", () 
   assert.ok(workout.every((item) => catalogIds.includes(item.id)));
   const ballHandlingSeconds = workout
     .filter((item) => item.category === "ball-handling")
-    .reduce((total, item) => total + (item.duration ?? 0) * Math.max(1, item.presetRounds?.length ?? 0), 0);
-  assert.ok(ballHandlingSeconds >= 5 * 60);
+    .reduce((total, item) => total + (getEstimatedDrillDurationSeconds(item) ?? 0), 0);
+  assert.ok(ballHandlingSeconds >= 60);
 });
 
-test("short drills retain library duration while ball handling meets its five-minute minimum", () => {
+test("daily Pro workout estimates each ball-handling drill as one minute", () => {
   const shortDrills = Array.from({ length: 9 }, (_, index) =>
     drill(
       catalogIds[index],
       index < 2 ? "shooting" : index < 4 ? "finishing" : "ball-handling",
       "intermediate",
-      { duration: 60 },
+      { duration: index < 4 ? 60 : 300, presetRounds: [{ metricValues: {} }, { metricValues: {} }] },
     ),
   );
   const workout = selectDailyProWorkout(shortDrills, profile, "2026-10-04");
 
   assert.equal(workout.length, 9);
-  assert.equal(workout.reduce((total, item) => total + (item.duration ?? 0), 0), 9 * 60);
+  assert.equal(workout.reduce((total, item) => total + (getEstimatedDrillDurationSeconds(item) ?? 0), 0), 9 * 60);
   assert.deepEqual(new Set(workout.map((item) => item.category)), new Set(["shooting", "finishing", "ball-handling"]));
   assert.equal(workout.filter((item) => item.category === "ball-handling").length, 5);
 });

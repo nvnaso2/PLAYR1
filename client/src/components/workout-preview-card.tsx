@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Play } from "lucide-react";
 import { WorkoutCover, type WorkoutCoverDrill } from "@/components/workout-cover";
+import { getWorkoutPreviewSummary } from "@/lib/workout-preview-summary";
 
 type WorkoutPreviewCardProps = {
   name: string;
@@ -21,12 +22,6 @@ type WorkoutPreviewCardProps = {
   footerActions?: ReactNode;
 };
 
-function getWorkoutDuration(estimatedDuration: number | null | undefined, drills: WorkoutCoverDrill[]) {
-  if (estimatedDuration != null && estimatedDuration > 0) return estimatedDuration;
-  const drillMinutes = drills.reduce((total, entry) => total + Math.max(0, entry.defaultDuration ?? 0), 0);
-  return drillMinutes > 0 ? drillMinutes : null;
-}
-
 export function WorkoutPreviewCard({
   name,
   description,
@@ -45,7 +40,7 @@ export function WorkoutPreviewCard({
   coverOverlay,
   footerActions,
 }: WorkoutPreviewCardProps) {
-  const duration = getWorkoutDuration(estimatedDuration, drills);
+  const duration = getWorkoutPreviewSummary(estimatedDuration, drills).duration;
   const details = [
     `${drillCount} drill${drillCount === 1 ? "" : "s"}`,
     duration != null ? `${duration} min` : "Time not set",

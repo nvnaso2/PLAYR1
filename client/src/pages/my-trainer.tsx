@@ -33,6 +33,7 @@ import {
 import { cn } from "@/lib/utils";
 import { EmojiPicker } from "@/components/emoji-picker";
 import { US_STATES, TRAINER_SPECIALTIES } from "@shared/schema";
+import { getEstimatedDrillDurationMinutes } from "@shared/drill-duration";
 import { apiRequest, queryClient, nativeFetch, getObjectUrl } from "@/lib/queryClient";
 import { track } from "@/lib/track";
 import { useToast } from "@/hooks/use-toast";
@@ -2112,10 +2113,10 @@ function MyDrillsTab() {
                     {a.drill.difficulty}
                   </Badge>
                 )}
-                {a.drill.duration && (
+                {getEstimatedDrillDurationMinutes(a.drill) != null && (
                   <span className="flex items-center gap-0.5">
                     <Clock className="w-3 h-3" />
-                    {Math.ceil(a.drill.duration / 60)} min
+                    {getEstimatedDrillDurationMinutes(a.drill)} min
                   </span>
                 )}
               </div>

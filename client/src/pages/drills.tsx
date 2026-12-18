@@ -40,6 +40,7 @@ import { Playr1Logo } from "@/components/playr1-logo";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { getEstimatedDrillDurationSeconds } from "@shared/drill-duration";
 import { track } from "@/lib/track";
 import { countSavedWorkouts, getSavedWorkoutLimit, isAtSavedWorkoutLimit } from "@shared/workout-limits";
 import { useShootingCohortAdminQuery } from "@/lib/shooting-cohort-api";
@@ -132,12 +133,12 @@ function sortDrills(drills: Drill[], sortOrder: DrillSortOrder): Drill[] {
       return ordered || a.title.localeCompare(b.title);
     }
 
-    if (a.duration == null || b.duration == null) {
-      if (a.duration == null && b.duration == null) return a.title.localeCompare(b.title);
-      return a.duration == null ? 1 : -1;
+    const aDuration = getEstimatedDrillDurationSeconds(a);
+    const bDuration = getEstimatedDrillDurationSeconds(b);
+    if (aDuration == null || bDuration == null) {
+      if (aDuration == null && bDuration == null) return a.title.localeCompare(b.title);
+      return aDuration == null ? 1 : -1;
     }
-    const aDuration = a.duration;
-    const bDuration = b.duration;
     const durationOrder = aDuration - bDuration;
     const ordered = sortOrder === "duration-asc" ? durationOrder : -durationOrder;
     return ordered || a.title.localeCompare(b.title);
@@ -980,7 +981,7 @@ export default function Drills() {
     if (!drillIds.length || !saveTemplateName.trim() || savedWorkoutLimitReached) return;
     const durationSeconds = allAvailableDrills
       .filter((drill) => selectedDrillIds.has(drill.id))
-      .reduce((total, drill) => total + (drill.duration ?? 0), 0);
+      .reduce((total, drill) => total + (getEstimatedDrillDurationSeconds(drill) ?? 0), 0);
     const estimatedDuration = durationSeconds > 0 ? Math.ceil(durationSeconds / 60) : undefined;
     saveTemplateMutation.mutate({
       name: saveTemplateName.trim(),

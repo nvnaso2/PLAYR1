@@ -68,7 +68,8 @@ function formatCategory(cat: string) {
   return cat.replace(/-/g, " ").replace(/\b\w/g, l => l.toUpperCase());
 }
 
-function formatDuration(seconds?: number) {
+function formatDuration(seconds?: number, category?: string) {
+  if (category === "ball-handling") return "~1m";
   if (!seconds) return null;
   const m = Math.floor(seconds / 60);
   return m > 0 ? `~${m}m` : `${seconds}s`;
@@ -254,10 +255,10 @@ export function DailyChallengeCard() {
                   >
                     {drill.difficulty}
                   </Badge>
-                  {formatDuration(drill.duration) && (
+                  {formatDuration(drill.duration, drill.category) && (
                     <span className="text-[11px] text-muted-foreground flex items-center gap-0.5">
                       <Timer className="w-2.5 h-2.5" />
-                      {formatDuration(drill.duration)}
+                      {formatDuration(drill.duration, drill.category)}
                     </span>
                   )}
                 </div>

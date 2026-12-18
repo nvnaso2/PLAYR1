@@ -57,6 +57,7 @@ import { selectDailyDrillSuggestions } from "@shared/daily-drill-recommendations
 import {
   selectDailyProWorkout,
 } from "@shared/daily-pro-workout";
+import { getEstimatedDrillDurationSeconds, getEstimatedDrillDurationMinutes } from "@shared/drill-duration";
 import { getDailyCoachPrompt } from "@/lib/coach-p-hub-prompts";
 import { localDateKey } from "@/lib/local-date-key";
 import { selectHubGameInsightQuiz } from "@/lib/hub-game-insight";
@@ -771,16 +772,17 @@ export default function HubPage() {
     recommendationDay,
   ), [drillLibrary, dailyProWorkoutProfile, recommendationDay]);
   const dailyProWorkoutDurationMinutes = dailyProWorkout.reduce(
-    (total, drill) => total + (
-      drill.duration && drill.duration > 0
-        ? drill.duration * Math.max(1, drill.presetRounds?.length ?? 0) / 60
-        : 0
-    ),
+    (total, drill) => {
+      const estimatedSeconds = getEstimatedDrillDurationSeconds(drill);
+      return total + (estimatedSeconds
+        ? estimatedSeconds * (drill.category === "ball-handling" ? 1 : Math.max(1, drill.presetRounds?.length ?? 0)) / 60
+        : 0);
+    },
     0,
   );
   const dailyProWorkoutCardDrills = useMemo(() => dailyProWorkout.map((drill) => ({
     drill,
-    defaultDuration: drill.duration && drill.duration > 0 ? drill.duration / 60 : null,
+    defaultDuration: getEstimatedDrillDurationMinutes(drill),
     defaultSets: null,
     defaultReps: null,
   })), [dailyProWorkout]);

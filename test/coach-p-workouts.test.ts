@@ -111,11 +111,11 @@ describe("Coach P workout contract", () => {
     assert.match(built.workout.selectionRationale, /prioritizes your goal/i);
     assert.match(built.workout.selectionRationale, /4-year experience entry/);
     assert.equal(built.workout.name, "Shooting Development");
-    assert.equal(built.workout.estimatedDuration, 30);
-    assert.match(built.workout.purpose, /A 30-minute workout with 10 min shooting, 10 min finishing, 10 min ball handling\./);
+    assert.equal(built.workout.estimatedDuration, 21);
+    assert.match(built.workout.purpose, /A 21-minute workout with 10 min shooting, 10 min finishing, 1 min ball handling\./);
     assert.equal(built.workout.purpose.split(/[.!?]+/).filter(Boolean).length, 2);
     assert.doesNotMatch(built.workout.purpose, /Build my next workout/i);
-    assert.deepEqual(built.workout.drills.map((drill) => drill.durationMinutes), [10, 10, 10]);
+    assert.deepEqual(built.workout.drills.map((drill) => drill.durationMinutes), [10, 10, 1]);
     assert.match(built.workout.drills[0].coachingNotes, /Coach cue: Keep the release balanced\./);
     assert.equal(built.workout.drills[1].drillId, "finishing-touch");
     assert.equal(built.workout.drills[2].drillId, "ball-handling-basics");

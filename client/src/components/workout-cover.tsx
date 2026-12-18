@@ -3,6 +3,7 @@ import { getWorkoutSkillTags, orderWorkoutDrillEntries } from "@shared/workout-b
 import { DrillDiagramPreview } from "@/components/drill-diagram-preview";
 import { getWorkoutCoverDrills } from "@/lib/workout-cover-content";
 import type { WorkoutCoverDrill } from "@shared/workout-cover";
+import { getEstimatedDrillDurationMinutes } from "@shared/drill-duration";
 export type { WorkoutCoverDrill } from "@shared/workout-cover";
 
 type WorkoutCoverProps = {
@@ -26,7 +27,10 @@ function drillTargetLabel(entry: WorkoutCoverDrill) {
     : defaultSets && defaultSets > 1
       ? `${defaultSets} sets · ${defaultReps} ${unit}`
       : `${defaultReps} ${unit}`;
-  const duration = defaultDuration == null ? null : `${defaultDuration} min`;
+  const estimatedMinutes = drill.category === "ball-handling"
+    ? 1
+    : defaultDuration ?? getEstimatedDrillDurationMinutes(drill);
+  const duration = estimatedMinutes == null ? null : `${estimatedMinutes} min`;
   return { target, duration };
 }
 
@@ -45,10 +49,19 @@ export function WorkoutCover({
   const isDetailPresentation = presentation === "detail";
   const orderedDrills = orderWorkoutDrillEntries(drills);
   const coverDrills = showAllDrills ? orderedDrills : getWorkoutCoverDrills(orderedDrills);
+  const hasBallHandling = orderedDrills.some((entry) => entry.drill.category === "ball-handling");
+  const adjustedEstimatedDuration = hasBallHandling
+    ? orderedDrills.reduce((total, entry) => {
+      const minutes = entry.drill.category === "ball-handling"
+        ? 1
+        : entry.defaultDuration ?? getEstimatedDrillDurationMinutes(entry.drill) ?? 0;
+      return total + minutes;
+    }, 0)
+    : estimatedDuration;
   const coverDescription = description?.trim()
     || [
       `${drills.length} drill${drills.length === 1 ? "" : "s"}`,
-      estimatedDuration ? `${estimatedDuration} minute session` : null,
+      adjustedEstimatedDuration ? `${adjustedEstimatedDuration} minute session` : null,
     ].filter(Boolean).join(" · ");
 
   return (
@@ -173,6 +186,7 @@ export function WorkoutCover({
                     isDetailPresentation ? "text-[10px] sm:text-xs" : "text-[6px] leading-none"
                   }`}>
                     {entry.defaultSets && entry.defaultSets > 1 ? "Target" : "Total"} · {target}
+                    {entry.drill.category === "ball-handling" && duration && ` · ~${duration}`}
                   </p>
                 )}
                 {!target && duration && (

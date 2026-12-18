@@ -54,7 +54,8 @@ function formatDate(dateStr: string) {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
-function formatDuration(seconds?: number) {
+function formatDuration(seconds?: number, category?: string) {
+  if (category === "ball-handling") return "~1m";
   if (!seconds) return null;
   const m = Math.floor(seconds / 60);
   return m > 0 ? `~${m}m` : `${seconds}s`;
@@ -176,10 +177,10 @@ export default function ChallengeHistory() {
                       >
                         {entry.drill.difficulty}
                       </Badge>
-                      {formatDuration(entry.drill.duration) && (
+                      {formatDuration(entry.drill.duration, entry.drill.category) && (
                         <span className="text-[11px] text-muted-foreground flex items-center gap-0.5">
                           <Timer className="w-2.5 h-2.5" />
-                          {formatDuration(entry.drill.duration)}
+                          {formatDuration(entry.drill.duration, entry.drill.category)}
                         </span>
                       )}
                       {!isToday && (

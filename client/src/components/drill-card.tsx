@@ -6,6 +6,7 @@ import type { Drill } from "@shared/schema";
 import { getObjectUrl } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
 import { DrillDiagramPreview } from "@/components/drill-diagram-preview";
+import { getEstimatedDrillDurationSeconds } from "@shared/drill-duration";
 
 interface DrillCardProps {
   drill: Drill;
@@ -161,7 +162,7 @@ export function DrillCard({
           )}>
             <span className="flex shrink-0 items-center gap-1">
               <Clock className={cn("h-3 w-3 text-orange-400", hubFeatured && "h-2.5 w-2.5")} />
-              {formatDuration(drill.duration)}
+              {formatDuration(getEstimatedDrillDurationSeconds(drill))}
             </span>
             <span className="truncate capitalize text-zinc-300">{drill.difficulty || "beginner"}</span>
           </div>

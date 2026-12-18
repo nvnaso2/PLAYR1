@@ -2,7 +2,7 @@ export type WorkoutPreviewDrillTarget = {
   defaultDuration?: number | null;
   defaultSets?: number | null;
   defaultReps?: number | null;
-  drill: { trackShots?: boolean | null };
+  drill: { trackShots?: boolean | null; category?: string | null; duration?: number | null };
 };
 
 export type WorkoutPreviewSummary = {
@@ -17,9 +17,21 @@ export function getWorkoutPreviewSummary(
   drills: WorkoutPreviewDrillTarget[],
 ): WorkoutPreviewSummary {
   const fallbackDuration = drills.reduce((total, drill) => total + Math.max(0, drill.defaultDuration ?? 0), 0);
-  const duration = estimatedDuration != null && estimatedDuration > 0
-    ? estimatedDuration
-    : fallbackDuration > 0 ? fallbackDuration : null;
+  const hasBallHandling = drills.some((drill) => drill.drill.category === "ball-handling");
+  const adjustedDuration = hasBallHandling
+    ? drills.reduce((total, drill) => {
+      if (drill.drill.category === "ball-handling") return total + 1;
+      const fallbackMinutes = drill.drill.duration && drill.drill.duration > 0
+        ? Math.max(1, Math.ceil(drill.drill.duration / 60))
+        : 0;
+      return total + Math.max(0, drill.defaultDuration ?? fallbackMinutes);
+    }, 0)
+    : null;
+  const duration = adjustedDuration != null
+    ? adjustedDuration || null
+    : estimatedDuration != null && estimatedDuration > 0
+      ? estimatedDuration
+      : fallbackDuration > 0 ? fallbackDuration : null;
   let shots = 0;
   let reps = 0;
 

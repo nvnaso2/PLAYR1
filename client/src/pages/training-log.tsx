@@ -119,7 +119,9 @@ import { HalfCourtMap, ShotChartButton, type ShotData } from "@/components/half-
 import { FreeShotMode, LiveShotCounter } from "@/components/free-shoot-mode";
 import { WorkoutShareDialog } from "@/components/workout-share-dialog";
 import { DrillTimer } from "@/components/drill-timer";
+import { BallHandlingCountdown } from "@/components/ball-handling-countdown";
 import { QuickCompleteWorkout } from "@/components/quick-complete-workout";
+import { getEstimatedDrillDurationMinutes } from "@shared/drill-duration";
 import {
   clearWorkoutDraft,
   readWorkoutDraft,
@@ -865,7 +867,12 @@ export default function TrainingLogPage() {
   const saveWorkoutMutation = useMutation({
     mutationFn: async (data: SaveWorkoutFormData & { drillIds?: string[]; asFavorite?: boolean }) => {
       const drillIds = data.drillIds || workoutEntries.map(e => e.drillId);
-      const totalDuration = workoutEntries.length > 0 ? workoutEntries.reduce((sum, e) => sum + e.duration, 0) : 0;
+      const totalDuration = workoutEntries.length > 0
+        ? workoutEntries.reduce((sum, e) => sum + e.duration, 0)
+        : drillIds.reduce((sum, drillId) => {
+          const drill = allDrills?.find((item) => item.id === drillId);
+          return sum + (drill ? getEstimatedDrillDurationMinutes(drill) ?? 0 : 0);
+        }, 0);
       return await apiRequest("POST", "/api/workouts", {
         name: data.name,
         description: data.description,
@@ -1431,7 +1438,7 @@ export default function TrainingLogPage() {
         return {
           drillId,
           drill,
-          duration: Math.round((drill.duration || 300) / 60),
+          duration: getEstimatedDrillDurationMinutes(drill) ?? Math.max(1, Math.round((drill.duration || 300) / 60)),
           notes: "",
           metrics: metricValues,
           drillMetrics,
@@ -1462,7 +1469,7 @@ export default function TrainingLogPage() {
     return [{
       drillId,
       drill,
-      duration: Math.round((drill.duration || 300) / 60),
+      duration: getEstimatedDrillDurationMinutes(drill) ?? Math.max(1, Math.round((drill.duration || 300) / 60)),
       notes: "",
       metrics: actualMetricValues,
       drillMetrics,
@@ -1522,7 +1529,9 @@ export default function TrainingLogPage() {
         const rounds = await buildDrillEntries(wd.drillId, selectedDrill, selectedReps);
         return rounds.map((entry) => ({
           ...entry,
-          duration: wd.defaultDuration || variationDuration || entry.duration,
+          duration: wd.drill.category === "ball-handling"
+            ? getEstimatedDrillDurationMinutes(wd.drill) ?? 1
+            : wd.defaultDuration || variationDuration || entry.duration,
           plannedSets: wd.defaultSets,
           plannedReps: selectedReps,
           coachingNotes: wd.coachingNotes,
@@ -1699,7 +1708,9 @@ export default function TrainingLogPage() {
             ...(item.notes ? { coachingNotes: item.notes } : {}),
             ...(item.shotLocation ? { shotLocation: item.shotLocation } : {}),
             ...(item.cohortMetricCategory ? { cohortMetricCategory: item.cohortMetricCategory } : {}),
-            ...(item.durationSec !== undefined ? { duration: Math.round(item.durationSec / 60) } : {}),
+            ...(item.durationSec !== undefined && drill.category !== "ball-handling"
+              ? { duration: Math.round(item.durationSec / 60) }
+              : {}),
           })));
         }
         if (missingTitles.length) {
@@ -1888,9 +1899,13 @@ export default function TrainingLogPage() {
 
   // Validate required metrics for all entries
   const validateRequiredMetrics = (): boolean => {
-    for (const entry of workoutEntries) {
+    for (const [entryIndex, entry] of workoutEntries.entries()) {
       const requiredMetrics = entry.drillMetrics.filter(dm => dm.isRequired);
       for (const metric of requiredMetrics) {
+        const isOptionalTimedDribble = entry.drill.category === "ball-handling"
+          && trackedEntryIndexes.has(entryIndex)
+          && isDribbleMetric(metric.template);
+        if (isOptionalTimedDribble) continue;
         const value = entry.metrics[metric.metricTemplateId];
         if (value === undefined || value <= 0) {
           toast({ 
@@ -2451,7 +2466,7 @@ export default function TrainingLogPage() {
       ? dayTwoWorkoutTotals[index] ?? `${entry.plannedReps ?? ""} reps`
       : isDayThreeWorkout
         ? volumeWorkoutDrills[index]?.total ?? `${entry.plannedReps ?? ""} shots`
-        : entry.courseVariationLabel ?? `${formatCategory(entry.drill.category || "")} · ${entry.drill.difficulty}`,
+        : entry.courseVariationLabel ?? `${formatCategory(entry.drill.category || "")} · ${entry.drill.difficulty}${entry.drill.category === "ball-handling" ? " · ~1 min" : ""}`,
     complete: workoutMode === "track" ? trackedDrillIds.has(getWorkoutEntryKey(entry)) : quickCompletedDrillIds.has(getWorkoutEntryKey(entry)),
     image: isDayTwoWorkout ? dayTwoWorkoutArt[index] : isDayThreeWorkout ? index === 5 ? volumeWorkoutCardArt : volumeWorkoutArt[index] : undefined,
   }));
@@ -2539,7 +2554,7 @@ export default function TrainingLogPage() {
                       {target ? `${actual} / ${target} dribbles` : `${actual} dribbles`}
                     </p>
                   </div>
-                  {target && (
+                  {target && entry.drill.category !== "ball-handling" && (
                     <Button
                       type="button"
                       variant="outline"
@@ -2551,6 +2566,15 @@ export default function TrainingLogPage() {
                     >
                       {actual >= target ? "Target reached" : `Complete ${target}`}
                     </Button>
+                  )}
+                  {entry.drill.category === "ball-handling" && (
+                    <BallHandlingCountdown
+                      onComplete={() => {
+                        setTrackedEntryIndexes((current) => new Set(current).add(index));
+                        selectTrackRoundForInput(groupKey, index);
+                      }}
+                      data-testid={`ball-handling-timer-${index}`}
+                    />
                   )}
                   <label className="sr-only" htmlFor={inputId}>{metric.template.label} completed</label>
                   <Input
@@ -3485,7 +3509,7 @@ export default function TrainingLogPage() {
                             <div>
                               <h4 className="font-medium text-sm uppercase">{drill.title}</h4>
                               <p className="text-xs text-muted-foreground">
-                                {formatCategory(drill.category)} - {drill.difficulty}
+                                {formatCategory(drill.category)} - {drill.difficulty}{drill.category === "ball-handling" ? " · ~1 min" : ""}
                               </p>
                             </div>
                             {isSelected ? (
@@ -4373,7 +4397,7 @@ export default function TrainingLogPage() {
                           <div>
                             <h4 className="font-medium text-sm uppercase">{drill.title}</h4>
                             <p className="text-xs text-muted-foreground">
-                              {formatCategory(drill.category)} - {drill.difficulty}
+                              {formatCategory(drill.category)} - {drill.difficulty}{drill.category === "ball-handling" ? " · ~1 min" : ""}
                             </p>
                           </div>
                           <Plus className="w-4 h-4 text-muted-foreground" />

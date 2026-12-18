@@ -19,3 +19,12 @@ test("workout preview prefers the saved duration and omits unavailable totals", 
 
   assert.deepEqual(summary, { drillCount: 1, duration: 20, shots: null, reps: null });
 });
+
+test("ball-handling workout cards count each handle drill as one estimated minute", () => {
+  const summary = getWorkoutPreviewSummary(35, [
+    { defaultDuration: 15, defaultReps: 30, drill: { category: "ball-handling", duration: 900 } },
+    { defaultDuration: 8, defaultReps: 12, drill: { category: "shooting", duration: 480, trackShots: true } },
+  ]);
+
+  assert.equal(summary.duration, 9);
+});

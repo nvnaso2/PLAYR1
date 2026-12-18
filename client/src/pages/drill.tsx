@@ -34,6 +34,7 @@ import type { Drill } from "@shared/schema";
 import { BasketballRating } from "@/components/basketball-rating";
 import { apiRequest, getObjectUrl } from "@/lib/queryClient";
 import { DrillDiagramPreview } from "@/components/drill-diagram-preview";
+import { getEstimatedDrillDurationSeconds } from "@shared/drill-duration";
 
 const categoryLabels: Record<string, string> = {
   "ball-handling": "Ball Handling",
@@ -583,7 +584,7 @@ export function DrillDetailScreen({ drill: suppliedDrill, onClose }: { drill?: D
                   </span>
                   <div>
                     <p className="font-mono text-[10px] font-black uppercase tracking-widest text-zinc-500">Estimated time</p>
-                    <p className="font-heading text-2xl font-black uppercase" data-testid="text-drill-duration">{formatDuration(selectedVariation?.durationSeconds ?? drill.duration)}</p>
+                    <p className="font-heading text-2xl font-black uppercase" data-testid="text-drill-duration">{formatDuration(drill.category === "ball-handling" ? getEstimatedDrillDurationSeconds(drill) : selectedVariation?.durationSeconds ?? drill.duration)}</p>
                   </div>
                 </div>
                 <div className="text-right">

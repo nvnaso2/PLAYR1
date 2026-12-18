@@ -1,4 +1,5 @@
 import type { DifficultyLevel, Drill } from "./schema";
+import { getEstimatedDrillDurationSeconds } from "./drill-duration";
 import { getConfirmedWorkoutBuilderDrills } from "./workout-builder-catalog";
 import {
   matchesWorkoutBuilderDrillTags,
@@ -146,9 +147,10 @@ function weightedOrder<T extends DailyProWorkoutDrill>(
 }
 
 function drillDurationSeconds(drill: DailyProWorkoutDrill): number {
-  if (!Number.isFinite(drill.duration) || drill.duration == null || drill.duration <= 0) return 0;
-  const rounds = Math.max(1, drill.presetRounds?.length ?? 0);
-  return drill.duration * rounds;
+  const estimatedSeconds = getEstimatedDrillDurationSeconds(drill);
+  if (estimatedSeconds == null) return 0;
+  const rounds = drill.category === "ball-handling" ? 1 : Math.max(1, drill.presetRounds?.length ?? 0);
+  return estimatedSeconds * rounds;
 }
 
 function takeClosestDuration<T extends DailyProWorkoutDrill>(
@@ -269,22 +271,6 @@ export function selectDailyProWorkout<T extends DailyProWorkoutDrill>(
       }
     }
 
-    // A ball-handling mix needs at least five minutes. If the target-level
-    // drills cannot supply that much time, add the next available level(s).
-    if (skill === "ball-handling") {
-      const availableSeconds = () => eligible.reduce((total, drill) => total + drillDurationSeconds(drill), 0);
-      while (availableSeconds() < 5 * 60 && fallbackTierIndex < BUILDER_LEVELS.length) {
-        const fallbackLevel = BUILDER_LEVELS[fallbackTierIndex];
-        eligible = [
-          ...eligible,
-          ...candidates.filter((drill) =>
-            drill.difficulty === fallbackLevel && !eligible.some((current) => current.id === drill.id),
-          ),
-        ];
-        fallbackTierIndex += 1;
-      }
-    }
-
     const random = seededRandom(`${profileKey}|${dateKey}|${skill}`);
     return [skill, weightedOrder(eligible, level, random)];
   })) as Record<WorkoutBuilderSkillTag, T[]>;
@@ -314,20 +300,6 @@ export function selectDailyProWorkout<T extends DailyProWorkoutDrill>(
     if (!drill) return [];
     workoutBySkill[skill].push(drill);
     usedSeconds[skill] += drillDurationSeconds(drill);
-  }
-
-  const minimumBallHandlingSeconds = 5 * 60;
-  while (usedSeconds["ball-handling"] < minimumBallHandlingSeconds) {
-    const drill = takeClosestDuration(
-      skillQueues["ball-handling"],
-      minimumBallHandlingSeconds - usedSeconds["ball-handling"],
-      selectedIds,
-      randomBySkill["ball-handling"],
-      profile.prioritizeVariety,
-    );
-    if (!drill) return [];
-    workoutBySkill["ball-handling"].push(drill);
-    usedSeconds["ball-handling"] += drillDurationSeconds(drill);
   }
 
   let totalSeconds = skills.reduce((total, skill) => total + usedSeconds[skill], 0);

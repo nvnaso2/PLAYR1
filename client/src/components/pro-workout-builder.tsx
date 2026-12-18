@@ -48,6 +48,7 @@ function randomize<T>(items: T[]): T[] {
 }
 
 function estimatedDrillSeconds(drill: Drill) {
+  if (drill.category === "ball-handling") return 60;
   return Math.max(5 * 60, drill.duration ?? 8 * 60);
 }
 
@@ -121,7 +122,7 @@ export function ProWorkoutBuilder({
       if (next) {
         chosenBySkill[group.skill].push(next);
         used.add(next.id);
-        usedSeconds += Math.max(5 * 60, next.duration ?? 8 * 60);
+        usedSeconds += estimatedDrillSeconds(next);
       }
       index += 1;
     }

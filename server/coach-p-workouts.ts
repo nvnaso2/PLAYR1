@@ -102,6 +102,7 @@ export function recoverLegacyCoachPProWorkoutPreview(
         category: drill.category,
         difficulty: drill.difficulty,
         skillTags: drill.skillTags,
+        duration: drill.duration ?? null,
         trackShots: drill.trackShots ?? false,
         diagramData: drill.diagramData ?? null,
         thumbnailUrl: drill.thumbnailUrl ?? null,
@@ -495,6 +496,7 @@ export function createCoachPProWorkoutPreview(
   if (drills.length === 0) throw new Error("The Pro Workout Builder found no matching catalog drills.");
 
   const drillDurationMinutes = (drill: CoachPProWorkoutDrill) => {
+    if (drill.category === "ball-handling") return 1;
     const duration = drill.duration && drill.duration > 0 ? drill.duration : 5 * 60;
     return Math.max(1, Math.ceil((duration * Math.max(1, drill.presetRounds?.length ?? 0)) / 60));
   };
@@ -606,6 +608,7 @@ export function createCoachPProWorkoutPreview(
         category: drill.category,
         difficulty: drill.difficulty,
         skillTags: drill.skillTags,
+        duration: drill.duration ?? null,
         trackShots: drill.trackShots ?? false,
         diagramData: drill.diagramData ?? null,
         thumbnailUrl: drill.thumbnailUrl ?? null,
