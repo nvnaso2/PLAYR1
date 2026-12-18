@@ -123,6 +123,7 @@ export type AdminUserListItem = {
   isAdmin: boolean;
   staffRole: string | null;
   subscriptionPlan: string;
+  subscriptionStatus: string | null;
   profilePhotoUrl: string | null;
   createdAt: Date | null;
 };
@@ -1135,6 +1136,7 @@ export class DatabaseStorage {
         isAdmin: isEnvAdmin || (profile?.isAdmin === true),
         staffRole: career?.staffRole ?? null,
         subscriptionPlan: user.subscriptionPlan ?? "free",
+        subscriptionStatus: user.subscriptionStatus ?? null,
         profilePhotoUrl: profile?.profilePhotoUrl ?? user.profileImageUrl ?? null,
         createdAt: user.createdAt ?? null,
       };

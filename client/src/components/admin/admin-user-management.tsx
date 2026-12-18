@@ -24,6 +24,7 @@ type UserRow = {
   firstName: string | null;
   lastName: string | null;
   subscriptionPlan: string | null;
+  subscriptionStatus: string | null;
   profilePhotoUrl: string | null;
   createdAt: string | null;
 };
@@ -37,6 +38,7 @@ type Details = {
     lastName: string | null;
     isAdmin: boolean;
     subscriptionPlan: string | null;
+    subscriptionStatus: string | null;
     profilePhotoUrl: string | null;
     createdAt: string | null;
   };
@@ -94,9 +96,10 @@ function humanDateTime(value: string | null | undefined) {
   return Number.isNaN(date.getTime()) ? dash : dateTimeFormat.format(date);
 }
 
-function planName(plan: string | null | undefined) {
+function planName(plan: string | null | undefined, status: string | null | undefined) {
   if (!plan) return dash;
   if (plan === "pro-infinity") return "Pro Infinity";
+  if (plan === "pro" && status !== "active" && status !== "trialing") return "Pro inactive";
   return plan.charAt(0).toUpperCase() + plan.slice(1);
 }
 
@@ -139,6 +142,7 @@ export default function AdminUserManagement() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] }),
       queryClient.invalidateQueries({ queryKey: ["/api/admin/users/" + id + "/details"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/billing/subscription"] }),
     ]);
   };
   const adminMutation = useMutation({
@@ -165,7 +169,6 @@ export default function AdminUserManagement() {
   const account = detail?.account;
   const player = detail?.player;
   const activity = detail?.activity;
-  const mutationError = adminMutation.isError || planMutation.isError;
 
   return (
     <section className="playr1-user-management mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col gap-3 overflow-hidden text-zinc-100" aria-label="User management">
@@ -230,7 +233,7 @@ export default function AdminUserManagement() {
                   <AvatarFallback className="bg-white/[0.06] text-[10px] font-bold text-zinc-300">{initials(user.username)}</AvatarFallback>
                 </Avatar>
                 <span className="min-w-0 flex-1 truncate text-xs font-semibold text-zinc-100">{display(user.username)}</span>
-                <Badge variant="outline" className="border-white/10 bg-white/[0.035] px-2 py-0.5 text-[9px] font-semibold text-zinc-300">{planName(user.subscriptionPlan)}</Badge>
+                <Badge variant="outline" className="border-white/10 bg-white/[0.035] px-2 py-0.5 text-[9px] font-semibold text-zinc-300">{planName(user.subscriptionPlan, user.subscriptionStatus)}</Badge>
                 <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-600 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-300" aria-hidden="true" />
               </button>
             </li>
@@ -297,13 +300,15 @@ export default function AdminUserManagement() {
                          <SelectTrigger className="h-8 min-w-0 border-white/15 bg-white/[0.05] px-2 text-[11px] text-zinc-100"><SelectValue /></SelectTrigger>
                          <SelectContent className="border-white/15 bg-zinc-950/85 text-zinc-100 backdrop-blur-xl">
                           <SelectItem value="free">Free</SelectItem>
-                          <SelectItem value="pro">Pro</SelectItem>
-                          <SelectItem value="pro-infinity">Pro Infinity</SelectItem>
+                           <SelectItem value="pro">Pro · Stripe</SelectItem>
+                           <SelectItem value="pro-infinity">Pro Infinity · Admin access</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
                   </div>
-                  {mutationError && <p role="alert" className="mt-1 text-[10px] text-red-300">That change couldn’t be saved. Try again.</p>}
+                  <p className="mt-1 text-[9px] leading-4 text-zinc-500">Pro requires an active Stripe subscription. Pro Infinity grants Pro access without billing.</p>
+                  {adminMutation.isError && <p role="alert" className="mt-1 text-[10px] text-red-300">Admin access couldn’t be changed. Try again.</p>}
+                  {planMutation.isError && <p role="alert" className="mt-1 text-[10px] text-red-300">Pro is Stripe-managed. Choose Pro Infinity for admin-granted access.</p>}
                 </section>
 
                 <Tabs value={detailTab} onValueChange={(value) => setDetailTab(value as "profile" | "activity")} className="space-y-2">

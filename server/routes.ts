@@ -15490,6 +15490,18 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       const schema = z.object({ subscriptionPlan: z.enum(["free", "pro", "pro-infinity"]) });
       const parsed = schema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ message: "Invalid input" });
+      const [currentUser] = await db.select().from(users).where(eq(users.id, req.params.id));
+      if (!currentUser) return res.status(404).json({ message: "User not found" });
+      if (parsed.data.subscriptionPlan === "pro") {
+        const hasStripePro = currentUser.subscriptionPlan === "pro"
+          && (currentUser.subscriptionStatus === "active" || currentUser.subscriptionStatus === "trialing");
+        if (!hasStripePro) {
+          return res.status(409).json({
+            message: "Pro is managed by Stripe. Choose Pro Infinity to grant Pro access without billing.",
+          });
+        }
+        return res.json({ success: true, subscriptionPlan: "pro" });
+      }
       const [updated] = await db.update(users).set({
         subscriptionPlan: parsed.data.subscriptionPlan,
         ...(parsed.data.subscriptionPlan === "pro-infinity"
