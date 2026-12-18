@@ -7,7 +7,7 @@ Treat every ball-handling drill as a one-minute estimate in workout selection, g
 
 In Track Stats, allow a 30-second or one-minute countdown. Keep dribble-count entry separate and optional so a player can time a drill without inventing a dribble total.
 
-Keep that timer compact: one black timer control inline with the dribble input, with the 30-second/one-minute choice inside the control. Do not show a separate time input for ball-handling drills.
+Keep that timer compact: one black timer control inline with the dribble input. Tapping the timer starts the currently selected 30-second or one-minute countdown; the adjacent chevron opens duration choices. Do not show a separate time input for ball-handling drills.
 
 **Why:** The user wants shorter, predictable workout estimates, an optional timer without extra logging, and a single-row black control in workout tracking.
 

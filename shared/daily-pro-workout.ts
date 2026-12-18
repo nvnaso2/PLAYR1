@@ -101,7 +101,7 @@ function targetLevel(profile: DailyProWorkoutProfile): DifficultyLevel {
 function selectedDuration(profile: DailyProWorkoutProfile): number {
   const requested = profile.sessionLengthMinutes;
   if (!Number.isFinite(requested) || requested == null) return 30;
-  return Math.max(1, Math.min(240, Math.round(requested)));
+  return Math.max(30, Math.min(240, Math.round(requested)));
 }
 
 function builderSkillForProfileValue(value?: string): WorkoutBuilderSkillTag | null {

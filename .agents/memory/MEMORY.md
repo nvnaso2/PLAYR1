@@ -20,6 +20,7 @@
 - [Training streak activity](training-streak-activity.md) — any saved workout advances the streak once per server day; daily challenge completion remains drill-specific
 - [Player notification timing](player-notification-timing.md) — schedule recaps, inactivity nudges, and Hub streak reminders by the player's saved IANA time zone
 - [Workout builder flow](workout-builder-flow.md) — Start and Create Workout both enter the Drill Library card selector before save or logging-mode choice
+- [Daily custom workout length](daily-custom-workout-duration.md) — use the player's saved session length, default to 30 minutes, and never generate a Hub custom workout shorter than 30 minutes
 - [Workout Library source and grouping](workout-library-sources.md) — hide demo/assigned rows; keep All plus focused skills, bookmark saves, and white text-only tab glow
 - [Training Log navigation](training-log-navigation.md) — keep My Challenges in Admin until its planned Profile move; show workout history as a popup with records only
 - [Feedback board layout](feedback-board-design.md) — keep card actions in a glass top row, content full-width, and category/comments/author/date together below

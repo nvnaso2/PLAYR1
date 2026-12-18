@@ -96,23 +96,40 @@ export function BallHandlingCountdown({
           Done
         </Button>
       ) : (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="outline" className={buttonClass} aria-label={`Choose timer length, currently ${targetSeconds} seconds`} data-testid={`${testId}-start`}>
-              <Timer className="h-3.5 w-3.5" />
-              {targetSeconds === 30 ? "30s" : "1m"}
-              <ChevronDown className="h-3 w-3 opacity-70" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-32 border-zinc-700 bg-[#111] text-white">
-            <DropdownMenuItem onSelect={() => start(30)} className="cursor-pointer text-white focus:bg-white/10 focus:text-white" data-testid={`${testId}-choose-30`}>
-              Start 30 seconds
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => start(60)} className="cursor-pointer text-white focus:bg-white/10 focus:text-white" data-testid={`${testId}-choose-60`}>
-              Start 1 minute
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="inline-flex h-9 w-[78px] shrink-0 overflow-hidden rounded-md border border-zinc-700 bg-[#111]">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => start()}
+            className="h-full min-h-0 min-w-0 flex-1 gap-1.5 rounded-none border-0 bg-transparent px-1.5 text-[11px] font-bold text-white shadow-none hover:bg-[#202020] hover:text-white focus-visible:ring-inset focus-visible:ring-zinc-500"
+            aria-label={`Start ${targetSeconds === 30 ? "30-second" : "1-minute"} ball-handling timer`}
+            data-testid={`${testId}-start`}
+          >
+            <Timer className="h-3.5 w-3.5" />
+            {targetSeconds === 30 ? "30s" : "1m"}
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-full min-h-0 w-5 shrink-0 rounded-none border-0 border-l border-zinc-700 bg-transparent px-0 text-white shadow-none hover:bg-[#202020] hover:text-white focus-visible:ring-inset focus-visible:ring-zinc-500"
+                aria-label="Choose timer length"
+                data-testid={`${testId}-duration-menu`}
+              >
+                <ChevronDown className="h-3 w-3 opacity-80" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-32 border-zinc-700 bg-[#111] text-white">
+              <DropdownMenuItem onSelect={() => start(30)} className="cursor-pointer text-white focus:bg-white/10 focus:text-white" data-testid={`${testId}-choose-30`}>
+                Start 30 seconds
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => start(60)} className="cursor-pointer text-white focus:bg-white/10 focus:text-white" data-testid={`${testId}-choose-60`}>
+                Start 1 minute
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       )}
     </div>
   );

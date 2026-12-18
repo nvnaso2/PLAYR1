@@ -135,6 +135,23 @@ test("Pro workouts target the exact saved profile session length", () => {
   assert.equal(actualSeconds, requestedMinutes * 60);
 });
 
+test("daily Pro workouts enforce a 30-minute minimum for shorter profile preferences", () => {
+  const drills = catalogIds.slice(0, 60).map((id, index) =>
+    drill(id, index < 20 ? "shooting" : index < 40 ? "finishing" : "ball-handling"),
+  );
+  const workout = selectDailyProWorkout(
+    drills,
+    { ...profile, sessionLengthMinutes: 5 },
+    "2026-10-04",
+  );
+  const actualSeconds = workout.reduce(
+    (total, item) => total + (getEstimatedDrillDurationSeconds(item) ?? 0) * Math.max(1, item.presetRounds?.length ?? 0),
+    0,
+  );
+
+  assert.equal(actualSeconds, 30 * 60);
+});
+
 test("daily Pro workouts stay stable for the day and rotate on a new day", () => {
   const drills = catalogIds.slice(0, 60).map((id, index) =>
     drill(id, index < 20 ? "shooting" : index < 40 ? "finishing" : "ball-handling"),
