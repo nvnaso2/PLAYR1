@@ -25,7 +25,7 @@ The dashboard share story's three summary tiles and lower Training Metrics tiles
 
 **How to apply:** Keep the dashboard's own data and section layout, but make summary and detailed metric cards visually consistent with workout recap cards.
 
-Basketball Career, Season, and Game stories are distinct 9:16 cards. Use the shared white/off-white story surface and restrained orange accents; show team name rather than school name. Scale large scoring and record values to their card widths, and keep made/attempted shooting totals on one row. Career shares use crisp white surfaces with black structural accents and no tan; omit the “Built game by game” footer and visible aspect-ratio copy, and fit the share dialog without scrolling.
+Basketball Career, Season, and Game stories are distinct 9:16 cards. Use the shared white/off-white story surface and restrained orange accents; show team name rather than school name. Scale large scoring and record values to their card widths, and keep made/attempted shooting totals on one row. Career shares use a white surface, the dark Career Scoring/Games Played split, open non-boxed stat sections, and the brighter workout orange; omit tan, the “Built game by game” footer, and visible aspect-ratio copy, and fit the preview without an outer card or scrolling.
 
 **Why:** The user requested the existing share stories adopt the white workout-preview aesthetic, while preserving each story's own purpose and content.
 

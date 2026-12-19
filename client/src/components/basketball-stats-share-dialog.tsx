@@ -220,7 +220,7 @@ export function BasketballStatsShareDialog({
             <>
               <div
                 ref={previewStageRef}
-                className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-black/10 bg-[#f7f7f7] p-2 sm:p-3"
+                className="flex min-h-0 flex-1 items-center justify-center overflow-hidden"
               >
                 <div
                   aria-label={`${modeLabels[mode]} stats story preview`}

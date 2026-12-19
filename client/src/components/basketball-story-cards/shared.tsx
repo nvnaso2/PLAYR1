@@ -118,7 +118,7 @@ export function StoryFrame({
   );
 }
 
-export function StoryBrandHeader({ label }: { label: string }) {
+export function StoryBrandHeader({ label, tone }: { label: string; tone?: "career" }) {
   return (
     <div style={{
       position: "relative",
@@ -141,7 +141,7 @@ export function StoryBrandHeader({ label }: { label: string }) {
          <span style={{ color: C.ink, fontSize: 29, fontWeight: 950, letterSpacing: "0.16em" }}>PLAYR1</span>
       </div>
       <div style={{
-        color: C.orangeLight,
+         color: tone === "career" ? "#f97316" : C.orangeLight,
          fontSize: 31,
         fontWeight: 900,
         letterSpacing: "0.2em",
@@ -208,15 +208,7 @@ export function PlayerIdentity({
   );
 }
 
-export function StorySectionTitle({
-  children,
-  detail,
-  tone,
-}: {
-  children: ReactNode;
-  detail?: string;
-  tone?: "career";
-}) {
+export function StorySectionTitle({ children, detail }: { children: ReactNode; detail?: string }) {
   return (
     <div style={{
       display: "flex",
@@ -226,10 +218,10 @@ export function StorySectionTitle({
        minHeight: 46,
        paddingBottom: 12,
        marginBottom: 14,
-       borderBottom: tone === "career" ? "3px solid #171714" : `1px solid ${C.line}`,
+      borderBottom: `1px solid ${C.line}`,
     }}>
       <div style={{
-         color: tone === "career" ? C.ink : C.orangeLight,
+        color: C.orangeLight,
          fontSize: 35,
         lineHeight: 1,
         fontWeight: 900,
@@ -251,11 +243,9 @@ export function StorySectionTitle({
 export function StoryPanel({
   children,
   style,
-  tone,
 }: {
   children: ReactNode;
   style?: CSSProperties;
-  tone?: "career";
 }) {
   return (
     <section style={{
@@ -263,9 +253,9 @@ export function StoryPanel({
       zIndex: 1,
       boxSizing: "border-box",
       padding: "23px 25px",
-       border: tone === "career" ? "2px solid #171714" : `1px solid ${C.line}`,
+      border: `1px solid ${C.line}`,
       borderRadius: 4,
-       background: tone === "career" ? "#ffffff" : "linear-gradient(140deg, #ffffff, #f6f4ef)",
+      background: "linear-gradient(140deg, #ffffff, #f6f4ef)",
       ...style,
     }}>{children}</section>
   );
@@ -276,13 +266,11 @@ export function MetricCell({
   value,
   accent = false,
   detail,
-  tone,
 }: {
   label: string;
   value: string | number;
   accent?: boolean;
   detail?: string;
-  tone?: "career";
 }) {
   return (
     <div style={{
@@ -290,9 +278,8 @@ export function MetricCell({
       minHeight: 108,
       boxSizing: "border-box",
       padding: "14px 13px",
-       border: tone === "career" ? "1.5px solid #171714" : undefined,
-       borderLeft: tone === "career" ? `4px solid ${accent ? C.orange : "#171714"}` : `2px solid ${accent ? C.orange : "rgba(23,23,20,0.12)"}`,
-       background: "#ffffff",
+      borderLeft: `2px solid ${accent ? C.orange : "rgba(23,23,20,0.12)"}`,
+      background: accent ? "rgba(233,104,29,0.07)" : "#ffffff",
     }}>
       <div style={{
         color: C.quiet,
