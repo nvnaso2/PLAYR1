@@ -1121,9 +1121,6 @@ export function WorkoutShareDialog({ open, overlayAbove = false, onOpenChange, w
               <Download className="h-4 w-4" />
               Download story image
             </Button>
-            <p className="text-center text-xs leading-relaxed text-muted-foreground">
-              Choose Instagram, TikTok, WhatsApp, or Messages in your phone’s share sheet. If image sharing is unavailable, the story image downloads instead.
-            </p>
           </div>
         </DialogContent>
       </Dialog>

@@ -101,7 +101,7 @@ function drillDetailParts(drill: WorkoutShareDrill) {
 function MetricIcon({ kind }: { kind: "time" | "attempts" | "made" | "accuracy" }) {
   const common = {
     fill: "none",
-    stroke: C.orange,
+    stroke: "#ffffff",
     strokeWidth: 1.8,
     strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const,
@@ -109,17 +109,17 @@ function MetricIcon({ kind }: { kind: "time" | "attempts" | "made" | "accuracy" 
 
   return (
     <span style={{
-      width: 46,
-      height: 46,
-      flex: "0 0 46px",
+      width: 38,
+      height: 38,
+      flex: "0 0 38px",
       display: "grid",
       placeItems: "center",
-      border: "1px solid rgba(233,104,29,0.34)",
+      border: "1px solid rgba(249,115,22,0.8)",
       borderRadius: 9,
-      background: "rgba(233,104,29,0.07)",
+      background: "#050505",
       boxSizing: "border-box",
     }}>
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="27" height="27" {...common}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" {...common}>
         {kind === "time" && <>
           <circle cx="12" cy="12" r="8.5" />
           <path d="M12 7v5l3.2 2" />
@@ -158,40 +158,41 @@ function MetricCard({
       minWidth: 0,
       boxSizing: "border-box",
       height: "100%",
-      padding: "17px 15px",
+      padding: "12px 13px",
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
-      border: "1px solid rgba(23,23,20,0.14)",
-      borderRadius: 12,
-      background: "#ffffff",
+      border: "1px solid #272727",
+      borderRadius: 10,
+      background: "#050505",
     }}>
       <div style={{
         minWidth: 0,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        gap: 14,
+        gap: 10,
       }}>
         <MetricIcon kind={icon} />
         <div style={{ minWidth: 0 }}>
           <div style={{
-            color: C.quiet,
-            fontSize: 11,
+            color: "#a1a1aa",
+            fontSize: 9,
             lineHeight: 1.15,
-            fontWeight: 850,
-            letterSpacing: "0.12em",
+            fontWeight: 700,
+            letterSpacing: "0.08em",
             textTransform: "uppercase",
           }}>{label}</div>
           <div style={{
             marginTop: 7,
-            color: C.ink,
+            color: "#ffffff",
             fontFamily: "'Arial Narrow', 'Franklin Gothic Medium', Impact, sans-serif",
-            fontSize: String(value).length > 8 ? 34 : 42,
+            fontSize: String(value).length > 8 ? 27 : 34,
             lineHeight: 0.98,
             fontWeight: 950,
             letterSpacing: "-0.025em",
             whiteSpace: "nowrap",
+            fontVariantNumeric: "tabular-nums",
           }}>{value}</div>
         </div>
       </div>
@@ -621,7 +622,7 @@ export function WorkoutStoryCard({ data }: WorkoutStoryCardProps) {
             aspectRatio: "500 / 470",
             flex: "0 1 auto",
           }}>
-            <WorkoutShootingCourt shotData={data.shotData} blendIntoBackground lightSurface />
+            <WorkoutShootingCourt shotData={data.shotData} glassCourt />
           </div>
           {attempts === 0 && (
             <div style={{

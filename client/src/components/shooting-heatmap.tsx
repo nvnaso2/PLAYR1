@@ -508,8 +508,10 @@ function HeatmapCourtSVG({
           </linearGradient>
         </defs>
       )}
-      {/* Keep the workout map on the story surface; the dashboard retains its black court. */}
-      {!blendIntoBackground && <rect x="0" y="0" width="500" height="435" fill="#000000" />}
+      {/* Glass mode paints its own black court; other frameless maps can blend into their host. */}
+      {glassCourt
+        ? <rect x="0" y="0" width="500" height="470" fill="url(#dashboard-heatmap-glass)" />
+        : !blendIntoBackground && <rect x="0" y="0" width="500" height="435" fill="#000000" />}
 
       {showLogo && (
         <>
@@ -704,10 +706,12 @@ export function WorkoutShootingCourt({
   shotData,
   blendIntoBackground = false,
   lightSurface = false,
+  glassCourt = false,
 }: {
   shotData: Array<{ location: string; made: number; attempted: number }>;
   blendIntoBackground?: boolean;
   lightSurface?: boolean;
+  glassCourt?: boolean;
 }) {
   const zoneData = useMemo(
     () => getZoneData(shotData.map(shot => ({ ...shot, missed: Math.max(0, shot.attempted - shot.made) }))),
@@ -719,7 +723,13 @@ export function WorkoutShootingCourt({
       data-testid="workout-shooting-court"
       style={{ width: "100%", height: "100%" }}
     >
-      <HeatmapCourtSVG zoneData={zoneData} showLogo={false} blendIntoBackground={blendIntoBackground} lightSurface={lightSurface} />
+      <HeatmapCourtSVG
+        zoneData={zoneData}
+        showLogo={false}
+        blendIntoBackground={blendIntoBackground}
+        lightSurface={lightSurface}
+        glassCourt={glassCourt}
+      />
     </div>
   );
 }
