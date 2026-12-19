@@ -229,7 +229,7 @@ export function DashboardShareDialog({
             <>
               <div
                 ref={previewViewportRef}
-                className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-[#d8d5cd] bg-[#e9e7e1] p-2 sm:p-3"
+                className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-black/10 bg-[#f4f4f4] p-2 sm:p-3"
               >
                 <div
                   aria-label={`${PERIODS.find((item) => item.value === period)?.label} story preview`}

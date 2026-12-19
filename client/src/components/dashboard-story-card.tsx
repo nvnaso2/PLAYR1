@@ -318,14 +318,6 @@ export function DashboardStoryCard({ data }: DashboardStoryCardProps) {
               fontWeight: 750,
               letterSpacing: "0.06em",
             }}>{identityDetails.join(" · ")}</div>}
-            <div style={{
-              marginTop: identityDetails.length ? 5 : 9,
-              color: COLORS.quiet,
-              fontSize: 12,
-              fontWeight: 850,
-              letterSpacing: "0.18em",
-              textTransform: "uppercase",
-            }}>Training report · PLAYR1</div>
           </div>
         </div>
       </header>
@@ -510,7 +502,7 @@ export function DashboardStoryCard({ data }: DashboardStoryCardProps) {
             aspectRatio: "500 / 470",
             flex: "0 1 auto",
           }}>
-            <WorkoutShootingCourt shotData={courtData} blendIntoBackground lightSurface />
+            <WorkoutShootingCourt shotData={courtData} glassCourt />
           </div>
           {(attempts === 0 || !hasMappedShots) && <div style={{
             position: "absolute",

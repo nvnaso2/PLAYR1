@@ -17,7 +17,7 @@ Style the completed-drills area after the workout preview: an inset rounded off-
 
 **How to apply:** Keep the story's existing drill data and layout, but use the preview's visual language for its section and drill tiles.
 
-Dashboard stories remain period-focused summary metrics and time by category, followed by a large shooting chart at the bottom. Omit conditioning time, recent progress, and training activity. Use dark court lines on the light card surface so the shot chart stays visible.
+Dashboard stories remain period-focused summary metrics and time by category, followed by a large shooting chart at the bottom. Omit conditioning time, recent progress, and training activity. Use the dashboard's dark glass-court chart with white court lines, while keeping the surrounding story surface white.
 
 The dashboard share story's three summary tiles and lower Training Metrics tiles should match the completed-workout recap aesthetic: clean white surfaces, dark borders, dark glass-like icon patches with white icons, dark text, and restrained orange accents. Remove warm tan fills from the dashboard story panels.
 
