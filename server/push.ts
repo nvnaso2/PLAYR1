@@ -1,6 +1,8 @@
 import webpush from "web-push";
+import { randomUUID } from "node:crypto";
+import { ReplitConnectors } from "@replit/connectors-sdk";
 import { db } from "./db";
-import { pushSubscriptions, notificationPreferences, NOTIFICATION_CATEGORIES, type NotificationCategory, type NotificationCategoryPreferences } from "@shared/schema";
+import { pushSubscriptions, nativePushTokens, notificationPreferences, NOTIFICATION_CATEGORIES, type NotificationCategory, type NotificationCategoryPreferences } from "@shared/schema";
 import { users } from "@shared/models/auth";
 import { and, eq, isNull, or } from "drizzle-orm";
 
@@ -19,9 +21,72 @@ interface PushPayload {
   icon?: string;
 }
 
-export type PushDeliveryResult = "sent" | "not_configured" | "disabled" | "no_subscription";
+export type PushDeliveryResult = "sent" | "not_configured" | "disabled" | "no_subscription" | "delivery_failed";
 
 export type { NotificationCategory };
+
+const oneSignalConnectors = new ReplitConnectors();
+
+function getOneSignalAppId() {
+  return process.env.ONESIGNAL_APP_ID?.trim();
+}
+
+async function postOneSignal(path: string, payload: Record<string, unknown>) {
+  const response = await oneSignalConnectors.proxy("onesignal", path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const responseText = await response.text();
+  if (!response.ok) {
+    throw new Error(`OneSignal request failed with status ${response.status}`);
+  }
+  if (!responseText) return {};
+  try {
+    return JSON.parse(responseText) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
+export async function registerNativePushTokenWithOneSignal(
+  userId: string,
+  token: string,
+  platform: string,
+): Promise<"registered" | "not_configured"> {
+  const appId = getOneSignalAppId();
+  if (!appId) return "not_configured";
+
+  const normalizedPlatform = platform.trim().toLowerCase();
+  const type = normalizedPlatform === "ios"
+    ? "iOSPush"
+    : normalizedPlatform === "android"
+      ? "AndroidPush"
+      : null;
+  if (!type) throw new Error("Unsupported native push platform");
+
+  await postOneSignal(`/apps/${encodeURIComponent(appId)}/users`, {
+    identity: { external_id: userId },
+    subscriptions: [{ type, token, enabled: true }],
+  });
+  return "registered";
+}
+
+async function sendOneSignalPush(userId: string, payload: PushPayload) {
+  const appId = getOneSignalAppId();
+  if (!appId) return "not_configured" as const;
+
+  const result = await postOneSignal("/notifications", {
+    app_id: appId,
+    include_aliases: { external_id: [userId] },
+    target_channel: "push",
+    headings: { en: payload.title },
+    contents: { en: payload.body },
+    ...(payload.url ? { data: { url: payload.url } } : {}),
+    idempotency_key: randomUUID(),
+  });
+  return typeof result.id === "string" && result.id ? "sent" as const : "no_subscription" as const;
+}
 
 export const NOTIFICATION_CATEGORY_LABELS: Record<NotificationCategory, string> = {
   cohortMessages: "Messages from PLAYR1 Shooting Cohort",
@@ -120,39 +185,61 @@ export async function sendPushNotification(
   category: NotificationCategory,
   options?: { ignorePreferences?: boolean },
 ): Promise<PushDeliveryResult> {
-  if (!vapidPublicKey || !vapidPrivateKey) {
-    return "not_configured";
-  }
-
   const preferences = await getNotificationPreferences(userId);
   if (!options?.ignorePreferences && (!preferences.pushEnabled || (category && preferences.categories[category] === false))) {
     return "disabled";
   }
 
-  const subs = await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
-  if (subs.length === 0) return "no_subscription";
-
   let delivered = 0;
-  for (const sub of subs) {
-    try {
-      await webpush.sendNotification(
-        {
-          endpoint: sub.endpoint,
-          keys: {
-            p256dh: sub.p256dh,
-            auth: sub.auth,
+  let providerConfigured = false;
+  let deliveryFailed = false;
+
+  if (vapidPublicKey && vapidPrivateKey) {
+    providerConfigured = true;
+    const subs = await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
+    for (const sub of subs) {
+      try {
+        await webpush.sendNotification(
+          {
+            endpoint: sub.endpoint,
+            keys: {
+              p256dh: sub.p256dh,
+              auth: sub.auth,
+            },
           },
-        },
-        JSON.stringify(payload)
-      );
-      delivered += 1;
-    } catch (error: any) {
-      if (error.statusCode === 404 || error.statusCode === 410) {
-        await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, sub.id));
+          JSON.stringify(payload)
+        );
+        delivered += 1;
+      } catch (error: any) {
+        if (error.statusCode === 404 || error.statusCode === 410) {
+          await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, sub.id));
+        } else {
+          deliveryFailed = true;
+        }
       }
     }
   }
-  return delivered > 0 ? "sent" : "no_subscription";
+
+  const nativeTokens = await db.select({ id: nativePushTokens.id })
+    .from(nativePushTokens)
+    .where(eq(nativePushTokens.userId, userId));
+  const oneSignalAppId = getOneSignalAppId();
+  if (oneSignalAppId) providerConfigured = true;
+  if (nativeTokens.length > 0) {
+    if (oneSignalAppId) {
+      try {
+        if (await sendOneSignalPush(userId, payload) === "sent") delivered += 1;
+      } catch {
+        deliveryFailed = true;
+        console.error("OneSignal push delivery failed.");
+      }
+    }
+  }
+
+  if (delivered > 0) return "sent";
+  if (deliveryFailed) return "delivery_failed";
+  if (!providerConfigured) return "not_configured";
+  return "no_subscription";
 }
 
 export async function getAdminUserIds(): Promise<string[]> {

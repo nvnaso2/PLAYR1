@@ -52,6 +52,7 @@ import {
   saveNotificationPreferences,
   NOTIFICATION_CATEGORY_LABELS,
   sendPushToPlayers,
+  registerNativePushTokenWithOneSignal,
   type NotificationCategory,
 } from "./push";
 import {
@@ -13947,7 +13948,11 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       const { token, platform } = req.body;
       if (!token || !platform) return res.status(400).json({ message: "token and platform are required" });
       const saved = await storage.saveNativePushToken(userId, token, platform);
-      res.status(201).json(saved);
+      const oneSignalResult = await registerNativePushTokenWithOneSignal(userId, token, platform);
+      if (oneSignalResult === "not_configured") {
+        return res.status(503).json({ message: "OneSignal is not configured for this app yet." });
+      }
+      res.status(201).json({ success: true, subscription: saved });
     } catch (error) {
       console.error("Error saving native push token:", error);
       res.status(500).json({ message: "Failed to save native push token" });

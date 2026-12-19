@@ -12,11 +12,7 @@ export function usePushNotifications() {
 
   useEffect(() => {
     if (isNative) {
-      // Native tokens are intentionally not registered until the server has
-      // an APNs/FCM delivery provider. Avoid showing users a working state
-      // that cannot receive the notifications this preference controls.
-      setIsSupported(false);
-      setIsLoading(false);
+      void checkNativeSubscription();
     } else {
       const supported = "serviceWorker" in navigator && "PushManager" in window;
       setIsSupported(supported);
@@ -76,29 +72,43 @@ export function usePushNotifications() {
     const { PushNotifications } = await import("@capacitor/push-notifications");
     const result = await PushNotifications.requestPermissions();
     if (result.receive !== "granted") {
+      setError("Allow push notifications in your device settings, then try again.");
       setIsLoading(false);
       return false;
     }
-    await PushNotifications.register();
-    await new Promise<void>((resolve, reject) => {
-      PushNotifications.addListener("registration", async (token) => {
-        try {
-          const platform = (window as any).Capacitor?.getPlatform?.() || "ios";
-          await apiRequest("POST", "/api/push/native-token", {
-            token: token.value,
-            platform,
-          });
-          setIsSubscribed(true);
-        } catch (e) {
-          console.error("Failed to register native push token:", e);
-        }
-        resolve();
+    let registrationHandle: { remove: () => Promise<void> } | undefined;
+    let errorHandle: { remove: () => Promise<void> } | undefined;
+    let timeout: number | undefined;
+    let resolveToken!: (value: string) => void;
+    let rejectToken!: (error: Error) => void;
+    const tokenPromise = new Promise<string>((resolve, reject) => {
+      resolveToken = resolve;
+      rejectToken = reject;
+    });
+
+    try {
+      registrationHandle = await PushNotifications.addListener("registration", (token) => {
+        resolveToken(token.value);
       });
-      PushNotifications.addListener("registrationError", () => reject());
-      setTimeout(reject, 10000);
-    }).catch(() => {});
-    setIsLoading(false);
-    return true;
+      errorHandle = await PushNotifications.addListener("registrationError", () => {
+        rejectToken(new Error("The device could not register for push notifications."));
+      });
+      timeout = window.setTimeout(() => {
+        rejectToken(new Error("The device took too long to register for push notifications."));
+      }, 15000);
+      await PushNotifications.register();
+      const token = await tokenPromise;
+      const platform = (window as any).Capacitor?.getPlatform?.() || "ios";
+      await apiRequest("POST", "/api/push/native-token", { token, platform });
+      setIsSubscribed(true);
+      setError(null);
+      return true;
+    } finally {
+      if (timeout !== undefined) window.clearTimeout(timeout);
+      await registrationHandle?.remove();
+      await errorHandle?.remove();
+      setIsLoading(false);
+    }
   }
 
   async function subscribeWeb() {
@@ -185,6 +195,9 @@ function getPushErrorMessage(error: unknown): string {
   if (error instanceof Error && error.message) {
     if (error.message.includes("VAPID")) {
       return "Push notifications are not configured for this environment yet.";
+    }
+    if (error.message.includes("OneSignal")) {
+      return "OneSignal is not configured for this app yet. Add its App ID and try again.";
     }
     return error.message;
   }

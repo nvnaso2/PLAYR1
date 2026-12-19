@@ -12,6 +12,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest, clearAuthToken } from "@/lib/queryClient";
 import { usePushNotifications } from "@/hooks/use-push-notifications";
+import { SETTINGS_NOTIFICATION_GROUPS, type SettingsNotificationSetting } from "@shared/notification-catalog";
 import {
   Bell, BellOff, Loader2, LogOut, Trash2, X,
 } from "lucide-react";
@@ -24,7 +25,7 @@ function PushNotificationToggle() {
     mutationFn: async (pushEnabled: boolean) => apiRequest("PATCH", "/api/notifications/preferences", { pushEnabled }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/notifications/preferences"] }),
   });
-  const enabled = preferences?.pushEnabled ?? isSubscribed;
+  const enabled = preferences?.pushEnabled !== false && isSubscribed;
   const toggle = async (next: boolean) => {
     if (!isSupported) return;
     if (next) {
@@ -72,22 +73,6 @@ function PushNotificationToggle() {
   );
 }
 
-const PLAYER_NOTIFICATION_GROUPS = [
-  ["cohortMessages", "Messages from PLAYR1 Shooting Cohort"],
-  ["cohortWorkouts", "Workouts and drills from PLAYR1 Shooting Cohort"],
-  ["courses", "New course published"],
-  ["weeklySummary", "Weekly completed-work summary"],
-  ["streakReminders", "Streak continuation reminders"],
-  ["trainingSuggestions", "Suggested drill and workout reminders"],
-] as const;
-
-const ADMIN_NOTIFICATION_GROUPS = [
-  ["adminCustomWorkouts", "Custom workout requests"],
-  ["adminFeedback", "New feedback posts"],
-  ["adminCohortMessages", "Player messages in Shooting Cohort"],
-  ["adminWeeklyDigest", "Weekly growth, usage, subscription, and revenue summary"],
-] as const;
-
 function NotificationCategorySettings({ isAdmin }: { isAdmin: boolean }) {
   const { data: preferences, isLoading } = useQuery<any>({ queryKey: ["/api/notifications/preferences"] });
   const updateCategory = useMutation({
@@ -96,19 +81,19 @@ function NotificationCategorySettings({ isAdmin }: { isAdmin: boolean }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/notifications/preferences"] }),
   });
 
-  const group = (title: string, items: readonly (readonly [string, string])[]) => (
+  const group = (title: string, items: readonly SettingsNotificationSetting[]) => (
     <div className="min-w-0">
       <p className="mb-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-500">{title}</p>
-      {items.map(([key, label]) => (
-        <div key={key} className="flex h-7 items-center justify-between gap-2 border-b border-white/[0.06] px-1 last:border-0">
+      {items.map(({ category, label }) => (
+        <div key={category} className="flex h-7 items-center justify-between gap-2 border-b border-white/[0.06] px-1 last:border-0">
           <span className="min-w-0 truncate text-[10px] leading-tight text-zinc-300">{label}</span>
           <Switch
-            checked={preferences?.categories?.[key] !== false}
-            onCheckedChange={(value) => updateCategory.mutate({ key, value })}
+            checked={preferences?.categories?.[category] !== false}
+            onCheckedChange={(value) => updateCategory.mutate({ key: category, value })}
             disabled={!preferences?.pushEnabled || updateCategory.isPending || isLoading || !preferences}
             aria-label={label}
             className="scale-90 data-[state=checked]:bg-orange-700"
-            data-testid={`switch-notification-${key}`}
+            data-testid={`switch-notification-${category}`}
           />
         </div>
       ))}
@@ -121,8 +106,9 @@ function NotificationCategorySettings({ isAdmin }: { isAdmin: boolean }) {
         <div className="py-5 text-center text-[11px] text-zinc-500">Loading…</div>
       ) : (
         <div className={`grid min-h-0 gap-x-4 ${isAdmin ? "grid-cols-1 gap-y-4 sm:grid-cols-2 sm:gap-y-0" : "grid-cols-1"}`}>
-          {group("Player notifications", PLAYER_NOTIFICATION_GROUPS)}
-          {isAdmin && group("Admin notifications", ADMIN_NOTIFICATION_GROUPS)}
+          {SETTINGS_NOTIFICATION_GROUPS
+            .filter(({ audience }) => audience === "player" || isAdmin)
+            .map(({ title, items }) => group(title, items))}
         </div>
       )}
     </div>
