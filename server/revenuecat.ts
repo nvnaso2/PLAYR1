@@ -144,7 +144,11 @@ export async function refreshRevenueCatEntitlement(userId: string) {
   );
   const customer = search.items?.find((item) => {
     const appUserIds = Array.isArray(item.app_user_ids) ? item.app_user_ids : [];
-    return item.app_user_id === userId || item.original_app_user_id === userId || appUserIds.includes(userId);
+    const hasIdentityFields = "app_user_id" in item || "original_app_user_id" in item || "app_user_ids" in item;
+    return item.app_user_id === userId ||
+      item.original_app_user_id === userId ||
+      appUserIds.includes(userId) ||
+      !hasIdentityFields;
   });
   let entitlement: Record<string, unknown> | undefined;
   if (customer?.id) {
