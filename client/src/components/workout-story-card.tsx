@@ -114,9 +114,10 @@ function MetricIcon({ kind }: { kind: "time" | "attempts" | "made" | "accuracy" 
       flex: "0 0 44px",
       display: "grid",
       placeItems: "center",
-      border: "1px solid rgba(249,115,22,0.8)",
+      border: "1px solid rgba(23,23,20,0.42)",
       borderRadius: 9,
-      background: "#050505",
+      background: "linear-gradient(145deg, #3a3a3a 0%, #171717 58%, #080808 100%)",
+      boxShadow: "inset 0 1px 0 rgba(255,255,255,0.16)",
       boxSizing: "border-box",
     }}>
       <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" {...common}>
@@ -158,27 +159,25 @@ function MetricCard({
       minWidth: 0,
       boxSizing: "border-box",
       height: "100%",
-      padding: "8px 10px",
+      padding: "12px 11px",
       display: "flex",
-      flexDirection: "column",
       alignItems: "center",
       justifyContent: "center",
-      border: "1.5px solid rgba(249,115,22,0.78)",
-      borderRadius: 14,
-      background: "#050505",
+      border: "1.5px solid rgba(23,23,20,0.72)",
+      borderRadius: 12,
+      background: "#ffffff",
     }}>
       <div style={{
         minWidth: 0,
         display: "flex",
-        flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        gap: 6,
+        gap: 12,
       }}>
         <MetricIcon kind={icon} />
-        <div style={{ minWidth: 0, width: "100%", textAlign: "center" }}>
+        <div style={{ minWidth: 0, textAlign: "left" }}>
           <div style={{
-            color: "#a1a1aa",
+            color: "#73716a",
             fontSize: 11,
             lineHeight: 1.1,
             fontWeight: 750,
@@ -186,8 +185,8 @@ function MetricCard({
             textTransform: "uppercase",
           }}>{label}</div>
           <div style={{
-            marginTop: 5,
-            color: "#ffffff",
+            marginTop: 7,
+            color: "#171714",
             fontFamily: "'Aptos', 'Trebuchet MS', sans-serif",
             fontSize: String(value).length > 8 ? 30 : 38,
             lineHeight: 0.98,

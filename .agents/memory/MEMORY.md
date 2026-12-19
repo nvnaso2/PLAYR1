@@ -27,7 +27,7 @@
 - [Career Stats navigation](career-stats-navigation.md) — keep game entry primary, season creation secondary, and organize detailed stats and history behind one clear selector
 - [Workout-specific drill targets](workout-specific-tracking-targets.md) — keep shared drill defaults canonical; apply different targets and metrics per workout without seed drift
 - [Ball-handling time estimates](ball-handling-time-estimates.md) — estimate every ball-handling drill at one minute and treat its optional countdown separately from dribble counts
-- [PLAYR1 story sharing](workout-story-sharing.md) — workout, dashboard, and Career/Season/Game cards are distinct 9:16 flows with separate content
+- [PLAYR1 story sharing](workout-story-sharing.md) — keep story data distinct; workout recap stats use white horizontal cards with dark glass icon tiles
 - [PLAYR1 Project goal system](playr1-project-goal-system.md) — player-owned projects are broader than workouts; discovery is free, while ongoing coaching is Pro
 - [Community feed baseline](community-feed-baseline.md) — uniform, multi-item activity feed is the approved rollback baseline before single-activity browsing
 - [Community first-release navigation](community-first-release-navigation.md) — preserve Community code while keeping its entry point in the admin menu, not player tabs

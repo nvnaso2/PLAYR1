@@ -5,6 +5,12 @@ description: Visual directions and separation rules for workout, dashboard, and 
 
 Use the white/off-white workout-preview aesthetic across Workout, Dashboard, Career, Season, and Game story cards: black text, condensed display headings, restrained orange accents, and clear separators. Keep each 9:16 story's data/content distinct, preserve the black PLAYR1 logo tile for contrast, and retain all workout details and charts.
 
+For completed-workout recap stats, keep white cards with dark text and visible dark borders. Keep the icon to the left of its label/value, and use a dark translucent glass-like icon tile with a white line icon. Do not use full-black metric-card surfaces or orange outer borders.
+
+**Why:** The user rejected stacked black stat cards and asked for the original horizontal arrangement on white cards with dark borders and glass-like icon patches.
+
+**How to apply:** Preserve the side-by-side icon/text composition for the four recap metrics; use black or charcoal only in their border and icon tile.
+
 Dashboard stories remain period-focused summary metrics and time by category, followed by a large shooting chart at the bottom. Omit conditioning time, recent progress, and training activity. Use dark court lines on the light card surface so the shot chart stays visible.
 
 Basketball Career, Season, and Game stories are distinct 9:16 cards. Use the shared white/off-white story surface and restrained orange accents; show team name rather than school name. Scale large scoring and record values to their card widths, and keep made/attempted shooting totals on one row.
