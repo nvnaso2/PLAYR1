@@ -109,9 +109,9 @@ function MetricIcon({ kind }: { kind: "time" | "attempts" | "made" | "accuracy" 
 
   return (
     <span style={{
-      width: 48,
-      height: 48,
-      flex: "0 0 48px",
+      width: 44,
+      height: 44,
+      flex: "0 0 44px",
       display: "grid",
       placeItems: "center",
       border: "1px solid rgba(249,115,22,0.8)",
@@ -119,7 +119,7 @@ function MetricIcon({ kind }: { kind: "time" | "attempts" | "made" | "accuracy" 
       background: "#050505",
       boxSizing: "border-box",
     }}>
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" {...common}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" {...common}>
         {kind === "time" && <>
           <circle cx="12" cy="12" r="8.5" />
           <path d="M12 7v5l3.2 2" />
@@ -158,39 +158,41 @@ function MetricCard({
       minWidth: 0,
       boxSizing: "border-box",
       height: "100%",
-      padding: "12px 11px",
+      padding: "8px 10px",
       display: "flex",
+      flexDirection: "column",
       alignItems: "center",
       justifyContent: "center",
-      border: "1.5px solid #3f3f46",
-      borderRadius: 12,
+      border: "1.5px solid rgba(249,115,22,0.78)",
+      borderRadius: 14,
       background: "#050505",
     }}>
       <div style={{
         minWidth: 0,
         display: "flex",
+        flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        gap: 12,
+        gap: 6,
       }}>
         <MetricIcon kind={icon} />
-        <div style={{ minWidth: 0 }}>
+        <div style={{ minWidth: 0, width: "100%", textAlign: "center" }}>
           <div style={{
             color: "#a1a1aa",
-            fontSize: 10,
-            lineHeight: 1.15,
-            fontWeight: 700,
-            letterSpacing: "0.09em",
+            fontSize: 11,
+            lineHeight: 1.1,
+            fontWeight: 750,
+            letterSpacing: "0.07em",
             textTransform: "uppercase",
           }}>{label}</div>
           <div style={{
-            marginTop: 7,
+            marginTop: 5,
             color: "#ffffff",
-            fontFamily: "'Arial Narrow', 'Franklin Gothic Medium', Impact, sans-serif",
-            fontSize: String(value).length > 8 ? 28 : 36,
+            fontFamily: "'Aptos', 'Trebuchet MS', sans-serif",
+            fontSize: String(value).length > 8 ? 30 : 38,
             lineHeight: 0.98,
-            fontWeight: 950,
-            letterSpacing: "-0.025em",
+            fontWeight: 900,
+            letterSpacing: "-0.035em",
             whiteSpace: "nowrap",
             fontVariantNumeric: "tabular-nums",
           }}>{value}</div>
