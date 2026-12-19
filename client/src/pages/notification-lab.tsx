@@ -4,9 +4,10 @@ import { ArrowLeft, Bell, Check, LoaderCircle, Send, X } from "lucide-react";
 import { NOTIFICATION_CATALOG, SETTINGS_NOTIFICATION_GROUPS } from "@shared/notification-catalog";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { usePushNotifications } from "@/hooks/use-push-notifications";
 import { Button } from "@/components/ui/button";
 
-type TestResult = "sent" | "no_subscription" | "not_configured" | "disabled" | "delivery_failed";
+type TestResult = "sent" | "no_subscription" | "not_configured" | "disabled" | "delivery_failed" | "setup_required" | "unsupported";
 
 const resultCopy: Record<TestResult, { title: string; detail: string }> = {
   sent: { title: "Sent", detail: "Test notification sent to your subscribed device." },
@@ -14,6 +15,8 @@ const resultCopy: Record<TestResult, { title: string; detail: string }> = {
   not_configured: { title: "Not sent", detail: "Push delivery is not configured in this environment." },
   disabled: { title: "Not sent", detail: "Push notifications are disabled for this account." },
   delivery_failed: { title: "Delivery failed", detail: "The push could not be delivered. Try again in a moment." },
+  setup_required: { title: "Not sent", detail: "Allow push notifications for this device, then tap Send sample again." },
+  unsupported: { title: "Not sent", detail: "Push notifications are not available in this app or browser." },
 };
 
 function isTestResult(value: unknown): value is TestResult {
@@ -23,6 +26,7 @@ function isTestResult(value: unknown): value is TestResult {
 export default function NotificationLabPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const push = usePushNotifications();
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, TestResult>>({});
 
@@ -34,6 +38,25 @@ export default function NotificationLabPage() {
       return next;
     });
     try {
+      if (!push.isSupported) {
+        const result: TestResult = "unsupported";
+        setResults((current) => ({ ...current, [notificationId]: result }));
+        toast({ title: resultCopy[result].title, description: resultCopy[result].detail, variant: "destructive" });
+        return;
+      }
+      if (!push.isSubscribed) {
+        const subscribed = await push.subscribe();
+        if (!subscribed) {
+          const result: TestResult = "setup_required";
+          setResults((current) => ({ ...current, [notificationId]: result }));
+          toast({
+            title: resultCopy[result].title,
+            description: push.error || resultCopy[result].detail,
+            variant: "destructive",
+          });
+          return;
+        }
+      }
       const response = await apiRequest("POST", "/api/notifications/test", { notificationId });
       const payload = await response.json() as { result?: unknown };
       const result = isTestResult(payload?.result) ? payload.result : "delivery_failed";
@@ -73,11 +96,10 @@ export default function NotificationLabPage() {
           <div className="min-w-0">
             <h1 className="text-lg font-bold uppercase tracking-wide text-white">Notification Lab</h1>
             <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-              Send a sample notification to your own account.
+              Send a sample to your own account. If this device is not registered yet, the first tap will ask for notification permission.
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-zinc-400">
-              Enable push notifications on your phone first.
-            </p>
+            {push.isLoading && <p className="mt-1 text-xs text-zinc-500">Checking this device’s push setup…</p>}
+            {push.error && <p role="alert" className="mt-1 text-xs text-red-300">{push.error}</p>}
           </div>
         </header>
 
@@ -108,7 +130,7 @@ export default function NotificationLabPage() {
                           variant="outline"
                           size="sm"
                           onClick={() => sendTest(item.id)}
-                          disabled={sendingId !== null}
+                          disabled={sendingId !== null || push.isLoading}
                           aria-label={`Send ${label} sample to my device`}
                           className="h-8 shrink-0 gap-1.5 rounded-full border-orange-700/60 bg-orange-700/15 px-3 text-[11px] font-semibold text-orange-200 hover:border-orange-500 hover:bg-orange-700/25 hover:text-white disabled:opacity-45"
                         >
