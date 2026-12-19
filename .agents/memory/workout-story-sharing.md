@@ -11,6 +11,12 @@ For completed-workout recap stats, keep white cards with dark text and visible d
 
 **How to apply:** Preserve the side-by-side icon/text composition for the four recap metrics; use black or charcoal only in their border and icon tile.
 
+Style the completed-drills area after the workout preview: an inset rounded off-white shell, a strong black divider, condensed drill titles, orange numbering accents, and individual rounded white drill cards.
+
+**Why:** The user asked the completed-drills section of the recap story to feel more like the workout preview.
+
+**How to apply:** Keep the story's existing drill data and layout, but use the preview's visual language for its section and drill tiles.
+
 Dashboard stories remain period-focused summary metrics and time by category, followed by a large shooting chart at the bottom. Omit conditioning time, recent progress, and training activity. Use dark court lines on the light card surface so the shot chart stays visible.
 
 Basketball Career, Season, and Game stories are distinct 9:16 cards. Use the shared white/off-white story surface and restrained orange accents; show team name rather than school name. Scale large scoring and record values to their card widths, and keep made/attempted shooting totals on one row.

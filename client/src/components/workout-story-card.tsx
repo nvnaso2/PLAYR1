@@ -244,16 +244,18 @@ function DrillTile({
       alignItems: "center",
       gap: veryDense ? 5 : 8,
       padding: veryDense ? "2px 5px" : dense ? "4px 7px" : "6px 9px",
-      borderRadius: 6,
-      border: "1px solid rgba(23,23,20,0.10)",
-      background: index % 2 === 0 ? "#ffffff" : "#f7f7f7",
+      borderRadius: 8,
+      border: "1px solid rgba(23,23,20,0.14)",
+      borderLeft: "2px solid rgba(249,115,22,0.78)",
+      background: "#ffffff",
+      boxShadow: "0 2px 5px rgba(23,23,20,0.07)",
     }}>
       <span style={{
-        color: C.quiet,
-        fontFamily: "'Arial Narrow', Impact, sans-serif",
+        color: C.orangeLight,
+        fontFamily: "'Arial Narrow', 'Franklin Gothic Medium', Impact, sans-serif",
         fontSize: veryDense ? 9 : dense ? 10 : 12,
         fontWeight: 900,
-        letterSpacing: "0.035em",
+        letterSpacing: "0.045em",
       }}>{String(index + 1).padStart(2, "0")}</span>
       <div style={{
         minWidth: 0,
@@ -273,16 +275,19 @@ function DrillTile({
         }}>
           <div style={{
             minWidth: 0,
-            color: C.ink,
-            fontSize: veryDense ? 10 : dense ? 11 : 14,
+            color: "#111111",
+            fontFamily: "'Arial Narrow', 'Franklin Gothic Medium', Impact, sans-serif",
+            fontSize: veryDense ? 10 : dense ? 12 : 15,
             lineHeight: 1.05,
-            fontWeight: 800,
+            fontWeight: 950,
+            letterSpacing: "-0.015em",
+            textTransform: "uppercase",
             overflowWrap: "anywhere",
           }}>{drill.title}</div>
         </div>
         <div style={{
           minWidth: 0,
-          color: dense ? C.secondary : C.quiet,
+          color: dense ? "#45443f" : "#73716a",
           fontSize: veryDense ? 7 : dense ? 8 : 10,
           lineHeight: 1.08,
           fontWeight: 650,
@@ -478,9 +483,9 @@ export function WorkoutStoryCard({ data }: WorkoutStoryCardProps) {
         padding: "17px 19px 16px",
         display: "flex",
         flexDirection: "column",
-        border: `1px solid ${C.line}`,
-        borderRadius: 4,
-        background: "#ffffff",
+        border: "1px solid rgba(23,23,20,0.12)",
+        borderRadius: 12,
+        background: "#f5f3ee",
       }}>
         <div style={{
           flex: "0 0 52px",
@@ -489,7 +494,7 @@ export function WorkoutStoryCard({ data }: WorkoutStoryCardProps) {
           justifyContent: "space-between",
           gap: 16,
           padding: "0 2px 11px",
-          borderBottom: `1px solid ${C.line}`,
+          borderBottom: "3px solid #171714",
         }}>
           <div>
             <div style={{
