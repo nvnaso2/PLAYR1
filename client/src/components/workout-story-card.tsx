@@ -109,9 +109,9 @@ function MetricIcon({ kind }: { kind: "time" | "attempts" | "made" | "accuracy" 
 
   return (
     <span style={{
-      width: 44,
-      height: 44,
-      flex: "0 0 44px",
+      width: 48,
+      height: 48,
+      flex: "0 0 48px",
       display: "grid",
       placeItems: "center",
       border: "1px solid rgba(23,23,20,0.42)",
@@ -120,7 +120,7 @@ function MetricIcon({ kind }: { kind: "time" | "attempts" | "made" | "accuracy" 
       boxShadow: "inset 0 1px 0 rgba(255,255,255,0.16)",
       boxSizing: "border-box",
     }}>
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" {...common}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="27" height="27" {...common}>
         {kind === "time" && <>
           <circle cx="12" cy="12" r="8.5" />
           <path d="M12 7v5l3.2 2" />
@@ -159,11 +159,11 @@ function MetricCard({
       minWidth: 0,
       boxSizing: "border-box",
       height: "100%",
-      padding: "12px 11px",
+      padding: "8px 9px",
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
-      border: "1.5px solid rgba(23,23,20,0.72)",
+      border: "2px solid rgba(23,23,20,0.88)",
       borderRadius: 12,
       background: "#ffffff",
     }}>
@@ -172,23 +172,23 @@ function MetricCard({
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        gap: 12,
+        gap: 10,
       }}>
         <MetricIcon kind={icon} />
         <div style={{ minWidth: 0, textAlign: "left" }}>
           <div style={{
             color: "#73716a",
-            fontSize: 11,
-            lineHeight: 1.1,
+            fontSize: 12,
+            lineHeight: 1.05,
             fontWeight: 750,
             letterSpacing: "0.07em",
             textTransform: "uppercase",
           }}>{label}</div>
           <div style={{
-            marginTop: 7,
+            marginTop: 5,
             color: "#171714",
             fontFamily: "'Aptos', 'Trebuchet MS', sans-serif",
-            fontSize: String(value).length > 8 ? 30 : 38,
+            fontSize: String(value).length > 8 ? 34 : 42,
             lineHeight: 0.98,
             fontWeight: 900,
             letterSpacing: "-0.035em",
