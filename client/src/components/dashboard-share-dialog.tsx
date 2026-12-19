@@ -193,11 +193,11 @@ export function DashboardShareDialog({
               key={item.value}
               type="button"
               size="sm"
-              variant={period === item.value ? "default" : "outline"}
+              variant="outline"
               onClick={() => setPeriod(item.value)}
               className={period === item.value
-                ? "h-9 min-w-0 bg-orange-500 px-1 text-[10px] font-bold text-black hover:bg-orange-400 sm:h-10 sm:px-3 sm:text-xs"
-                : "h-9 min-w-0 border-zinc-700 bg-transparent px-1 text-[10px] text-zinc-400 hover:border-orange-500/50 hover:bg-orange-500/10 hover:text-orange-300 sm:h-10 sm:px-3 sm:text-xs"}
+                ? "h-9 min-w-0 border border-zinc-500 bg-zinc-800 px-1 text-[10px] font-bold text-white hover:border-zinc-500 hover:bg-zinc-800 hover:text-white sm:h-10 sm:px-3 sm:text-xs"
+                : "h-9 min-w-0 border-zinc-800 bg-zinc-950/40 px-1 text-[10px] text-zinc-400 hover:border-zinc-700 hover:bg-zinc-800/70 hover:text-zinc-200 sm:h-10 sm:px-3 sm:text-xs"}
               aria-pressed={period === item.value}
               data-testid={`button-story-period-${item.value}`}
             >{item.label}</Button>)}

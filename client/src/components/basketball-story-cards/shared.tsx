@@ -88,7 +88,7 @@ export function StoryFrame({
         flexDirection: "column",
          gap: 16,
         color: C.ink,
-        background: "linear-gradient(155deg, #ffffff 0%, #f4f2ed 54%, #eeece6 100%)",
+        background: type === "CAREER" ? "#ffffff" : "linear-gradient(155deg, #ffffff 0%, #f4f2ed 54%, #eeece6 100%)",
         fontFamily: "'Aptos', 'Trebuchet MS', sans-serif",
         WebkitFontSmoothing: "antialiased",
         textRendering: "geometricPrecision",
@@ -98,8 +98,8 @@ export function StoryFrame({
         position: "absolute",
         inset: 0,
         pointerEvents: "none",
-        border: "1px solid rgba(23,23,20,0.08)",
-        boxShadow: "inset 0 0 0 11px rgba(23,23,20,0.025)",
+        border: type === "CAREER" ? "2px solid #171714" : "1px solid rgba(23,23,20,0.08)",
+        boxShadow: type === "CAREER" ? "inset 0 0 0 11px rgba(23,23,20,0.035)" : "inset 0 0 0 11px rgba(23,23,20,0.025)",
       }} />
       <div aria-hidden="true" style={{
         position: "absolute",
@@ -208,7 +208,15 @@ export function PlayerIdentity({
   );
 }
 
-export function StorySectionTitle({ children, detail }: { children: ReactNode; detail?: string }) {
+export function StorySectionTitle({
+  children,
+  detail,
+  tone,
+}: {
+  children: ReactNode;
+  detail?: string;
+  tone?: "career";
+}) {
   return (
     <div style={{
       display: "flex",
@@ -218,10 +226,10 @@ export function StorySectionTitle({ children, detail }: { children: ReactNode; d
        minHeight: 46,
        paddingBottom: 12,
        marginBottom: 14,
-      borderBottom: `1px solid ${C.line}`,
+       borderBottom: tone === "career" ? "3px solid #171714" : `1px solid ${C.line}`,
     }}>
       <div style={{
-        color: C.orangeLight,
+         color: tone === "career" ? C.ink : C.orangeLight,
          fontSize: 35,
         lineHeight: 1,
         fontWeight: 900,
@@ -243,9 +251,11 @@ export function StorySectionTitle({ children, detail }: { children: ReactNode; d
 export function StoryPanel({
   children,
   style,
+  tone,
 }: {
   children: ReactNode;
   style?: CSSProperties;
+  tone?: "career";
 }) {
   return (
     <section style={{
@@ -253,9 +263,9 @@ export function StoryPanel({
       zIndex: 1,
       boxSizing: "border-box",
       padding: "23px 25px",
-      border: `1px solid ${C.line}`,
+       border: tone === "career" ? "2px solid #171714" : `1px solid ${C.line}`,
       borderRadius: 4,
-      background: "linear-gradient(140deg, #ffffff, #f6f4ef)",
+       background: tone === "career" ? "#ffffff" : "linear-gradient(140deg, #ffffff, #f6f4ef)",
       ...style,
     }}>{children}</section>
   );
@@ -266,11 +276,13 @@ export function MetricCell({
   value,
   accent = false,
   detail,
+  tone,
 }: {
   label: string;
   value: string | number;
   accent?: boolean;
   detail?: string;
+  tone?: "career";
 }) {
   return (
     <div style={{
@@ -278,8 +290,9 @@ export function MetricCell({
       minHeight: 108,
       boxSizing: "border-box",
       padding: "14px 13px",
-      borderLeft: `2px solid ${accent ? C.orange : "rgba(23,23,20,0.12)"}`,
-      background: accent ? "rgba(233,104,29,0.07)" : "#ffffff",
+       border: tone === "career" ? "1.5px solid #171714" : undefined,
+       borderLeft: tone === "career" ? `4px solid ${accent ? C.orange : "#171714"}` : `2px solid ${accent ? C.orange : "rgba(23,23,20,0.12)"}`,
+       background: "#ffffff",
     }}>
       <div style={{
         color: C.quiet,

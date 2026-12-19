@@ -3,7 +3,6 @@ import {
   formatStat,
   PlayerIdentity,
   StoryBrandHeader,
-  StoryFooter,
   StoryFrame,
   StoryPanel,
   StorySectionTitle,
@@ -69,13 +68,13 @@ export function CareerStatsStoryCard({ data }: { data: CareerStatsStoryData }) {
         display: "grid",
         gridTemplateColumns: "minmax(0, 1.15fr) minmax(0, 0.85fr)",
         overflow: "hidden",
-        border: `1px solid ${C.line}`,
-        borderRadius: 14,
-        background: "linear-gradient(125deg, #ffffff, #f5f3ee 72%)",
+        border: "2px solid #171714",
+        borderRadius: 4,
+        background: "#ffffff",
       }}>
         <div style={{ minWidth: 0, padding: "31px 33px", borderLeft: "5px solid #e9681d", display: "flex", flexDirection: "column", justifyContent: "center" }}>
           <div style={{
-            color: C.orangeLight,
+           color: C.orangeLight,
              fontSize: 34,
             fontWeight: 900,
             letterSpacing: "0.2em",
@@ -83,7 +82,7 @@ export function CareerStatsStoryCard({ data }: { data: CareerStatsStoryData }) {
           }}>Career scoring</div>
           <div style={{
             marginTop: 13,
-            color: C.orangeLight,
+           color: C.orangeLight,
             fontFamily: "'Arial Narrow', 'Franklin Gothic Medium', Impact, sans-serif",
              fontSize: pointsFontSize,
             lineHeight: 0.84,
@@ -93,7 +92,7 @@ export function CareerStatsStoryCard({ data }: { data: CareerStatsStoryData }) {
           }}>{totalPoints}</div>
           <div style={{
             marginTop: 15,
-            color: C.secondary,
+           color: C.secondary,
              fontSize: 38,
             fontWeight: 850,
             letterSpacing: "0.16em",
@@ -106,13 +105,13 @@ export function CareerStatsStoryCard({ data }: { data: CareerStatsStoryData }) {
           flexDirection: "column",
           justifyContent: "center",
           padding: "27px 30px",
-          borderLeft: "1px solid rgba(233,104,29,0.24)",
-          background: "rgba(23,23,20,0.025)",
+          borderLeft: "3px solid #171714",
+          background: "#171714",
         }}>
-           <div style={{ color: C.quiet, fontSize: 31, fontWeight: 900, letterSpacing: "0.15em", textTransform: "uppercase" }}>Games played</div>
+           <div style={{ color: "#ffffff", fontSize: 31, fontWeight: 900, letterSpacing: "0.15em", textTransform: "uppercase" }}>Games played</div>
           <div style={{
             marginTop: 8,
-            color: C.ink,
+             color: "#ffffff",
             fontFamily: "'Arial Narrow', 'Franklin Gothic Medium', Impact, sans-serif",
             fontSize: 66,
             lineHeight: 0.9,
@@ -121,39 +120,39 @@ export function CareerStatsStoryCard({ data }: { data: CareerStatsStoryData }) {
           {recordAvailable && <div style={{
             marginTop: 24,
             paddingTop: 16,
-            borderTop: `1px solid ${C.line}`,
+             borderTop: "1px solid rgba(255,255,255,0.35)",
           }}>
-             <div style={{ color: C.quiet, fontSize: 29, fontWeight: 900, letterSpacing: "0.15em", textTransform: "uppercase" }}>Record</div>
+              <div style={{ color: "rgba(255,255,255,0.72)", fontSize: 29, fontWeight: 900, letterSpacing: "0.15em", textTransform: "uppercase" }}>Record</div>
               <div style={{
                 marginTop: 6,
-                color: C.secondary,
+                 color: "#ffffff",
                 fontSize: careerRecordFontSize,
                 fontWeight: 850,
                 fontVariantNumeric: "tabular-nums",
                 whiteSpace: "nowrap",
               }}>
-                {formatStat(data.wins, 0)} <span style={{ color: C.quiet, fontSize: Math.max(16, careerRecordFontSize * 0.83) }}>W</span>
-                <span style={{ color: C.quiet, margin: "0 7px" }}>·</span>
-                {formatStat(data.losses, 0)} <span style={{ color: C.quiet, fontSize: Math.max(16, careerRecordFontSize * 0.83) }}>L</span>
+                 {formatStat(data.wins, 0)} <span style={{ color: "rgba(255,255,255,0.72)", fontSize: Math.max(16, careerRecordFontSize * 0.83) }}>W</span>
+                 <span style={{ color: "rgba(255,255,255,0.5)", margin: "0 7px" }}>·</span>
+                 {formatStat(data.losses, 0)} <span style={{ color: "rgba(255,255,255,0.72)", fontSize: Math.max(16, careerRecordFontSize * 0.83) }}>L</span>
             </div>
           </div>}
         </div>
       </section>
 
-      <StoryPanel style={{ flex: "1 1 236px" }}>
-        <StorySectionTitle>Career totals</StorySectionTitle>
+      <StoryPanel tone="career" style={{ flex: "1 1 236px" }}>
+        <StorySectionTitle tone="career">Career totals</StorySectionTitle>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
-          <MetricCell label="Rebounds" value={formatStat(data.totalRebounds, 0)} />
-          <MetricCell label="Assists" value={formatStat(data.totalAssists, 0)} accent />
-          <MetricCell label="Steals" value={formatStat(data.totalSteals, 0)} />
-          <MetricCell label="Blocks" value={formatStat(data.totalBlocks, 0)} />
-          <MetricCell label="Wins" value={formatStat(data.wins, 0)} />
-          <MetricCell label="Losses" value={formatStat(data.losses, 0)} />
+          <MetricCell tone="career" label="Rebounds" value={formatStat(data.totalRebounds, 0)} />
+          <MetricCell tone="career" label="Assists" value={formatStat(data.totalAssists, 0)} accent />
+          <MetricCell tone="career" label="Steals" value={formatStat(data.totalSteals, 0)} />
+          <MetricCell tone="career" label="Blocks" value={formatStat(data.totalBlocks, 0)} />
+          <MetricCell tone="career" label="Wins" value={formatStat(data.wins, 0)} />
+          <MetricCell tone="career" label="Losses" value={formatStat(data.losses, 0)} />
         </div>
       </StoryPanel>
 
-      <StoryPanel style={{ flex: "1 1 267px" }}>
-        <StorySectionTitle detail="Made / attempted">Shooting totals</StorySectionTitle>
+      <StoryPanel tone="career" style={{ flex: "1 1 267px" }}>
+        <StorySectionTitle tone="career" detail="Made / attempted">Shooting totals</StorySectionTitle>
         <div style={{ display: "flex", flexDirection: "column" }}>
           {shooting.map((item, index) => (
             <div key={item.label} style={{
@@ -162,7 +161,7 @@ export function CareerStatsStoryCard({ data }: { data: CareerStatsStoryData }) {
               gridTemplateColumns: "minmax(0, 1fr) max-content max-content",
               alignItems: "center",
               gap: 10,
-              borderBottom: index < shooting.length - 1 ? "1px solid rgba(23,23,20,0.11)" : "none",
+               borderBottom: index < shooting.length - 1 ? "2px solid #171714" : "none",
             }}>
               <span style={{ minWidth: 0, color: C.secondary, fontSize: 35, fontWeight: 750 }}>{item.label}</span>
               <span style={{
@@ -190,15 +189,14 @@ export function CareerStatsStoryCard({ data }: { data: CareerStatsStoryData }) {
         </div>
       </StoryPanel>
 
-      <StoryPanel style={{ flex: "1 1 281px" }}>
-        <StorySectionTitle detail="Per game">Career averages</StorySectionTitle>
+      <StoryPanel tone="career" style={{ flex: "1 1 281px" }}>
+        <StorySectionTitle tone="career" detail="Per game">Career averages</StorySectionTitle>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
           {averages.map((item, index) => (
-            <MetricCell key={item.label} label={item.label} value={formatStat(item.value)} accent={index === 0} />
+            <MetricCell key={item.label} tone="career" label={item.label} value={formatStat(item.value)} accent={index === 0} />
           ))}
         </div>
       </StoryPanel>
-      <StoryFooter note="Built game by game" />
     </StoryFrame>
   );
 }
