@@ -73,6 +73,12 @@ export default function ProfileHubPage(props: any = {}) {
     enabled: !!user,
     staleTime: 30_000,
   });
+  const { data: subscription } = useQuery<{ plan?: "free" | "pro" | "pro-infinity" }>({
+    queryKey: ["/api/billing/subscription"],
+    enabled: !!user && !dayFivePreview,
+    staleTime: 30_000,
+  });
+  const isProUser = subscription?.plan === "pro" || subscription?.plan === "pro-infinity";
   const { data: career, isLoading: careerLoading } = useQuery<CareerProfile | null>({
     queryKey: ["/api/career"],
     enabled: !!user,
@@ -241,7 +247,7 @@ export default function ProfileHubPage(props: any = {}) {
         </Button>}
       </section>}
       </div>
-      {!dayFivePreview && <Playr1Tools onNavigate={navigate} unreadCount={supportUnread?.unreadCount ?? 0} />}
+      {!dayFivePreview && <Playr1Tools onNavigate={navigate} unreadCount={supportUnread?.unreadCount ?? 0} isProUser={isProUser} />}
       <section aria-labelledby="profile-development-heading" className="space-y-3" hidden>
         <div className="flex items-end justify-between gap-3">
           <div>

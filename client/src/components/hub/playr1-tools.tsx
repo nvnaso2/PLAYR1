@@ -3,9 +3,10 @@ import { BookMarked, Radar, Target, Trophy } from "lucide-react";
 type Props = {
   onNavigate: (path: string) => void;
   unreadCount?: number;
+  isProUser: boolean;
 };
 
-export function Playr1Tools({ onNavigate, unreadCount = 0 }: Props) {
+export function Playr1Tools({ onNavigate, unreadCount = 0, isProUser }: Props) {
   return (
     <section
       className="w-full shrink-0 space-y-3"
@@ -72,7 +73,9 @@ export function Playr1Tools({ onNavigate, unreadCount = 0 }: Props) {
           <span className="flex h-[68px] w-[68px] items-center justify-center rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 shadow-[0_0_16px_rgba(249,115,22,0.42),inset_0_2px_5px_rgba(255,255,255,0.4)] transition group-hover:scale-[1.04]">
             <Target className="h-8 w-8 text-zinc-950" strokeWidth={2.6} />
           </span>
-          <span className="max-w-[100px] text-[10px] font-bold leading-tight text-zinc-300">Shooting Cohort</span>
+          {isProUser
+            ? <span className="max-w-[100px] text-[10px] font-bold leading-tight text-zinc-300">Shooting Cohort</span>
+            : <span className="sr-only">Shooting Cohort</span>}
         </button>
       </div>
     </section>
