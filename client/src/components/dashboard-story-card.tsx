@@ -34,7 +34,7 @@ const PERIOD_LABELS: Record<DashboardStoryPeriod, string> = {
 };
 
 const COLORS = {
-  background: "#f4f2ed",
+  background: "#f7f7f7",
   panel: "#ffffff",
   orange: "#e9681d",
   orangeLight: "#d95612",
@@ -88,6 +88,13 @@ function metricValue(value: number) {
   return Number.isInteger(value) ? value.toLocaleString() : Number(value.toFixed(1)).toLocaleString();
 }
 
+function trainingMetricIcon(key: string) {
+  const normalizedKey = key.toLowerCase();
+  if (normalizedKey.includes("time")) return Clock3;
+  if (/(shot|fg|three|free|layup|range)/.test(normalizedKey)) return Target;
+  return Activity;
+}
+
 function dateRange(period: DashboardStoryPeriod) {
   const now = new Date();
   const start = new Date(now);
@@ -121,7 +128,7 @@ function SectionHeading({ title, detail }: { title: string; detail?: string }) {
       alignItems: "center",
       justifyContent: "space-between",
       gap: 12,
-      borderBottom: `1px solid ${COLORS.line}`,
+      borderBottom: "3px solid #171714",
       paddingBottom: 10,
       marginBottom: 10,
     }}>
@@ -145,7 +152,7 @@ function OverviewTile({ label, value, icon }: { label: string; value: string | n
     <div style={{
       minWidth: 0,
       boxSizing: "border-box",
-      padding: "8px 10px",
+      padding: "8px 9px",
       borderRadius: 12,
       border: "2px solid rgba(23,23,20,0.88)",
       background: "#ffffff",
@@ -178,7 +185,7 @@ function OverviewTile({ label, value, icon }: { label: string; value: string | n
           marginTop: 5,
           color: "#171714",
           fontFamily: "'Aptos', 'Trebuchet MS', sans-serif",
-          fontSize: String(value).length > 7 ? 32 : 38,
+        fontSize: String(value).length > 8 ? 34 : 42,
           lineHeight: 0.98,
           fontWeight: 900,
           letterSpacing: "-0.035em",
@@ -200,6 +207,7 @@ export function DashboardStoryCard({ data }: DashboardStoryCardProps) {
   const trainingMetrics = Object.entries(data.trainingStats || {})
     .filter(([key, value]) => key !== "conditioningTime" && Number.isFinite(Number(value)) && Number(value) > 0)
     .map(([key, value]) => ({
+      key,
       label: TRAINING_LABELS[key] || humanizeKey(key),
       value: key.toLowerCase().includes("pct") ? `${metricValue(Number(value))}%` : metricValue(Number(value)),
     }));
@@ -226,7 +234,7 @@ export function DashboardStoryCard({ data }: DashboardStoryCardProps) {
         flexDirection: "column",
         gap: 14,
         color: COLORS.ink,
-        background: "linear-gradient(155deg, #ffffff 0%, #f4f2ed 54%, #eeece6 100%)",
+      background: "linear-gradient(155deg, #ffffff 0%, #ffffff 52%, #f7f7f7 100%)",
         fontFamily: "'Aptos', 'Trebuchet MS', sans-serif",
         WebkitFontSmoothing: "antialiased",
         textRendering: "geometricPrecision",
@@ -334,13 +342,13 @@ export function DashboardStoryCard({ data }: DashboardStoryCardProps) {
       </section>
 
       <section aria-label="Training metrics" style={{
-        flex: `0 0 ${Math.max(208, 81 + Math.ceil(trainingMetrics.length / 4) * 42)}px`,
+      flex: `0 0 ${Math.max(208, 81 + Math.ceil(trainingMetrics.length / 4) * 49)}px`,
         minHeight: 0,
         boxSizing: "border-box",
         padding: "14px 17px",
-        border: `1px solid ${COLORS.line}`,
+        border: "none",
         borderRadius: 12,
-        background: `linear-gradient(135deg, ${COLORS.panel}, #f5f3ee)`,
+        background: "#ffffff",
         overflow: "hidden",
       }}>
         <SectionHeading title="Training Metrics" detail={`${trainingMetrics.length} tracked`} />
@@ -350,32 +358,57 @@ export function DashboardStoryCard({ data }: DashboardStoryCardProps) {
             gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
             gap: "5px 10px",
           }}>
-            {trainingMetrics.map((metric) => <div key={metric.label} style={{
-              minWidth: 0,
-              minHeight: 37,
-              padding: "5px 7px",
-              boxSizing: "border-box",
-              borderRadius: 6,
-              background: "#ffffff",
-              border: "1px solid rgba(23,23,20,0.09)",
-            }}>
-              <div style={{
-                color: COLORS.quiet,
-                fontSize: 9,
-                lineHeight: 1.1,
-                fontWeight: 800,
-                letterSpacing: "0.045em",
-                textTransform: "uppercase",
-                overflowWrap: "anywhere",
-              }}>{metric.label}</div>
-              <div style={{
-                marginTop: 4,
-                color: COLORS.ink,
-                fontSize: 16,
-                lineHeight: 1,
-                fontWeight: 900,
-              }}>{metric.value}</div>
-            </div>)}
+            {trainingMetrics.map((metric) => {
+              const Icon = trainingMetricIcon(metric.key);
+              return <div key={metric.label} style={{
+                minWidth: 0,
+                minHeight: 44,
+                padding: "5px 7px",
+                boxSizing: "border-box",
+                display: "flex",
+                alignItems: "center",
+                gap: 7,
+                borderRadius: 8,
+                background: "#ffffff",
+                border: "1.25px solid rgba(23,23,20,0.22)",
+                borderLeft: "3px solid rgba(249,115,22,0.88)",
+                boxShadow: "0 2px 5px rgba(23,23,20,0.07)",
+              }}>
+                <div style={{
+                  width: 25,
+                  height: 25,
+                  flex: "0 0 25px",
+                  display: "grid",
+                  placeItems: "center",
+                  border: "1px solid rgba(23,23,20,0.42)",
+                  borderRadius: 6,
+                  color: "#ffffff",
+                  background: "linear-gradient(145deg, #3a3a3a 0%, #171717 58%, #080808 100%)",
+                  boxShadow: "inset 0 1px 0 rgba(255,255,255,0.16)",
+                }}><Icon size={15} strokeWidth={1.8} /></div>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{
+                    color: "#73716a",
+                    fontFamily: "'Arial Narrow', 'Franklin Gothic Medium', Impact, sans-serif",
+                    fontSize: 9,
+                    lineHeight: 1.05,
+                    fontWeight: 900,
+                    letterSpacing: "0.045em",
+                    textTransform: "uppercase",
+                    overflowWrap: "anywhere",
+                  }}>{metric.label}</div>
+                  <div style={{
+                    marginTop: 3,
+                    color: "#171714",
+                    fontSize: 16,
+                    lineHeight: 1,
+                    fontWeight: 900,
+                    whiteSpace: "nowrap",
+                    fontVariantNumeric: "tabular-nums",
+                  }}>{metric.value}</div>
+                </div>
+              </div>;
+            })}
           </div>
         ) : (
           <div style={{ color: COLORS.secondary, fontSize: 15, lineHeight: 1.35, padding: "16px 2px" }}>
@@ -389,9 +422,9 @@ export function DashboardStoryCard({ data }: DashboardStoryCardProps) {
         minHeight: 160,
         boxSizing: "border-box",
         padding: "13px 17px",
-        border: `1px solid ${COLORS.line}`,
+        border: "none",
         borderRadius: 12,
-        background: `linear-gradient(135deg, ${COLORS.panel}, #f5f3ee)`,
+        background: "#ffffff",
         overflow: "hidden",
       }}>
         <SectionHeading title="Time by Category" detail={categories.length ? `${categories.length} categories` : undefined} />
