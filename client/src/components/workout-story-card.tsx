@@ -109,9 +109,9 @@ function MetricIcon({ kind }: { kind: "time" | "attempts" | "made" | "accuracy" 
 
   return (
     <span style={{
-      width: 38,
-      height: 38,
-      flex: "0 0 38px",
+      width: 48,
+      height: 48,
+      flex: "0 0 48px",
       display: "grid",
       placeItems: "center",
       border: "1px solid rgba(249,115,22,0.8)",
@@ -119,7 +119,7 @@ function MetricIcon({ kind }: { kind: "time" | "attempts" | "made" | "accuracy" 
       background: "#050505",
       boxSizing: "border-box",
     }}>
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" {...common}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" {...common}>
         {kind === "time" && <>
           <circle cx="12" cy="12" r="8.5" />
           <path d="M12 7v5l3.2 2" />
@@ -158,12 +158,12 @@ function MetricCard({
       minWidth: 0,
       boxSizing: "border-box",
       height: "100%",
-      padding: "12px 13px",
+      padding: "12px 11px",
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
-      border: "1px solid #272727",
-      borderRadius: 10,
+      border: "1.5px solid #3f3f46",
+      borderRadius: 12,
       background: "#050505",
     }}>
       <div style={{
@@ -171,23 +171,23 @@ function MetricCard({
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        gap: 10,
+        gap: 12,
       }}>
         <MetricIcon kind={icon} />
         <div style={{ minWidth: 0 }}>
           <div style={{
             color: "#a1a1aa",
-            fontSize: 9,
+            fontSize: 10,
             lineHeight: 1.15,
             fontWeight: 700,
-            letterSpacing: "0.08em",
+            letterSpacing: "0.09em",
             textTransform: "uppercase",
           }}>{label}</div>
           <div style={{
             marginTop: 7,
             color: "#ffffff",
             fontFamily: "'Arial Narrow', 'Franklin Gothic Medium', Impact, sans-serif",
-            fontSize: String(value).length > 8 ? 27 : 34,
+            fontSize: String(value).length > 8 ? 28 : 36,
             lineHeight: 0.98,
             fontWeight: 950,
             letterSpacing: "-0.025em",
