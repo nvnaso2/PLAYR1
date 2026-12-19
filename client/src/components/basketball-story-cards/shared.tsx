@@ -63,7 +63,7 @@ export function resultTone(value?: string | null) {
   const normalized = value?.trim().toLowerCase();
   if (normalized === "w" || normalized === "win" || normalized === "won") return C.green;
   if (normalized === "l" || normalized === "loss" || normalized === "lost") return C.red;
-  return C.orangeLight;
+  return "#f97316";
 }
 
 export function StoryFrame({
@@ -88,7 +88,7 @@ export function StoryFrame({
         flexDirection: "column",
          gap: 16,
         color: C.ink,
-        background: type === "CAREER" ? "#ffffff" : "linear-gradient(155deg, #ffffff 0%, #f4f2ed 54%, #eeece6 100%)",
+        background: "#ffffff",
         fontFamily: "'Aptos', 'Trebuchet MS', sans-serif",
         WebkitFontSmoothing: "antialiased",
         textRendering: "geometricPrecision",
@@ -118,7 +118,7 @@ export function StoryFrame({
   );
 }
 
-export function StoryBrandHeader({ label, tone }: { label: string; tone?: "career" }) {
+export function StoryBrandHeader({ label, tone }: { label: string; tone?: "career" | "season" | "game" }) {
   return (
     <div style={{
       position: "relative",
@@ -141,7 +141,7 @@ export function StoryBrandHeader({ label, tone }: { label: string; tone?: "caree
          <span style={{ color: C.ink, fontSize: 29, fontWeight: 950, letterSpacing: "0.16em" }}>PLAYR1</span>
       </div>
       <div style={{
-         color: tone === "career" ? "#f97316" : C.orangeLight,
+         color: tone ? "#f97316" : C.orangeLight,
          fontSize: 31,
         fontWeight: 900,
         letterSpacing: "0.2em",

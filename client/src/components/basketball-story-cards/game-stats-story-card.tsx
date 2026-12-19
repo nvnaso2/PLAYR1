@@ -4,17 +4,15 @@ import {
   formatStat,
   PlayerIdentity,
   StoryBrandHeader,
-  StoryFooter,
   StoryFrame,
-  StoryPanel,
-  StorySectionTitle,
-  MetricCell,
   MadeAttempt,
   type BasketballStoryIdentity,
   type MaybeNumber,
   STORY_COLORS,
   resultTone,
 } from "./shared";
+
+const STORY_ORANGE = "#f97316";
 
 export type GameStatsStoryData = BasketballStoryIdentity & {
   opponent?: string | null;
@@ -46,7 +44,7 @@ export function GameStatsStoryCard({ data }: { data: GameStatsStoryData }) {
 
   return (
     <StoryFrame type="GAME">
-      <StoryBrandHeader label="Game day" />
+      <StoryBrandHeader label="Game day" tone="game" />
       <PlayerIdentity identity={data} />
 
       <section style={{
@@ -56,60 +54,54 @@ export function GameStatsStoryCard({ data }: { data: GameStatsStoryData }) {
         display: "flex",
         flexDirection: "column",
         justifyContent: "center",
-        alignItems: "center",
-        textAlign: "center",
-        padding: "22px 28px",
-        borderTop: `1px solid ${C.line}`,
-        borderBottom: `1px solid ${C.line}`,
-        background: "linear-gradient(100deg, #f5f3ee, #ffffff 50%, #f5f3ee)",
+        padding: "24px 30px",
+        background: "#171714",
+        color: "#ffffff",
       }}>
-        <div style={{ color: C.secondary, fontSize: 36, fontWeight: 850, letterSpacing: "0.12em", textTransform: "uppercase" }}>
+        <div style={{ color: "rgba(255,255,255,0.78)", fontSize: 34, fontWeight: 850, letterSpacing: "0.12em", textTransform: "uppercase" }}>
           {data.opponent?.trim() ? `vs ${data.opponent.trim()}` : "Opponent not recorded"}
         </div>
-        {hasScore ? <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 28, marginTop: 18 }}>
-          <div style={{ textAlign: "center" }}>
+        {hasScore ? <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-start", gap: 30, marginTop: 16 }}>
+          <div style={{ textAlign: "left" }}>
             <div style={{
-              color: C.orangeLight,
+              color: STORY_ORANGE,
               fontFamily: "'Arial Narrow', 'Franklin Gothic Medium', Impact, sans-serif",
               fontSize: 91,
               lineHeight: 0.85,
               fontWeight: 950,
               letterSpacing: "-0.04em",
             }}>{formatStat(data.teamScore, 0)}</div>
-            <div style={{ marginTop: 10, color: C.quiet, fontSize: 30, fontWeight: 900, letterSpacing: "0.15em", textTransform: "uppercase" }}>Your team</div>
+            <div style={{ marginTop: 8, color: "rgba(255,255,255,0.68)", fontSize: 26, fontWeight: 900, letterSpacing: "0.15em", textTransform: "uppercase" }}>Your team</div>
           </div>
-          <div style={{ color: C.quiet, fontSize: 31, fontWeight: 500 }}>—</div>
-          <div style={{ textAlign: "center" }}>
+          <div style={{ color: "rgba(255,255,255,0.45)", fontSize: 31, fontWeight: 500 }}>—</div>
+          <div style={{ textAlign: "left" }}>
             <div style={{
-              color: C.ink,
+              color: "#ffffff",
               fontFamily: "'Arial Narrow', 'Franklin Gothic Medium', Impact, sans-serif",
               fontSize: 91,
               lineHeight: 0.85,
               fontWeight: 950,
               letterSpacing: "-0.04em",
             }}>{formatStat(data.opponentScore, 0)}</div>
-            <div style={{ marginTop: 10, color: C.quiet, fontSize: 30, fontWeight: 900, letterSpacing: "0.15em", textTransform: "uppercase" }}>Opponent</div>
+            <div style={{ marginTop: 8, color: "rgba(255,255,255,0.68)", fontSize: 26, fontWeight: 900, letterSpacing: "0.15em", textTransform: "uppercase" }}>Opponent</div>
           </div>
         </div> : <div style={{
-          marginTop: 25,
-          color: C.quiet,
+          marginTop: 18,
+          color: "rgba(255,255,255,0.68)",
           fontSize: 32,
           fontWeight: 800,
           letterSpacing: "0.13em",
           textTransform: "uppercase",
         }}>Score not recorded</div>}
-        <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 18 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 15, marginTop: 17, paddingTop: 13, borderTop: "1px solid rgba(255,255,255,0.34)" }}>
           {data.result?.trim() && <span style={{
             color: resultTone(data.result),
-            border: `1px solid ${resultTone(data.result)}66`,
-            borderRadius: 5,
-            padding: "5px 11px",
-            fontSize: 29,
+            fontSize: 26,
             fontWeight: 950,
             letterSpacing: "0.14em",
             textTransform: "uppercase",
           }}>{data.result.trim()}</span>}
-          <span style={{ color: C.quiet, fontSize: 30, fontWeight: 750 }}>{formatDate(data.gameDate)}</span>
+          <span style={{ color: "rgba(255,255,255,0.7)", fontSize: 28, fontWeight: 750 }}>{formatDate(data.gameDate)}</span>
         </div>
       </section>
 
@@ -118,17 +110,16 @@ export function GameStatsStoryCard({ data }: { data: GameStatsStoryData }) {
         zIndex: 1,
         flex: "1 1 302px",
         display: "grid",
-        gridTemplateColumns: "1.08fr 0.92fr",
-        overflow: "hidden",
-        border: `1px solid ${C.line}`,
-        borderRadius: 4,
-        background: "linear-gradient(130deg, #ffffff, #f5f3ee 72%)",
+        gridTemplateColumns: "0.85fr 1.15fr",
+        borderTop: "3px solid #171714",
+        borderBottom: "1px solid rgba(23,23,20,0.35)",
+        background: "#ffffff",
       }}>
-        <div style={{ padding: "27px 32px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
-          <div style={{ color: C.orangeLight, fontSize: 33, fontWeight: 900, letterSpacing: "0.2em", textTransform: "uppercase" }}>Points</div>
+        <div style={{ padding: "20px 24px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
+          <div style={{ color: C.ink, fontSize: 30, fontWeight: 950, letterSpacing: "0.2em", textTransform: "uppercase" }}>Points</div>
           <div style={{
             marginTop: 10,
-            color: C.orangeLight,
+            color: STORY_ORANGE,
             fontFamily: "'Arial Narrow', 'Franklin Gothic Medium', Impact, sans-serif",
             fontSize: 142,
             lineHeight: 0.78,
@@ -139,47 +130,59 @@ export function GameStatsStoryCard({ data }: { data: GameStatsStoryData }) {
         <div style={{
           display: "grid",
           gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+          gridTemplateRows: "repeat(2, minmax(0, 1fr))",
           alignContent: "center",
-          gap: 8,
-          padding: "24px 22px",
-          borderLeft: "1px solid rgba(233,104,29,0.24)",
-          background: "rgba(23,23,20,0.025)",
+          padding: "14px 18px",
+          borderLeft: "2px solid #171714",
         }}>
           {[
             { label: "Rebounds", value: data.rebounds },
             { label: "Assists", value: data.assists },
             { label: "Steals", value: data.steals },
             { label: "Blocks", value: data.blocks },
-          ].map((item, index) => <MetricCell key={item.label} label={item.label} value={formatStat(item.value, 0)} accent={index === 1} />)}
+          ].map((item, index) => <div key={item.label} style={{
+            minWidth: 0,
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "center",
+            padding: "11px 16px",
+            borderRight: index % 2 === 0 ? "1px solid rgba(23,23,20,0.32)" : "none",
+            borderBottom: index < 2 ? "1px solid rgba(23,23,20,0.32)" : "none",
+          }}>
+            <span style={{ color: C.quiet, fontSize: 25, fontWeight: 850, letterSpacing: "0.1em", textTransform: "uppercase" }}>{item.label}</span>
+            <span style={{ marginTop: 5, color: C.ink, fontFamily: "'Arial Narrow', 'Franklin Gothic Medium', Impact, sans-serif", fontSize: 55, lineHeight: 0.9, fontWeight: 950 }}>{formatStat(item.value, 0)}</span>
+          </div>)}
         </div>
       </section>
 
-      <StoryPanel style={{ flex: "1 1 272px" }}>
-        <StorySectionTitle detail="Made / attempted">Shooting performance</StorySectionTitle>
-        <div style={{ display: "flex", flexDirection: "column" }}>
+      <section style={{ position: "relative", zIndex: 1, flex: "1 1 272px", minHeight: 0, padding: "16px 12px 5px", borderTop: "3px solid #171714", display: "flex", flexDirection: "column" }}>
+        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 16, marginBottom: 6 }}>
+          <span style={{ color: C.ink, fontSize: 34, fontWeight: 950, letterSpacing: "0.14em", textTransform: "uppercase" }}>Shooting performance</span>
+          <span style={{ color: C.quiet, fontSize: 24, fontWeight: 850, letterSpacing: "0.1em", textTransform: "uppercase" }}>Made / attempted</span>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
           {shots.map((shot, index) => (
             <div key={shot.label} style={{
-              minHeight: 69,
+              flex: "1 1 0",
               display: "grid",
               gridTemplateColumns: "76px minmax(0, 1fr) 125px 125px",
               alignItems: "center",
               gap: 13,
-              borderBottom: index < shots.length - 1 ? "1px solid rgba(23,23,20,0.11)" : "none",
+              borderBottom: index < shots.length - 1 ? "1px solid rgba(23,23,20,0.35)" : "none",
             }}>
-               <span style={{ color: C.orangeLight, fontSize: 31, fontWeight: 950, letterSpacing: "0.08em" }}>{shot.tag}</span>
+               <span style={{ color: STORY_ORANGE, fontSize: 31, fontWeight: 950, letterSpacing: "0.08em" }}>{shot.tag}</span>
                <span style={{ color: C.secondary, fontSize: 33, fontWeight: 750 }}>{shot.label}</span>
                <span style={{ color: C.ink, fontSize: 34, fontWeight: 850, textAlign: "right" }}>
                 <MadeAttempt made={shot.made} attempted={shot.attempted} />
               </span>
-               <span style={{ color: C.orangeLight, fontSize: 35, fontWeight: 900, textAlign: "right" }}>
+               <span style={{ color: index === 0 ? STORY_ORANGE : C.ink, fontSize: 35, fontWeight: 900, textAlign: "right" }}>
                 {formatPct(null, shot.made, shot.attempted)}
               </span>
             </div>
           ))}
         </div>
-      </StoryPanel>
+      </section>
 
-      <StoryFooter note="Keep showing up" />
     </StoryFrame>
   );
 }
