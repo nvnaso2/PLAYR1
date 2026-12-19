@@ -243,17 +243,17 @@ function DrillTile({
       gridTemplateColumns: `${veryDense ? 21 : 25}px minmax(0, 1fr)`,
       alignItems: "center",
       gap: veryDense ? 5 : 8,
-      padding: veryDense ? "2px 5px" : dense ? "4px 7px" : "6px 9px",
+      padding: veryDense ? "0 5px" : dense ? "4px 7px" : "6px 9px",
       borderRadius: 8,
-      border: "1px solid rgba(23,23,20,0.14)",
-      borderLeft: "2px solid rgba(249,115,22,0.78)",
+      border: "1.25px solid rgba(23,23,20,0.22)",
+      borderLeft: "3px solid rgba(249,115,22,0.88)",
       background: "#ffffff",
       boxShadow: "0 2px 5px rgba(23,23,20,0.07)",
     }}>
       <span style={{
         color: C.orangeLight,
         fontFamily: "'Arial Narrow', 'Franklin Gothic Medium', Impact, sans-serif",
-        fontSize: veryDense ? 9 : dense ? 10 : 12,
+        fontSize: veryDense ? 9 : dense ? 11 : 13,
         fontWeight: 900,
         letterSpacing: "0.045em",
       }}>{String(index + 1).padStart(2, "0")}</span>
@@ -263,7 +263,7 @@ function DrillTile({
         display: "flex",
         flexDirection: "column",
         justifyContent: "center",
-        gap: veryDense ? 1 : 3,
+        gap: veryDense ? 0 : 3,
         overflow: "visible",
       }}>
         <div style={{
@@ -277,8 +277,8 @@ function DrillTile({
             minWidth: 0,
             color: "#111111",
             fontFamily: "'Arial Narrow', 'Franklin Gothic Medium', Impact, sans-serif",
-            fontSize: veryDense ? 10 : dense ? 12 : 15,
-            lineHeight: 1.05,
+            fontSize: veryDense ? 10 : dense ? 13 : 16,
+            lineHeight: veryDense ? 0.98 : 1.05,
             fontWeight: 950,
             letterSpacing: "-0.015em",
             textTransform: "uppercase",
@@ -288,9 +288,9 @@ function DrillTile({
         <div style={{
           minWidth: 0,
           color: dense ? "#45443f" : "#73716a",
-          fontSize: veryDense ? 7 : dense ? 8 : 10,
-          lineHeight: 1.08,
-          fontWeight: 650,
+          fontSize: veryDense ? 7 : dense ? 9 : 11,
+          lineHeight: veryDense ? 0.95 : 1.08,
+          fontWeight: 700,
           overflowWrap: "anywhere",
         }}>{allStats || "No drill stats logged"}</div>
       </div>
@@ -483,7 +483,6 @@ export function WorkoutStoryCard({ data }: WorkoutStoryCardProps) {
         padding: "17px 19px 16px",
         display: "flex",
         flexDirection: "column",
-        border: "1px solid rgba(23,23,20,0.12)",
         borderRadius: 12,
         background: "#ffffff",
       }}>
@@ -499,7 +498,7 @@ export function WorkoutStoryCard({ data }: WorkoutStoryCardProps) {
           <div>
             <div style={{
               color: C.orangeLight,
-              fontSize: 11,
+              fontSize: 12,
               lineHeight: 1,
               fontWeight: 900,
               letterSpacing: "0.19em",
@@ -509,7 +508,7 @@ export function WorkoutStoryCard({ data }: WorkoutStoryCardProps) {
               marginTop: 6,
               color: C.ink,
               fontFamily: "'Arial Narrow', 'Franklin Gothic Medium', Impact, sans-serif",
-              fontSize: 26,
+              fontSize: 28,
               lineHeight: 1,
               fontWeight: 900,
               letterSpacing: "0.005em",
@@ -521,7 +520,7 @@ export function WorkoutStoryCard({ data }: WorkoutStoryCardProps) {
             alignItems: "baseline",
             gap: 9,
             color: C.secondary,
-            fontSize: 12,
+            fontSize: 13,
             fontWeight: 750,
             letterSpacing: "0.1em",
             textTransform: "uppercase",
@@ -529,7 +528,7 @@ export function WorkoutStoryCard({ data }: WorkoutStoryCardProps) {
             <span style={{
               color: C.orangeLight,
               fontFamily: "'Arial Narrow', Impact, sans-serif",
-              fontSize: 31,
+              fontSize: 33,
               fontWeight: 950,
               letterSpacing: "-0.03em",
             }}>{String(drillLength).padStart(2, "0")}</span>
