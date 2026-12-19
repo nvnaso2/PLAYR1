@@ -19,6 +19,12 @@ Style the completed-drills area after the workout preview: an inset rounded off-
 
 Dashboard stories remain period-focused summary metrics and time by category, followed by a large shooting chart at the bottom. Omit conditioning time, recent progress, and training activity. Use dark court lines on the light card surface so the shot chart stays visible.
 
+The dashboard share story's three summary stat tiles should match the completed-workout recap metrics: white cards with dark borders, a dark glass-like icon tile and white icon, and dark text in a horizontal icon-left/text-right layout.
+
+**Why:** The user asked the dashboard share stats to match the approved workout-share stat aesthetic exactly.
+
+**How to apply:** Apply this to the summary tiles for drills, trained time, and streak without changing the dashboard story's separate content or layout.
+
 Basketball Career, Season, and Game stories are distinct 9:16 cards. Use the shared white/off-white story surface and restrained orange accents; show team name rather than school name. Scale large scoring and record values to their card widths, and keep made/attempted shooting totals on one row.
 
 **Why:** The user requested the existing share stories adopt the white workout-preview aesthetic, while preserving each story's own purpose and content.

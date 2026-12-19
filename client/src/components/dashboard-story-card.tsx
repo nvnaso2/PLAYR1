@@ -145,43 +145,45 @@ function OverviewTile({ label, value, icon }: { label: string; value: string | n
     <div style={{
       minWidth: 0,
       boxSizing: "border-box",
-      padding: "14px 16px",
-      borderRadius: 10,
-      border: `1px solid ${COLORS.line}`,
-      background: "linear-gradient(145deg, #ffffff, #f5f3ee)",
+      padding: "8px 10px",
+      borderRadius: 12,
+      border: "2px solid rgba(23,23,20,0.88)",
+      background: "#ffffff",
       display: "flex",
       alignItems: "center",
-      gap: 14,
+      gap: 10,
     }}>
       <div style={{
-        width: 42,
-        height: 42,
-        flex: "0 0 42px",
+        width: 48,
+        height: 48,
+        flex: "0 0 48px",
         display: "grid",
         placeItems: "center",
         borderRadius: 9,
-        color: COLORS.orange,
-        border: "1px solid rgba(233,104,29,0.34)",
-        background: "rgba(233,104,29,0.07)",
-      }}><Icon size={23} strokeWidth={1.8} /></div>
+        color: "#ffffff",
+        border: "1px solid rgba(23,23,20,0.42)",
+        background: "linear-gradient(145deg, #3a3a3a 0%, #171717 58%, #080808 100%)",
+        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.16)",
+      }}><Icon size={26} strokeWidth={1.8} /></div>
       <div style={{ minWidth: 0 }}>
         <div style={{
-          color: COLORS.quiet,
-          fontSize: 10,
-          lineHeight: 1.1,
-          fontWeight: 850,
-          letterSpacing: "0.12em",
+          color: "#73716a",
+          fontSize: 12,
+          lineHeight: 1.05,
+          fontWeight: 750,
+          letterSpacing: "0.07em",
           textTransform: "uppercase",
         }}>{label}</div>
         <div style={{
-          marginTop: 6,
-          color: COLORS.ink,
-          fontFamily: "'Arial Narrow', 'Franklin Gothic Medium', Impact, sans-serif",
-          fontSize: String(value).length > 7 ? 29 : 36,
+          marginTop: 5,
+          color: "#171714",
+          fontFamily: "'Aptos', 'Trebuchet MS', sans-serif",
+          fontSize: String(value).length > 7 ? 32 : 38,
           lineHeight: 0.98,
-          fontWeight: 950,
-          letterSpacing: "-0.025em",
+          fontWeight: 900,
+          letterSpacing: "-0.035em",
           whiteSpace: "nowrap",
+          fontVariantNumeric: "tabular-nums",
         }}>{value}</div>
       </div>
     </div>
