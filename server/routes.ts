@@ -64,6 +64,7 @@ import { getMicroQuiz } from "@shared/micro-quizzes";
 import { insertTrainingLogSchema, insertUserVideoSchema, insertUserProfileSchema, insertDrillSchema, insertDrillMetricSchema, insertVideoLibrarySchema, insertPdfLibrarySchema, insertMetricTemplateSchema, insertCareerProfileSchema, insertChallengeSchema, insertTeamAwardSchema, insertSeasonSchema, insertGameSchema, insertPlayerProfileSchema, PROFILE_DISPLAY_STAT_KEYS, PLAYER_CARD_CAREER_STAT_KEYS, insertTrainerTeamSchema, insertDrillAssignmentSchema, insertTeamClubSchema, insertLeagueSchema, games, seasons, personalRecords, teamAwards, userProfiles, teamClubs, leagues, trainerProfiles, trainerVideos, insertTrainerVideoSchema, trainerPlayerAssignments, insertTrainingLocationSchema, insertTrainerProfileLocationSchema, trainingSessions, trainerPlayers, messages, careerProfiles, trophyRoomRecordPreferences, playerTrainerConnections, playerProfiles, playerSetupProfiles, drills, trainingLogs, trainingLogMetrics, feedbackComments, insertProgramSchema, insertProgramItemSchema, insertEventSchema, events, insertStatChallengeSchema, programEnrollments, coachPUsage, friendships, userFollows, analyticsEvents, leadMagnetSubmissions, shootingConfidenceRecords, streakChallengeParticipants, FRIEND_ACTIVITY_TYPES, type FriendActivityType, CUSTOM_WORKOUT_REQUEST_STATUSES, DRILL_REVIEW_STAGES, DRILL_TAG_REVIEW_NEEDS, DRILL_CATEGORIES, DIFFICULTY_LEVELS } from "@shared/schema";
 import { getUncachableStripeClient } from "./stripeClient";
 import { WebhookHandlers } from "./webhookHandlers";
+import { isValidRevenueCatWebhookAuthorization, processRevenueCatWebhook, refreshRevenueCatEntitlement } from "./revenuecat";
 import { JOURNAL_PROMPTS } from "@shared/journalPrompts";
 import { LEAD_MAGNET_IDS, validateAndScoreLeadMagnetSubmission } from "@shared/lead-magnet-submissions";
 import {
@@ -540,17 +541,27 @@ export async function registerRoutes(
     ]);
     const stripeActive = user?.subscriptionPlan === "pro" &&
       (user.subscriptionStatus === "active" || user.subscriptionStatus === "trialing");
+    const revenueCatActive = user?.revenuecatProActive === true &&
+      (!user.revenuecatProExpiresAt || user.revenuecatProExpiresAt.getTime() > Date.now());
     const isInfinity = user?.subscriptionPlan === "pro-infinity";
-    const isPro = stripeActive || isInfinity;
+    const isPro = stripeActive || revenueCatActive || isInfinity;
+    const billingSource = isInfinity ? "pro-infinity" : stripeActive ? "stripe" : revenueCatActive ? "app_store" : null;
     const isCoachPUnlimited = user?.coachPUnlimited === true;
     const used = usageResult[0]?.questionCount ?? 0;
     const coachPIsUnlimited = isPro || isCoachPUnlimited;
     return {
       plan: isInfinity ? "pro-infinity" : isPro ? "pro" : "free",
-      status: isInfinity ? "pro-infinity" : user?.subscriptionStatus ?? "free",
-      interval: user?.subscriptionPriceInterval ?? null,
-      currentPeriodEnd: user?.subscriptionCurrentPeriodEnd ?? null,
-      cancelAtPeriodEnd: user?.subscriptionCancelAtPeriodEnd ?? false,
+      status: isInfinity ? "pro-infinity" : stripeActive ? user?.subscriptionStatus ?? "active" : revenueCatActive ? "active" : user?.subscriptionStatus ?? "free",
+      billingSource,
+      interval: billingSource === "app_store"
+        ? user?.revenuecatProProductId?.toLowerCase().includes("annual") ? "year" : "month"
+        : user?.subscriptionPriceInterval ?? null,
+      currentPeriodEnd: billingSource === "app_store"
+        ? user?.revenuecatProExpiresAt ?? null
+        : user?.subscriptionCurrentPeriodEnd ?? null,
+      cancelAtPeriodEnd: billingSource === "app_store"
+        ? user?.revenuecatProWillRenew === false
+        : user?.subscriptionCancelAtPeriodEnd ?? false,
       coachP: {
         used,
         limit: coachPIsUnlimited ? null : FREE_COACH_P_LIMIT,
@@ -1101,6 +1112,30 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Failed to load subscription:", error);
       res.status(500).json({ message: "Failed to load subscription" });
+    }
+  });
+
+  app.post("/api/billing/revenuecat/refresh", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    try {
+      await refreshRevenueCatEntitlement(req.user.claims.sub);
+      res.json(await getSubscriptionSnapshot(req.user.claims.sub));
+    } catch (error) {
+      console.error("Failed to verify RevenueCat subscription:", error);
+      res.status(503).json({ message: "Could not verify the App Store subscription yet. Please try again." });
+    }
+  });
+
+  app.post("/api/revenuecat/webhook", async (req, res) => {
+    const authorization = typeof req.headers.authorization === "string" ? req.headers.authorization : undefined;
+    if (!isValidRevenueCatWebhookAuthorization(authorization)) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+    try {
+      const result = await processRevenueCatWebhook(req.body);
+      res.status(200).json({ received: true, ...result });
+    } catch (error) {
+      console.error("RevenueCat webhook processing failed:", error);
+      res.status(500).json({ message: "RevenueCat webhook processing failed" });
     }
   });
 

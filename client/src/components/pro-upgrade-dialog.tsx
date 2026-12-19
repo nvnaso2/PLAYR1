@@ -12,10 +12,13 @@ import {
 } from "@/components/ui/dialog";
 import { Check, Crown, Loader2 } from "lucide-react";
 import { FREE_PRO_FEATURE_MATRIX, type PlanMatrixValue } from "@shared/free-pro-feature-matrix";
+import { isNativeIosPurchase, useRevenueCatPurchases } from "@/hooks/use-revenuecat-purchases";
+import type { PurchasesPackage } from "@revenuecat/purchases-capacitor";
 
 type SubscriptionState = {
   plan: "free" | "pro" | "pro-infinity";
   status: string;
+  billingSource: "stripe" | "app_store" | "pro-infinity" | null;
   interval: "month" | "year" | null;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
@@ -43,6 +46,9 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [feature, setFeature] = useState<string>();
   const [checkoutStatus, setCheckoutStatus] = useState<"success" | "cancelled" | null>(null);
+  const [storeMessage, setStoreMessage] = useState<string | null>(null);
+  const isNativeIos = isNativeIosPurchase();
+  const nativeStore = useRevenueCatPurchases(open);
 
   const { data: subscription, isLoading, isError, refetch } = useQuery<SubscriptionState>({
     queryKey: ["/api/billing/subscription"],
@@ -73,6 +79,48 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
     },
     onSuccess: ({ url }) => {
       window.location.href = url;
+    },
+  });
+
+  const monthlyPackage = nativeStore.offerings.find((item) => item.identifier === "$rc_monthly");
+  const annualPackage = nativeStore.offerings.find((item) => item.identifier === "$rc_annual");
+
+  const nativePurchase = useMutation({
+    mutationFn: (aPackage: PurchasesPackage) => nativeStore.purchasePackage(aPackage),
+    onMutate: () => setStoreMessage(null),
+    onSuccess: ({ verifiedActive, customerHasPro }) => {
+      if (verifiedActive) {
+        setCheckoutStatus("success");
+        setStoreMessage("Your App Store subscription is active.");
+        void refetch();
+      } else {
+        setStoreMessage(customerHasPro
+          ? "Apple confirmed the purchase. PLAYR1 is still syncing your access."
+          : "Apple has not confirmed an active subscription yet. Your access will update after confirmation.");
+      }
+    },
+    onError: (error) => {
+      setStoreMessage(nativeStore.isPurchaseCancelled(error)
+        ? "Purchase canceled. Your plan has not changed."
+        : error instanceof Error ? error.message : "Apple could not complete the purchase.");
+    },
+  });
+
+  const restore = useMutation({
+    mutationFn: () => nativeStore.restorePurchases(),
+    onMutate: () => setStoreMessage(null),
+    onSuccess: ({ verifiedActive, customerHasPro }) => {
+      if (verifiedActive) {
+        setStoreMessage("Your App Store subscription has been restored.");
+        void refetch();
+      } else {
+        setStoreMessage(customerHasPro
+          ? "Apple found your purchase. PLAYR1 is still syncing your access."
+          : "No active PLAYR1 Pro subscription was found for this Apple account.");
+      }
+    },
+    onError: (error) => {
+      setStoreMessage(error instanceof Error ? error.message : "Purchases could not be restored.");
     },
   });
 
@@ -120,12 +168,16 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
                     ) : (
                       <Button
                         type="button"
-                        onClick={() => checkout.mutate("month")}
-                        disabled={checkout.isPending}
+                        onClick={() => isNativeIos
+                          ? monthlyPackage && nativePurchase.mutate(monthlyPackage)
+                          : checkout.mutate("month")}
+                        disabled={isNativeIos
+                          ? nativeStore.setupState !== "ready" || !monthlyPackage || nativePurchase.isPending
+                          : checkout.isPending}
                         aria-label="Free plan. Upgrade to PLAYR1 Pro."
                         className="h-9 min-w-[164px] rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-3 text-[11px] font-black tracking-[0.04em] text-zinc-950 shadow-[0_0_18px_rgba(249,115,22,0.35)] transition hover:brightness-110 hover:shadow-[0_0_24px_rgba(249,115,22,0.5)] focus-visible:ring-2 focus-visible:ring-orange-200/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] sm:h-10 sm:px-4"
                       >
-                        {checkout.isPending
+                        {(checkout.isPending || nativePurchase.isPending)
                           ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Opening checkout" />
                           : (
                             <>
@@ -145,7 +197,7 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
               </DialogDescription>
             </DialogHeader>
 
-            {checkoutStatus === "success" && (
+            {checkoutStatus === "success" && !isNativeIos && (
               <div role="status" className="rounded-xl border border-emerald-400/25 bg-emerald-400/[0.08] px-3 py-2 text-xs text-emerald-100">
                 {isPro ? "Your PLAYR1 Pro access is active." : "Checkout completed. We’re confirming your Pro access now."}
               </div>
@@ -153,6 +205,11 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
             {checkoutStatus === "cancelled" && (
               <div role="status" className="rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-xs text-zinc-300">
                 Checkout was cancelled. Your current plan has not changed.
+              </div>
+            )}
+            {storeMessage && (
+              <div role="status" className="rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-xs text-zinc-200">
+                {storeMessage}
               </div>
             )}
 
@@ -218,30 +275,80 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
                   <div className="rounded-xl border border-white/10 bg-white/[0.025] p-3">
                     <div className="mb-3 flex items-center justify-between gap-2">
                       <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-300">PLAYR1 Pro</p>
-                      <p className="text-right text-xs font-semibold text-zinc-100 sm:text-sm">
-                        $9.99 <span className="font-normal text-zinc-400">/ month</span>
-                        <span className="ml-2 text-zinc-400">$99.99 / year</span>
-                      </p>
+                      {isNativeIos ? (
+                        <p className="text-right text-xs font-semibold text-zinc-100 sm:text-sm">
+                          Prices shown by the App Store for your region
+                        </p>
+                      ) : (
+                        <p className="text-right text-xs font-semibold text-zinc-100 sm:text-sm">
+                          $9.99 <span className="font-normal text-zinc-400">/ month</span>
+                          <span className="ml-2 text-zinc-400">$99.99 / year</span>
+                        </p>
+                      )}
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <Button
                         type="button"
-                        onClick={() => checkout.mutate("month")}
-                        disabled={checkout.isPending}
+                        onClick={() => isNativeIos
+                          ? monthlyPackage && nativePurchase.mutate(monthlyPackage)
+                          : checkout.mutate("month")}
+                        disabled={isNativeIos
+                          ? nativeStore.setupState !== "ready" || !monthlyPackage || nativePurchase.isPending
+                          : checkout.isPending}
                         className="h-10 rounded-full border border-orange-400/80 bg-gradient-to-br from-orange-600 via-orange-500 to-orange-700 px-4 text-xs font-black text-zinc-950 shadow-[0_0_16px_rgba(194,65,12,0.28)] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#101011]"
                       >
-                        {checkout.isPending ? "Opening…" : "Monthly · $9.99"}
+                        {isNativeIos
+                          ? nativePurchase.isPending ? "Opening Apple…" : monthlyPackage
+                            ? `Monthly · ${monthlyPackage.product.priceString}`
+                            : nativeStore.offeringsLoading ? "Loading price…" : "Monthly unavailable"
+                          : checkout.isPending ? "Opening…" : "Monthly · $9.99"}
                       </Button>
                       <Button
                         type="button"
                         variant="outline"
-                        onClick={() => checkout.mutate("year")}
-                        disabled={checkout.isPending}
+                        onClick={() => isNativeIos
+                          ? annualPackage && nativePurchase.mutate(annualPackage)
+                          : checkout.mutate("year")}
+                        disabled={isNativeIos
+                          ? nativeStore.setupState !== "ready" || !annualPackage || nativePurchase.isPending
+                          : checkout.isPending}
                         className="h-10 rounded-full border border-white/15 bg-white/[0.03] px-3 text-xs font-semibold text-zinc-100 hover:border-orange-500/50 hover:bg-white/[0.07] focus-visible:ring-2 focus-visible:ring-orange-500"
                       >
-                        Annual · $99.99
+                        {isNativeIos
+                          ? nativePurchase.isPending ? "Opening Apple…" : annualPackage
+                            ? `Annual · ${annualPackage.product.priceString}`
+                            : nativeStore.offeringsLoading ? "Loading price…" : "Annual unavailable"
+                          : "Annual · $99.99"}
                       </Button>
                     </div>
+                    {isNativeIos && (
+                      <div className="mt-3 space-y-2">
+                        {nativeStore.setupState === "missing-config" && (
+                          <p role="alert" className="text-xs text-amber-200">
+                            In-app purchases are not configured on this iOS build.
+                          </p>
+                        )}
+                        {nativeStore.setupState === "error" && (
+                          <p role="alert" className="text-xs text-red-200">
+                            The App Store purchase service could not be started. Try again after reopening the app.
+                          </p>
+                        )}
+                        {nativeStore.offeringsError instanceof Error && (
+                          <p role="alert" className="text-xs text-amber-200">
+                            {nativeStore.offeringsError.message}
+                          </p>
+                        )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => restore.mutate()}
+                          disabled={nativeStore.setupState !== "ready" || restore.isPending}
+                          className="h-9 w-full rounded-full border-white/15 bg-white/[0.03] text-xs font-semibold text-zinc-100 hover:border-orange-500/50 hover:bg-white/[0.07]"
+                        >
+                          {restore.isPending ? "Restoring purchases…" : "Restore App Store purchases"}
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -249,7 +356,9 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => portal.mutate()}
+                    onClick={() => subscription.billingSource === "app_store"
+                      ? void nativeStore.openSubscriptionManagement()
+                      : portal.mutate()}
                     disabled={portal.isPending}
                     className="h-10 w-full rounded-full border-white/15 bg-white/[0.03] text-xs font-semibold text-zinc-100 hover:border-orange-500/50 hover:bg-white/[0.07]"
                   >
@@ -257,9 +366,27 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
                   </Button>
                 )}
 
-                {(checkout.isError || portal.isError) && (
+                {isNativeIos && isPro && subscription.billingSource === "app_store" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => restore.mutate()}
+                    disabled={restore.isPending || nativeStore.setupState !== "ready"}
+                    className="h-9 w-full rounded-full border-white/15 bg-white/[0.03] text-xs font-semibold text-zinc-100 hover:border-orange-500/50 hover:bg-white/[0.07]"
+                  >
+                    {restore.isPending ? "Restoring purchases…" : "Restore App Store purchases"}
+                  </Button>
+                )}
+
+                {(checkout.isError || portal.isError ||
+                  (nativePurchase.isError && !nativeStore.isPurchaseCancelled(nativePurchase.error)) ||
+                  restore.isError) && (
                   <p role="alert" className="rounded-lg border border-red-400/20 bg-red-400/[0.06] px-3 py-2 text-xs text-red-200">
-                    {checkout.error instanceof Error
+                    {nativePurchase.isError && !nativeStore.isPurchaseCancelled(nativePurchase.error)
+                      ? nativePurchase.error instanceof Error ? nativePurchase.error.message : "Apple could not complete the purchase."
+                      : restore.isError
+                        ? restore.error instanceof Error ? restore.error.message : "Purchases could not be restored."
+                    : checkout.error instanceof Error
                       ? checkout.error.message
                       : portal.error instanceof Error
                         ? portal.error.message

@@ -10,6 +10,7 @@ import { getStripeSync } from "./stripeClient";
 import { runApplicationMigrations } from "./appMigrations";
 import { ensureProCatalog } from "./proCatalog";
 import { runNotificationJobs } from "./notification-jobs";
+import { ensureRevenueCatWebhook } from "./revenuecat";
 
 const app = express();
 const httpServer = createServer(app);
@@ -121,6 +122,14 @@ app.use((req, res, next) => {
     console.error("Stripe initialization skipped:", error);
   }
   await registerRoutes(httpServer, app);
+  if (process.env.REVENUECAT_PROJECT_ID && process.env.REVENUECAT_APP_ID) {
+    try {
+      const webhook = await ensureRevenueCatWebhook();
+      log(`RevenueCat ${webhook.environment} webhook ${webhook.created ? "created" : "updated"}`);
+    } catch (error) {
+      console.error("RevenueCat webhook setup failed:", error);
+    }
+  }
   
   // Seed the database with initial data
   try {
