@@ -240,20 +240,20 @@ function DrillTile({
       height: tileHeight,
       boxSizing: "border-box",
       display: "grid",
-      gridTemplateColumns: `${veryDense ? 21 : 25}px minmax(0, 1fr)`,
+      gridTemplateColumns: `${veryDense ? 24 : dense ? 27 : 30}px minmax(0, 1fr)`,
       alignItems: "center",
       gap: veryDense ? 5 : 8,
       padding: veryDense ? "0 5px" : dense ? "4px 7px" : "6px 9px",
       borderRadius: 8,
       border: "1.25px solid rgba(23,23,20,0.22)",
-      borderLeft: "3px solid rgba(249,115,22,0.88)",
+      borderLeft: "4px solid rgba(249,115,22,0.88)",
       background: "#ffffff",
       boxShadow: "0 2px 5px rgba(23,23,20,0.07)",
     }}>
       <span style={{
         color: C.orangeLight,
         fontFamily: "'Arial Narrow', 'Franklin Gothic Medium', Impact, sans-serif",
-        fontSize: veryDense ? 9 : dense ? 11 : 13,
+        fontSize: veryDense ? 9.5 : dense ? 12 : 14,
         fontWeight: 900,
         letterSpacing: "0.045em",
       }}>{String(index + 1).padStart(2, "0")}</span>
@@ -277,7 +277,7 @@ function DrillTile({
             minWidth: 0,
             color: "#111111",
             fontFamily: "'Arial Narrow', 'Franklin Gothic Medium', Impact, sans-serif",
-            fontSize: veryDense ? 10 : dense ? 13 : 16,
+            fontSize: veryDense ? 10.25 : dense ? 13.5 : 16.5,
             lineHeight: veryDense ? 0.98 : 1.05,
             fontWeight: 950,
             letterSpacing: "-0.015em",
@@ -288,7 +288,7 @@ function DrillTile({
         <div style={{
           minWidth: 0,
           color: dense ? "#45443f" : "#73716a",
-          fontSize: veryDense ? 7 : dense ? 9 : 11,
+          fontSize: veryDense ? 7.25 : dense ? 9.5 : 11.5,
           lineHeight: veryDense ? 0.95 : 1.08,
           fontWeight: 700,
           overflowWrap: "anywhere",
@@ -528,7 +528,7 @@ export function WorkoutStoryCard({ data }: WorkoutStoryCardProps) {
             <span style={{
               color: C.orangeLight,
               fontFamily: "'Arial Narrow', Impact, sans-serif",
-              fontSize: 33,
+              fontSize: 35,
               fontWeight: 950,
               letterSpacing: "-0.03em",
             }}>{String(drillLength).padStart(2, "0")}</span>
