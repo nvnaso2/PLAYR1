@@ -61,6 +61,7 @@ VAPID_PRIVATE_KEY = "h_OrIBHy1oAPbNrOt0UUTs3hpGQSyijMPlB5mkZpGp4"
 VAPID_SUBJECT = "mailto:noreply@handlz.co"
 ADMIN_EMAIL = "nvnaso@outlook.com"
 DRILL_CATALOG_SYNC_URL = "https://PLAYR1Basketball.replit.app"
+ONESIGNAL_APP_ID = "c8fe9471-fe34-428b-8fcf-7b4ffc2a58a0"
 
 [postMerge]
 path = "scripts/post-merge.sh"

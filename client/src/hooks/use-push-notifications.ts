@@ -29,7 +29,18 @@ export function usePushNotifications() {
       const { PushNotifications } = await import("@capacitor/push-notifications");
       const result = await PushNotifications.checkPermissions();
       setIsSupported(true);
-      setIsSubscribed(result.receive === "granted");
+      if (result.receive === "granted") {
+        try {
+          await registerNativeDevice();
+          setIsSubscribed(true);
+          setError(null);
+        } catch (error) {
+          setIsSubscribed(false);
+          setError(getPushErrorMessage(error));
+        }
+      } else {
+        setIsSubscribed(false);
+      }
     } catch {
       setIsSupported(false);
     } finally {
@@ -76,39 +87,11 @@ export function usePushNotifications() {
       setIsLoading(false);
       return false;
     }
-    let registrationHandle: { remove: () => Promise<void> } | undefined;
-    let errorHandle: { remove: () => Promise<void> } | undefined;
-    let timeout: number | undefined;
-    let resolveToken!: (value: string) => void;
-    let rejectToken!: (error: Error) => void;
-    const tokenPromise = new Promise<string>((resolve, reject) => {
-      resolveToken = resolve;
-      rejectToken = reject;
-    });
-
-    try {
-      registrationHandle = await PushNotifications.addListener("registration", (token) => {
-        resolveToken(token.value);
-      });
-      errorHandle = await PushNotifications.addListener("registrationError", () => {
-        rejectToken(new Error("The device could not register for push notifications."));
-      });
-      timeout = window.setTimeout(() => {
-        rejectToken(new Error("The device took too long to register for push notifications."));
-      }, 15000);
-      await PushNotifications.register();
-      const token = await tokenPromise;
-      const platform = (window as any).Capacitor?.getPlatform?.() || "ios";
-      await apiRequest("POST", "/api/push/native-token", { token, platform });
-      setIsSubscribed(true);
-      setError(null);
-      return true;
-    } finally {
-      if (timeout !== undefined) window.clearTimeout(timeout);
-      await registrationHandle?.remove();
-      await errorHandle?.remove();
-      setIsLoading(false);
-    }
+    await registerNativeDevice();
+    setIsSubscribed(true);
+    setError(null);
+    setIsLoading(false);
+    return true;
   }
 
   async function subscribeWeb() {
@@ -197,11 +180,44 @@ function getPushErrorMessage(error: unknown): string {
       return "Push notifications are not configured for this environment yet.";
     }
     if (error.message.includes("OneSignal")) {
-      return "OneSignal is not configured for this app yet. Add its App ID and try again.";
+      return "OneSignal could not register this device. Check the App ID and push setup, then try again.";
     }
     return error.message;
   }
   return "Push notifications could not be enabled. Check the browser permission and try again.";
+}
+
+async function registerNativeDevice() {
+  const { PushNotifications } = await import("@capacitor/push-notifications");
+  let registrationHandle: { remove: () => Promise<void> } | undefined;
+  let errorHandle: { remove: () => Promise<void> } | undefined;
+  let timeout: number | undefined;
+  let resolveToken!: (value: string) => void;
+  let rejectToken!: (error: Error) => void;
+  const tokenPromise = new Promise<string>((resolve, reject) => {
+    resolveToken = resolve;
+    rejectToken = reject;
+  });
+
+  try {
+    registrationHandle = await PushNotifications.addListener("registration", (token) => {
+      resolveToken(token.value);
+    });
+    errorHandle = await PushNotifications.addListener("registrationError", () => {
+      rejectToken(new Error("The device could not register for push notifications."));
+    });
+    timeout = window.setTimeout(() => {
+      rejectToken(new Error("The device took too long to register for push notifications."));
+    }, 15000);
+    await PushNotifications.register();
+    const token = await tokenPromise;
+    const platform = (window as any).Capacitor?.getPlatform?.() || "ios";
+    await apiRequest("POST", "/api/push/native-token", { token, platform });
+  } finally {
+    if (timeout !== undefined) window.clearTimeout(timeout);
+    await registrationHandle?.remove();
+    await errorHandle?.remove();
+  }
 }
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
