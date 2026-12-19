@@ -1075,7 +1075,7 @@ export function WorkoutShareDialog({ open, overlayAbove = false, onOpenChange, w
             </DialogTitle>
           </DialogHeader>
 
-          <div className="flex justify-center overflow-hidden rounded-xl border border-[#d8d5cd] bg-[#e9e7e1] p-2 sm:p-3">
+          <div className="flex justify-center overflow-hidden rounded-xl border border-black/10 bg-[#f4f4f4] p-2 sm:p-3">
             {lW ? (
               <Skeleton className="w-full max-w-[324px] aspect-[9/16] rounded-lg" />
             ) : workoutData ? (
@@ -1105,7 +1105,7 @@ export function WorkoutShareDialog({ open, overlayAbove = false, onOpenChange, w
             <Button
               onClick={handleWorkoutStoryShare}
               disabled={isBusy || lW || !workoutData}
-              className="w-full gap-2"
+              className="w-full gap-2 border-orange-500 bg-orange-500 font-semibold text-black hover:border-orange-400 hover:bg-orange-400"
               data-testid="button-share-workout-story"
             >
               <Share2 className="h-4 w-4" />

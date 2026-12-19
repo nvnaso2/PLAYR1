@@ -23,11 +23,11 @@ export type WorkoutStoryData = {
 type WorkoutStoryCardProps = { data: WorkoutStoryData };
 
 const C = {
-  background: "#f4f2ed",
+  background: "#f7f7f7",
   panel: "#ffffff",
-  panelDeep: "#f6f4ef",
-  orange: "#e9681d",
-  orangeLight: "#d95612",
+  panelDeep: "#f5f5f5",
+  orange: "#f97316",
+  orangeLight: "#e9681d",
   ink: "#171714",
   secondary: "#45443f",
   quiet: "#73716a",
@@ -244,7 +244,7 @@ function DrillTile({
       padding: veryDense ? "2px 5px" : dense ? "4px 7px" : "6px 9px",
       borderRadius: 6,
       border: "1px solid rgba(23,23,20,0.10)",
-      background: index % 2 === 0 ? "#ffffff" : "#f7f6f2",
+      background: index % 2 === 0 ? "#ffffff" : "#f7f7f7",
     }}>
       <span style={{
         color: C.quiet,
@@ -361,7 +361,7 @@ export function WorkoutStoryCard({ data }: WorkoutStoryCardProps) {
         flexDirection: "column",
         gap: 16,
         color: C.ink,
-        background: `linear-gradient(155deg, #ffffff 0%, ${C.background} 52%, #eeece6 100%)`,
+        background: `linear-gradient(155deg, #ffffff 0%, #ffffff 52%, ${C.background} 100%)`,
         fontFamily: "'Aptos', 'Trebuchet MS', sans-serif",
         WebkitFontSmoothing: "antialiased",
         textRendering: "geometricPrecision",
@@ -704,13 +704,10 @@ export function WorkoutStoryCard({ data }: WorkoutStoryCardProps) {
         flex: "0 0 40px",
         display: "flex",
         alignItems: "center",
-        justifyContent: "space-between",
+        justifyContent: "center",
         borderTop: `1px solid ${C.line}`,
         color: C.quiet,
       }}>
-        <div style={{ fontSize: 11, fontWeight: 750, letterSpacing: "0.14em", textTransform: "uppercase" }}>
-          One session at a time.
-        </div>
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
           <span style={{ color: C.secondary, fontSize: 12, fontWeight: 750, letterSpacing: "0.14em" }}>SESSION COMPLETE</span>
         </div>

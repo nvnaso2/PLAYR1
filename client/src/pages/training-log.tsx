@@ -4631,7 +4631,7 @@ export default function TrainingLogPage() {
                             return (
                               <Card
                                 key={group.sessionId}
-                                className="cursor-pointer border-[#d2c6b6] bg-[#f3f0e8] text-[#25231f] shadow-[0_0_0_1px_rgba(255,255,255,.05),0_8px_24px_rgba(0,0,0,.36)] transition-colors hover:border-[#c2410c]/50"
+                                className="cursor-pointer border-black/10 bg-white text-zinc-900 shadow-[0_8px_24px_rgba(0,0,0,.22)] transition-colors hover:border-orange-500/50"
                                 data-testid={`card-session-${group.sessionId}`}
                                 onClick={() => setHistorySessionId(group.sessionId)}
                               >
@@ -4640,7 +4640,7 @@ export default function TrainingLogPage() {
                                     <div className="min-w-0 flex-1 space-y-2">
                                       <button
                                         type="button"
-                                        className="flex w-full items-center gap-2 rounded-sm text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c2410c]"
+                                        className="flex w-full items-center gap-2 rounded-sm text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
                                         onClick={(event) => {
                                           event.stopPropagation();
                                           setHistorySessionId(group.sessionId);
@@ -4650,18 +4650,18 @@ export default function TrainingLogPage() {
                                         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#111111] text-white shadow-sm" aria-label={`Workout day ${format(sessionDate, "d")}`}>
                                           <span className="font-heading text-lg font-black">{format(sessionDate, "d")}</span>
                                         </span>
-                                        <span className="font-heading text-xs font-bold uppercase tracking-[0.12em] text-[#25231f]">
+                                        <span className="font-heading text-xs font-bold uppercase tracking-[0.12em] text-zinc-900">
                                           Workout Session
                                         </span>
-                                        <span className="min-w-0 truncate text-[11px] font-semibold text-[#716c63]">
+                                        <span className="min-w-0 truncate text-[11px] font-semibold text-zinc-500">
                                           {uniqueDrillCount} drill{uniqueDrillCount > 1 ? "s" : ""} · {totalRounds} round{totalRounds > 1 ? "s" : ""}
                                         </span>
                                       </button>
-                                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-11 text-xs text-[#716c63]">
+                                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-11 text-xs text-zinc-500">
                                         {sessionPercentage !== null && (
                                           <button
                                             type="button"
-                                            className="rounded-sm font-bold tabular-nums text-[#25231f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c2410c]"
+                                            className="rounded-sm font-bold tabular-nums text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
                                             onClick={(event) => {
                                               event.stopPropagation();
                                               setHistorySessionId(group.sessionId);
@@ -4687,7 +4687,7 @@ export default function TrainingLogPage() {
                                         {sessionPercentage !== null && <span aria-hidden="true">·</span>}
                                         <button
                                           type="button"
-                                          className="rounded-sm text-[#716c63] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c2410c]"
+                                          className="rounded-sm text-zinc-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
                                           onClick={(event) => {
                                             event.stopPropagation();
                                             setHistorySessionId(group.sessionId);
@@ -4701,7 +4701,7 @@ export default function TrainingLogPage() {
                                       <Button
                                         variant="ghost"
                                         size="icon"
-                                        className="h-8 w-8 text-[#716c63] hover:bg-[#e9e2d7] hover:text-[#8a3a16]"
+                                        className="h-8 w-8 text-zinc-500 hover:bg-orange-50 hover:text-orange-600"
                                         onClick={(event) => {
                                           event.stopPropagation();
                                           setShareSessionId(group.sessionId);
@@ -4740,7 +4740,7 @@ export default function TrainingLogPage() {
                               return (
                               <Card 
                                 key={log.id} 
-                                className="cursor-pointer border-[#d2c6b6] bg-[#f3f0e8] text-[#25231f] shadow-[0_0_0_1px_rgba(255,255,255,.05),0_8px_24px_rgba(0,0,0,.36)] transition-colors hover:border-[#c2410c]/50"
+                                className="cursor-pointer border-black/10 bg-white text-zinc-900 shadow-[0_8px_24px_rgba(0,0,0,.22)] transition-colors hover:border-orange-500/50"
                                 data-testid={`card-log-${log.id}`}
                                 onClick={() => openViewLog(log.id)}
                               >
@@ -4751,14 +4751,14 @@ export default function TrainingLogPage() {
                                     </div>
                                     <div className="min-w-0 flex-1">
                                       <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                                        <span className="font-mono text-[9px] font-bold uppercase tracking-wide text-[#8a3a16]">
+                                        <span className="font-mono text-[9px] font-bold uppercase tracking-wide text-orange-600">
                                           {formatCategory(getDrillCategory(log.drillId ?? ""))}
                                         </span>
                                       </div>
-                                      <h4 className="truncate text-sm font-semibold text-[#25231f]" data-testid={`text-log-drill-${log.id}`}>
+                                      <h4 className="truncate text-sm font-semibold text-zinc-900" data-testid={`text-log-drill-${log.id}`}>
                                         {getDrillTitle(log.drillId ?? "")}
                                       </h4>
-                                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#716c63] sm:gap-2">
+                                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500 sm:gap-2">
                                         <span className="flex items-center gap-1">
                                           <Clock className="w-3 h-3" />
                                           {formatDuration(log.duration)}
@@ -4777,7 +4777,7 @@ export default function TrainingLogPage() {
                                       <Button
                                         variant="ghost"
                                         size="icon"
-                                        className="text-[#716c63] hover:bg-[#f5e8dc] hover:text-[#8a3a16]"
+                                        className="text-zinc-500 hover:bg-orange-50 hover:text-orange-600"
                                         onClick={(e) => {
                                           e.stopPropagation();
                                           setShareSessionId(group.sessionId || log.id);
@@ -4791,7 +4791,7 @@ export default function TrainingLogPage() {
                                       <Button
                                         variant="ghost"
                                         size="icon"
-                                        className="text-[#716c63] hover:bg-[#f5e8dc] hover:text-[#8a3a16]"
+                                        className="text-zinc-500 hover:bg-orange-50 hover:text-orange-600"
                                         onClick={(e) => { e.stopPropagation(); openEditLog(log); }}
                                         data-testid={`button-edit-log-${log.id}`}
                                       >
@@ -4809,7 +4809,7 @@ export default function TrainingLogPage() {
                                     </div>
                                   </div>
                                   {log.notes && (
-                                    <p className="mt-3 line-clamp-2 border-t border-[#dedbd4] pt-3 text-sm text-[#716c63]">
+                                    <p className="mt-3 line-clamp-2 border-t border-black/10 pt-3 text-sm text-zinc-500">
                                       {log.notes}
                                     </p>
                                   )}
@@ -4824,7 +4824,7 @@ export default function TrainingLogPage() {
                 })}
             </div>
           ) : (
-            <p className="rounded-xl border border-[#dedbd4] bg-[#fbfaf7] p-5 text-center text-sm text-[#716c63]">
+            <p className="rounded-xl border border-black/10 bg-white p-5 text-center text-sm text-zinc-500">
               No workout history yet.
             </p>
           )}
@@ -4837,10 +4837,10 @@ export default function TrainingLogPage() {
           >
             <DialogContent
               overlayClassName="z-[110] bg-black/65"
-              className="z-[120] flex max-h-[90dvh] w-[calc(100vw-1rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-2xl border border-[#d2c6b6] bg-[#f3f0e8] p-0 text-[#25231f] shadow-[0_24px_70px_rgba(0,0,0,.55)]"
+              className="z-[120] flex max-h-[90dvh] w-[calc(100vw-1rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-2xl border border-black/10 bg-white p-0 text-zinc-900 shadow-[0_24px_70px_rgba(0,0,0,.55)]"
               data-testid="dialog-workout-session-details"
             >
-              <DialogHeader className="shrink-0 border-b border-[#d8cdbf] bg-[#f7f4ed] px-4 py-4 pr-12 text-left sm:px-6">
+              <DialogHeader className="shrink-0 border-b border-black/10 bg-zinc-50 px-4 py-4 pr-12 text-left sm:px-6">
                 <div className="flex items-center gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#111111] font-heading text-xl font-black leading-none text-white shadow-sm" aria-label={historySessionDetails[0]?.completedAt ? `Workout day ${format(new Date(historySessionDetails[0].completedAt), "d")}` : "Workout date"}>
                     <span>
@@ -4854,7 +4854,7 @@ export default function TrainingLogPage() {
                     <DialogDescription className="sr-only">
                       Review all drills, rounds, and shooting results from this workout.
                     </DialogDescription>
-                    <p className="mt-1 text-xs font-medium text-[#716c63]">
+                    <p className="mt-1 text-xs font-medium text-zinc-500">
                       {historySessionDetails[0]?.completedAt
                         ? format(new Date(historySessionDetails[0].completedAt), "EEEE, MMMM d, yyyy")
                         : "Workout details"}
@@ -4864,7 +4864,7 @@ export default function TrainingLogPage() {
               </DialogHeader>
               {historySessionDetails.length > 0 ? (
                 <>
-                  <div className="shrink-0 border-b border-[#d8cdbf] px-4 py-3 sm:px-6">
+                  <div className="shrink-0 border-b border-black/10 px-4 py-3 sm:px-6">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                       {historySessionTotals.attempts > 0 && (
                         <span className="font-bold tabular-nums">
@@ -4884,9 +4884,9 @@ export default function TrainingLogPage() {
                         </span>
                       ) : null}
                       {historySessionTotals.attempts > 0 && <span aria-hidden="true">·</span>}
-                      <span className="text-[#716c63]">{historySessionDuration}</span>
-                      <span aria-hidden="true" className="text-[#a69c8e]">·</span>
-                      <span className="text-[#716c63]">
+                      <span className="text-zinc-500">{historySessionDuration}</span>
+                      <span aria-hidden="true" className="text-zinc-300">·</span>
+                      <span className="text-zinc-500">
                         {historySessionDrillGroups.length} drill{historySessionDrillGroups.length === 1 ? "" : "s"} · {historySessionDetails.length} round{historySessionDetails.length === 1 ? "" : "s"}
                       </span>
                     </div>
@@ -4910,7 +4910,7 @@ export default function TrainingLogPage() {
                       return (
                         <section
                           key={drillId}
-                          className="rounded-xl border border-[#d8cdbf] bg-[#faf8f3] p-3 sm:p-4"
+                          className="rounded-xl border border-black/10 bg-zinc-50 p-3 sm:p-4"
                           data-testid={`history-session-drill-${drillId}`}
                         >
                           <div className="flex items-start gap-3">
@@ -4918,13 +4918,13 @@ export default function TrainingLogPage() {
                               <Target className="h-4 w-4" />
                             </span>
                             <div className="min-w-0 flex-1">
-                              <h3 className="truncate text-sm font-bold text-[#25231f]">{getDrillTitle(drillId)}</h3>
-                              <p className="mt-1 text-xs text-[#716c63]">
+                              <h3 className="truncate text-sm font-bold text-zinc-900">{getDrillTitle(drillId)}</h3>
+                              <p className="mt-1 text-xs text-zinc-500">
                                 {formatCategory(getDrillCategory(drillId))} · {drillLogs.length} round{drillLogs.length === 1 ? "" : "s"} · {drillDuration}
                               </p>
                               {drillStats.attempts > 0 && (
-                                <p className="mt-1 text-xs text-[#716c63]">
-                                  <span className="font-semibold tabular-nums text-[#25231f]">
+                                <p className="mt-1 text-xs text-zinc-500">
+                                  <span className="font-semibold tabular-nums text-zinc-900">
                                     {drillStats.made}/{drillStats.attempts} shots
                                   </span>
                                   {drillPercentage !== null && (
@@ -4944,26 +4944,26 @@ export default function TrainingLogPage() {
                               />
                             )}
                           </div>
-                          <div className="mt-3 space-y-1 border-t border-[#dedbd4] pt-2">
+                          <div className="mt-3 space-y-1 border-t border-black/10 pt-2">
                             {drillLogs.map((log, roundIndex) => {
                               const roundStats = getMetricStats(log, log.drillId ?? "");
                               return (
                                 <div
                                   key={log.id}
-                                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-[#f1ece3]"
+                                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-orange-50"
                                   data-testid={`round-item-${log.id}`}
                                 >
                                   <button
                                     type="button"
-                                    className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-left text-xs text-[#716c63]"
+                                    className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-left text-xs text-zinc-500"
                                     onClick={() => openViewLog(log.id)}
                                     aria-label={`View round ${roundIndex + 1} details`}
                                   >
-                                    <span className="font-semibold text-[#25231f]">Round {roundIndex + 1}</span>
+                                    <span className="font-semibold text-zinc-900">Round {roundIndex + 1}</span>
                                     {roundStats?.location && <span>{getLocationLabel(roundStats.location)}</span>}
                                     {roundStats && (
                                       <>
-                                        <span className="font-medium tabular-nums text-[#25231f]">
+                                        <span className="font-medium tabular-nums text-zinc-900">
                                           {roundStats.made}/{roundStats.attempts} shots
                                         </span>
                                         <span className={`font-bold tabular-nums ${historyPercentageTextClass(roundStats.percentage)}`}>
@@ -4976,7 +4976,7 @@ export default function TrainingLogPage() {
                                   <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="h-7 w-7 shrink-0 text-[#716c63] hover:bg-[#f5e8dc] hover:text-[#8a3a16]"
+                                    className="h-7 w-7 shrink-0 text-zinc-500 hover:bg-orange-50 hover:text-orange-600"
                                     onClick={() => openEditLog(log)}
                                     aria-label={`Edit round ${roundIndex + 1}`}
                                     data-testid={`button-edit-round-${log.id}`}
