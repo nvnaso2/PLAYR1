@@ -485,7 +485,7 @@ export function WorkoutStoryCard({ data }: WorkoutStoryCardProps) {
         flexDirection: "column",
         border: "1px solid rgba(23,23,20,0.12)",
         borderRadius: 12,
-        background: "#f5f3ee",
+        background: "#ffffff",
       }}>
         <div style={{
           flex: "0 0 52px",
