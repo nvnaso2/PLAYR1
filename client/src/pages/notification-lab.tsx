@@ -161,7 +161,9 @@ export default function NotificationLabPage() {
             <div>
               <dt className="text-[10px] uppercase tracking-wide text-zinc-500">APNs environment</dt>
               <dd className="mt-1 font-semibold capitalize text-zinc-300">
-                {deviceDiagnostics.data?.apnsEnvironment || (deviceDiagnostics.data?.platform === "web" ? "Web Push" : "Unknown")}
+                {deviceDiagnostics.data?.apnsEnvironment === "development"
+                  ? "Sandbox (development)"
+                  : deviceDiagnostics.data?.apnsEnvironment || (deviceDiagnostics.data?.platform === "web" ? "Web Push" : "Unknown")}
               </dd>
             </div>
             <div className="col-span-2 sm:col-span-4">
