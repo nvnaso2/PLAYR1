@@ -5,11 +5,7 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
-  type TouchEvent,
-  type WheelEvent as ReactWheelEvent,
 } from "react";
 import {
   ArrowUp,
@@ -118,13 +114,6 @@ export function HubTodayCarousel({
   onStartWorkoutPro,
 }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
-  const touchStartXRef = useRef<number | null>(null);
-  const pointerStartRef = useRef<{ x: number; y: number; id: number } | null>(null);
-  const pointerDraggingRef = useRef(false);
-  const suppressClickUntilRef = useRef(0);
-  const wheelDeltaXRef = useRef(0);
-  const wheelTriggeredRef = useRef(false);
-  const wheelResetTimerRef = useRef<number | null>(null);
   const initializedScrollRef = useRef(false);
   const storageKey = `playr1-hub-today-slide:${userId}`;
   const storageOwnerRef = useRef(storageKey);
@@ -183,87 +172,12 @@ export function HubTodayCarousel({
     if (viewport) viewport.scrollTo({ left: index * viewport.clientWidth, behavior: "smooth" });
   };
 
-  const stepSlide = (direction: -1 | 1) => {
-    const nextIndex = Math.min(slides.length - 1, Math.max(0, activeIndex + direction));
-    if (nextIndex !== activeIndex) goToSlide(slides[nextIndex].id);
-    else if (viewportRef.current) {
-      viewportRef.current.scrollTo({ left: activeIndex * viewportRef.current.clientWidth, behavior: "smooth" });
-    }
-  };
-
-  const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
-    touchStartXRef.current = event.touches[0]?.clientX ?? null;
-  };
-
-  const handleTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
-    const startX = touchStartXRef.current;
-    const endX = event.changedTouches[0]?.clientX;
-    touchStartXRef.current = null;
-    if (startX == null || endX == null || Math.abs(endX - startX) < 44) return;
-    stepSlide(endX < startX ? 1 : -1);
-  };
-
-  const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if ((event.pointerType !== "mouse" && event.pointerType !== "pen") || event.button !== 0) return;
-    pointerStartRef.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
-    pointerDraggingRef.current = false;
-  };
-
-  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const start = pointerStartRef.current;
-    if (!start || start.id !== event.pointerId || pointerDraggingRef.current) return;
-    const deltaX = event.clientX - start.x;
-    const deltaY = event.clientY - start.y;
-    if (Math.abs(deltaX) < 10 || Math.abs(deltaX) <= Math.abs(deltaY)) return;
-    pointerDraggingRef.current = true;
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-
-  const handlePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const start = pointerStartRef.current;
-    if (!start || start.id !== event.pointerId) return;
-    const deltaX = event.clientX - start.x;
-    const wasDragging = pointerDraggingRef.current;
-    pointerStartRef.current = null;
-    pointerDraggingRef.current = false;
-    if (!wasDragging || Math.abs(deltaX) < 44) return;
-    event.preventDefault();
-    suppressClickUntilRef.current = Date.now() + 300;
-    stepSlide(deltaX < 0 ? 1 : -1);
-  };
-
-  const handlePointerCancel = () => {
-    pointerStartRef.current = null;
-    pointerDraggingRef.current = false;
-  };
-
-  const handleWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
-    const deltaX = event.deltaX || (event.shiftKey ? event.deltaY : 0);
-    if (Math.abs(deltaX) < 5 || (!event.shiftKey && Math.abs(deltaX) <= Math.abs(event.deltaY))) return;
-    event.preventDefault();
-    if (wheelResetTimerRef.current !== null) window.clearTimeout(wheelResetTimerRef.current);
-
-    if (!wheelTriggeredRef.current) {
-      wheelDeltaXRef.current += deltaX;
-      if (Math.abs(wheelDeltaXRef.current) >= 32) {
-        wheelTriggeredRef.current = true;
-        stepSlide(wheelDeltaXRef.current > 0 ? 1 : -1);
-      }
-    }
-
-    wheelResetTimerRef.current = window.setTimeout(() => {
-      wheelDeltaXRef.current = 0;
-      wheelTriggeredRef.current = false;
-      wheelResetTimerRef.current = null;
-    }, 280);
-  };
-
-  const suppressClickAfterDrag = (event: ReactMouseEvent<HTMLDivElement>) => {
-    if (Date.now() >= suppressClickUntilRef.current) return;
-    event.preventDefault();
-    event.stopPropagation();
-    suppressClickUntilRef.current = 0;
+  const handleSlideScroll = () => {
+    const viewport = viewportRef.current;
+    if (!viewport?.clientWidth) return;
+    const index = Math.round(viewport.scrollLeft / viewport.clientWidth);
+    const slide = slides[index];
+    if (slide && slide.id !== activeSlideId) setActiveSlideId(slide.id);
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -296,21 +210,14 @@ export function HubTodayCarousel({
         <>
           <div
             ref={viewportRef}
-            className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-hidden overscroll-x-none cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
-            onTouchStart={handleTouchStart}
-            onTouchEnd={handleTouchEnd}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerCancel}
-            onWheel={handleWheel}
-            onClickCapture={suppressClickAfterDrag}
+            className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+            onScroll={handleSlideScroll}
             onKeyDown={handleKeyDown}
             tabIndex={0}
             role="region"
             aria-label="Swipe through Hub options"
             aria-roledescription="carousel"
-            style={{ scrollbarWidth: "none", touchAction: "pan-y" }}
+            style={{ scrollbarWidth: "none" }}
             data-testid="hub-today-slides"
           >
             {slides.map((slide, index) => (

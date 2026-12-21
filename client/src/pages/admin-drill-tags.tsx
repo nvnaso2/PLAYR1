@@ -568,7 +568,7 @@ export default function AdminDrillTagsPage() {
         <DialogHeader>
           <DialogTitle className="font-heading text-xl font-black uppercase">Sync drills to live</DialogTitle>
           <DialogDescription className="text-zinc-400">
-            Preview and copy only the Replit drill catalog to production. Player accounts, workout history, messages, and all other production data stay untouched.
+            Preview and copy only the 164 canonical player-catalog drills. Other production drills, accounts, workout history, and all other data stay untouched.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
@@ -577,9 +577,9 @@ export default function AdminDrillTagsPage() {
           </Button>
           {syncSummary ? <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm">
             <p className="font-bold text-zinc-100">Live catalog preview</p>
-            <p className="text-zinc-300">{syncSummary.sourceCount} Replit drills · {syncSummary.updateCount} updates · {syncSummary.insertCount} additions</p>
-            <p className="text-zinc-400">{syncSummary.unchangedProductionCount} production drills remain unchanged.</p>
-            {syncSummary.conflictCount ? <p className="text-amber-300">{syncSummary.conflictCount} duplicate-title conflicts will be skipped: {syncSummary.conflicts.join(", ")}</p> : null}
+            <p className="text-zinc-300">{syncSummary.sourceCount} canonical drills · {syncSummary.updateCount} updates · {syncSummary.insertCount} additions</p>
+            <p className="text-zinc-400">{syncSummary.unchangedProductionCount} other production drills remain unchanged.</p>
+            {syncSummary.conflictCount ? <p className="text-amber-300">{syncSummary.conflictCount} catalog ID conflicts will be skipped: {syncSummary.conflicts.join(", ")}</p> : null}
             <Button onClick={() => setSyncConfirmOpen(true)} disabled={syncBusy || (!syncSummary.updateCount && !syncSummary.insertCount)} className="mt-2 w-full bg-red-600 font-bold text-white hover:bg-red-500">Apply one-time drill sync</Button>
           </div> : null}
           {syncError ? <p role="alert" className="rounded-lg border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-200">{syncError}</p> : null}

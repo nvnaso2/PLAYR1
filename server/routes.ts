@@ -61,6 +61,7 @@ import {
   getCustomWorkoutRequestPushCategory,
   getSupportMessagePushCategory,
 } from "./notification-routing";
+import { planCanonicalDrillSync } from "./drill-catalog-sync-plan";
 import { ensureOnboardingSchema, getDiagnosticSummary, getFixCategory, validateMicroQuizPayload } from "./onboarding";
 import { getMicroQuiz } from "@shared/micro-quizzes";
 import { insertTrainingLogSchema, insertUserVideoSchema, insertUserProfileSchema, insertDrillSchema, insertDrillMetricSchema, insertVideoLibrarySchema, insertPdfLibrarySchema, insertMetricTemplateSchema, insertCareerProfileSchema, insertChallengeSchema, insertTeamAwardSchema, insertSeasonSchema, insertGameSchema, insertPlayerProfileSchema, PROFILE_DISPLAY_STAT_KEYS, PLAYER_CARD_CAREER_STAT_KEYS, insertTrainerTeamSchema, insertDrillAssignmentSchema, insertTeamClubSchema, insertLeagueSchema, games, seasons, personalRecords, teamAwards, userProfiles, teamClubs, leagues, trainerProfiles, trainerVideos, insertTrainerVideoSchema, trainerPlayerAssignments, insertTrainingLocationSchema, insertTrainerProfileLocationSchema, trainingSessions, trainerPlayers, messages, careerProfiles, trophyRoomRecordPreferences, playerTrainerConnections, playerProfiles, playerSetupProfiles, drills, trainingLogs, trainingLogMetrics, feedbackComments, insertProgramSchema, insertProgramItemSchema, insertEventSchema, events, insertStatChallengeSchema, programEnrollments, coachPUsage, friendships, userFollows, analyticsEvents, leadMagnetSubmissions, shootingConfidenceRecords, streakChallengeParticipants, FRIEND_ACTIVITY_TYPES, type FriendActivityType, CUSTOM_WORKOUT_REQUEST_STATUSES, DRILL_REVIEW_STAGES, DRILL_TAG_REVIEW_NEEDS, DRILL_CATEGORIES, DIFFICULTY_LEVELS } from "@shared/schema";
@@ -1445,10 +1446,34 @@ export async function registerRoutes(
     drills: z.array(z.object({
       sourceId: z.string(),
       fields: drillCatalogSyncFields,
-    })).max(1000),
+    })).length(DRILL_TAG_CATALOG_IDS.size),
+  }).superRefine((packageData, context) => {
+    const ids = new Set<string>();
+    for (const [index, item] of packageData.drills.entries()) {
+      if (!DRILL_TAG_CATALOG_IDS.has(item.sourceId)) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["drills", index, "sourceId"],
+          message: "Only canonical player-catalog drill IDs can be synced.",
+        });
+      }
+      if (ids.has(item.sourceId)) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["drills", index, "sourceId"],
+          message: "Each canonical drill ID must appear only once.",
+        });
+      }
+      ids.add(item.sourceId);
+    }
   });
   const getDevelopmentCatalogSnapshot = async () => {
-    const catalog = (await storage.getAllDrills()).filter((drill) => !drill.userId && !drill.isAiGenerated);
+    const catalog = (await storage.getAllDrills()).filter((drill) =>
+      DRILL_TAG_CATALOG_IDS.has(drill.id) && !drill.userId && !drill.isAiGenerated,
+    );
+    if (catalog.length !== DRILL_TAG_CATALOG_IDS.size) {
+      throw new Error(`Expected ${DRILL_TAG_CATALOG_IDS.size} canonical Replit drills, found ${catalog.length}.`);
+    }
     return {
       format: "playr1-drill-catalog" as const,
       version: 1 as const,
@@ -1527,31 +1552,9 @@ export async function registerRoutes(
         return res.status(400).json({ message: "Choose preview or apply mode" });
       }
       const packageData = drillCatalogSyncPackage.parse(rawPackage);
-      const catalog = (await storage.getAllDrills()).filter((drill) => !drill.userId && !drill.isAiGenerated);
-      const byId = new Map(catalog.map((drill) => [drill.id, drill]));
-      const byTitle = new Map<string, typeof catalog>();
-      for (const drill of catalog) {
-        const key = drill.title.trim().toLowerCase();
-        byTitle.set(key, [...(byTitle.get(key) ?? []), drill]);
-      }
-      const sourceTitleCounts = new Map<string, number>();
-      for (const item of packageData.drills) {
-        const key = item.fields.title.trim().toLowerCase();
-        sourceTitleCounts.set(key, (sourceTitleCounts.get(key) ?? 0) + 1);
-      }
-      const updates: Array<{ id: string; fields: z.infer<typeof drillCatalogSyncFields> }> = [];
-      const inserts: Array<z.infer<typeof drillCatalogSyncFields>> = [];
-      const conflicts: string[] = [];
-      for (const item of packageData.drills) {
-        const titleKey = item.fields.title.trim().toLowerCase();
-        const idMatch = byId.get(item.sourceId);
-        const titleMatches = byTitle.get(titleKey) ?? [];
-        const duplicateSourceTitle = (sourceTitleCounts.get(titleKey) ?? 0) > 1;
-        const match = idMatch ?? (!duplicateSourceTitle && titleMatches.length === 1 ? titleMatches[0] : undefined);
-        if (match) updates.push({ id: match.id, fields: item.fields });
-        else if (titleMatches.length > 1 || duplicateSourceTitle) conflicts.push(item.fields.title);
-        else inserts.push(item.fields);
-      }
+      const allDrills = await storage.getAllDrills();
+      const catalog = allDrills.filter((drill) => !drill.userId && !drill.isAiGenerated);
+      const { updates, inserts, conflicts } = planCanonicalDrillSync(packageData.drills, allDrills);
       const summary = {
         sourceCount: packageData.drills.length,
         updateCount: updates.length,
@@ -1569,7 +1572,8 @@ export async function registerRoutes(
         }
         for (const insert of inserts) {
           await tx.insert(drills).values({
-            ...insert,
+            id: insert.id,
+            ...insert.fields,
             userId: null,
             isAiGenerated: false,
             variationOfDrillId: null,
