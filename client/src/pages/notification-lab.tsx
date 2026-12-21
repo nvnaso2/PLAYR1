@@ -1,13 +1,34 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Bell, Check, LoaderCircle, Send, X } from "lucide-react";
 import { NOTIFICATION_CATALOG, SETTINGS_NOTIFICATION_GROUPS } from "@shared/notification-catalog";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { usePushNotifications } from "@/hooks/use-push-notifications";
+import { usePushNotifications, type PushDeviceStatus } from "@/hooks/use-push-notifications";
 import { Button } from "@/components/ui/button";
 
 type TestResult = "sent" | "no_subscription" | "not_configured" | "disabled" | "delivery_failed" | "setup_required" | "unsupported";
+type DeviceDiagnostics = {
+  platform: string;
+  registered: boolean;
+  storedLocally: boolean;
+  oneSignalSubscriptionId: string | null;
+  apnsEnvironment: "development" | "production" | null;
+  lastOneSignalError: string | null;
+  lastOneSignalErrorAt: string | null;
+};
+
+function getDeviceCacheKey(device: PushDeviceStatus | null) {
+  if (!device) return "unknown";
+  const value = device.token ?? device.endpoint ?? "unregistered";
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `${device.platform}:${(hash >>> 0).toString(36)}`;
+}
 
 const resultCopy: Record<TestResult, { title: string; detail: string }> = {
   sent: { title: "Sent", detail: "Test notification sent to your subscribed device." },
@@ -29,6 +50,20 @@ export default function NotificationLabPage() {
   const push = usePushNotifications();
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, TestResult>>({});
+  const [oneSignalErrors, setOneSignalErrors] = useState<Record<string, string[]>>({});
+  const deviceDiagnostics = useQuery<DeviceDiagnostics>({
+    queryKey: ["/api/push/status", getDeviceCacheKey(push.deviceStatus)],
+    enabled: !push.isLoading && Boolean(push.deviceStatus),
+    queryFn: async () => {
+      const device = push.deviceStatus!;
+      const response = await apiRequest("POST", "/api/push/status", device.platform === "web"
+        ? { platform: "web", endpoint: device.endpoint }
+        : { platform: device.platform, token: device.token });
+      return await response.json() as DeviceDiagnostics;
+    },
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
 
   const sendTest = async (notificationId: string) => {
     setSendingId(notificationId);
@@ -58,13 +93,18 @@ export default function NotificationLabPage() {
         }
       }
       const response = await apiRequest("POST", "/api/notifications/test", { notificationId });
-      const payload = await response.json() as { result?: unknown };
+      const payload = await response.json() as { result?: unknown; oneSignalErrors?: unknown };
       const result = isTestResult(payload?.result) ? payload.result : "delivery_failed";
+      const errors = Array.isArray(payload.oneSignalErrors)
+        ? payload.oneSignalErrors.filter((error): error is string => typeof error === "string")
+        : [];
       const copy = resultCopy[result];
       setResults((current) => ({ ...current, [notificationId]: result }));
+      setOneSignalErrors((current) => ({ ...current, [notificationId]: errors }));
+      await deviceDiagnostics.refetch();
       toast({
         title: result === "sent" ? "Test notification sent" : copy.title,
-        description: copy.detail,
+        description: errors.length ? `${copy.detail} ${errors.join(" ")}` : copy.detail,
         variant: result === "sent" ? "default" : "destructive",
       });
     } catch {
@@ -102,6 +142,41 @@ export default function NotificationLabPage() {
             {push.error && <p role="alert" className="mt-1 text-xs text-red-300">{push.error}</p>}
           </div>
         </header>
+
+        <section aria-label="Current device push status" className="mb-6 rounded-xl border border-white/10 bg-white/[0.03] p-4">
+          <h2 className="mb-3 text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-400">This device</h2>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs sm:grid-cols-4">
+            <div>
+              <dt className="text-[10px] uppercase tracking-wide text-zinc-500">Token registered</dt>
+              <dd className={deviceDiagnostics.data?.registered ? "mt-1 font-semibold text-emerald-300" : "mt-1 font-semibold text-orange-300"}>
+                {deviceDiagnostics.isLoading ? "Checking…" : deviceDiagnostics.data?.registered ? "Yes" : "No"}
+              </dd>
+            </div>
+            <div className="col-span-2 sm:col-span-1">
+              <dt className="text-[10px] uppercase tracking-wide text-zinc-500">OneSignal subscription</dt>
+              <dd className="mt-1 break-all font-mono text-[10px] text-zinc-300">
+                {deviceDiagnostics.data?.oneSignalSubscriptionId || "Not available"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[10px] uppercase tracking-wide text-zinc-500">APNs environment</dt>
+              <dd className="mt-1 font-semibold capitalize text-zinc-300">
+                {deviceDiagnostics.data?.apnsEnvironment || (deviceDiagnostics.data?.platform === "web" ? "Web Push" : "Unknown")}
+              </dd>
+            </div>
+            <div className="col-span-2 sm:col-span-4">
+              <dt className="text-[10px] uppercase tracking-wide text-zinc-500">Last OneSignal error</dt>
+              <dd className="mt-1 break-words text-[11px] leading-relaxed text-zinc-300">
+                {deviceDiagnostics.data?.lastOneSignalError || "None recorded"}
+              </dd>
+            </div>
+          </dl>
+          {deviceDiagnostics.isError && (
+            <p role="alert" className="mt-3 text-xs text-red-300">
+              Device diagnostics could not be loaded. Try refreshing this page.
+            </p>
+          )}
+        </section>
 
         <section aria-label="Notification samples" className="space-y-6">
           {SETTINGS_NOTIFICATION_GROUPS.map((group) => (
@@ -149,7 +224,8 @@ export default function NotificationLabPage() {
                           role={result === "sent" ? "status" : "alert"}
                           className={`pb-2 text-[11px] leading-relaxed ${result === "sent" ? "text-orange-300" : "text-red-300"}`}
                         >
-                          <span className="font-semibold">{copy.title}.</span> {copy.detail}
+                          <span className="font-semibold">{copy.title}.</span> {copy.detail}{" "}
+                          {oneSignalErrors[item.id]?.length ? oneSignalErrors[item.id].join(" ") : ""}
                         </p>
                       )}
                     </div>

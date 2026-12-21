@@ -2012,6 +2012,11 @@ export const nativePushTokens = pgTable("native_push_tokens", {
   userId: varchar("user_id").notNull(),
   token: text("token").notNull(),
   platform: varchar("platform").notNull(),
+  apnsEnvironment: varchar("apns_environment"),
+  oneSignalRegistered: boolean("onesignal_registered").notNull().default(false),
+  oneSignalSubscriptionId: varchar("onesignal_subscription_id"),
+  lastOneSignalError: text("last_onesignal_error"),
+  lastOneSignalErrorAt: timestamp("last_onesignal_error_at"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

@@ -53,6 +53,8 @@ import {
   NOTIFICATION_CATEGORY_LABELS,
   sendPushToPlayers,
   registerNativePushTokenWithOneSignal,
+  sendPushNotificationDetailed,
+  OneSignalApiError,
   type NotificationCategory,
 } from "./push";
 import {
@@ -13937,15 +13939,66 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
     try {
       const item = NOTIFICATION_CATALOG.find((candidate) => candidate.id === req.body?.notificationId);
       if (!item) return res.status(400).json({ message: "Unknown notification preview" });
-      const result = await sendPushNotification(req.user.claims.sub, {
+      const outcome = await sendPushNotificationDetailed(req.user.claims.sub, {
         title: item.title,
         body: item.body,
         url: item.url,
       }, item.category, { ignorePreferences: true });
-      res.json({ result, notificationId: item.id });
+      res.json({ ...outcome, notificationId: item.id });
     } catch (error) {
       console.error("Error sending notification test:", error);
       res.status(500).json({ message: "Failed to send notification test" });
+    }
+  });
+
+  app.post("/api/push/status", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
+    const parsed = z.object({
+      platform: z.enum(["ios", "android", "web"]),
+      token: z.string().min(1).max(4096).optional(),
+      endpoint: z.string().url().max(4096).optional(),
+    }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Invalid device status request" });
+
+    try {
+      const userId = req.user.claims.sub;
+      const { platform, token, endpoint } = parsed.data;
+      if ((platform === "ios" || platform === "android") && token) {
+        const device = await storage.getNativePushTokenForUser(userId, token);
+        return res.json({
+          platform,
+          registered: device?.oneSignalRegistered ?? false,
+          storedLocally: Boolean(device),
+          oneSignalSubscriptionId: device?.oneSignalSubscriptionId ?? null,
+          apnsEnvironment: device?.apnsEnvironment ?? null,
+          lastOneSignalError: device?.lastOneSignalError ?? null,
+          lastOneSignalErrorAt: device?.lastOneSignalErrorAt ?? null,
+        });
+      }
+      if (platform === "web" && endpoint) {
+        const subscriptions = await storage.getPushSubscriptions(userId);
+        const registered = subscriptions.some((subscription) => subscription.endpoint === endpoint);
+        return res.json({
+          platform,
+          registered,
+          storedLocally: registered,
+          oneSignalSubscriptionId: null,
+          apnsEnvironment: null,
+          lastOneSignalError: null,
+          lastOneSignalErrorAt: null,
+        });
+      }
+      res.json({
+        platform,
+        registered: false,
+        storedLocally: false,
+        oneSignalSubscriptionId: null,
+        apnsEnvironment: null,
+        lastOneSignalError: null,
+        lastOneSignalErrorAt: null,
+      });
+    } catch (error) {
+      console.error("Could not load push device status:", error);
+      res.status(500).json({ message: "Could not load push device status" });
     }
   });
 
@@ -13980,14 +14033,66 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
   app.post("/api/push/native-token", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { token, platform } = req.body;
-      if (!token || !platform) return res.status(400).json({ message: "token and platform are required" });
-      const saved = await storage.saveNativePushToken(userId, token, platform);
-      const oneSignalResult = await registerNativePushTokenWithOneSignal(userId, token, platform);
-      if (oneSignalResult === "not_configured") {
-        return res.status(503).json({ message: "OneSignal is not configured for this app yet." });
+      const parsed = z.object({
+        token: z.string().trim().min(1).max(4096),
+        platform: z.enum(["ios", "android"]),
+        apnsEnvironment: z.enum(["development", "production"]).nullable().optional(),
+      }).safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: "token, platform, or APNs environment is invalid" });
+      const { token, platform, apnsEnvironment } = parsed.data;
+      if (platform === "ios" && !apnsEnvironment) {
+        return res.status(400).json({ message: "The iOS app must provide its APNs build environment." });
       }
-      res.status(201).json({ success: true, subscription: saved });
+      await storage.saveNativePushToken(userId, token, platform, apnsEnvironment ?? null);
+
+      try {
+        const registration = await registerNativePushTokenWithOneSignal(
+          userId,
+          token,
+          platform,
+          apnsEnvironment,
+        );
+        if (registration.result === "not_configured") {
+          const error = "OneSignal is not configured for this app.";
+          await storage.updateNativePushTokenOneSignalStatus(userId, token, {
+            registered: false,
+            error,
+          });
+          return res.status(503).json({ message: error, oneSignalErrors: [error] });
+        }
+        await storage.updateNativePushTokenOneSignalStatus(userId, token, {
+          registered: true,
+          subscriptionId: registration.subscriptionId,
+          error: registration.warning ?? null,
+        });
+        if (registration.warning) {
+          console.warn("OneSignal accepted a device token but its subscription could not be confirmed.", {
+            userId,
+            error: registration.warning,
+          });
+        }
+        res.status(201).json({
+          success: true,
+          subscriptionId: registration.subscriptionId ?? null,
+          apnsEnvironment: apnsEnvironment ?? null,
+          warning: registration.warning ?? null,
+        });
+      } catch (error) {
+        const errors = error instanceof OneSignalApiError
+          ? error.errors
+          : error instanceof Error
+            ? [error.message]
+            : ["OneSignal registration failed."];
+        await storage.updateNativePushTokenOneSignalStatus(userId, token, {
+          registered: false,
+          error: errors.join(" · ").slice(0, 2000),
+        });
+        console.error("OneSignal native token registration failed.", { userId, errors });
+        res.status(502).json({
+          message: "OneSignal could not register this device.",
+          oneSignalErrors: errors,
+        });
+      }
     } catch (error) {
       console.error("Error saving native push token:", error);
       res.status(500).json({ message: "Failed to save native push token" });

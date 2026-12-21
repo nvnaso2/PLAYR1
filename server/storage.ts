@@ -681,7 +681,13 @@ export interface IStorage {
   getPushSubscriptions(userId: string): Promise<PushSubscription[]>;
   deletePushSubscription(endpoint: string): Promise<void>;
   deletePushSubscriptionForUser(userId: string, endpoint: string): Promise<void>;
-  saveNativePushToken(userId: string, token: string, platform: string): Promise<NativePushToken>;
+  saveNativePushToken(userId: string, token: string, platform: string, apnsEnvironment?: string | null): Promise<NativePushToken>;
+  getNativePushTokenForUser(userId: string, token: string): Promise<NativePushToken | undefined>;
+  updateNativePushTokenOneSignalStatus(
+    userId: string,
+    token: string,
+    status: { registered?: boolean; subscriptionId?: string | null; error?: string | null },
+  ): Promise<void>;
   getNativePushTokensForUser(userId: string): Promise<NativePushToken[]>;
   deleteNativePushToken(userId: string, token: string): Promise<void>;
 
@@ -4991,12 +4997,47 @@ export class DatabaseStorage {
     );
   }
 
-  async saveNativePushToken(userId: string, token: string, platform: string): Promise<NativePushToken> {
+  async saveNativePushToken(
+    userId: string,
+    token: string,
+    platform: string,
+    apnsEnvironment?: string | null,
+  ): Promise<NativePushToken> {
     const existing = await db.select().from(nativePushTokens)
       .where(and(eq(nativePushTokens.userId, userId), eq(nativePushTokens.token, token)));
-    if (existing.length > 0) return existing[0];
-    const [row] = await db.insert(nativePushTokens).values({ userId, token, platform }).returning();
+    if (existing.length > 0) {
+      const [row] = await db.update(nativePushTokens)
+        .set({ platform, apnsEnvironment: apnsEnvironment ?? null })
+        .where(and(eq(nativePushTokens.userId, userId), eq(nativePushTokens.token, token)))
+        .returning();
+      return row;
+    }
+    const [row] = await db.insert(nativePushTokens).values({
+      userId,
+      token,
+      platform,
+      apnsEnvironment: apnsEnvironment ?? null,
+    }).returning();
     return row;
+  }
+
+  async getNativePushTokenForUser(userId: string, token: string): Promise<NativePushToken | undefined> {
+    const [row] = await db.select().from(nativePushTokens)
+      .where(and(eq(nativePushTokens.userId, userId), eq(nativePushTokens.token, token)));
+    return row;
+  }
+
+  async updateNativePushTokenOneSignalStatus(
+    userId: string,
+    token: string,
+    status: { registered?: boolean; subscriptionId?: string | null; error?: string | null },
+  ): Promise<void> {
+    await db.update(nativePushTokens).set({
+      ...(status.registered === undefined ? {} : { oneSignalRegistered: status.registered }),
+      ...(status.subscriptionId === undefined ? {} : { oneSignalSubscriptionId: status.subscriptionId }),
+      lastOneSignalError: status.error ?? null,
+      lastOneSignalErrorAt: status.error ? new Date() : null,
+    }).where(and(eq(nativePushTokens.userId, userId), eq(nativePushTokens.token, token)));
   }
 
   async getNativePushTokensForUser(userId: string): Promise<NativePushToken[]> {

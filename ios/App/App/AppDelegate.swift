@@ -42,3 +42,24 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
 }
+
+class Playr1BridgeViewController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        super.capacitorDidLoad()
+        bridge?.registerPluginInstance(PushEnvironmentPlugin())
+    }
+}
+
+@objc(PushEnvironmentPlugin)
+public class PushEnvironmentPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "PushEnvironmentPlugin"
+    public let jsName = "PushEnvironment"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "getEnvironment", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc func getEnvironment(_ call: CAPPluginCall) {
+        let environment = Bundle.main.infoDictionary?["PLAYR1APNsEnvironment"] as? String
+        call.resolve(["environment": environment ?? "unknown"])
+    }
+}

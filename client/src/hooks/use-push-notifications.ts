@@ -1,14 +1,30 @@
 import { useState, useEffect, useCallback } from "react";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { apiRequest } from "@/lib/queryClient";
 
-const isNative = typeof window !== "undefined" &&
-  !!(window as any).Capacitor?.isNativePlatform?.();
+const isNative = Capacitor.isNativePlatform();
+const nativePlatform = isNative ? Capacitor.getPlatform() : null;
+
+type PushEnvironmentPlugin = {
+  getEnvironment(): Promise<{ environment: string }>;
+};
+
+const PushEnvironment = registerPlugin<PushEnvironmentPlugin>("PushEnvironment");
+
+export type PushDeviceStatus = {
+  platform: string;
+  token?: string;
+  endpoint?: string;
+  apnsEnvironment: "development" | "production" | null;
+  oneSignalSubscriptionId?: string | null;
+};
 
 export function usePushNotifications() {
   const [isSupported, setIsSupported] = useState(false);
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [deviceStatus, setDeviceStatus] = useState<PushDeviceStatus | null>(null);
 
   useEffect(() => {
     if (isNative) {
@@ -20,6 +36,7 @@ export function usePushNotifications() {
         checkWebSubscription();
       } else {
         setIsLoading(false);
+        setDeviceStatus({ platform: "web", apnsEnvironment: null });
       }
     }
   }, []);
@@ -31,18 +48,30 @@ export function usePushNotifications() {
       setIsSupported(true);
       if (result.receive === "granted") {
         try {
-          await registerNativeDevice();
+          setDeviceStatus(await registerNativeDevice(setDeviceStatus));
           setIsSubscribed(true);
           setError(null);
         } catch (error) {
           setIsSubscribed(false);
           setError(getPushErrorMessage(error));
+          setDeviceStatus((current) => current ?? {
+            platform: nativePlatform || "native",
+            apnsEnvironment: null,
+          });
         }
       } else {
         setIsSubscribed(false);
+        setDeviceStatus({
+          platform: nativePlatform || "native",
+          apnsEnvironment: null,
+        });
       }
     } catch {
       setIsSupported(false);
+      setDeviceStatus({
+        platform: nativePlatform || "native",
+        apnsEnvironment: null,
+      });
     } finally {
       setIsLoading(false);
     }
@@ -54,6 +83,13 @@ export function usePushNotifications() {
       if (reg) {
         const sub = await reg.pushManager.getSubscription();
         setIsSubscribed(!!sub);
+        setDeviceStatus({
+          platform: "web",
+          endpoint: sub?.endpoint,
+          apnsEnvironment: null,
+        });
+      } else {
+        setDeviceStatus({ platform: "web", apnsEnvironment: null });
       }
     } catch (e) {
       console.error("Error checking push subscription:", e);
@@ -87,7 +123,7 @@ export function usePushNotifications() {
       setIsLoading(false);
       return false;
     }
-    await registerNativeDevice();
+    setDeviceStatus(await registerNativeDevice(setDeviceStatus));
     setIsSubscribed(true);
     setError(null);
     setIsLoading(false);
@@ -127,6 +163,11 @@ export function usePushNotifications() {
       endpoint: subJson.endpoint,
       keys: { p256dh: subJson.keys?.p256dh, auth: subJson.keys?.auth },
     });
+    setDeviceStatus({
+      platform: "web",
+      endpoint: subJson.endpoint,
+      apnsEnvironment: null,
+    });
     setIsSubscribed(true);
     setError(null);
     setIsLoading(false);
@@ -150,6 +191,7 @@ export function usePushNotifications() {
           }
         }
         setIsSubscribed(false);
+        setDeviceStatus({ platform: "web", apnsEnvironment: null });
       }
       setIsLoading(false);
       return true;
@@ -160,7 +202,7 @@ export function usePushNotifications() {
     }
   }, []);
 
-  return { isSupported, isSubscribed, isLoading, error, subscribe, unsubscribe };
+  return { isSupported, isSubscribed, isLoading, error, deviceStatus, subscribe, unsubscribe };
 }
 
 function getPushErrorMessage(error: unknown): string {
@@ -187,7 +229,9 @@ function getPushErrorMessage(error: unknown): string {
   return "Push notifications could not be enabled. Check the browser permission and try again.";
 }
 
-async function registerNativeDevice() {
+async function registerNativeDevice(
+  onDeviceDetected?: (device: PushDeviceStatus) => void,
+): Promise<PushDeviceStatus> {
   const { PushNotifications } = await import("@capacitor/push-notifications");
   let registrationHandle: { remove: () => Promise<void> } | undefined;
   let errorHandle: { remove: () => Promise<void> } | undefined;
@@ -211,8 +255,31 @@ async function registerNativeDevice() {
     }, 15000);
     await PushNotifications.register();
     const token = await tokenPromise;
-    const platform = (window as any).Capacitor?.getPlatform?.() || "ios";
-    await apiRequest("POST", "/api/push/native-token", { token, platform });
+    const platform = nativePlatform || "ios";
+    let apnsEnvironment: "development" | "production" | null = null;
+    onDeviceDetected?.({ token, platform, apnsEnvironment });
+    if (platform === "ios") {
+      const environmentResult = await PushEnvironment.getEnvironment();
+      if (environmentResult.environment !== "development" && environmentResult.environment !== "production") {
+        throw new Error("Could not read this iPhone build’s APNs environment. Rebuild the iOS app and try again.");
+      }
+      apnsEnvironment = environmentResult.environment;
+    }
+    onDeviceDetected?.({ token, platform, apnsEnvironment });
+    const response = await apiRequest("POST", "/api/push/native-token", {
+      token,
+      platform,
+      apnsEnvironment,
+    });
+    const registration = await response.json() as { subscriptionId?: string | null };
+    const device = {
+      token,
+      platform,
+      apnsEnvironment,
+      oneSignalSubscriptionId: registration.subscriptionId ?? null,
+    };
+    onDeviceDetected?.(device);
+    return device;
   } finally {
     if (timeout !== undefined) window.clearTimeout(timeout);
     await registrationHandle?.remove();
