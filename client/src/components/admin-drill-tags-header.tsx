@@ -2,6 +2,7 @@ import { useLocation } from "wouter";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AdminDrillTagSectionTabs, type DrillTagSection } from "@/components/admin-drill-tag-section-tabs";
+import { AdminDrillCatalogSync } from "@/components/admin-drill-catalog-sync";
 
 export function AdminDrillTagsHeader({
   active,
@@ -62,7 +63,10 @@ export function AdminDrillTagsHeader({
           </Button>
         </div>
       </div>
-      <AdminDrillTagSectionTabs active={active} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <AdminDrillTagSectionTabs active={active} />
+        <AdminDrillCatalogSync />
+      </div>
     </header>
   );
 }
