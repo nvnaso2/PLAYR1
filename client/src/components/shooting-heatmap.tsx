@@ -31,6 +31,7 @@ type ShootingHeatmapProps = {
   className?: string;
   compact?: boolean;
   frameless?: boolean;
+  fitToParent?: boolean;
   glassCourt?: boolean;
   headerActions?: ReactNode;
   personalizedScale?: boolean;
@@ -740,6 +741,7 @@ export function ShootingHeatmap({
   className = "",
   compact = false,
   frameless = false,
+  fitToParent = false,
   glassCourt = false,
   headerActions,
   personalizedScale = false,
@@ -904,14 +906,27 @@ export function ShootingHeatmap({
         )}
       </CardHeader>
 
-      <CardContent className={frameless ? "min-h-0 flex-1 overflow-y-auto p-0" : compact ? "p-2 pt-0" : "p-3 pt-0"}>
+      <CardContent className={frameless
+        ? `min-h-0 flex-1 p-0 ${fitToParent ? "flex flex-col overflow-hidden" : "overflow-y-auto"}`
+        : compact ? "p-2 pt-0" : "p-3 pt-0"}>
         {/* Court */}
-        <div
-          className={`relative w-full ${frameless ? "mx-auto aspect-[500/470] max-w-[500px]" : compact ? "mx-auto h-[min(35dvh,300px)] max-w-[360px]" : "aspect-[500/470]"} rounded-lg overflow-hidden`}
-          style={frameless ? { maxWidth: "min(500px, 48dvh)" } : undefined}
-        >
-          <HeatmapCourtSVG zoneData={zoneData} personalizedScale={personalizedScale} glassCourt={glassCourt} />
-        </div>
+        {fitToParent ? (
+          <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+            <div
+              className="relative max-h-full max-w-full overflow-hidden rounded-lg"
+              style={{ aspectRatio: "500 / 470", height: "100%", maxWidth: "min(500px, 48dvh)", width: "100%" }}
+            >
+              <HeatmapCourtSVG zoneData={zoneData} personalizedScale={personalizedScale} glassCourt={glassCourt} />
+            </div>
+          </div>
+        ) : (
+          <div
+            className={`relative w-full ${frameless ? "mx-auto aspect-[500/470] max-w-[500px]" : compact ? "mx-auto h-[min(35dvh,300px)] max-w-[360px]" : "aspect-[500/470]"} rounded-lg overflow-hidden`}
+            style={frameless ? { maxWidth: "min(500px, 48dvh)" } : undefined}
+          >
+            <HeatmapCourtSVG zoneData={zoneData} personalizedScale={personalizedScale} glassCourt={glassCourt} />
+          </div>
+        )}
 
         {personalizedScale ? (
           <div className={`${compact ? "mt-1" : "mt-3"} space-y-1`} data-testid="heatmap-legend">

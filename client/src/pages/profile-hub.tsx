@@ -73,12 +73,6 @@ export default function ProfileHubPage(props: any = {}) {
     enabled: !!user,
     staleTime: 30_000,
   });
-  const { data: subscription } = useQuery<{ plan?: "free" | "pro" | "pro-infinity" }>({
-    queryKey: ["/api/billing/subscription"],
-    enabled: !!user && !dayFivePreview,
-    staleTime: 30_000,
-  });
-  const isProUser = subscription?.plan === "pro" || subscription?.plan === "pro-infinity";
   const { data: career, isLoading: careerLoading } = useQuery<CareerProfile | null>({
     queryKey: ["/api/career"],
     enabled: !!user,
@@ -123,7 +117,7 @@ export default function ProfileHubPage(props: any = {}) {
     <main className="mx-auto flex h-full min-h-0 w-full max-w-2xl flex-col overflow-y-auto px-4 py-3 text-zinc-100">
       <header className="flex shrink-0 items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-black tracking-tight text-zinc-50 sm:text-3xl" data-testid="text-page-title">My Profile</h1>
+          <h1 className="text-xl font-display font-black tracking-wide text-zinc-50 sm:text-4xl" data-testid="text-page-title">My Profile</h1>
         </div>
         {!dayFivePreview && <div className="flex items-center gap-2">
           <div className={dayFivePreview ? "pointer-events-none" : undefined}>
@@ -133,7 +127,7 @@ export default function ProfileHubPage(props: any = {}) {
               canShareInteractiveCard={playerProfile?.isPublic === true && playerProfile?.cardShowPlayerCard !== false}
               compact
               testId="button-share-profile"
-              className="h-9 w-9 border-zinc-700 bg-zinc-900 p-0 text-zinc-300 hover:bg-zinc-800 hover:text-white"
+              className="h-9 w-9 rounded-full border-zinc-700 bg-zinc-900 p-0 text-zinc-300 hover:bg-zinc-800 hover:text-white"
             />
           </div>
           <Button
@@ -144,7 +138,7 @@ export default function ProfileHubPage(props: any = {}) {
             title="Settings"
             onClick={() => !dayFivePreview && navigate("/settings")}
             disabled={dayFivePreview}
-            className="h-9 w-9 border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white"
+            className="h-9 w-9 rounded-full border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white"
           >
             <Settings className="h-4 w-4" />
           </Button>
@@ -158,7 +152,7 @@ export default function ProfileHubPage(props: any = {}) {
             onClick={() => dayFivePreview
               ? navigate("/admin/onboarding-preview?page=day5-profile-edit")
               : navigate("/profile/edit?returnTo=%2Fprofile-hub")}
-            className="h-10 border border-orange-400/80 bg-[#11100f] px-4 text-xs font-extrabold text-orange-100 shadow-[0_0_12px_rgba(249,115,22,0.18)] hover:bg-[#1b1510] hover:text-white"
+            className="h-9 rounded-full border border-orange-400/80 bg-[#11100f] px-3 text-xs font-extrabold text-orange-100 shadow-[0_0_12px_rgba(249,115,22,0.18)] hover:bg-[#1b1510] hover:text-white"
             data-testid="button-edit-profile"
           >
             <Pencil className="mr-1.5 h-3.5 w-3.5" />
@@ -217,7 +211,7 @@ export default function ProfileHubPage(props: any = {}) {
           variant="outline"
           onClick={() => !dayFivePreview && navigate("/career-stats")}
           disabled={dayFivePreview}
-          className="h-10 rounded-full border border-orange-400/35 bg-zinc-950 px-4 text-xs font-bold text-orange-100 shadow-[0_0_18px_rgba(249,115,22,0.16)] hover:border-orange-300/70 hover:bg-zinc-900 hover:shadow-[0_0_24px_rgba(249,115,22,0.28)]"
+          className="h-9 rounded-full border border-orange-400/35 bg-zinc-950 px-3 text-xs font-bold text-orange-100 shadow-[0_0_18px_rgba(249,115,22,0.16)] hover:border-orange-300/70 hover:bg-zinc-900 hover:shadow-[0_0_24px_rgba(249,115,22,0.28)]"
           data-testid="button-career-stats-hub"
         >
           <Target className="mr-2 h-4 w-4 text-orange-300" />
@@ -226,7 +220,7 @@ export default function ProfileHubPage(props: any = {}) {
         <Button
           asChild
           variant="outline"
-          className="h-10 rounded-full border border-amber-300/50 bg-[radial-gradient(ellipse_at_top,rgba(245,190,65,0.16),transparent_75%),#17140e] px-4 text-xs font-bold text-amber-100 shadow-[0_0_18px_rgba(245,190,65,0.18)] hover:border-amber-200 hover:bg-[#201a0e]"
+          className="h-9 rounded-full border border-amber-300/50 bg-[radial-gradient(ellipse_at_top,rgba(245,190,65,0.16),transparent_75%),#17140e] px-3 text-xs font-bold text-amber-100 shadow-[0_0_18px_rgba(245,190,65,0.18)] hover:border-amber-200 hover:bg-[#201a0e]"
           data-testid="button-open-trophy-room-hub"
         >
           <Link href={dayFivePreview ? "#" : "/trophy-room"} onClick={(event) => dayFivePreview && event.preventDefault()} className="flex items-center gap-2" aria-disabled={dayFivePreview}>
@@ -237,7 +231,7 @@ export default function ProfileHubPage(props: any = {}) {
         {(parentChildren?.length ?? 0) > 0 && <Button
           asChild
           variant="outline"
-          className="h-10 rounded-full border border-zinc-700 bg-zinc-950 px-4 text-xs font-bold text-zinc-200 hover:border-orange-400/50 hover:bg-zinc-900 hover:text-orange-100"
+          className="h-9 rounded-full border border-zinc-700 bg-zinc-950 px-3 text-xs font-bold text-zinc-200 hover:border-orange-400/50 hover:bg-zinc-900 hover:text-orange-100"
           data-testid="button-parent-dashboard-hub"
         >
           <Link href="/parent" className="flex items-center gap-2">
@@ -247,7 +241,7 @@ export default function ProfileHubPage(props: any = {}) {
         </Button>}
       </section>}
       </div>
-      {!dayFivePreview && <Playr1Tools onNavigate={navigate} unreadCount={supportUnread?.unreadCount ?? 0} isProUser={isProUser} />}
+      {!dayFivePreview && <Playr1Tools onNavigate={navigate} unreadCount={supportUnread?.unreadCount ?? 0} />}
       <section aria-labelledby="profile-development-heading" className="space-y-3" hidden>
         <div className="flex items-end justify-between gap-3">
           <div>

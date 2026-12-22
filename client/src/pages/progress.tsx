@@ -1187,6 +1187,7 @@ export default function ProgressPage() {
                     className="min-h-0 flex-1"
                     compact
                     frameless
+                    fitToParent
                     glassCourt
                     headerActions={renderShootingChartDots()}
                     personalizedScale
