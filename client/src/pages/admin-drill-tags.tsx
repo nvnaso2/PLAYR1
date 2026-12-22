@@ -240,6 +240,12 @@ export default function AdminDrillTagsPage() {
     });
   };
 
+  const openLiveSyncDialog = () => {
+    setSyncSummary(null);
+    setSyncError("");
+    setSyncOpen(true);
+  };
+
   const previewLiveDrillSync = async () => {
     setSyncBusy(true);
     setSyncError("");
@@ -471,9 +477,14 @@ export default function AdminDrillTagsPage() {
               <h1 className="font-heading text-xl font-black uppercase sm:text-2xl">All Drills</h1>
             </div>
           </div>
-          <Button onClick={() => setVideoPrintOpen(true)} className="bg-orange-500 font-bold text-black hover:bg-orange-400">
-            <Printer className="mr-2 h-4 w-4" />Video list · {missingVideoDrills.length}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {import.meta.env.DEV ? <Button variant="outline" onClick={() => { setCatalogOpen(false); openLiveSyncDialog(); }} className="border-white/15 bg-transparent text-zinc-100 hover:bg-white/5">
+              <Upload className="mr-2 h-4 w-4 text-orange-300" />Sync to live
+            </Button> : null}
+            <Button onClick={() => setVideoPrintOpen(true)} className="bg-orange-500 font-bold text-black hover:bg-orange-400">
+              <Printer className="mr-2 h-4 w-4" />Video list · {missingVideoDrills.length}
+            </Button>
+          </div>
         </header>
         {staleVideoFlags.length > 0 ? <p className="rounded-xl border border-amber-400/20 bg-amber-300/[0.06] px-4 py-3 text-sm text-amber-100">
           {staleVideoFlags.length} drill{staleVideoFlags.length === 1 ? " is" : "s are"} marked as missing a video but already have one attached. These are excluded from the video print list.
@@ -513,7 +524,7 @@ export default function AdminDrillTagsPage() {
           <Button variant="outline" className="h-10 flex-1 border-white/15 bg-transparent text-zinc-200 hover:bg-white/5 sm:flex-none" onClick={() => setCatalogOpen(true)}><Search className="mr-2 h-4 w-4 text-orange-300" />All drills · {catalogDrills.length}</Button>
           <Button variant="outline" className="h-10 flex-1 border-white/15 bg-transparent text-zinc-200 hover:bg-white/5 sm:flex-none" onClick={() => setQueueOpen(true)}><ClipboardList className="mr-2 h-4 w-4 text-orange-300" />Queue</Button>
           <Button variant="outline" className="h-10 flex-1 border-white/15 bg-transparent text-zinc-200 hover:bg-white/5 sm:flex-none" onClick={() => setCompletedOpen(true)}><Check className="mr-2 h-4 w-4 text-emerald-400" />Completed</Button>
-          <Button variant="outline" className="h-10 flex-1 border-white/15 bg-transparent text-zinc-200 hover:bg-white/5 sm:flex-none" onClick={() => { setSyncSummary(null); setSyncError(""); setSyncOpen(true); }}><Upload className="mr-2 h-4 w-4 text-orange-300" />Sync to live</Button>
+          {import.meta.env.DEV ? <Button variant="outline" className="h-10 flex-1 border-white/15 bg-transparent text-zinc-200 hover:bg-white/5 sm:flex-none" onClick={openLiveSyncDialog}><Upload className="mr-2 h-4 w-4 text-orange-300" />Sync to live</Button> : null}
         </div>
       </div>
 
@@ -524,7 +535,12 @@ export default function AdminDrillTagsPage() {
             <div className="sticky top-0 z-10 -mx-3 flex items-center justify-between gap-3 border-b border-white/10 bg-[#11100f]/95 px-3 py-3 backdrop-blur sm:-mx-6 sm:px-6">
               <Button variant="ghost" onClick={() => setImmersive(false)} className="text-zinc-300 hover:bg-white/5 hover:text-white"><X className="mr-2 h-4 w-4" />Close</Button>
               <div className="min-w-0 flex-1 text-center"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-orange-300">{activeStage === "complete" ? "Completed" : `Station ${String(stageIndex + 1).padStart(2, "0")} / 04`}</p><p className="truncate text-xs text-zinc-400">{activeIndex >= 0 ? `${activeIndex + 1} of ${stationDrills.length}` : "Station complete"}</p></div>
-              <button type="button" aria-label="Open queue" onClick={() => setQueueOpen(true)} className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 text-zinc-300 hover:border-orange-400/60"><ClipboardList className="h-4 w-4" /></button>
+              <div className="flex shrink-0 items-center gap-2">
+                {import.meta.env.DEV ? <Button variant="outline" onClick={() => { setImmersive(false); openLiveSyncDialog(); }} className="h-10 border-white/10 bg-transparent px-2 text-xs text-zinc-200 hover:bg-white/5 sm:px-3">
+                  <Upload className="mr-1.5 h-4 w-4 text-orange-300" />Sync
+                </Button> : null}
+                <button type="button" aria-label="Open queue" onClick={() => setQueueOpen(true)} className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 text-zinc-300 hover:border-orange-400/60"><ClipboardList className="h-4 w-4" /></button>
+              </div>
             </div>
             <div className="h-1 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-orange-500 transition-[width] duration-300" style={{ width: `${stationDrills.length ? ((activeIndex + 1) / stationDrills.length) * 100 : 100}%` }} /></div>
             <div className="flex items-center justify-between gap-2">
