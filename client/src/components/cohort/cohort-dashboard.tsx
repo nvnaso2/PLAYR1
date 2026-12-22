@@ -17,6 +17,7 @@ import { DAY_THREE_VOLUME_WORKOUT_ID } from "@/lib/day-three-workout-art";
 import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
 import type { ShootingCohortApplicationAnswers } from "@shared/shooting-cohort";
 import type { Drill, WorkoutDrill } from "@shared/schema";
+import { getObjectUrl } from "@/lib/queryClient";
 
 type CohortAssignment = {
   id: string;
@@ -219,6 +220,11 @@ export function CohortDashboard({
   onApplicationAction?: () => void;
 }) {
   const { user } = useAuth();
+  const profileImageUrl = getObjectUrl(user?.profileImageUrl);
+  const [profileImageFailed, setProfileImageFailed] = useState(false);
+  useEffect(() => {
+    setProfileImageFailed(false);
+  }, [profileImageUrl]);
   const isSamplePreview = import.meta.env.DEV
     && !applicationMode
     && new URLSearchParams(window.location.search).get("cohortPreview") === "sample";
@@ -274,7 +280,14 @@ export function CohortDashboard({
             <div className="flex min-w-0 items-center gap-3">
               <div className="h-12 w-12 shrink-0 rounded-full border border-white/65 bg-white/5 p-[2px] shadow-[0_0_8px_rgba(255,255,255,.25)]">
                 <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-[#191613] text-orange-300">
-                  {user?.profileImageUrl ? <img src={user.profileImageUrl} alt="" className="h-full w-full object-cover" /> : <Target className="h-5 w-5" />}
+                  {profileImageUrl && !profileImageFailed ? (
+                    <img
+                      src={profileImageUrl}
+                      alt=""
+                      className="h-full w-full object-cover"
+                      onError={() => setProfileImageFailed(true)}
+                    />
+                  ) : <Target className="h-5 w-5" aria-hidden="true" />}
                 </div>
               </div>
               <div className="min-w-0">

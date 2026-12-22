@@ -8,7 +8,7 @@ type Props = {
 export function Playr1Tools({ onNavigate, unreadCount = 0 }: Props) {
   return (
     <section
-      className="mt-3 w-full shrink-0 space-y-2"
+      className="mt-1 mb-2 w-full shrink-0 space-y-2"
       aria-label="PLAYR1 Tools"
       data-testid="section-player-playr1-tools"
     >
@@ -21,9 +21,9 @@ export function Playr1Tools({ onNavigate, unreadCount = 0 }: Props) {
           aria-label="Challenges"
           data-testid="button-player-tools-challenges"
         >
-          <span className="flex h-14 w-14 items-center justify-center rounded-[18px] border border-orange-300/70 bg-gradient-to-br from-orange-400 via-orange-500 to-orange-700 shadow-[0_7px_22px_rgba(249,115,22,0.24)] transition group-hover:scale-[1.03]">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-white/90 bg-zinc-950 shadow-[0_2px_6px_rgba(0,0,0,0.4)]">
-              <Trophy className="h-4 w-4 text-white" />
+          <span className="flex h-16 w-16 items-center justify-center rounded-[20px] border border-orange-300/70 bg-gradient-to-br from-orange-400 via-orange-500 to-orange-700 shadow-[0_7px_22px_rgba(249,115,22,0.24)] transition group-hover:scale-[1.03]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border-2 border-white/90 bg-zinc-950 shadow-[0_2px_6px_rgba(0,0,0,0.4)]">
+              <Trophy className="h-5 w-5 text-white" />
             </span>
           </span>
           <span className="text-[10px] font-bold leading-tight text-zinc-300">Challenges</span>
@@ -36,9 +36,9 @@ export function Playr1Tools({ onNavigate, unreadCount = 0 }: Props) {
           aria-label="Journal"
           data-testid="button-player-tools-journal"
         >
-          <span className="relative flex h-14 w-14 items-center justify-center rounded-[16px] border border-[#f2e6cc] bg-gradient-to-br from-[#eee1c4] to-[#c9b894] shadow-[0_5px_18px_rgba(0,0,0,0.28)] transition group-hover:-translate-y-0.5">
+          <span className="relative flex h-16 w-16 items-center justify-center rounded-[18px] border border-[#f2e6cc] bg-gradient-to-br from-[#eee1c4] to-[#c9b894] shadow-[0_5px_18px_rgba(0,0,0,0.28)] transition group-hover:-translate-y-0.5">
             <span className="absolute inset-y-2 left-2 w-px bg-[#9c8765]/60" />
-            <BookMarked className="h-7 w-7 text-[#423727]" strokeWidth={1.8} />
+            <BookMarked className="h-8 w-8 text-[#423727]" strokeWidth={1.8} />
             <span className="absolute right-3 top-0 h-4 w-2 rounded-b-sm bg-orange-600" />
           </span>
           <span className="text-[10px] font-bold leading-tight text-zinc-300">Journal</span>
@@ -51,8 +51,8 @@ export function Playr1Tools({ onNavigate, unreadCount = 0 }: Props) {
           aria-label="Game Insights"
           data-testid="button-player-tools-game-insights"
         >
-          <span className="relative flex h-14 w-14 items-center justify-center rounded-[18px] border border-white/45 bg-[radial-gradient(circle_at_35%_25%,rgba(255,255,255,0.1),rgba(13,13,14,0.98)_72%)] shadow-[0_0_0_1px_rgba(255,255,255,0.12),0_0_20px_rgba(255,255,255,0.12)] transition group-hover:scale-[1.04] group-hover:border-white/65 group-hover:shadow-[0_0_0_1px_rgba(255,255,255,0.2),0_0_24px_rgba(255,255,255,0.18)]">
-            <Radar className="h-7 w-7 text-white" strokeWidth={1.8} />
+          <span className="relative flex h-16 w-16 items-center justify-center rounded-[20px] border border-white/45 bg-[radial-gradient(circle_at_35%_25%,rgba(255,255,255,0.1),rgba(13,13,14,0.98)_72%)] shadow-[0_0_0_1px_rgba(255,255,255,0.12),0_0_20px_rgba(255,255,255,0.12)] transition group-hover:scale-[1.04] group-hover:border-white/65 group-hover:shadow-[0_0_0_1px_rgba(255,255,255,0.2),0_0_24px_rgba(255,255,255,0.18)]">
+            <Radar className="h-8 w-8 text-white" strokeWidth={1.8} />
           </span>
           <span className="text-[10px] font-bold leading-tight text-zinc-300">Game Insights</span>
         </button>
@@ -69,8 +69,8 @@ export function Playr1Tools({ onNavigate, unreadCount = 0 }: Props) {
               {unreadCount}
             </span>
           )}
-          <span className="flex h-14 w-14 items-center justify-center rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 shadow-[0_0_16px_rgba(249,115,22,0.42),inset_0_2px_5px_rgba(255,255,255,0.4)] transition group-hover:scale-[1.04]">
-            <Crosshair className="h-7 w-7 text-zinc-950" strokeWidth={1.8} />
+          <span className="flex h-16 w-16 items-center justify-center rounded-full border border-orange-200/80 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 shadow-[0_0_16px_rgba(249,115,22,0.42),inset_0_2px_5px_rgba(255,255,255,0.4)] transition group-hover:scale-[1.04]">
+            <Crosshair className="h-8 w-8 text-zinc-950" strokeWidth={1.8} />
           </span>
           <span className="whitespace-nowrap text-[9px] font-bold leading-tight text-zinc-300">Shooting Cohort</span>
         </button>
