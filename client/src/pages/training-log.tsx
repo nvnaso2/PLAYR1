@@ -282,7 +282,10 @@ export default function TrainingLogPage() {
   const [activeView, setActiveView] = useState<"library" | "workout">("library");
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isMyChallengesOpen, setIsMyChallengesOpen] = useState(false);
-  const [isStartingTemplate, setIsStartingTemplate] = useState(() => new URLSearchParams(window.location.search).has("workoutId"));
+  const [isStartingWorkout, setIsStartingWorkout] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.has("workoutId") || params.has("startDrills") || params.has("courseWorkout");
+  });
   const [previewSavedWorkoutId, setPreviewSavedWorkoutId] = useState<string | null>(null);
   const [startingSavedWorkoutId, setStartingSavedWorkoutId] = useState<string | null>(null);
   const [showFavoriteDialog, setShowFavoriteDialog] = useState(false);
@@ -1286,6 +1289,31 @@ export default function TrainingLogPage() {
     }
   };
 
+  const fetchDrillMetricsBatch = async (
+    drillIds: string[],
+  ): Promise<Map<string, DrillMetricWithTemplate[]> | null> => {
+    const uniqueIds = [...new Set(drillIds.filter(Boolean))];
+    if (uniqueIds.length === 0) return new Map();
+    try {
+      const response = await nativeFetch("/api/drills/batch-metrics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ drillIds: uniqueIds }),
+      });
+      if (!response.ok) return null;
+      const metrics: DrillMetricWithTemplate[] = await response.json();
+      const byDrillId = new Map<string, DrillMetricWithTemplate[]>();
+      for (const metric of metrics) {
+        const existing = byDrillId.get(metric.drillId) ?? [];
+        existing.push(metric);
+        byDrillId.set(metric.drillId, existing);
+      }
+      return byDrillId;
+    } catch {
+      return null;
+    }
+  };
+
   const { data: editDrillMetricsData, isLoading: editDrillMetricsLoading } = useQuery<DrillMetricWithTemplate[]>({
     queryKey: ["/api/drills", viewEditLog?.drillId, "metrics", "training-log-edit"],
     queryFn: () => viewEditLog?.drillId ? fetchDrillMetrics(viewEditLog.drillId) : Promise.resolve([]),
@@ -1371,10 +1399,13 @@ export default function TrainingLogPage() {
     }
 
     const drillIds = Array.from(selectedDrillIds);
+    const metricsByDrillId = await fetchDrillMetricsBatch(drillIds);
     const entriesArrays = await Promise.all(
       drillIds.map(id => {
         const drill = allDrills?.find(d => d.id === id);
-        return drill ? buildDrillEntries(id, drill) : Promise.resolve([]);
+        return drill
+          ? buildDrillEntries(id, drill, undefined, metricsByDrillId ? metricsByDrillId.get(id) ?? [] : undefined)
+          : Promise.resolve([]);
       })
     );
 
@@ -1522,27 +1553,7 @@ export default function TrainingLogPage() {
       if (!response.ok) throw new Error("Failed to fetch workout");
       const data: WorkoutWithDrills = await response.json();
 
-      let metricsByDrillId: Map<string, DrillMetricWithTemplate[]> | null = null;
-      try {
-        const metricsResponse = await nativeFetch("/api/drills/batch-metrics", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            drillIds: [...new Set(data.drills.map((entry) => entry.drillId))],
-          }),
-        });
-        if (metricsResponse.ok) {
-          const metrics: DrillMetricWithTemplate[] = await metricsResponse.json();
-          metricsByDrillId = new Map();
-          for (const metric of metrics) {
-            const existing = metricsByDrillId.get(metric.drillId) ?? [];
-            existing.push(metric);
-            metricsByDrillId.set(metric.drillId, existing);
-          }
-        }
-      } catch {
-        // Fall back to the existing per-drill requests if the batch read is unavailable.
-      }
+      const metricsByDrillId = await fetchDrillMetricsBatch(data.drills.map((entry) => entry.drillId));
 
       track("workout_started", { workoutId, drillCount: data.drills.length });
       const entries = (await Promise.all(data.drills.map(async (wd) => {
@@ -1603,10 +1614,10 @@ export default function TrainingLogPage() {
     const workoutId = new URLSearchParams(searchParams).get("workoutId");
     if (!workoutId || workoutId === lastTemplateStartKey) return;
     setLastTemplateStartKey(workoutId);
-    setIsStartingTemplate(true);
+    setIsStartingWorkout(true);
     void startWorkoutFromTemplate(workoutId).finally(() => {
       setLocation("/log", { replace: true });
-      setIsStartingTemplate(false);
+      setIsStartingWorkout(false);
     });
   }, [searchParams, lastTemplateStartKey]);
 
@@ -1617,14 +1628,21 @@ export default function TrainingLogPage() {
   // be auto-completed once the workout is saved.
   const [lastAutoStartKey, setLastAutoStartKey] = useState<string | null>(null);
   useEffect(() => {
-    if (!allDrills || allDrills.length === 0) return;
     const params = new URLSearchParams(searchParams);
     const list = params.get("startDrills");
     const courseWorkoutParam = params.get("courseWorkout");
+    if (!list && !courseWorkoutParam) return;
+    const isDrillsLoading = handlzDrillsLoading || personalDrillsLoading || communityDrillsLoading;
+    if (isDrillsLoading) return;
+    if (allDrills.length === 0) {
+      toast({ title: "Couldn't load the drills for this workout", variant: "destructive" });
+      setLocation("/log", { replace: true });
+      setIsStartingWorkout(false);
+      return;
+    }
     const cohortBaseline = params.get("cohortBaseline") === "1";
     const cohortWeek = Number(params.get("cohortWeek"));
     const validCohortWeek = [0, 4, 8].includes(cohortWeek) ? cohortWeek : null;
-    if (!list && !courseWorkoutParam) return;
     const programItemId = params.get("programItemId");
     const enrollmentId = params.get("enrollmentId");
     const saveTemplate = params.get("saveTemplate") === "1";
@@ -1636,6 +1654,7 @@ export default function TrainingLogPage() {
     if (refuseToReplacePausedWorkout()) {
       setLastAutoStartKey(dedupKey);
       setLocation("/log", { replace: true });
+      setIsStartingWorkout(false);
       return;
     }
     let courseItems: Array<{
@@ -1658,6 +1677,8 @@ export default function TrainingLogPage() {
       } catch {
         setLastAutoStartKey(dedupKey);
         toast({ title: "Couldn't open this course workout", description: "The workout details could not be read. Reopen the workout and try again.", variant: "destructive" });
+        setLocation("/log", { replace: true });
+        setIsStartingWorkout(false);
         return;
       }
     }
@@ -1665,12 +1686,16 @@ export default function TrainingLogPage() {
     if (ids.length === 0 && (!courseItems || courseItems.length === 0)) {
       setLastAutoStartKey(dedupKey);
       setPendingProgramCompletion(null);
+      setLocation("/log", { replace: true });
+      setIsStartingWorkout(false);
       return;
     }
     if (cohortBaseline && validCohortWeek === null) {
       setLastAutoStartKey(dedupKey);
       setPendingCohortCheckIn(null);
       toast({ title: "Couldn't open this cohort workout", description: "The checkpoint details were invalid. Reopen Log Shooting from the cohort page.", variant: "destructive" });
+      setLocation("/log", { replace: true });
+      setIsStartingWorkout(false);
       return;
     }
     setLastAutoStartKey(dedupKey);
@@ -1680,7 +1705,8 @@ export default function TrainingLogPage() {
       setPendingProgramCompletion(null);
     }
     setPendingCohortCheckIn(cohortBaseline ? validCohortWeek : null);
-    (async () => {
+    void (async () => {
+      try {
       const entries: WorkoutDrillEntry[] = [];
       if (courseItems) {
         const missingTitles: string[] = [];
@@ -1765,6 +1791,7 @@ export default function TrainingLogPage() {
           });
         }
       } else {
+        const metricsByDrillId = await fetchDrillMetricsBatch(ids);
         const entriesArrays = await Promise.all(ids.map(async (id) => {
           let drill: Drill | undefined = allDrills.find((candidate) => candidate.id === id);
           if (!drill) {
@@ -1774,7 +1801,12 @@ export default function TrainingLogPage() {
             } catch {}
           }
           if (!drill) return [];
-          return buildDrillEntries(id, drill);
+          return buildDrillEntries(
+            id,
+            drill,
+            undefined,
+            metricsByDrillId ? metricsByDrillId.get(id) ?? [] : undefined,
+          );
         }));
         entries.push(...entriesArrays.flat());
       }
@@ -1809,10 +1841,24 @@ export default function TrainingLogPage() {
           {} as Record<string, number>
         )
       );
-      // Clean the query param so refresh doesn't relaunch
-      try { window.history.replaceState({}, "", "/log"); } catch {}
+      } catch (error) {
+        console.error("Failed to open the selected workout:", error);
+        toast({ title: "Couldn't start this workout", description: "Please go back and try again.", variant: "destructive" });
+      } finally {
+        setLocation("/log", { replace: true });
+        setIsStartingWorkout(false);
+      }
     })();
-  }, [allDrills, searchParams, lastAutoStartKey]);
+  }, [
+    allDrills,
+    handlzDrillsLoading,
+    personalDrillsLoading,
+    communityDrillsLoading,
+    searchParams,
+    lastAutoStartKey,
+    setLocation,
+    toast,
+  ]);
 
   // Update workout entry
   const updateEntry = (index: number, field: keyof WorkoutDrillEntry, value: any) => {
@@ -2710,7 +2756,7 @@ export default function TrainingLogPage() {
     );
   };
 
-  if (isStartingTemplate) {
+  if (isStartingWorkout) {
     return (
       <div className="fixed inset-0 z-[90] flex items-center justify-center bg-zinc-950 p-5 text-zinc-950">
         <div className="w-full max-w-sm rounded-3xl border border-zinc-200 bg-[#fbfaf7] p-7 text-center shadow-2xl">

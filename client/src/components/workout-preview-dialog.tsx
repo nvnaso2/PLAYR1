@@ -45,6 +45,7 @@ export function WorkoutPreviewDialog({
     }}>
       <DialogContent
         className="flex h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-1rem)] max-h-none w-[calc(100vw-1rem)] max-w-3xl flex-col gap-2 overflow-hidden border-0 bg-transparent p-0 text-white shadow-none sm:h-[92dvh] sm:max-h-[900px] sm:w-[calc(100vw-2rem)] [&>button.absolute]:hidden"
+        style={{ top: "calc(50% + 10px)" }}
         data-testid="dialog-workout-preview"
       >
         {workout && summary && (

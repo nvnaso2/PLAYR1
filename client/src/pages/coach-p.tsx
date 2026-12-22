@@ -1819,6 +1819,10 @@ export default function CoachPPage() {
             aria-describedby={undefined}
             className="flex w-[320px] max-w-[85vw] flex-col gap-0 rounded-r-[28px] border-white/[0.07] bg-[#0b0b0c] p-4 text-white shadow-[20px_0_70px_rgba(0,0,0,0.55)] [&>button]:rounded-full [&>button]:bg-white/[0.04] [&>button]:text-zinc-400 [&>button]:opacity-100 [&>button:hover]:bg-white/[0.09] [&>button:hover]:text-white [&>button:focus]:ring-0 [&>button:focus]:ring-offset-0 [&>button:focus-visible]:ring-1 [&>button:focus-visible]:ring-white/30 [&>button:focus-visible]:ring-offset-0"
             style={{
+               top: "calc(env(safe-area-inset-top, 0px) + 0.75rem)",
+               bottom: "calc(env(safe-area-inset-bottom, 0px) + 0.75rem)",
+               height: "auto",
+               maxHeight: "calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 1.5rem)",
               background:
                 "radial-gradient(ellipse at 18% 0%, rgba(255,255,255,0.035), transparent 46%), linear-gradient(170deg, #101011 0%, #0a0a0b 40%, #0b0b0c 100%)",
             }}

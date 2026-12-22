@@ -28,7 +28,11 @@ import { CoachPIcon } from "@/components/coach-p-icon";
 import { WorkoutStartChoice } from "@/components/workout-start-choice";
 import type { WorkoutCoverDrill } from "@/components/workout-cover";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { getHubCarouselSwipeDirection, type HubCarouselPoint } from "@/lib/hub-carousel-gesture";
+import {
+  getHubCarouselSwipeDirection,
+  getHubCarouselTrackOffsetPercent,
+  type HubCarouselPoint,
+} from "@/lib/hub-carousel-gesture";
 
 export type HubTodaySlide =
   | { id: string; type: "coach-prompt"; prompt: string }
@@ -131,6 +135,7 @@ export function HubTodayCarousel({
   const slideIdsKey = useMemo(() => slides.map((slide) => slide.id).join("|"), [slides]);
   const selectedSlideIndex = slides.findIndex((slide) => slide.id === activeSlideId);
   const activeIndex = Math.max(0, selectedSlideIndex);
+  const slideWidthPercent = slides.length ? 100 / slides.length : 100;
 
   useEffect(() => {
     storageOwnerRef.current = storageKey;
@@ -238,15 +243,19 @@ export function HubTodayCarousel({
             data-testid="hub-today-slides"
           >
             <div
-              className="flex h-full w-full transition-transform duration-300 ease-out motion-reduce:transition-none"
-              style={{ transform: `translate3d(-${activeIndex * 100}%, 0, 0)` }}
+              className="flex h-full transition-transform duration-300 ease-out motion-reduce:transition-none"
+              style={{
+                width: `${slides.length * 100}%`,
+                transform: `translate3d(-${getHubCarouselTrackOffsetPercent(activeIndex, slides.length)}%, 0, 0)`,
+              }}
               data-testid="hub-today-slide-track"
             >
               {slides.map((slide, index) => (
                 <article
                   key={slide.id}
                   id={`hub-slide-${slide.id}`}
-                  className="flex h-full min-w-full shrink-0 flex-col overflow-hidden px-1"
+                  className="flex h-full shrink-0 flex-col overflow-hidden px-1"
+                  style={{ width: `${slideWidthPercent}%`, flexBasis: `${slideWidthPercent}%` }}
                   aria-label={`${slideLabel(slide)} ${index + 1} of ${slides.length}`}
                   aria-roledescription="slide"
                   aria-hidden={index !== activeIndex}

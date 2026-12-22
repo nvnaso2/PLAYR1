@@ -216,7 +216,29 @@ type DashboardPage = "completion" | "shooting";
 
 const DASHBOARD_PAGE_STORAGE_KEY = "playr1-dashboard-page";
 const DASHBOARD_CHART_INDEX_STORAGE_KEY = "playr1-dashboard-chart-indexes";
+const DASHBOARD_TIME_PERIOD_STORAGE_KEY = "playr1-dashboard-time-period";
 type DashboardChartIndexes = Record<DashboardPage, number>;
+
+function readSavedDashboardTimePeriod(defaultPeriod: TimePeriod): TimePeriod {
+  if (typeof window === "undefined") return defaultPeriod;
+  try {
+    const savedPeriod = window.localStorage.getItem(DASHBOARD_TIME_PERIOD_STORAGE_KEY);
+    return savedPeriod && TIME_PERIODS.includes(savedPeriod as TimePeriod)
+      ? savedPeriod as TimePeriod
+      : defaultPeriod;
+  } catch (error) {
+    console.warn("Could not read the saved dashboard time range.", error);
+    return defaultPeriod;
+  }
+}
+
+function saveDashboardTimePeriod(period: TimePeriod): void {
+  try {
+    window.localStorage.setItem(DASHBOARD_TIME_PERIOD_STORAGE_KEY, period);
+  } catch (error) {
+    console.warn("Could not save the dashboard time range.", error);
+  }
+}
 
 function readSavedDashboardChartIndexes(): DashboardChartIndexes {
   if (typeof window === "undefined") return { completion: 0, shooting: 0 };
@@ -350,7 +372,9 @@ function createSampleTrainingTrends(period: TimePeriod, now: Date = new Date()):
 }
 
 export default function ProgressPage() {
-  const [timePeriod, setTimePeriod] = useState<TimePeriod>(() => import.meta.env.DEV ? "annual" : "weekly");
+  const [timePeriod, setTimePeriod] = useState<TimePeriod>(() =>
+    readSavedDashboardTimePeriod(import.meta.env.DEV ? "annual" : "weekly"),
+  );
   const nextTimePeriod = TIME_PERIODS[(TIME_PERIODS.indexOf(timePeriod) + 1) % TIME_PERIODS.length];
   const [selectedDashboardPage, setSelectedDashboardPage] = useState<DashboardPage | null>(readSavedDashboardPage);
   const [savedChartIndexes, setSavedChartIndexes] = useState<DashboardChartIndexes>(readSavedDashboardChartIndexes);
@@ -682,12 +706,12 @@ export default function ProgressPage() {
       )}
       <header className="shrink-0 space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <h1 className="mt-1 text-2xl sm:text-3xl font-black uppercase tracking-wide text-white" data-testid="text-page-title">Dashboard</h1>
+          <h1 className="text-xl font-heading uppercase tracking-wide text-white sm:text-4xl" data-testid="text-page-title">Dashboard</h1>
           <div className="flex shrink-0 items-center justify-end gap-2">
             <Button
               size="icon"
               onClick={() => setShareOpen(true)}
-              className="h-10 w-10 rounded-xl border border-zinc-700 bg-zinc-900 text-zinc-200 shadow-md transition hover:-translate-y-0.5 hover:border-zinc-500 hover:bg-zinc-800 hover:text-white"
+              className="h-9 w-9 rounded-full border border-[#464741] bg-transparent p-0 text-[#c0bfb6] transition hover:border-white/40 hover:bg-transparent hover:text-white"
               data-testid="button-share-dashboard"
               aria-label="Share dashboard"
             >
@@ -695,8 +719,11 @@ export default function ProgressPage() {
             </Button>
             <Button
               size="sm"
-              onClick={() => setTimePeriod(nextTimePeriod)}
-              className="h-10 gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-zinc-200 shadow-md transition hover:-translate-y-0.5 hover:border-zinc-500 hover:bg-zinc-800 hover:text-white"
+              onClick={() => {
+                setTimePeriod(nextTimePeriod);
+                saveDashboardTimePeriod(nextTimePeriod);
+              }}
+              className="h-9 gap-2 rounded-full border border-[#464741] bg-transparent px-3 text-xs font-semibold text-[#d2d0c7] transition hover:border-white/40 hover:bg-transparent hover:text-white"
               data-testid="button-cycle-time-period"
               aria-label={`Time range: ${TIME_PERIOD_BUTTON_LABELS[timePeriod]}. Click to switch to ${TIME_PERIOD_BUTTON_LABELS[nextTimePeriod]}.`}
               title={`Switch to ${TIME_PERIOD_BUTTON_LABELS[nextTimePeriod]}`}
