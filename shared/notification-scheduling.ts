@@ -160,7 +160,7 @@ export function getHubWeeklyGoalReminder(
   if (remaining === 0) return null;
   return {
     title: "Finish this week's training goal",
-    body: `${remaining} more workout${remaining === 1 ? "" : "s"} to meet your weekly goal and keep your streak going.`,
+    body: `${workoutsThisWeek}/${weeklyTarget} workouts completed this week. ${remaining} more workout${remaining === 1 ? "" : "s"} to meet your weekly goal and keep your streak going.`,
   };
 }
 

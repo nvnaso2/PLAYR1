@@ -161,8 +161,8 @@ async function sendReengagementReminders(now: Date, recipients: PlayerNotificati
     const periodKey = getTrainingInactivityPeriodKey(lastCompletedWorkout!);
     if (!await claimDispatch(userId, "training-suggestion", periodKey)) return;
     await sendPushNotification(userId, {
-      title: "Ready for your next rep?",
-      body: "No workout has been logged in 2 days. Pick a quick drill and get back to training.",
+      title: "Do next workout?",
+      body: "No workout has been logged in 2 days. Here is a custom workout for you.",
       url: "/hub",
     }, "trainingSuggestions");
   }));

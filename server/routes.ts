@@ -4809,7 +4809,7 @@ ${JSON.stringify(catalogForPrompt)}
       const requesterName = await getDisplayNameForUser(userId);
       const notificationCategory = getCustomWorkoutRequestPushCategory("shooting-cohort");
       if (notificationCategory) sendPushToAdmins({
-        title: "New custom workout request",
+        title: "Workout Request",
         body: `${requesterName} requested a custom workout: ${result.request.improvementFocus.substring(0, 120)}`,
         url: "/admin/shooting-cohort",
       }, notificationCategory).catch(() => {});
@@ -4862,7 +4862,7 @@ ${JSON.stringify(catalogForPrompt)}
       if (notificationCategory) {
         const requesterName = await getDisplayNameForUser(userId);
         sendPushToAdmins({
-          title: "New custom workout request",
+          title: "Workout Request",
           body: `${requesterName} requested a custom workout: ${parsed.data.improvementFocus.substring(0, 120)}`,
           url: "/admin",
         }, notificationCategory).catch(() => {});
@@ -10707,7 +10707,7 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       if (notificationCategory) {
         const senderName = await getDisplayNameForUser(playerId);
         sendPushNotification(recipient.id, {
-          title: "New Shooting Cohort Message",
+          title: "New Message",
           body: `${senderName}: ${parsed.data.content.substring(0, 100)}`,
           url: "/admin/shooting-cohort",
         }, notificationCategory).catch(() => {});
@@ -10833,10 +10833,9 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
         teamId: null,
         isRead: false,
       });
-      const isYoutubeClip = Boolean(parsed.data.attachmentUrl && getShootingCohortYouTubeVideoId(parsed.data.attachmentUrl));
       if (cohortMember) {
         sendPushNotification(req.params.playerId, {
-          title: isYoutubeClip ? "New film review clip" : "New Shooting Cohort Message",
+          title: "New Message",
           body: `${recipient.displayName}: ${(parsed.data.content || parsed.data.attachmentTitle || "Shared a video").substring(0, 100)}`,
           url: "/shooting-cohort",
         }, "cohortMessages").catch(() => {});

@@ -59,7 +59,7 @@ test("Hub streak reminders run on Sunday and only while the weekly goal is incom
   assert.equal(goal.goalMetThisWeek, false);
   assert.deepEqual(getHubWeeklyGoalReminder(goal.weeklyTarget, goal.workoutsThisWeek), {
     title: "Finish this week's training goal",
-    body: "1 more workout to meet your weekly goal and keep your streak going.",
+    body: "2/3 workouts completed this week. 1 more workout to meet your weekly goal and keep your streak going.",
   });
   assert.equal(getHubWeeklyGoalReminder(goal.weeklyTarget, goal.weeklyTarget), null);
   assert.equal(getCurrentLocalWeekBounds(sundayNoon, "America/New_York").periodKey, "2026-03-02");
