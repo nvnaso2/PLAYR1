@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowLeft, BarChart3, Check, Clock3, Info } from "lucide-react";
+import { BarChart3, Check, Clock3, Info, X } from "lucide-react";
 import { dayTwoWorkoutArt } from "@/lib/day-two-workout-art";
 import { getObjectUrl } from "@/lib/queryClient";
 import { DrillDiagramPreview } from "@/components/drill-diagram-preview";
@@ -59,7 +59,7 @@ export function QuickCompleteWorkout({
       className="fixed inset-0 z-[60] overflow-hidden bg-[#080808] text-[#181818]"
       data-testid="quick-complete-workout"
     >
-      <div className="mx-auto flex h-full w-full max-w-5xl justify-center px-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] pt-[calc(env(safe-area-inset-top,0px)+3.25rem)] sm:px-6 sm:py-6">
+      <div className="mx-auto flex h-full w-full max-w-5xl justify-center px-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] sm:px-6 sm:py-6">
         <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl border border-black/10 bg-white shadow-2xl">
           <div className={`pointer-events-none absolute inset-0 ${tracking ? "opacity-[0.07]" : "opacity-[0.16]"}`} aria-hidden="true">
             <svg className="h-full w-full" viewBox="0 0 560 1100" preserveAspectRatio="none">
@@ -84,16 +84,17 @@ export function QuickCompleteWorkout({
                 <span>{drills.length} drills</span>
               </div>
             </div>
-            <div className="flex w-[132px] shrink-0 flex-col items-stretch gap-2">
+            <div className="flex w-[132px] shrink-0 flex-col items-end gap-2">
               <button
                 type="button"
                 onClick={onPause}
                 disabled={saving}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-black/10 px-3 text-xs font-bold uppercase tracking-wide text-zinc-600 transition hover:border-black/25 hover:text-black disabled:cursor-not-allowed disabled:opacity-50"
+                aria-label="Exit workout"
+                title="Exit workout"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-black/10 text-zinc-600 transition hover:border-black/25 hover:bg-zinc-50 hover:text-black disabled:cursor-not-allowed disabled:opacity-50"
                 data-testid="button-exit-workout"
               >
-                <ArrowLeft className="h-4 w-4" />
-                Exit
+                <X className="h-4 w-4" />
               </button>
               <button
                 type="button"

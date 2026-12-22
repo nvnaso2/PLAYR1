@@ -72,7 +72,9 @@ export function WorkoutCover({
       data-testid="workout-generated-cover"
       aria-label={`Workout ${number}: ${name}, showing ${coverDrills.length} of ${drills.length} drills`}
       style={{
-        backgroundImage: "radial-gradient(ellipse at 92% 4%, rgba(249,115,22,.08), transparent 24%), linear-gradient(135deg, transparent 0 72%, rgba(24,24,27,.045) 72% 73%, transparent 73%), linear-gradient(150deg, transparent 0 85%, rgba(24,24,27,.035) 85% 86%, transparent 86%)",
+        backgroundImage: isDetailPresentation
+          ? "linear-gradient(135deg, transparent 0 72%, rgba(24,24,27,.045) 72% 73%, transparent 73%), linear-gradient(150deg, transparent 0 85%, rgba(24,24,27,.035) 85% 86%, transparent 86%)"
+          : "radial-gradient(ellipse at 92% 4%, rgba(249,115,22,.08), transparent 24%), linear-gradient(135deg, transparent 0 72%, rgba(24,24,27,.045) 72% 73%, transparent 73%), linear-gradient(150deg, transparent 0 85%, rgba(24,24,27,.035) 85% 86%, transparent 86%)",
       }}
     >
       {status && (

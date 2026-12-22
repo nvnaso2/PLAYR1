@@ -284,6 +284,7 @@ export default function TrainingLogPage() {
   const [isMyChallengesOpen, setIsMyChallengesOpen] = useState(false);
   const [isStartingTemplate, setIsStartingTemplate] = useState(() => new URLSearchParams(window.location.search).has("workoutId"));
   const [previewSavedWorkoutId, setPreviewSavedWorkoutId] = useState<string | null>(null);
+  const [startingSavedWorkoutId, setStartingSavedWorkoutId] = useState<string | null>(null);
   const [showFavoriteDialog, setShowFavoriteDialog] = useState(false);
   const [showLoggingPreferencePrompt, setShowLoggingPreferencePrompt] = useState(false);
   const [selectedLoggingPreference, setSelectedLoggingPreference] = useState<WorkoutMode | null>(null);
@@ -1410,8 +1411,13 @@ export default function TrainingLogPage() {
     setPresetRounds(prev => prev.map((r, i) => i === idx ? { ...r, metricValues: { ...r.metricValues, [templateId]: val } } : r));
 
   // Build entries for a single drill, respecting its presets
-  const buildDrillEntries = async (drillId: string, drill: Drill, plannedReps?: number | null): Promise<WorkoutDrillEntry[]> => {
-    const drillMetrics = await fetchDrillMetrics(drillId);
+  const buildDrillEntries = async (
+    drillId: string,
+    drill: Drill,
+    plannedReps?: number | null,
+    preloadedMetrics?: DrillMetricWithTemplate[],
+  ): Promise<WorkoutDrillEntry[]> => {
+    const drillMetrics = preloadedMetrics ?? await fetchDrillMetrics(drillId);
     const rounds = (drill as any).presetRounds as Array<{ shotLocation?: string; metricValues: Record<string, number> }> | undefined;
     const targetMetric = drillMetrics.find((metric) =>
       /attempt/i.test(`${metric.template.name} ${metric.template.label}`)
@@ -1509,12 +1515,34 @@ export default function TrainingLogPage() {
   };
 
   // Start workout from saved workout template
-  const startWorkoutFromTemplate = async (workoutId: string) => {
-    if (refuseToReplacePausedWorkout()) return;
+  const startWorkoutFromTemplate = async (workoutId: string): Promise<boolean> => {
+    if (refuseToReplacePausedWorkout()) return false;
     try {
       const response = await nativeFetch(`/api/workouts/${workoutId}`);
       if (!response.ok) throw new Error("Failed to fetch workout");
       const data: WorkoutWithDrills = await response.json();
+
+      let metricsByDrillId: Map<string, DrillMetricWithTemplate[]> | null = null;
+      try {
+        const metricsResponse = await nativeFetch("/api/drills/batch-metrics", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            drillIds: [...new Set(data.drills.map((entry) => entry.drillId))],
+          }),
+        });
+        if (metricsResponse.ok) {
+          const metrics: DrillMetricWithTemplate[] = await metricsResponse.json();
+          metricsByDrillId = new Map();
+          for (const metric of metrics) {
+            const existing = metricsByDrillId.get(metric.drillId) ?? [];
+            existing.push(metric);
+            metricsByDrillId.set(metric.drillId, existing);
+          }
+        }
+      } catch {
+        // Fall back to the existing per-drill requests if the batch read is unavailable.
+      }
 
       track("workout_started", { workoutId, drillCount: data.drills.length });
       const entries = (await Promise.all(data.drills.map(async (wd) => {
@@ -1526,7 +1554,12 @@ export default function TrainingLogPage() {
           ? Math.max(1, Math.ceil(variation.durationSeconds / 60))
           : undefined;
         const selectedReps = wd.defaultReps ?? variation?.targetReps;
-        const rounds = await buildDrillEntries(wd.drillId, selectedDrill, selectedReps);
+        const rounds = await buildDrillEntries(
+          wd.drillId,
+          selectedDrill,
+          selectedReps,
+          metricsByDrillId ? metricsByDrillId.get(wd.drillId) ?? [] : undefined,
+        );
         return rounds.map((entry) => ({
           ...entry,
           duration: wd.drill.category === "ball-handling"
@@ -1557,8 +1590,10 @@ export default function TrainingLogPage() {
       // Stamp each drill's start time at workout launch
       const now = Date.now();
       setDrillStartTimes(entries.reduce((acc, e) => ({ ...acc, [e.drillId]: acc[e.drillId] ?? now }), {} as Record<string, number>));
+      return true;
     } catch {
       toast({ title: "Failed to load workout", variant: "destructive" });
+      return false;
     }
   };
 
@@ -1570,7 +1605,7 @@ export default function TrainingLogPage() {
     setLastTemplateStartKey(workoutId);
     setIsStartingTemplate(true);
     void startWorkoutFromTemplate(workoutId).finally(() => {
-      try { window.history.replaceState({}, "", "/log"); } catch {}
+      setLocation("/log", { replace: true });
       setIsStartingTemplate(false);
     });
   }, [searchParams, lastTemplateStartKey]);
@@ -3272,12 +3307,15 @@ export default function TrainingLogPage() {
                     drills: selectedSavedWorkout.drills,
                   } : null}
                   open={Boolean(selectedSavedWorkout)}
+                  isStarting={startingSavedWorkoutId === selectedSavedWorkout?.workout.id}
                   onOpenChange={(open) => { if (!open) setPreviewSavedWorkoutId(null); }}
                   onStart={() => {
                     if (!selectedSavedWorkout) return;
                     const workoutId = selectedSavedWorkout.workout.id;
-                    setPreviewSavedWorkoutId(null);
-                    void startWorkoutFromTemplate(workoutId);
+                    setStartingSavedWorkoutId(workoutId);
+                    void startWorkoutFromTemplate(workoutId).then((started) => {
+                      if (started) setPreviewSavedWorkoutId(null);
+                    }).finally(() => setStartingSavedWorkoutId(null));
                   }}
                 />
               </section>

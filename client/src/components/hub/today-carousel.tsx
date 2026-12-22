@@ -5,6 +5,8 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import {
@@ -26,6 +28,7 @@ import { CoachPIcon } from "@/components/coach-p-icon";
 import { WorkoutStartChoice } from "@/components/workout-start-choice";
 import type { WorkoutCoverDrill } from "@/components/workout-cover";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { getHubCarouselSwipeDirection, type HubCarouselPoint } from "@/lib/hub-carousel-gesture";
 
 export type HubTodaySlide =
   | { id: string; type: "coach-prompt"; prompt: string }
@@ -114,7 +117,8 @@ export function HubTodayCarousel({
   onStartWorkoutPro,
 }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
-  const initializedScrollRef = useRef(false);
+  const swipeStartRef = useRef<HubCarouselPoint | null>(null);
+  const suppressClickRef = useRef(false);
   const storageKey = `playr1-hub-today-slide:${userId}`;
   const storageOwnerRef = useRef(storageKey);
   const [activeSlideId, setActiveSlideId] = useState(() => {
@@ -135,25 +139,13 @@ export function HubTodayCarousel({
     } catch {
       setActiveSlideId(defaultSlideId);
     }
-    initializedScrollRef.current = false;
   }, [defaultSlideId, storageKey]);
 
   useEffect(() => {
-    if (!slides.length || loading) return;
-    const viewport = viewportRef.current;
-    if (!viewport || !viewport.clientWidth) return;
-
+    if (!slides.length || selectedSlideIndex >= 0) return;
     const defaultIndex = slides.findIndex((slide) => slide.id === defaultSlideId);
-    const targetIndex = selectedSlideIndex >= 0 ? selectedSlideIndex : Math.max(0, defaultIndex);
-    if (selectedSlideIndex < 0) setActiveSlideId(slides[targetIndex].id);
-    if (!initializedScrollRef.current || selectedSlideIndex < 0) {
-      viewport.scrollTo({
-        left: targetIndex * viewport.clientWidth,
-        behavior: initializedScrollRef.current ? "smooth" : "auto",
-      });
-      initializedScrollRef.current = true;
-    }
-  }, [activeSlideId, defaultSlideId, loading, selectedSlideIndex, slideIdsKey, slides]);
+    setActiveSlideId(slides[Math.max(0, defaultIndex)].id);
+  }, [defaultSlideId, selectedSlideIndex, slides]);
 
   useEffect(() => {
     if (storageOwnerRef.current !== storageKey || !slides.some((slide) => slide.id === activeSlideId)) return;
@@ -166,18 +158,40 @@ export function HubTodayCarousel({
 
   const goToSlide = (slideId: string) => {
     const index = slides.findIndex((slide) => slide.id === slideId);
-    const viewport = viewportRef.current;
     if (index < 0) return;
     setActiveSlideId(slideId);
-    if (viewport) viewport.scrollTo({ left: index * viewport.clientWidth, behavior: "smooth" });
   };
 
-  const handleSlideScroll = () => {
-    const viewport = viewportRef.current;
-    if (!viewport?.clientWidth) return;
-    const index = Math.round(viewport.scrollLeft / viewport.clientWidth);
-    const slide = slides[index];
-    if (slide && slide.id !== activeSlideId) setActiveSlideId(slide.id);
+  const handleSwipeStart = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable='true']"))) {
+      swipeStartRef.current = null;
+      return;
+    }
+    swipeStartRef.current = { x: event.clientX, y: event.clientY };
+  };
+
+  const handleSwipeEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start) return;
+    const direction = getHubCarouselSwipeDirection(start, { x: event.clientX, y: event.clientY });
+    if (!direction) return;
+    const nextIndex = Math.min(
+      slides.length - 1,
+      Math.max(0, activeIndex + (direction === "next" ? 1 : -1)),
+    );
+    if (nextIndex !== activeIndex) {
+      suppressClickRef.current = true;
+      window.setTimeout(() => { suppressClickRef.current = false; }, 0);
+      goToSlide(slides[nextIndex].id);
+    }
+  };
+
+  const handleClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (!suppressClickRef.current) return;
+    suppressClickRef.current = false;
+    event.preventDefault();
+    event.stopPropagation();
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -210,47 +224,56 @@ export function HubTodayCarousel({
         <>
           <div
             ref={viewportRef}
-            className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
-            onScroll={handleSlideScroll}
+            className="min-h-0 flex-1 overflow-hidden touch-pan-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+            onPointerDown={handleSwipeStart}
+            onPointerUp={handleSwipeEnd}
+            onPointerCancel={() => { swipeStartRef.current = null; }}
+            onClickCapture={handleClickCapture}
             onKeyDown={handleKeyDown}
             tabIndex={0}
             role="region"
             aria-label="Swipe through Hub options"
             aria-roledescription="carousel"
-            style={{ scrollbarWidth: "none" }}
+            style={{ touchAction: "pan-y" }}
             data-testid="hub-today-slides"
           >
-            {slides.map((slide, index) => (
-              <article
-                key={slide.id}
-                id={`hub-slide-${slide.id}`}
-                className="flex h-full w-full shrink-0 snap-center flex-col overflow-hidden px-1"
-                aria-label={`${slideLabel(slide)} ${index + 1} of ${slides.length}`}
-                aria-roledescription="slide"
-                aria-hidden={index !== activeIndex}
-              >
-                {slide.type === "coach-prompt" && (
-                  <CoachPromptSlide prompt={slide.prompt} onCoachSend={onCoachSend} />
-                )}
-                {slide.type === "quick-start" && (
-                  <QuickStartSlide
-                    recentWorkout={slide.recentWorkout}
-                    onNavigate={onNavigate}
-                    onStartWorkoutRegular={onStartWorkoutRegular}
-                    onStartWorkoutPro={onStartWorkoutPro}
-                  />
-                )}
-                {slide.type === "game-insights" && (
-                  <GameInsightsSlide quiz={slide.quiz} onSelectQuiz={onSelectQuiz} />
-                )}
-                {slide.type === "courses" && (
-                  <CoursesSlide course={slide.course} onNavigate={onNavigate} />
-                )}
-                {slide.type === "shooting-cohort" && (
-                  <ShootingCohortSlide cohort={slide.cohort} onNavigate={onNavigate} />
-                )}
-              </article>
-            ))}
+            <div
+              className="flex h-full w-full transition-transform duration-300 ease-out motion-reduce:transition-none"
+              style={{ transform: `translate3d(-${activeIndex * 100}%, 0, 0)` }}
+              data-testid="hub-today-slide-track"
+            >
+              {slides.map((slide, index) => (
+                <article
+                  key={slide.id}
+                  id={`hub-slide-${slide.id}`}
+                  className="flex h-full min-w-full shrink-0 flex-col overflow-hidden px-1"
+                  aria-label={`${slideLabel(slide)} ${index + 1} of ${slides.length}`}
+                  aria-roledescription="slide"
+                  aria-hidden={index !== activeIndex}
+                >
+                  {slide.type === "coach-prompt" && (
+                    <CoachPromptSlide prompt={slide.prompt} onCoachSend={onCoachSend} />
+                  )}
+                  {slide.type === "quick-start" && (
+                    <QuickStartSlide
+                      recentWorkout={slide.recentWorkout}
+                      onNavigate={onNavigate}
+                      onStartWorkoutRegular={onStartWorkoutRegular}
+                      onStartWorkoutPro={onStartWorkoutPro}
+                    />
+                  )}
+                  {slide.type === "game-insights" && (
+                    <GameInsightsSlide quiz={slide.quiz} onSelectQuiz={onSelectQuiz} />
+                  )}
+                  {slide.type === "courses" && (
+                    <CoursesSlide course={slide.course} onNavigate={onNavigate} />
+                  )}
+                  {slide.type === "shooting-cohort" && (
+                    <ShootingCohortSlide cohort={slide.cohort} onNavigate={onNavigate} />
+                  )}
+                </article>
+              ))}
+            </div>
           </div>
 
           <div className="flex h-4 shrink-0 items-center justify-center gap-1.5 pt-1" role="tablist" aria-label="Personalized Hub pages">

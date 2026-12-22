@@ -4143,6 +4143,22 @@ ${JSON.stringify(catalogForPrompt)}
     }
   });
 
+  app.post("/api/drills/batch-metrics", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    const parsed = z.object({
+      drillIds: z.array(z.string().min(1)).min(1).max(200),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: "Provide between 1 and 200 drill IDs." });
+    }
+    try {
+      const drillIds = [...new Set(parsed.data.drillIds)];
+      res.json(await storage.getDrillMetricsWithTemplatesForDrills(drillIds));
+    } catch (error) {
+      console.error("Error fetching workout drill metrics:", error);
+      res.status(500).json({ message: "Failed to fetch workout drill metrics" });
+    }
+  });
+
   // ===== USER DRILLS =====
 
   // Get all drills available to user (admin drills + user's own)

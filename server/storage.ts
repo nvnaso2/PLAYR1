@@ -350,6 +350,7 @@ export interface IStorage {
   // Drill Metrics (links drills to metric templates)
   getDrillMetrics(drillId: string): Promise<DrillMetric[]>;
   getDrillMetricsWithTemplates(drillId: string): Promise<Array<DrillMetric & { template: MetricTemplate }>>;
+  getDrillMetricsWithTemplatesForDrills(drillIds: string[]): Promise<Array<DrillMetric & { template: MetricTemplate }>>;
   setDrillMetrics(drillId: string, metricTemplateIds: string[]): Promise<DrillMetric[]>;
   createDrillMetric(metric: InsertDrillMetric): Promise<DrillMetric>;
   updateDrillMetric(id: string, metric: Partial<InsertDrillMetric>): Promise<DrillMetric | undefined>;
@@ -2524,6 +2525,23 @@ export class DatabaseStorage {
     return results.map(r => ({
       ...r.drillMetric,
       template: r.template
+    }));
+  }
+
+  async getDrillMetricsWithTemplatesForDrills(drillIds: string[]): Promise<Array<DrillMetric & { template: MetricTemplate }>> {
+    if (drillIds.length === 0) return [];
+    const results = await db.select({
+      drillMetric: drillMetrics,
+      template: metricTemplates,
+    })
+      .from(drillMetrics)
+      .innerJoin(metricTemplates, eq(drillMetrics.metricTemplateId, metricTemplates.id))
+      .where(inArray(drillMetrics.drillId, drillIds))
+      .orderBy(asc(drillMetrics.drillId), asc(drillMetrics.sortOrder));
+
+    return results.map((result) => ({
+      ...result.drillMetric,
+      template: result.template,
     }));
   }
 

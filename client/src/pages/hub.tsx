@@ -1419,7 +1419,7 @@ export default function HubPage() {
           ? "flex h-full min-h-0 flex-col overflow-hidden bg-background"
           : "min-h-full bg-background pb-6"}>
       {/* Greeting Header */}
-      <div className={`shrink-0 px-5 pb-1 ${isEverydayHub ? "pt-3" : "pt-[calc(env(safe-area-inset-top,0px)+0.75rem)]"}`}>
+      <div className={`shrink-0 px-5 pb-0 ${isEverydayHub ? "pt-0" : "pt-[calc(env(safe-area-inset-top,0px)+0.75rem)]"}`}>
         {isSandboxPreview && <OnboardingPreviewMenu page={dayTwoProfileStep ? "player-profile" : previewDay === 7 ? "day7-hub" : previewDay === 6 ? "day6-hub" : previewDay === 5 ? "day5-hub" : previewDay === 4 ? "day4-hub" : previewDay === 3 ? "day3" : previewDay === 2 ? "day2" : "hub"} showFeedback />}
         {import.meta.env.DEV && SHOW_HUB_DEV_TEST_TOOLS && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-amber-500/35 bg-amber-500/[0.06] px-3 py-2" data-testid="hub-test-view-toggle">
