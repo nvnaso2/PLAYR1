@@ -1322,7 +1322,7 @@ function CohortScheduleEditor({
   };
 
   return (
-    <form onSubmit={submit} className="space-y-5">
+    <form onSubmit={submit} className="min-w-0 space-y-5 overflow-x-hidden">
       <div className="grid gap-2">
         <label htmlFor="cohort-training-frequency" className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#d7d3cb]">
           How often do you train outside of practice?
@@ -1380,7 +1380,7 @@ function CohortScheduleEditor({
         </label>
         <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
           <PopoverTrigger asChild>
-            <button type="button" className="auth-pill-input flex h-[58px] w-full items-center justify-between gap-3 px-5 text-left text-[14px] text-[#f5f2eb] outline-none focus-visible:ring-0" aria-label="Choose next training date and time">
+            <button type="button" className="auth-pill-input box-border flex h-[58px] w-full min-w-0 max-w-full items-center justify-between gap-2 overflow-hidden px-3 text-left text-xs text-[#f5f2eb] outline-none focus-visible:ring-0 sm:gap-3 sm:px-5 sm:text-sm" aria-label="Choose next training date and time">
               <span className="flex min-w-0 items-center gap-3">
                 <CalendarDays className="h-4 w-4 shrink-0 text-orange-400" />
                 <span className="truncate">{formatNextSession(nextSession)}</span>
@@ -1534,7 +1534,7 @@ export default function ShootingCohortPage() {
         />
 
         <Dialog open={showScheduleEditor} onOpenChange={setShowScheduleEditor}>
-          <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto border-zinc-800 bg-black text-white">
+          <DialogContent className="max-h-[90dvh] w-[calc(100vw-2rem)] min-w-0 max-w-lg overflow-x-hidden overflow-y-auto border-zinc-800 bg-black text-white">
             <DialogHeader>
               <DialogTitle className="font-heading text-xl uppercase">Schedule and training profile</DialogTitle>
               <DialogDescription className="sr-only">Update how often you train, session length, and your next planned session.</DialogDescription>
