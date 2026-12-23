@@ -387,6 +387,7 @@ export default function AuthPage({
                   setMode("register");
                   if (previewMode) onPreviewModeChange?.("register");
                 } else {
+                  setMode("register");
                   navigate("/auth?mode=register");
                 }
               }}
@@ -398,6 +399,7 @@ export default function AuthPage({
               onSwitch={() => {
                 setMode("login");
                 if (previewMode) onPreviewModeChange?.("login");
+                else if (!leadMagnetFlow) navigate("/auth");
               }}
               previewMode={previewMode}
               leadMagnetFlow={leadMagnetFlow}
