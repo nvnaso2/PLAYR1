@@ -20,7 +20,7 @@ Keep the supplied court artwork large on the right side of the workout card and 
 
 **How to apply:** reuse stored player-setup answers and existing Hub workout routes rather than inventing new question choices or a separate workout system. In the onboarding preview, let the admin switch between the built Day 1 and Day 2 views without leaving preview mode.
 
-The original admin preview focuses on the first-session experience inside the existing Hub shell. The seven-day sequence remains separate from ordinary account onboarding unless the user explicitly requests a rollout path. Day 2's drills/workout are real shared library content and should launch through the existing logger. The public lead-magnet quiz is a separate entry point, but the user has explicitly requested that accounts created through it enter the seven-day Hub flow.
+The original admin preview focuses on the first-session experience inside the existing Hub shell. The user has explicitly requested that all newly registered accounts enter the seven-day Hub sequence, including regular signup and lead-magnet signup. Day 2's drills/workout are real shared library content and should launch through the existing logger.
 
 **Why:** the user wants an immersive path that reuses the familiar account-entry aesthetic, asks schedule questions after account credentials, and then keeps the first-session experience inside the Hub with an motivating progress visualization and useful first-day interactions.
 
@@ -28,11 +28,11 @@ The original admin preview focuses on the first-session experience inside the ex
 
 ## Current live flow and lead-magnet boundary
 
-The public lead-magnet quiz happens outside the PLAYR1 app. New accounts created through a lead-magnet result skip the ordinary five-step setup and enter the seven-day Hub journey; their saved result is shown in the app first, then the Hub starts at Day 1. Keep the ordinary five-step setup for other signup paths unless the user asks to change them too.
+The public lead-magnet quiz happens outside the PLAYR1 app. New accounts created through a lead-magnet result skip the ordinary five-step setup and enter the seven-day Hub journey; their saved result is shown in the app first, then the Hub starts at Day 1. Regular signup asks for email and password, then collects name, training frequency, usual session length, and next planned session date/time before the welcome trailer and Day 1 Hub. All new accounts use the seven-day Hub sequence.
 
-**Why:** the user explicitly chose the seven-day Hub for lead-magnet accounts and deferred a broader setup discussion.
+**Why:** the user explicitly chose the seven-day Hub for all new accounts.
 
-**How to apply:** apply this bypass only to accounts with a saved lead-magnet submission; keep quiz answers and onboarding completion separate, and keep the ordinary setup gate for everyone else.
+**How to apply:** keep saved lead-magnet results separate from onboarding completion; lead-magnet signups show their saved result before Day 1, while regular signups use the separate schedule/profile step before the welcome trailer.
 
 The lead-magnet account screen may explain that an account saves quiz results. Do not show this copy on the regular seven-day onboarding account screen; these are separate signup paths.
 

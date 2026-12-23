@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { DrillCard } from "@/components/drill-card";
 import { WorkoutPreviewCard } from "@/components/workout-preview-card";
 import { useProUpgrade } from "@/components/pro-upgrade-dialog";
+import { useToast } from "@/hooks/use-toast";
 import type { WorkoutCoverDrill } from "@/components/workout-cover";
 import { HubTodayCarousel, type HubTodaySlide } from "@/components/hub/today-carousel";
 import { TrainingStreakIndicator } from "@/components/hub/training-streak-indicator";
@@ -71,7 +72,7 @@ import {
 import { OnboardingPreviewMenu } from "@/components/onboarding-preview-menu";
 import { BottomTabBar } from "@/components/bottom-tab-bar";
 import { Day4HubActionSurface } from "@/components/onboarding-day4/day4-components";
-import { DayFiveHubActionSurface, DayFiveWorkoutPreview, mergeDayFiveProfileDraft, readDayFiveProfileDraft, type DayFiveProfileDraft } from "@/components/onboarding-day5/day5-components";
+import { DayFiveHubActionSurface, DayFiveProfileStep, DayFiveWorkoutPreview, mergeDayFiveProfileDraft, readDayFiveProfileDraft, type DayFiveProfileDraft } from "@/components/onboarding-day5/day5-components";
 import { DaySixHubActionSurface } from "@/components/onboarding-day6/day6-components";
 import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
 import {
@@ -220,6 +221,7 @@ function toLocalDateTime(date: Date) {
 
 export default function HubPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const { openProOffer } = useProUpgrade();
   const [location, navigate] = useLocation();
   const search = useSearch();
@@ -297,6 +299,9 @@ export default function HubPage() {
   const [dayTwoWorkoutOpen, setDayTwoWorkoutOpen] = useState(false);
   const [dayThreeWorkoutOpen, setDayThreeWorkoutOpen] = useState(false);
   const [dayFiveWorkoutOpen, setDayFiveWorkoutOpen] = useState(false);
+  const [dayFiveProfileEditing, setDayFiveProfileEditing] = useState(false);
+  const [dayFiveProfileSaving, setDayFiveProfileSaving] = useState(false);
+  const [dayFiveProfileSaveError, setDayFiveProfileSaveError] = useState("");
   const [journeyFinishError, setJourneyFinishError] = useState("");
   const [dayFiveProfileDraft, setDayFiveProfileDraft] = useState<DayFiveProfileDraft>(() => readDayFiveProfileDraft());
   const [dayTwoCoachDraft, setDayTwoCoachDraft] = useState("");
@@ -337,6 +342,7 @@ export default function HubPage() {
     playerName?: string; trainingFrequency?: number; frequencyUnit?: "week" | "month";
     trainingDays?: number; sessionLength?: number; nextSession?: string; trainingSchedule?: string[];
   }>(() => {
+    if (liveOnboarding) return {};
     try {
       return JSON.parse(sessionStorage.getItem("playr1-onboarding-preview") || "{}") as {
         playerName?: string; trainingFrequency?: number; frequencyUnit?: "week" | "month";
@@ -356,6 +362,64 @@ export default function HubPage() {
       }
       return updated;
     });
+  };
+  const saveDayFiveProfile = async (draft: DayFiveProfileDraft) => {
+    setDayFiveProfileSaving(true);
+    setDayFiveProfileSaveError("");
+    const displayName = draft.displayName.trim() || user?.firstName || "Player";
+    const toNumberOrNull = (value: string) => value.trim() === "" ? null : Number(value);
+    const baseSlug = displayName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "player";
+    const suffix = user?.id ? `-${user.id.slice(-5)}` : "";
+    const slug = dayFivePlayerProfile?.slug || `${baseSlug.slice(0, 50 - suffix.length).replace(/-+$/g, "") || "player"}${suffix}`;
+    try {
+      await Promise.all([
+        apiRequest("PUT", "/api/profile", {
+          displayName,
+          city: draft.city.trim(),
+          state: draft.state.trim(),
+          country: draft.country.trim() || "USA",
+        }),
+        apiRequest("PUT", "/api/player-profile", {
+          slug,
+          headline: draft.headline.trim() || null,
+          bio: draft.bio.trim() || null,
+          heightFeet: toNumberOrNull(draft.heightFeet),
+          heightInches: toNumberOrNull(draft.heightInches),
+          weight: toNumberOrNull(draft.weight),
+          wingspan: draft.wingspan.trim() || null,
+          schoolName: draft.schoolName.trim() || null,
+          gradeLevel: draft.gradeLevel.trim() || null,
+          gradYear: toNumberOrNull(draft.gradYear),
+          gpa: draft.gpa.trim() || null,
+          cardCareerStats: draft.cardCareerStats,
+        }),
+      ]);
+      const careerFields = {
+        jerseyNumber: toNumberOrNull(draft.jerseyNumber),
+        schoolName: draft.schoolName.trim() || null,
+      };
+      try {
+        await apiRequest("PUT", "/api/career", careerFields);
+      } catch (error) {
+        if (!(error instanceof Error) || !/^404(?::|\s)/.test(error.message)) throw error;
+        await apiRequest("POST", "/api/career", { ...careerFields, positions: dayFiveCareer?.positions ?? [] });
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["/api/profile"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/player-profile"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/career"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/stats/career"] }),
+      ]);
+      setDayFiveProfileDraft(draft);
+      try { sessionStorage.removeItem("playr1-onboarding-day5-profile"); } catch {}
+      setDayFiveProfileEditing(false);
+      toast({ title: "Profile saved", description: "Your Day 5 profile details are ready." });
+    } catch (error) {
+      const message = error instanceof Error ? error.message.replace(/^\d+:\s*/, "") : "";
+      setDayFiveProfileSaveError(message || "We couldn't save your profile. Please try again.");
+    } finally {
+      setDayFiveProfileSaving(false);
+    }
   };
   const dayTwoWorkoutQuery = useQuery<{
     workout: Workout;
@@ -548,6 +612,22 @@ export default function HubPage() {
   useEffect(() => {
     if (!liveOnboarding || !setupData?.answers) return;
     const answers = setupData.answers;
+    const savedNextSession = typeof answers.nextSession === "string" ? new Date(answers.nextSession) : null;
+    const savedSchedule = Array.isArray(answers.trainingSchedule)
+      ? answers.trainingSchedule.map((value: string) => {
+          const date = new Date(value);
+          return Number.isNaN(date.getTime()) ? value : toLocalDateTime(date);
+        })
+      : undefined;
+    setPreviewProfile((current) => ({
+      ...current,
+      playerName: current.playerName || user?.firstName || (typeof answers.firstName === "string" ? answers.firstName : undefined),
+      trainingFrequency: current.trainingFrequency ?? (typeof answers.trainingDaysPerUnit === "number" ? answers.trainingDaysPerUnit : undefined),
+      frequencyUnit: current.frequencyUnit ?? (answers.trainingPeriodUnit === "month" ? "month" : "week"),
+      sessionLength: current.sessionLength ?? (typeof answers.sessionLengthMinutes === "number" ? answers.sessionLengthMinutes : undefined),
+      nextSession: current.nextSession || (savedNextSession && !Number.isNaN(savedNextSession.getTime()) ? toLocalDateTime(savedNextSession) : undefined),
+      trainingSchedule: current.trainingSchedule ?? savedSchedule,
+    }));
     setDayTwoAnswers((current) => ({
       currentSituation: current.currentSituation || (typeof answers.currentSituation === "string" ? answers.currentSituation : ""),
       primaryGoal: current.primaryGoal || (typeof answers.primaryGoal === "string" ? answers.primaryGoal : ""),
@@ -571,7 +651,37 @@ export default function HubPage() {
       );
       if (savedBaseline) setBaselineId(savedBaseline.id);
     }
-  }, [liveOnboarding, setupData]);
+  }, [liveOnboarding, setupData, user?.firstName]);
+  useEffect(() => {
+    if (!liveOnboarding || setupData?.answers?.sevenDaySignupStage !== "journey") return;
+    const saveTimer = window.setTimeout(() => {
+      const nextSessionDate = previewProfile.nextSession ? new Date(previewProfile.nextSession) : null;
+      const scheduleDates = previewProfile.trainingSchedule?.map((value) => new Date(value));
+      const schedule = scheduleDates?.length === 7 && scheduleDates.every((date) => !Number.isNaN(date.getTime()))
+        ? scheduleDates.map((date) => date.toISOString())
+        : undefined;
+      const answers = {
+        ...(typeof previewProfile.trainingFrequency === "number" ? { trainingDaysPerUnit: previewProfile.trainingFrequency } : {}),
+        trainingPeriodUnit: previewProfile.frequencyUnit ?? "week",
+        ...(typeof previewProfile.sessionLength === "number" ? { sessionLengthMinutes: previewProfile.sessionLength } : {}),
+        ...(nextSessionDate && !Number.isNaN(nextSessionDate.getTime()) ? { nextSession: nextSessionDate.toISOString() } : {}),
+        ...(schedule ? { trainingSchedule: schedule } : {}),
+      };
+      void apiRequest("PUT", "/api/player-setup", { answers }).catch((error: Error) => {
+        toast({ title: "Training plan not saved", description: error.message.replace(/^\d+:\s*/, ""), variant: "destructive" });
+      });
+    }, 500);
+    return () => window.clearTimeout(saveTimer);
+  }, [
+    liveOnboarding,
+    previewProfile.trainingFrequency,
+    previewProfile.frequencyUnit,
+    previewProfile.sessionLength,
+    previewProfile.nextSession,
+    previewProfile.trainingSchedule,
+    setupData?.answers?.sevenDaySignupStage,
+    toast,
+  ]);
   const {
     data: drillLibrary = [],
     isLoading: drillLibraryLoading,
@@ -825,6 +935,7 @@ export default function HubPage() {
         answers: {
           leadMagnetOnboardingDay: 7,
           leadMagnetOnboardingComplete: true,
+          sevenDaySignupStage: "complete",
         },
       });
       await queryClient.invalidateQueries({ queryKey: ["/api/player-setup"] });
@@ -2323,7 +2434,7 @@ export default function HubPage() {
             {previewDay === 5 && (
               <DayFiveHubActionSurface
                 artwork={dayTwoCourtImageCropped}
-                profile={mergeDayFiveProfileDraft(dayFiveUserProfile, dayFivePlayerProfile)}
+                profile={mergeDayFiveProfileDraft(dayFiveUserProfile, dayFivePlayerProfile, !liveOnboarding)}
                 user={user}
                 career={dayFiveCareer}
                 careerStats={dayFiveCareerStats}
@@ -2331,30 +2442,50 @@ export default function HubPage() {
                 userProfile={dayFiveUserProfile}
                 onProfileChange={(draft) => {
                   setDayFiveProfileDraft(draft);
-                  sessionStorage.setItem("playr1-onboarding-day5-profile", JSON.stringify(draft));
+                  if (isSandboxPreview) sessionStorage.setItem("playr1-onboarding-day5-profile", JSON.stringify(draft));
                 }}
-                onEditProfile={() => navigate(isSandboxPreview
-                  ? "/admin/onboarding-preview?page=day5-profile-edit"
-                  : `/profile/edit?returnTo=${encodeURIComponent("/hub?onboarding=7day&day=5")}`)}
+                onEditProfile={() => {
+                  if (isSandboxPreview) {
+                    navigate("/admin/onboarding-preview?page=day5-profile-edit");
+                  } else if (liveOnboarding) {
+                    setDayFiveProfileSaveError("");
+                    setDayFiveProfileDraft(mergeDayFiveProfileDraft(dayFiveUserProfile, dayFivePlayerProfile, false));
+                    setDayFiveProfileEditing(true);
+                  } else {
+                    navigate(`/profile/edit?returnTo=${encodeURIComponent("/hub?onboarding=7day&day=5")}`);
+                  }
+                }}
                 onPreviewWorkout={() => setDayFiveWorkoutOpen(true)}
               />
             )}
 
             {previewDay === 6 && (
               <DaySixHubActionSurface
-                profile={mergeDayFiveProfileDraft(dayFiveUserProfile, dayFivePlayerProfile)}
+                profile={mergeDayFiveProfileDraft(dayFiveUserProfile, dayFivePlayerProfile, !liveOnboarding)}
                 career={dayFiveCareer}
                 careerStats={dayFiveCareerStats}
                 playerProfile={dayFivePlayerProfile}
                 userProfile={dayFiveUserProfile}
                 onProfileChange={(draft) => {
                   setDayFiveProfileDraft(draft);
-                  sessionStorage.setItem("playr1-onboarding-day5-profile", JSON.stringify(draft));
+                  if (isSandboxPreview) sessionStorage.setItem("playr1-onboarding-day5-profile", JSON.stringify(draft));
                 }}
                 onCareerStats={() => navigate("/career-stats")}
                 onTrophyRoom={() => navigate("/trophy-room")}
                 onWorkoutLibrary={() => navigate("/workout-library")}
               />
+            )}
+
+            {dayFiveProfileEditing && liveOnboarding && (
+              <div className="fixed inset-0 z-[86] bg-black">
+                <DayFiveProfileStep
+                  initialValue={dayFiveProfileDraft}
+                  onBack={() => setDayFiveProfileEditing(false)}
+                  onContinue={(draft) => { void saveDayFiveProfile(draft); }}
+                  isSaving={dayFiveProfileSaving}
+                  error={dayFiveProfileSaveError}
+                />
+              </div>
             )}
 
             {dayThreeWorkoutOpen && <div className="fixed inset-0 z-[86] flex items-center justify-center bg-black/85 p-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] backdrop-blur-sm sm:p-6" onClick={() => setDayThreeWorkoutOpen(false)}>

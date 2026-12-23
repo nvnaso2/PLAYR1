@@ -189,9 +189,9 @@ function RegisterForm({
   const [showPassword, setShowPassword] = useState(false);
   const queryClient = useQueryClient();
 
-  const compactAccountScreen = previewMode || leadMagnetFlow;
+  const compactAccountScreen = true;
   const form = useForm<any>({
-    resolver: zodResolver(compactAccountScreen ? previewRegisterSchema : registerSchema),
+    resolver: zodResolver(previewRegisterSchema),
     defaultValues: { firstName: "", lastName: "", email: "", password: "", confirmPassword: "" },
     mode: "onSubmit",
   });
@@ -199,9 +199,11 @@ function RegisterForm({
   const registerMutation = useMutation({
     mutationFn: async (data: RegisterValues) => {
       const { confirmPassword, ...payload } = data;
-      const registrationPayload = leadMagnetFlow
-        ? { ...payload, firstName: "Player" }
-        : payload;
+      const registrationPayload = {
+        ...payload,
+        firstName: "Player",
+        ...(leadMagnetFlow ? {} : { startSevenDayOnboarding: true }),
+      };
       const res = await apiRequest("POST", "/api/auth/register", registrationPayload);
       return res.json();
     },
@@ -210,8 +212,12 @@ function RegisterForm({
       const { token: _t, ...user } = data;
       queryClient.setQueryData(["/api/auth/user"], user);
       track("signup", { userId: user?.id });
-       const returnTo = new URLSearchParams(window.location.search).get("returnTo");
-       navigate(returnTo?.startsWith("/") ? returnTo : "/");
+      if (!leadMagnetFlow) {
+        navigate("/onboarding-profile");
+        return;
+      }
+      const returnTo = new URLSearchParams(window.location.search).get("returnTo");
+      navigate(returnTo?.startsWith("/") ? returnTo : "/");
     },
     onError: (error: Error) => {
       toast({ title: "Registration failed", description: error.message.replace(/^\d+:\s*/, ""), variant: "destructive" });
@@ -227,7 +233,7 @@ function RegisterForm({
           Start with the fundamentals
         </div>}
         <CardTitle className="font-heading text-4xl font-bold uppercase leading-none tracking-[0.04em] text-[#f5f2eb] sm:text-5xl" data-testid="text-register-title">Create Account</CardTitle>
-        {!previewMode && (
+        {!previewMode && leadMagnetFlow && (
           <CardDescription className="mt-2 text-sm text-[#a6a39c]">
             {leadMagnetFlow
               ? "Create an account to save your quiz results and see your personalized drills."

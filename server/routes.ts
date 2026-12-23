@@ -438,6 +438,8 @@ export async function registerRoutes(
     trainingPeriodUnit: z.enum(["week", "month"]).optional(),
     sessionLengthMinutes: z.number().int().min(10).max(240).nullable().optional(),
     nextSession: z.string().datetime().nullable().optional(),
+    trainingSchedule: z.array(z.string().datetime()).length(7).optional(),
+    sevenDaySignupStage: z.enum(["profile", "welcome", "journey", "complete"]).optional(),
     shootingBaseline: z.object({
       threes: z.object({ makes: z.number().int().min(0).max(100), attempts: z.number().int().min(1).max(100) }),
       midrange: z.object({ makes: z.number().int().min(0).max(100), attempts: z.number().int().min(1).max(100) }),

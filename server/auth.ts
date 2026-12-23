@@ -20,7 +20,7 @@ import connectPg from "connect-pg-simple";
 import cookieParser from "cookie-parser";
 import { db } from "./db";
 import { users } from "@shared/models/auth";
-import { userProfiles } from "@shared/schema";
+import { playerSetupProfiles, userProfiles } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { sendPasswordResetEmail } from "./email";
@@ -109,6 +109,7 @@ const registerSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters"),
   firstName: z.string().min(1, "First name is required"),
   lastName: z.string().optional(),
+  startSevenDayOnboarding: z.boolean().optional(),
 });
 
 const loginSchema = z.object({
@@ -164,15 +165,27 @@ export function registerAuthRoutes(app: Express) {
       }
 
       const passwordHash = await hashPassword(data.password);
-      const [user] = await db
-        .insert(users)
-        .values({
-          email: data.email.toLowerCase(),
-          firstName: data.firstName,
-          lastName: data.lastName || null,
-          passwordHash,
-        })
-        .returning();
+      const user = await db.transaction(async (tx) => {
+        const [createdUser] = await tx
+          .insert(users)
+          .values({
+            email: data.email.toLowerCase(),
+            firstName: data.firstName,
+            lastName: data.lastName || null,
+            passwordHash,
+          })
+          .returning();
+        if (data.startSevenDayOnboarding) {
+          await tx.insert(playerSetupProfiles).values({
+            userId: createdUser.id,
+            answers: {
+              leadMagnetOnboardingDay: 1,
+              sevenDaySignupStage: "profile",
+            },
+          });
+        }
+        return createdUser;
+      });
 
       const token = generateToken(user.id);
       res.cookie(COOKIE_NAME, token, COOKIE_OPTIONS);

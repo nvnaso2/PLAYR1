@@ -42,11 +42,13 @@ export function readDayFiveProfileDraft(): DayFiveProfileDraft {
   }
 }
 
-export function mergeDayFiveProfileDraft(userProfile: any, playerProfile: any): DayFiveProfileDraft {
+export function mergeDayFiveProfileDraft(userProfile: any, playerProfile: any, useSavedDraft = true): DayFiveProfileDraft {
   let saved: Partial<DayFiveProfileDraft> = {};
-  try {
-    saved = JSON.parse(sessionStorage.getItem("playr1-onboarding-day5-profile") || "{}");
-  } catch {}
+  if (useSavedDraft) {
+    try {
+      saved = JSON.parse(sessionStorage.getItem("playr1-onboarding-day5-profile") || "{}");
+    } catch {}
+  }
   const base = {
     ...EMPTY_DAY_FIVE_PROFILE,
     displayName: userProfile?.displayName || playerProfile?.displayName || "",
@@ -82,10 +84,14 @@ export function DayFiveProfileStep({
   initialValue,
   onContinue,
   onBack,
+  isSaving = false,
+  error,
 }: {
   initialValue: DayFiveProfileDraft;
   onContinue: (draft: DayFiveProfileDraft) => void;
   onBack: () => void;
+  isSaving?: boolean;
+  error?: string;
 }) {
   const [draft, setDraft] = useState(initialValue);
   const [step, setStep] = useState(0);
@@ -127,7 +133,13 @@ export function DayFiveProfileStep({
         <div className="mt-3 flex gap-1.5" aria-label={`Page ${step + 1} of 3`}>
           {[0, 1, 2].map((index) => <span key={index} className={`h-1 flex-1 rounded-full ${index <= step ? "bg-orange-500" : "bg-white/15"}`} />)}
         </div>
-        <form onSubmit={submit} className="mt-5 flex min-h-0 flex-1 flex-col">
+        <form onSubmit={(event) => {
+          if (isSaving) {
+            event.preventDefault();
+            return;
+          }
+          submit(event);
+        }} className="mt-5 flex min-h-0 flex-1 flex-col">
           <div className="min-h-0 flex-1 space-y-3">
             {step === 0 && <>
               <h2 className="font-heading text-lg font-black uppercase">Player details</h2>
@@ -153,11 +165,12 @@ export function DayFiveProfileStep({
                 </div>
               </fieldset>
             </>}
+            {error && <p role="alert" className="text-xs font-semibold text-red-300">{error}</p>}
           </div>
           <div className="mt-4 flex shrink-0 gap-2">
             {step > 0 && <Button type="button" variant="outline" onClick={() => setStep((current) => current - 1)} className="h-12 flex-1 rounded-full border-white/20 bg-transparent text-white hover:bg-white/10"><ArrowLeft className="mr-2 h-4 w-4" />Back</Button>}
-            <Button type="submit" className="h-12 flex-1 rounded-full bg-orange-500 font-black uppercase tracking-wide text-black hover:bg-orange-400" data-testid="button-day-five-profile-continue">
-              {step === 2 ? "Finish profile" : "Continue"} <ArrowRight className="ml-2 h-4 w-4" />
+            <Button type="submit" disabled={isSaving} className="h-12 flex-1 rounded-full bg-orange-500 font-black uppercase tracking-wide text-black hover:bg-orange-400 disabled:opacity-70" data-testid="button-day-five-profile-continue">
+              {isSaving ? "Saving…" : step === 2 ? "Finish profile" : "Continue"} {!isSaving && <ArrowRight className="ml-2 h-4 w-4" />}
             </Button>
           </div>
         </form>

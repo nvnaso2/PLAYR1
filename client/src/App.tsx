@@ -33,6 +33,7 @@ import Privacy from "@/pages/privacy";
 import Terms from "@/pages/terms";
 import Support from "@/pages/support";
 import ParentInvite from "@/pages/parent-invite";
+import OnboardingProfileSetupPage from "@/pages/onboarding-profile-setup";
 import NotFound from "@/pages/not-found";
 import MicroQuizPage from "@/pages/micro-quiz";
 
@@ -408,11 +409,12 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
 
   const isCoachChat = location.split("?")[0] === "/coach-p";
   const isOnboardingPreviewRoute = location.split("?")[0] === "/admin/onboarding-preview";
+  const isOnboardingProfileRoute = location.split("?")[0] === "/onboarding-profile";
   const isSettingsRoute = location.split("?")[0] === "/settings";
   const isOnboardingHubPreview = location.split("?")[0] === "/hub"
     && new URLSearchParams(location.split("?")[1] || "").get("preview") === "onboarding";
   const isShootingCohortRoute = location.split("?")[0] === "/shooting-cohort";
-  const hideAppChrome = isOnboardingPreviewRoute || isOnboardingHubPreview;
+  const hideAppChrome = isOnboardingPreviewRoute || isOnboardingHubPreview || isOnboardingProfileRoute;
   const hideBottomTabBar = hideAppChrome;
 
   return (
@@ -495,10 +497,20 @@ function HomeRedirect() {
   const { data: parentChildren, isLoading: parentLoading } = useQuery<any[]>({
     queryKey: ['/api/parent/children'],
   });
-  if (roleLoading || careerLoading || parentLoading) return <LoadingScreen />;
+  const { data: setup, isLoading: setupLoading } = useQuery<{ answers?: Record<string, any> }>({
+    queryKey: ["/api/player-setup"],
+    retry: false,
+  });
+  if (roleLoading || careerLoading || parentLoading || setupLoading) return <LoadingScreen />;
 
   const isParentOnlyAccount = (parentChildren?.length || 0) > 0 && (!careerProfile || !careerProfile.onboardingCompleted);
   if (isParentOnlyAccount) return <Redirect to="/parent" />;
+  if (setup?.answers?.sevenDaySignupStage === "profile") return <Redirect to="/onboarding-profile" />;
+  if (setup?.answers?.sevenDaySignupStage === "welcome") return <Redirect to="/welcome-video?onboarding=7day" />;
+  if (setup?.answers?.sevenDaySignupStage === "journey" && !setup.answers.leadMagnetOnboardingComplete) {
+    const day = Math.min(7, Math.max(1, Number(setup.answers.leadMagnetOnboardingDay) || 1));
+    return <Redirect to={`/hub?onboarding=7day&day=${day}`} />;
+  }
   if (activeView === "trainer") return <Redirect to="/hub" />;
   return <Redirect to="/hub" />;
 }
@@ -674,6 +686,7 @@ function Router() {
             <SetupAwareLayout>
               <Switch>
                 <Route path="/" component={HomeRedirect} />
+                <Route path="/onboarding-profile" component={OnboardingProfileSetupPage} />
                 <Route path="/welcome-video" component={WelcomeTrailerPage} />
                 <Route path="/drills" component={Drills} />
                 <Route path="/drill/:id" component={DrillPage} />
