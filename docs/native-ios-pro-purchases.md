@@ -11,29 +11,42 @@
 
 ## App Store Connect setup still required
 
-The RevenueCat project, iOS app, entitlement, default offering, and package mappings are configured. App Store Connect is not connected to this workspace, so the actual store products and Apple's receipt-validation credentials still need to be configured by the app owner.
+The RevenueCat project, iOS app, entitlement, default offering, and package mappings are configured. The owner still needs to complete Apple's agreements, products, and API-key connection in App Store Connect and RevenueCat.
 
 In App Store Connect:
 
-1. Confirm the app uses bundle ID `com.playr1.training` and that the Paid Apps agreement is active.
-2. Create an auto-renewable subscription group with products `playr1_pro_monthly` (one month) and `playr1_pro_annual` (one year). Use the existing web plan amounts as the US base-price reference: $9.99 monthly and $99.99 annually. Apple's regional price tiers and localized display remain store-controlled.
-3. Add the required product names, descriptions, and review information, then submit the in-app purchases with the app build.
-4. In RevenueCat, connect the app to those App Store Connect products and configure Apple's App Store Connect API credentials for receipt and subscription status validation. Keep the private key in RevenueCat's secure dashboard; do not put it in app code or client environment variables.
-5. Confirm both products appear in RevenueCat's default offering under the monthly and annual packages.
+1. Open **Business → Agreements** and accept the **Paid Apps Agreement**. Complete the required banking and tax details under **Business → Banking** and **Business → Tax**.
+2. Confirm the app's bundle ID is `com.playr1.training`. Under **Apps → PLAYR1 → Monetization → Subscriptions**, create an auto-renewable subscription group and these products:
+   - `playr1_pro_monthly`, with a one-month duration.
+   - `playr1_pro_annual`, with a one-year duration.
+
+   Use the current U.S. web prices as references: $9.99 monthly and $99.99 annually. Select Apple's regional price tiers and add localized names, descriptions, and review information.
+3. Under **Users and Access → Integrations → App Store Connect API**, create an API key with the **App Manager** role. In RevenueCat, connect the PLAYR1 App Store app and upload the `.p8` key; enter its Issuer ID, Key ID, and App Store Connect vendor number. Keep the private key in RevenueCat's secure configuration, never in this repository or Replit Secrets.
+4. In RevenueCat, confirm both App Store products are attached to the current offering's monthly and annual packages and that they grant the `playr1_pro` entitlement.
+5. Submit the products with an iOS build and use an App Store sandbox tester to verify purchase, cancellation, restore, renewal, and expiration.
+
+This project does not use Shopify for Apple in-app purchases. Keep web checkout and the customer portal on Stripe.
+
+## Swift Package Manager setup
+
+The existing iOS project now uses the local `CapApp-SPM` package. Capacitor CLI generates its dependency list from installed plugins; the current manifest includes Capacitor 8.5.2, App 8.1.3, Browser, Keyboard, Push Notifications, Splash Screen, Status Bar, and RevenueCat purchases-capacitor 15.4.0. These plugins all provide SPM manifests.
+
+The existing Xcode project, assets, signing settings, push capability, and `aps-environment` entitlement remain in place. The CocoaPods `Podfile`, workspace, build phases, and settings were removed. Do not run `pod install`.
 
 ## Build and sandbox verification
 
-From a Mac with Xcode and CocoaPods installed:
+From a Mac with Xcode installed:
 
 ```sh
+cd /path/to/PLAYR1
 npm run build
 npx cap sync ios
-cd ios/App
-pod install
-open App.xcworkspace
+npx cap open ios
 ```
 
-Then run through Xcode or TestFlight using an App Store sandbox tester:
+Xcode opens the existing `App.xcodeproj` and resolves the Swift packages. No CocoaPods installation or `pod install` is required. After adding or updating native plugins, run `npx cap sync ios` again so Capacitor refreshes `CapApp-SPM/Package.swift`.
+
+Then run the app through Xcode or TestFlight with an App Store sandbox tester:
 
 1. Open the Pro offer and confirm monthly and annual prices match the tester's storefront.
 2. Complete a monthly purchase; confirm Apple's purchase sheet appears and Pro unlocks after server verification.
@@ -43,4 +56,4 @@ Then run through Xcode or TestFlight using an App Store sandbox tester:
 6. Test a sandbox billing failure or refund/expiration event and confirm the server does not retain Pro access.
 7. On web, verify Stripe checkout and the Stripe customer portal still work. Verify Pro Infinity is unchanged.
 
-This Replit Linux workspace does not have Xcode or CocoaPods, so it can synchronize Capacitor plugins and run the web/server checks, but it cannot produce or launch the iOS binary here.
+This Replit Linux workspace does not have Xcode, so it can generate and check the SPM package manifest and run the web/server checks, but it cannot resolve Apple's binary packages, build, sign, or launch the iOS app here.
