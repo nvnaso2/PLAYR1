@@ -1413,7 +1413,9 @@ export async function registerRoutes(
   app.get("/api/admin/drill-tag-review", isAuthenticated, isAdmin, async (_req, res) => {
     try {
       const allDrills = await storage.getAllDrills();
-      res.json(allDrills.filter((drill) => !drill.userId && !drill.isAiGenerated));
+      res.json(allDrills.filter((drill) =>
+        DRILL_TAG_CATALOG_IDS.has(drill.id) && !drill.userId && !drill.isAiGenerated
+      ));
     } catch (error) {
       console.error("Error fetching drill tag review queue:", error);
       res.status(500).json({ message: "Failed to load drill tag review queue" });
@@ -1598,7 +1600,9 @@ export async function registerRoutes(
   app.post("/api/admin/drill-tag-review/reset", isAuthenticated, isAdmin, async (_req, res) => {
     try {
       const allDrills = await storage.getAllDrills();
-      const catalogDrills = allDrills.filter((drill) => !drill.userId && !drill.isAiGenerated);
+      const catalogDrills = allDrills.filter((drill) =>
+        DRILL_TAG_CATALOG_IDS.has(drill.id) && !drill.userId && !drill.isAiGenerated
+      );
       for (const drill of catalogDrills) {
         await storage.updateDrill(drill.id, {
           skillTags: [],
@@ -1619,7 +1623,9 @@ export async function registerRoutes(
     try {
       const parsed = insertDrillSchema.partial().parse(req.body);
       const current = await storage.getDrillById(req.params.id);
-      if (!current || current.userId || current.isAiGenerated) return res.status(404).json({ message: "Drill not found" });
+      if (!current || !DRILL_TAG_CATALOG_IDS.has(current.id) || current.userId || current.isAiGenerated) {
+        return res.status(404).json({ message: "Drill not found" });
+      }
       const stage = parsed.tagReviewStage ?? current.tagReviewStage;
       if (!DRILL_REVIEW_STAGES.some((candidate) => candidate === stage)) return res.status(400).json({ message: "Choose a valid review station" });
       const update = {
