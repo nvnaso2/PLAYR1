@@ -150,18 +150,13 @@ function ProviderSignInButtons({ previewMode = false }: { previewMode?: boolean 
   const isPending = pendingProvider !== null;
   return (
     <div className="mt-6">
-      <div className="mb-3 flex items-center gap-3 text-[10px] font-medium uppercase tracking-[0.2em] text-[#77716c]">
-        <span className="h-px flex-1 bg-white/10" />
-        <span>Or continue with</span>
-        <span className="h-px flex-1 bg-white/10" />
-      </div>
       <div className="grid grid-cols-2 gap-3">
         <Button
           type="button"
           variant="outline"
           disabled={isPending || !available?.google}
           onClick={() => void startSignIn("google")}
-          className="h-11 rounded-full border-[#6d452f] bg-[#11100f] text-[13px] font-semibold text-[#f5f2eb] transition-colors hover:border-[#f07836] hover:bg-[#1a1512] hover:text-white disabled:opacity-45"
+          className="h-11 rounded-full border-white/50 bg-white/[0.09] text-[13px] font-semibold text-[#f5f2eb] shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_4px_18px_rgba(255,255,255,0.035)] backdrop-blur-xl transition-colors hover:border-white/70 hover:bg-white/[0.14] hover:text-white disabled:opacity-45"
           aria-label="Continue with Google"
           data-testid="button-google-sign-in"
         >
@@ -179,7 +174,7 @@ function ProviderSignInButtons({ previewMode = false }: { previewMode?: boolean 
           variant="outline"
           disabled={isPending || !available?.apple}
           onClick={() => void startSignIn("apple")}
-          className="h-11 rounded-full border-[#6d452f] bg-[#11100f] text-[13px] font-semibold text-[#f5f2eb] transition-colors hover:border-[#f07836] hover:bg-[#1a1512] hover:text-white disabled:opacity-45"
+          className="h-11 rounded-full border-white/50 bg-white/[0.09] text-[13px] font-semibold text-[#f5f2eb] shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_4px_18px_rgba(255,255,255,0.035)] backdrop-blur-xl transition-colors hover:border-white/70 hover:bg-white/[0.14] hover:text-white disabled:opacity-45"
           aria-label="Continue with Apple"
           data-testid="button-apple-sign-in"
         >
@@ -190,11 +185,6 @@ function ProviderSignInButtons({ previewMode = false }: { previewMode?: boolean 
           Apple
         </Button>
       </div>
-      {providersQuery.isSuccess && !available?.apple && (
-        <p className="mt-2 text-center text-[10px] text-[#716b65]">
-          Apple sign-in activates after its developer credentials are added.
-        </p>
-      )}
     </div>
   );
 }
