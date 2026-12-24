@@ -1,7 +1,10 @@
 import { Switch, Route, Redirect, useLocation } from "wouter";
-import { apiRequest, queryClient } from "./lib/queryClient";
+import { apiRequest, queryClient, storeAuthToken } from "./lib/queryClient";
 import { Capacitor } from "@capacitor/core";
-import { QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { App as CapacitorApp } from "@capacitor/app";
+import { Browser } from "@capacitor/browser";
+import { flushSync } from "react-dom";
+import { QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -21,6 +24,7 @@ import { ArrowRight, ClipboardPenLine, Crosshair, LayoutDashboard, UserRound } f
 import { PausedWorkoutDock } from "@/components/paused-workout-dock";
 import { normalizeWorkoutReturnTo, WORKOUT_RETURN_TO_KEY } from "@/lib/workout-draft";
 import { useAdmin } from "@/hooks/use-admin";
+import { useToast } from "@/hooks/use-toast";
 import type { ShootingCohortPlayerData } from "@/lib/shooting-cohort-api";
 
 // Critical path — load immediately
@@ -115,6 +119,127 @@ const AdminCommunity3PointersPage = lazy(pageLoaders.adminCommunity3Pointers);
 const ShootingCohort = lazy(() => import("@/pages/shooting-cohort"));
 const ShootingConfidencePage = lazy(() => import("@/pages/shooting-confidence"));
 const NotificationLab = lazy(pageLoaders.notificationLab);
+
+const NATIVE_OAUTH_PENDING_KEY = "playr1_oauth_pending";
+
+function safeNativeAuthDestination(value: unknown): string {
+  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\") || value.includes("\\")) {
+    return "/";
+  }
+  return /[\u0000-\u001f\u007f]/.test(value) ? "/" : value;
+}
+
+function NativeOAuthCallbackHandler() {
+  const [, navigate] = useLocation();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const processedCallbacks = useRef(new Set<string>());
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    let active = true;
+    let appUrlListener: { remove: () => Promise<void> } | undefined;
+
+    const handleCallbackUrl = async (rawUrl: string) => {
+      if (processedCallbacks.current.has(rawUrl)) return;
+      let callback: URL;
+      try {
+        callback = new URL(rawUrl);
+      } catch {
+        return;
+      }
+      if (callback.protocol !== "playr1:" || callback.hostname !== "auth-callback") return;
+      processedCallbacks.current.add(rawUrl);
+      window.dispatchEvent(new Event("playr1:oauth-return"));
+
+      try {
+        await Browser.close();
+      } catch {
+        // The system browser may already have closed when the app was resumed.
+      }
+
+      const pendingJson = localStorage.getItem(NATIVE_OAUTH_PENDING_KEY);
+      if (!pendingJson) return;
+
+      let pending: { state?: string; codeVerifier?: string; returnTo?: string };
+      try {
+        pending = JSON.parse(pendingJson);
+      } catch {
+        localStorage.removeItem(NATIVE_OAUTH_PENDING_KEY);
+        toast({ title: "Sign-in could not be resumed", description: "Start sign-in again.", variant: "destructive" });
+        return;
+      }
+
+      if (!pending.state || callback.searchParams.get("state") !== pending.state) {
+        localStorage.removeItem(NATIVE_OAUTH_PENDING_KEY);
+        toast({ title: "Sign-in verification failed", description: "Start sign-in again.", variant: "destructive" });
+        return;
+      }
+
+      if (callback.searchParams.has("error")) {
+        localStorage.removeItem(NATIVE_OAUTH_PENDING_KEY);
+        toast({
+          title: "Sign-in was not completed",
+          description: "Please try again or use your email and password.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      const code = callback.searchParams.get("code");
+      if (!code || !pending.codeVerifier) {
+        localStorage.removeItem(NATIVE_OAUTH_PENDING_KEY);
+        toast({ title: "Sign-in callback was incomplete", description: "Start sign-in again.", variant: "destructive" });
+        return;
+      }
+
+      try {
+        const response = await apiRequest("POST", "/api/auth/oauth/native/exchange", {
+          code,
+          state: pending.state,
+          codeVerifier: pending.codeVerifier,
+        });
+        const result = await response.json() as {
+          token: string;
+          user: Record<string, unknown>;
+          nextPath: string;
+        };
+        if (!result.token || !result.user) throw new Error("The sign-in response was incomplete");
+
+        flushSync(() => {
+          storeAuthToken(result.token);
+          localStorage.removeItem(NATIVE_OAUTH_PENDING_KEY);
+          queryClient.setQueryData(["/api/auth/user"], result.user);
+          navigate(safeNativeAuthDestination(result.nextPath || pending.returnTo));
+        });
+        void queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      } catch (error) {
+        localStorage.removeItem(NATIVE_OAUTH_PENDING_KEY);
+        const message = error instanceof Error ? error.message.replace(/^\d+:\s*/, "") : "Please start sign-in again.";
+        toast({ title: "Sign-in failed", description: message, variant: "destructive" });
+      }
+    };
+
+    const listenerPromise = CapacitorApp.addListener("appUrlOpen", ({ url }) => {
+      void handleCallbackUrl(url);
+    });
+    void listenerPromise.then((listener) => {
+      if (active) appUrlListener = listener;
+      else void listener.remove();
+    });
+    void CapacitorApp.getLaunchUrl().then((launch) => {
+      if (active && launch?.url) void handleCallbackUrl(launch.url);
+    }).catch(() => undefined);
+
+    return () => {
+      active = false;
+      void appUrlListener?.remove();
+    };
+  }, [navigate, queryClient, toast]);
+
+  return null;
+}
 
 function PageLoader() {
   return (
@@ -786,6 +911,7 @@ function App() {
       <ThemeProvider defaultTheme="dark" storageKey="playr1-theme">
         <TooltipProvider>
           <Toaster />
+          <NativeOAuthCallbackHandler />
           <ProUpgradeProvider>
             <RoleProvider>
               <AdminAppModeProvider>

@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
-import type { Express, Request, RequestHandler } from "express";
+import type { Express, Request, RequestHandler, Response } from "express";
 
 declare global {
   namespace Express {
@@ -41,6 +41,12 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
 
 export function generateToken(userId: string): string {
   return jwt.sign({ sub: userId }, JWT_SECRET, { expiresIn: TOKEN_EXPIRY });
+}
+
+export function setAuthSession(res: Response, userId: string): string {
+  const token = generateToken(userId);
+  res.cookie(COOKIE_NAME, token, COOKIE_OPTIONS);
+  return token;
 }
 
 export function verifyToken(token: string): { sub: string } | null {

@@ -1,7 +1,7 @@
 import { QueryClient, QueryCache, MutationCache, QueryFunction } from "@tanstack/react-query";
 import { Capacitor } from "@capacitor/core";
 
-const NATIVE_API_BASE = "https://PLAYR1Basketball.replit.app";
+const NATIVE_API_BASE = import.meta.env.VITE_NATIVE_API_BASE_URL || "https://PLAYR1Basketball.replit.app";
 const TOKEN_KEY = "playr1_auth_token";
 
 function isNativeApp(): boolean {
@@ -114,7 +114,7 @@ function handle401(error: unknown) {
 export function getObjectUrl(path: string | null | undefined): string | undefined {
   if (!path) return undefined;
   const rel = path.startsWith("/objects/") ? path : `/objects/${path.replace(/^\//, "")}`;
-  if (Capacitor.isNativePlatform()) return `${NATIVE_API_BASE}${rel}`;
+  if (Capacitor.isNativePlatform()) return `${getApiBase()}${rel}`;
   return rel;
 }
 

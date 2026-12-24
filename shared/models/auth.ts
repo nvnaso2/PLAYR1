@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, jsonb, pgTable, timestamp, varchar } from "drizzle-orm/pg-core";
+import { boolean, index, jsonb, pgTable, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 
 // Session storage table.
 // (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
@@ -43,6 +43,55 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
+
+export const authProviderIdentities = pgTable(
+  "auth_provider_identities",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    provider: varchar("provider").$type<"google" | "apple">().notNull(),
+    providerUserId: varchar("provider_user_id").notNull(),
+    email: varchar("email"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("auth_provider_identity_subject_uidx").on(table.provider, table.providerUserId),
+    uniqueIndex("auth_provider_identity_user_provider_uidx").on(table.userId, table.provider),
+    index("auth_provider_identity_user_idx").on(table.userId),
+  ],
+);
+
+export const authOAuthLoginStates = pgTable(
+  "auth_oauth_login_states",
+  {
+    stateHash: varchar("state_hash").primaryKey(),
+    provider: varchar("provider").$type<"google" | "apple">().notNull(),
+    clientType: varchar("client_type").$type<"web" | "native">().notNull(),
+    nonce: varchar("nonce").notNull(),
+    providerCodeVerifier: varchar("provider_code_verifier"),
+    nativeCodeChallenge: varchar("native_code_challenge"),
+    redirectUri: varchar("redirect_uri", { length: 2048 }).notNull(),
+    returnTo: varchar("return_to", { length: 2048 }).notNull().default("/"),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("auth_oauth_login_states_expiry_idx").on(table.expiresAt)],
+);
+
+export const authOAuthCallbackCodes = pgTable(
+  "auth_oauth_callback_codes",
+  {
+    codeHash: varchar("code_hash").primaryKey(),
+    stateHash: varchar("state_hash").notNull(),
+    userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    nativeCodeChallenge: varchar("native_code_challenge").notNull(),
+    returnTo: varchar("return_to", { length: 2048 }).notNull().default("/"),
+    isNewAccount: boolean("is_new_account").notNull().default(false),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("auth_oauth_callback_codes_expiry_idx").on(table.expiresAt)],
+);
 
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;

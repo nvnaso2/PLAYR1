@@ -28,6 +28,7 @@ import {
   type TrophyShootingRate,
 } from "@shared/trophy-room-records";
 import { setupAuth, registerAuthRoutes, isAuthenticated, optionalAuth, getAppBaseUrl, type AuthenticatedRequest } from "./auth";
+import { registerOAuthSignInRoutes } from "./oauth-sign-in";
 import { ObjectStorageService, registerObjectStorageRoutes, processVideoObject } from "./replit_integrations/object_storage";
 import { users } from "@shared/models/auth";
 import { db, pool } from "./db";
@@ -1098,6 +1099,7 @@ export async function registerRoutes(
   // Setup authentication
   setupAuth(app);
   registerAuthRoutes(app);
+  registerOAuthSignInRoutes(app);
 
   app.post("/api/stripe/webhook", async (req, res) => {
     const signature = req.headers["stripe-signature"];

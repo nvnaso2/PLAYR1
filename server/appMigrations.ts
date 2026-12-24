@@ -21,6 +21,46 @@ export async function runApplicationMigrations(): Promise<void> {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS revenuecat_pro_environment varchar;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS revenuecat_last_event_at timestamp;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS coach_p_unlimited boolean NOT NULL DEFAULT false;
+      CREATE TABLE IF NOT EXISTS auth_provider_identities (
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id varchar NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        provider varchar NOT NULL,
+        provider_user_id varchar NOT NULL,
+        email varchar,
+        created_at timestamp NOT NULL DEFAULT now()
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS auth_provider_identity_subject_uidx
+        ON auth_provider_identities (provider, provider_user_id);
+      CREATE UNIQUE INDEX IF NOT EXISTS auth_provider_identity_user_provider_uidx
+        ON auth_provider_identities (user_id, provider);
+      CREATE INDEX IF NOT EXISTS auth_provider_identity_user_idx
+        ON auth_provider_identities (user_id);
+      CREATE TABLE IF NOT EXISTS auth_oauth_login_states (
+        state_hash varchar PRIMARY KEY,
+        provider varchar NOT NULL,
+        client_type varchar NOT NULL,
+        nonce varchar NOT NULL,
+        provider_code_verifier varchar,
+        native_code_challenge varchar,
+        redirect_uri varchar(2048) NOT NULL,
+        return_to varchar(2048) NOT NULL DEFAULT '/',
+        expires_at timestamp NOT NULL,
+        created_at timestamp NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS auth_oauth_login_states_expiry_idx
+        ON auth_oauth_login_states (expires_at);
+      CREATE TABLE IF NOT EXISTS auth_oauth_callback_codes (
+        code_hash varchar PRIMARY KEY,
+        state_hash varchar NOT NULL,
+        user_id varchar NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        native_code_challenge varchar NOT NULL,
+        return_to varchar(2048) NOT NULL DEFAULT '/',
+        is_new_account boolean NOT NULL DEFAULT false,
+        expires_at timestamp NOT NULL,
+        created_at timestamp NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS auth_oauth_callback_codes_expiry_idx
+        ON auth_oauth_callback_codes (expires_at);
       ALTER TABLE programs ADD COLUMN IF NOT EXISTS trailer_video_url varchar;
       ALTER TABLE programs ADD COLUMN IF NOT EXISTS is_pro boolean DEFAULT false;
       ALTER TABLE programs ALTER COLUMN is_pro SET DEFAULT true;
