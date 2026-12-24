@@ -4645,14 +4645,15 @@ export default function TrainingLogPage() {
         }}
       >
         <DialogContent
-          className="fixed inset-0 z-[100] flex h-[100dvh] max-h-[100dvh] w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-black p-0 text-zinc-100 shadow-none sm:inset-4 sm:h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-4xl sm:rounded-2xl sm:border sm:border-zinc-800"
+          className="fixed left-2 right-2 top-[calc(env(safe-area-inset-top,0px)+0.75rem)] bottom-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] z-[100] flex h-auto max-h-none w-auto max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-2xl border border-zinc-800 bg-black p-0 text-zinc-100 shadow-[0_18px_55px_rgba(0,0,0,0.65)] sm:left-1/2 sm:right-auto sm:top-1/2 sm:bottom-auto sm:h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-4xl sm:translate-x-[-50%] sm:translate-y-[-50%]"
+          closeButtonClassName="right-2 top-2 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-black/90 text-white opacity-100 shadow-lg hover:bg-zinc-800 focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-black"
           data-testid="training-history"
         >
           <DialogHeader className="sr-only">
             <DialogTitle>Workout history</DialogTitle>
             <DialogDescription>Browse training records by date and open workouts to review their drills and rounds.</DialogDescription>
           </DialogHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-14 sm:px-6 sm:pb-6">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-14 sm:px-6 sm:pb-6">
           {logsLoading ? (
             <div className="space-y-5" data-testid="training-history-loading">
               {[...Array(5)].map((_, i) => (
@@ -4670,14 +4671,14 @@ export default function TrainingLogPage() {
               ))}
             </div>
           ) : logs && logs.length > 0 ? (
-            <div className="space-y-8">
+            <div className="space-y-5 sm:space-y-8">
               {Object.entries(groupedLogs)
                 .sort(([a], [b]) => new Date(b).getTime() - new Date(a).getTime())
                 .map(([date, logGroups]) => {
                   const totalLogs = logGroups.reduce((sum, g) => sum + g.logs.length, 0);
                   return (
                     <div key={date} className="relative">
-                      <div className="mb-3 flex items-center gap-3">
+                      <div className="mb-2 flex items-center gap-3 sm:mb-3">
                         <div className="h-px flex-1 bg-white/20" />
                         <Calendar className="h-3.5 w-3.5 text-[#ff7a1a]" />
                         <h3 className="font-heading text-[10px] font-bold uppercase tracking-[0.18em] text-white">
@@ -4688,7 +4689,7 @@ export default function TrainingLogPage() {
                         </span>
                         <div className="h-px flex-1 bg-white/20" />
                       </div>
-                      <div className="space-y-3">
+                      <div className="space-y-2 sm:space-y-3">
                         {logGroups.map((group) => (
                           group.sessionId ? (() => {
                             let sessionTotalAttempts = 0;
@@ -4719,7 +4720,7 @@ export default function TrainingLogPage() {
                                 data-testid={`card-session-${group.sessionId}`}
                                 onClick={() => setHistorySessionId(group.sessionId)}
                               >
-                                <CardHeader className="p-3 sm:p-4">
+                                <CardHeader className="p-2.5 sm:p-4">
                                   <div className="flex items-start gap-2">
                                     <div className="min-w-0 flex-1 space-y-2">
                                       <button
