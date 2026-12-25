@@ -607,9 +607,14 @@ export async function registerRoutes(
     return plan === "pro" || plan === "pro-infinity";
   }
 
-  const COACH_P_MODEL_PRICING: Record<string, { inputPerMillion: number; outputPerMillion: number }> = {
+  const COACH_P_MODEL_PRICING: Record<string, {
+    inputPerMillion: number;
+    outputPerMillion: number;
+    cachedInputPerMillion?: number;
+  }> = {
     "gpt-5-mini": { inputPerMillion: 0.25, outputPerMillion: 2 },
     "gpt-5": { inputPerMillion: 1.25, outputPerMillion: 10 },
+    "gpt-6.1-sol": { inputPerMillion: 2, outputPerMillion: 10, cachedInputPerMillion: 0.1 },
   };
 
   function getCoachPCost(model: string | null | undefined, usage: { prompt_tokens?: number; prompt_tokens_details?: { cached_tokens?: number }; completion_tokens?: number } | null) {
@@ -627,7 +632,8 @@ export async function registerRoutes(
     const cachedPromptTokens = Math.min(usage.prompt_tokens, usage.prompt_tokens_details?.cached_tokens ?? 0);
     const nonCachedPromptTokens = usage.prompt_tokens - cachedPromptTokens;
     const inputCostUsd = nonCachedPromptTokens / 1_000_000 * pricing.inputPerMillion;
-    const cachedInputCostUsd = cachedPromptTokens / 1_000_000 * (pricing.inputPerMillion * 0.1);
+    const cachedInputRate = pricing.cachedInputPerMillion ?? pricing.inputPerMillion * 0.1;
+    const cachedInputCostUsd = cachedPromptTokens / 1_000_000 * cachedInputRate;
     const outputCostUsd = usage.completion_tokens / 1_000_000 * pricing.outputPerMillion;
     return {
       inputCostUsd,
@@ -3167,10 +3173,9 @@ COACHING RULES:
 - Outside the profile-insight flow, ask at most one follow-up question, and only when it will materially improve the advice.`;
 
       const useStrongModel = ["workout", "game", "goal", "opportunity", "training-review", "profile-insight"].includes(contextMode);
-      const model = useStrongModel ? "gpt-5" : "gpt-5-mini";
-      // GPT-5 family models use part of max_completion_tokens for reasoning.
-      // Low effort keeps normal chat responsive while the larger budget leaves
-      // enough room for visible coaching text.
+      const model = useStrongModel ? "gpt-6.1-sol" : "gpt-5-mini";
+      // Low reasoning effort keeps Coach P responsive while leaving the larger
+      // completion budget enough room for visible coaching text.
       const maxCompletionTokens = useStrongModel ? 3200 : 2200;
       const modelStartedAt = Date.now();
       sendSse("status", {
