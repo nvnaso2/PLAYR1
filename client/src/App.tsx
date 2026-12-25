@@ -327,7 +327,7 @@ function HeaderShortcut() {
       <Button
         type="button"
         variant="ghost"
-        size={isAdmin ? "icon" : "default"}
+        size="icon"
         onClick={openShortcut}
         disabled={roleLoading}
         aria-label={isAdmin ? (isAdminMode ? "Return to Player mode" : "Enter Admin mode") : isParentOnly ? "Open Parent Dashboard" : "Open Shooting Cohort"}
@@ -340,7 +340,6 @@ function HeaderShortcut() {
             ? <UserRound aria-hidden="true" className="h-5 w-5 text-white" strokeWidth={1.8} />
             : <LayoutDashboard aria-hidden="true" className="h-5 w-5 text-white" strokeWidth={1.8} />
           : <Crosshair aria-hidden="true" className="h-5 w-5 text-white" strokeWidth={1.8} />}
-        {!isAdmin && <span className="max-[359px]:sr-only">{roleLoading ? "…" : isParentOnly ? "Parent" : "Cohort"}</span>}
       </Button>
       <Dialog open={applicationPromptOpen} onOpenChange={setApplicationPromptOpen}>
         <DialogContent className="max-w-sm border-zinc-800 bg-[#11100f] text-zinc-100">

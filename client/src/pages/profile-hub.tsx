@@ -183,6 +183,7 @@ export default function ProfileHubPage(props: any = {}) {
                 userName={displayName}
                 rootRef={cardRef}
                 previewOnly={dayFivePreview}
+                emptyProfile={!career}
                 previewPhotoUrl={dayFivePhoto}
                 onPreviewPhotoChange={(dataUrl) => {
                   setDayFivePhoto(dataUrl);
@@ -194,17 +195,6 @@ export default function ProfileHubPage(props: any = {}) {
               />
           )}
       </div>
-      {!dayFivePreview && !loadingCard && !career && (
-        <div className="flex shrink-0 flex-col items-center justify-center rounded-xl border border-dashed border-zinc-700 bg-zinc-900/60 px-6 py-3 text-center">
-          <Trophy className="h-6 w-6 text-orange-400" />
-          <p className="mt-2 font-display font-bold">Your player card is waiting</p>
-          <p className="mt-1 max-w-xs text-sm text-zinc-500">Add your player details to put your identity on the court.</p>
-          <Button onClick={() => navigate("/profile/edit?returnTo=%2Fprofile-hub")} className="mt-3 bg-orange-500 font-bold text-zinc-950 hover:bg-orange-400">
-            Set up player profile
-          </Button>
-        </div>
-      )}
-
       {!dayFivePreview && <section className="relative -top-2 flex w-full shrink-0 flex-wrap items-center justify-center gap-2 sm:top-0" aria-label="Profile navigation" data-testid="section-profile-actions">
         <Button
           type="button"

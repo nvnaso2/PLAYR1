@@ -2426,6 +2426,7 @@ export function BaseballCard({
   rootRef,
   hidePhotoUpload = false,
   previewOnly = false,
+  emptyProfile = false,
   previewPhotoUrl,
   onPreviewPhotoChange,
 }: {
@@ -2438,6 +2439,7 @@ export function BaseballCard({
   rootRef?: Ref<HTMLDivElement>;
   hidePhotoUpload?: boolean;
   previewOnly?: boolean;
+  emptyProfile?: boolean;
   previewPhotoUrl?: string | null;
   onPreviewPhotoChange?: (dataUrl: string) => void;
 }) {
@@ -2608,11 +2610,13 @@ export function BaseballCard({
           }}
         >
           <div className="relative h-full w-full overflow-hidden rounded-[5px] bg-black">
-            <img
-              src={photoSrc}
-              alt="Player"
-              className="w-full h-full object-cover"
-            />
+            {!emptyProfile && (
+              <img
+                src={photoSrc}
+                alt="Player"
+                className="w-full h-full object-cover"
+              />
+            )}
             <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
 
             {!hidePhotoUpload && (
