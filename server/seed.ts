@@ -11,14 +11,16 @@ import { DRILL_TAG_CATALOG_IDS } from "@shared/drill-tag-catalog";
 
 async function retainOnlyMechanicalFoundationCourse() {
   await db.transaction(async (tx) => {
-    const oldPrograms = sql`SELECT id FROM programs WHERE slug <> 'mechanical-foundation-14'`;
-
-    // Preserve event records, but detach retired program content from them.
-    await tx.execute(sql`
-      UPDATE events
-      SET program_id = NULL, final_challenge_item_id = NULL
-      WHERE program_id IN (${oldPrograms})
-    `);
+    // Keep any program still required by a retained event. events.program_id
+    // is non-nullable, so detaching those event records would fail at startup.
+    const oldPrograms = sql`
+      SELECT id
+      FROM programs
+      WHERE slug <> 'mechanical-foundation-14'
+        AND NOT EXISTS (
+          SELECT 1 FROM events WHERE events.program_id = programs.id
+        )
+    `;
     await tx.execute(sql`
       DELETE FROM program_item_completions
       WHERE enrollment_id IN (
