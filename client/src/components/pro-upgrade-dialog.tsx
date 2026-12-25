@@ -141,8 +141,8 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
     <ProUpgradeContext.Provider value={contextValue}>
       {children}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[min(94dvh,980px)] w-[calc(100%-1rem)] max-w-3xl overflow-y-auto border border-orange-500/25 bg-[#080808] p-0 text-zinc-100 shadow-[0_28px_100px_rgba(0,0,0,0.78)] sm:w-[calc(100%-2rem)]">
-          <div className="relative space-y-4 p-4 sm:space-y-5 sm:p-6">
+        <DialogContent className="box-border flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-3xl flex-col overflow-hidden border border-orange-500/25 bg-[#080808] p-0 text-zinc-100 shadow-[0_28px_100px_rgba(0,0,0,0.78)]">
+          <div className="relative min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4 sm:space-y-5 sm:p-6">
             <DialogHeader className="pr-7 text-left">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -152,7 +152,7 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
                     </span>
                     <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-300">PLAYR1 Pro</span>
                   </div>
-                  <DialogTitle className="font-heading text-2xl font-black uppercase tracking-wide text-white sm:text-3xl">
+                  <DialogTitle className="break-words font-heading text-2xl font-black uppercase tracking-wide text-white sm:text-3xl">
                     {feature ? `Pro · ${feature}` : "Free vs Pro"}
                   </DialogTitle>
                 </div>
