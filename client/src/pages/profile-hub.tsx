@@ -145,7 +145,7 @@ export default function ProfileHubPage(props: any = {}) {
         </div>}
       </header>
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3">
-      <div className="flex shrink-0 items-center justify-center gap-3" aria-label="Profile editing actions">
+      <div className="relative top-2 flex shrink-0 items-center justify-center gap-3 sm:top-0" aria-label="Profile editing actions">
           <Button
             type="button"
             size="sm"
@@ -205,7 +205,7 @@ export default function ProfileHubPage(props: any = {}) {
         </div>
       )}
 
-      {!dayFivePreview && <section className="flex w-full shrink-0 flex-wrap items-center justify-center gap-2" aria-label="Profile navigation" data-testid="section-profile-actions">
+      {!dayFivePreview && <section className="relative -top-2 flex w-full shrink-0 flex-wrap items-center justify-center gap-2 sm:top-0" aria-label="Profile navigation" data-testid="section-profile-actions">
         <Button
           type="button"
           variant="outline"
