@@ -124,8 +124,8 @@ export default function SettingsPage() {
 
   const deleteAccountMutation = useMutation({
     mutationFn: async () => apiRequest("DELETE", "/api/auth/me"),
-    onSuccess: () => {
-      clearAuthToken();
+    onSuccess: async () => {
+      await clearAuthToken();
       queryClient.clear();
       toast({ title: "Account deleted", description: "Your account has been permanently deleted." });
       setLocation("/auth");

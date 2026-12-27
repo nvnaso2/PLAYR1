@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { nativeFetch, queryClient } from "@/lib/queryClient";
+import { nativeFetch, queryClient, storeAuthToken } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,10 +42,8 @@ export default function ParentInvite() {
       }
       return res.json();
     },
-    onSuccess: (data) => {
-      if (data.token) {
-        localStorage.setItem("playr1_auth_token", data.token);
-      }
+    onSuccess: async (data) => {
+      if (data.token) await storeAuthToken(data.token);
       queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
       navigate("/parent");
     },

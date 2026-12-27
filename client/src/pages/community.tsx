@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest, buildUrl, getAuthHeaders, getObjectUrl, queryClient } from "@/lib/queryClient";
+import { apiRequest, getObjectUrl, nativeFetch, queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -664,7 +664,7 @@ function ChallengesPanel({ user }: { user: unknown }) {
   const invitePlayersQuery = useQuery<Player[]>({
     queryKey: ["/api/users/search", "challenge-invite", inviteSearch],
     queryFn: async () => {
-      const response = await fetch(buildUrl(`/api/users/search?q=${encodeURIComponent(inviteSearch)}`), { credentials: "include", headers: getAuthHeaders() });
+      const response = await nativeFetch(`/api/users/search?q=${encodeURIComponent(inviteSearch)}`);
       if (!response.ok) throw new Error("Could not search players");
       return response.json();
     },
@@ -673,7 +673,7 @@ function ChallengesPanel({ user }: { user: unknown }) {
   const manageInvitePlayersQuery = useQuery<Player[]>({
     queryKey: ["/api/users/search", "challenge-manage-invite", manageInviteSearch],
     queryFn: async () => {
-      const response = await fetch(buildUrl(`/api/users/search?q=${encodeURIComponent(manageInviteSearch)}`), { credentials: "include", headers: getAuthHeaders() });
+      const response = await nativeFetch(`/api/users/search?q=${encodeURIComponent(manageInviteSearch)}`);
       if (!response.ok) throw new Error("Could not search players");
       return response.json();
     },
@@ -1034,7 +1034,7 @@ function PlayersPanel({ user }: { user: unknown }) {
       if (skill !== "all") params.set("skillLevel", skill);
       if (position !== "all") params.set("position", position);
       if (locationFilter.trim()) params.set("location", locationFilter.trim());
-      const response = await fetch(buildUrl(`/api/users/search?${params.toString()}`), { credentials: "include", headers: getAuthHeaders() });
+      const response = await nativeFetch(`/api/users/search?${params.toString()}`);
       if (!response.ok) throw new Error("Could not search players");
       return response.json();
     },

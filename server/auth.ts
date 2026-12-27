@@ -24,12 +24,19 @@ import { playerSetupProfiles, userProfiles } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { sendPasswordResetEmail } from "./email";
+import {
+  AUTH_REQUIRED_CODE,
+  AUTH_TOKEN_TTL_SECONDS,
+  AUTH_TOKEN_TTL_MS,
+  invalidAuthTokenResponse,
+  shouldRefreshAuthToken,
+} from "./auth-session-utils";
 
 const JWT_SECRET: string = process.env.SESSION_SECRET ?? (() => {
   throw new Error("SESSION_SECRET environment variable is required");
 })();
 const SALT_ROUNDS = 12;
-const TOKEN_EXPIRY = "7d" as const;
+const TOKEN_EXPIRY = AUTH_TOKEN_TTL_SECONDS;
 
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, SALT_ROUNDS);
@@ -49,9 +56,9 @@ export function setAuthSession(res: Response, userId: string): string {
   return token;
 }
 
-export function verifyToken(token: string): { sub: string } | null {
+export function verifyToken(token: string): { sub: string; iat?: number; exp?: number } | null {
   try {
-    return jwt.verify(token, JWT_SECRET) as { sub: string };
+    return jwt.verify(token, JWT_SECRET) as { sub: string; iat?: number; exp?: number };
   } catch {
     return null;
   }
@@ -62,18 +69,39 @@ const COOKIE_OPTIONS = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
   sameSite: "lax" as const,
-  maxAge: 7 * 24 * 60 * 60 * 1000,
+  maxAge: AUTH_TOKEN_TTL_MS,
   path: "/",
 };
+
+function authenticateToken(token: string, res: Response): { sub: string } | null {
+  const payload = verifyToken(token);
+  if (!payload?.sub) return null;
+
+  if (shouldRefreshAuthToken(payload.iat)) {
+    const refreshedToken = generateToken(payload.sub);
+    res.cookie(COOKIE_NAME, refreshedToken, COOKIE_OPTIONS);
+    res.setHeader("X-Auth-Token", refreshedToken);
+  }
+  return { sub: payload.sub };
+}
+
+function rejectInvalidToken(res: Response) {
+  return res.status(401).json(invalidAuthTokenResponse());
+}
+
+function rejectMissingToken(res: Response) {
+  return res.status(401).json({ code: AUTH_REQUIRED_CODE, message: "Unauthorized" });
+}
 
 // Like isAuthenticated, but never rejects: if a valid token is present we
 // populate req.user; otherwise we just continue. Useful for endpoints that
 // behave differently for guests vs signed-in users (e.g., personalising a
 // public detail response with the caller's participant row).
-export const optionalAuth: RequestHandler = (req, _res, next) => {
+export const optionalAuth: RequestHandler = (req, res, next) => {
   const authHeader = req.headers.authorization;
   if (authHeader?.startsWith("Bearer ")) {
-    const payload = verifyToken(authHeader.slice(7));
+    const token = authHeader.slice(7);
+    const payload = token ? authenticateToken(token, res) : null;
     if (payload) {
       (req as any).user = { claims: { sub: payload.sub } };
       return next();
@@ -81,7 +109,7 @@ export const optionalAuth: RequestHandler = (req, _res, next) => {
   }
   const token = (req as any).cookies?.[COOKIE_NAME];
   if (token) {
-    const payload = verifyToken(token);
+    const payload = authenticateToken(token, res);
     if (payload) {
       (req as any).user = { claims: { sub: payload.sub } };
     }
@@ -91,23 +119,27 @@ export const optionalAuth: RequestHandler = (req, _res, next) => {
 
 export const isAuthenticated: RequestHandler = (req, res, next) => {
   const authHeader = req.headers.authorization;
+  let hasCredential = false;
   if (authHeader?.startsWith("Bearer ")) {
-    const payload = verifyToken(authHeader.slice(7));
+    const bearerToken = authHeader.slice(7);
+    if (!bearerToken) return rejectMissingToken(res);
+    hasCredential = true;
+    const payload = authenticateToken(bearerToken, res);
     if (payload) {
       req.user = { claims: { sub: payload.sub } };
       return next();
     }
   }
   const token = req.cookies?.[COOKIE_NAME];
-  if (!token) {
-    return res.status(401).json({ message: "Unauthorized" });
+  if (token) {
+    hasCredential = true;
+    const payload = authenticateToken(token, res);
+    if (payload) {
+      req.user = { claims: { sub: payload.sub } };
+      return next();
+    }
   }
-  const payload = verifyToken(token);
-  if (!payload) {
-    return res.status(401).json({ message: "Unauthorized" });
-  }
-  req.user = { claims: { sub: payload.sub } };
-  next();
+  return hasCredential ? rejectInvalidToken(res) : rejectMissingToken(res);
 };
 
 const registerSchema = z.object({
@@ -137,7 +169,7 @@ function hashResetToken(token: string): string {
 export function setupAuth(app: Express) {
   app.use(cookieParser());
 
-  const sessionTtl = 7 * 24 * 60 * 60 * 1000;
+  const sessionTtl = AUTH_TOKEN_TTL_MS;
   const pgStore = connectPg(session);
   const sessionStore = new pgStore({
     conString: process.env.DATABASE_URL,

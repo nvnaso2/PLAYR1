@@ -4,22 +4,27 @@ import type { User } from "@shared/models/auth";
 
 export function useAuth() {
   const queryClient = useQueryClient();
-  const { data: user, isLoading } = useQuery<User | null>({
+  const authQuery = useQuery<User | null>({
     queryKey: ["/api/auth/user"],
     queryFn: getQueryFn({ on401: "returnNull" }),
     retry: false,
     staleTime: 1000 * 60 * 5,
   });
+  const user = authQuery.data;
+  // Keep protected routes in their current state during network/server errors.
+  const isLoading = authQuery.isPending || authQuery.isError;
 
   const logoutMutation = useMutation({
     mutationFn: async () => {
-      await apiRequest("POST", "/api/auth/logout");
+      try {
+        await apiRequest("POST", "/api/auth/logout");
+      } finally {
+        await clearAuthToken();
+      }
     },
-    onSuccess: () => {
-      clearAuthToken();
-      queryClient.setQueryData(["/api/auth/user"], null);
+    onSettled: () => {
       queryClient.clear();
-      window.location.href = "/auth";
+      if (window.location.pathname !== "/auth") window.location.href = "/auth";
     },
   });
 

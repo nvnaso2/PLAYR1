@@ -208,8 +208,8 @@ function NativeOAuthCallbackHandler() {
         };
         if (!result.token || !result.user) throw new Error("The sign-in response was incomplete");
 
+        await storeAuthToken(result.token);
         flushSync(() => {
-          storeAuthToken(result.token);
           localStorage.removeItem(NATIVE_OAUTH_PENDING_KEY);
           queryClient.setQueryData(["/api/auth/user"], result.user);
           navigate(safeNativeAuthDestination(result.nextPath || pending.returnTo));

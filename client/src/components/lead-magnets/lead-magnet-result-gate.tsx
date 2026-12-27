@@ -4,7 +4,7 @@ import { ArrowRight, LockKeyhole } from "lucide-react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
-import { apiRequest, clearAuthToken } from "@/lib/queryClient";
+import { apiRequest } from "@/lib/queryClient";
 import {
   markLeadMagnetDraftSaved,
   readLeadMagnetDraft,
@@ -107,8 +107,6 @@ export function LeadMagnetResultGate({
       .catch((error: unknown) => {
         if (cancelled) return;
         if (error instanceof Error && error.message.startsWith("401:")) {
-          clearAuthToken();
-          queryClient.setQueryData(["/api/auth/user"], null);
           setStatus("idle");
           return;
         }

@@ -567,7 +567,7 @@ export default function AppOnboardingPage({
           password,
         });
         const registrationData = await registerResponse.json();
-        if (registrationData?.token) storeAuthToken(registrationData.token);
+        if (registrationData?.token) await storeAuthToken(registrationData.token);
         const { token: _token, ...userData } = registrationData;
         userForCache = userData;
         setRegisteredUser(userData);

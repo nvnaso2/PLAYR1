@@ -1,8 +1,29 @@
-import { QueryClient, QueryCache, MutationCache, QueryFunction } from "@tanstack/react-query";
+import { QueryClient, QueryFunction } from "@tanstack/react-query";
 import { Capacitor } from "@capacitor/core";
+import { Preferences } from "@capacitor/preferences";
+import {
+  AUTH_TOKEN_KEY,
+  isExplicitInvalidAuthResponse,
+  isMissingAuthResponse,
+  persistAuthToken,
+  removeAuthToken,
+  restoreAuthToken,
+} from "./auth-token-storage";
 
 const NATIVE_API_BASE = import.meta.env.VITE_NATIVE_API_BASE_URL || "https://PLAYR1Basketball.replit.app";
-const TOKEN_KEY = "playr1_auth_token";
+
+const nativeTokenStore = {
+  async get() {
+    return (await Preferences.get({ key: AUTH_TOKEN_KEY })).value;
+  },
+  async set(token: string) {
+    await Preferences.set({ key: AUTH_TOKEN_KEY, value: token });
+  },
+  async remove() {
+    await Preferences.remove({ key: AUTH_TOKEN_KEY });
+  },
+};
+let authCredentialGeneration = 0;
 
 function isNativeApp(): boolean {
   if (typeof window === "undefined") return false;
@@ -13,16 +34,36 @@ function getApiBase(): string {
   return isNativeApp() ? NATIVE_API_BASE : (import.meta.env.VITE_API_BASE_URL || "");
 }
 
-export function storeAuthToken(token: string) {
-  localStorage.setItem(TOKEN_KEY, token);
+export async function initializeAuthToken(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await restoreAuthToken(localStorage, nativeTokenStore);
+  } catch (error) {
+    // Keep any compatible localStorage credential if native storage is unavailable.
+    console.error("Could not restore the native sign-in credential:", error);
+  }
 }
 
-export function clearAuthToken() {
-  localStorage.removeItem(TOKEN_KEY);
+export async function storeAuthToken(token: string): Promise<void> {
+  authCredentialGeneration += 1;
+  if (Capacitor.isNativePlatform()) {
+    await persistAuthToken(localStorage, nativeTokenStore, token);
+  } else {
+    localStorage.setItem(AUTH_TOKEN_KEY, token);
+  }
+}
+
+export async function clearAuthToken(): Promise<void> {
+  authCredentialGeneration += 1;
+  if (Capacitor.isNativePlatform()) {
+    await removeAuthToken(localStorage, nativeTokenStore);
+  } else {
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+  }
 }
 
 export function getAuthHeaders(): Record<string, string> {
-  const token = localStorage.getItem(TOKEN_KEY);
+  const token = localStorage.getItem(AUTH_TOKEN_KEY);
   if (token) return { Authorization: `Bearer ${token}` };
   return {};
 }
@@ -70,40 +111,41 @@ export function statsUrl(path: string, period: string = "weekly"): string {
 }
 
 export async function nativeFetch(url: string, options: RequestInit = {}): Promise<Response> {
+  const requestGeneration = authCredentialGeneration;
   const headers = {
     ...getAuthHeaders(),
     ...(options.headers as Record<string, string> || {}),
   };
-  return fetch(buildUrl(url), { credentials: "include", ...options, headers });
+  const response = await fetch(buildUrl(url), { credentials: "include", ...options, headers });
+  await processAuthResponse(response, requestGeneration);
+  return response;
+}
+
+async function endInvalidAuthSession(): Promise<void> {
+  await clearAuthToken();
+  queryClient.clear();
+  if (typeof window !== "undefined" && window.location.pathname !== "/auth") {
+    window.location.assign("/auth");
+  }
+}
+
+async function processAuthResponse(res: Response, requestGeneration: number): Promise<void> {
+  const refreshedToken = res.headers.get("X-Auth-Token");
+  if (refreshedToken && requestGeneration === authCredentialGeneration) {
+    await storeAuthToken(refreshedToken);
+  }
+
+  if (res.status !== 401) return;
+  const payload = await res.clone().json().catch(() => null);
+  if (isExplicitInvalidAuthResponse(payload)) {
+    await endInvalidAuthSession();
+  }
 }
 
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
     const text = (await res.text()) || res.statusText;
     throw new Error(`${res.status}: ${text}`);
-  }
-}
-
-// Guard so multiple simultaneous 401s only trigger one redirect
-let _redirectingToAuth = false;
-
-function handle401(error: unknown) {
-  if (error instanceof Error && error.message.startsWith("401:")) {
-    // Don't hard-redirect if we have a stored token — this is a race condition
-    // (e.g. a pre-login in-flight request completing after login on iOS).
-    if (localStorage.getItem(TOKEN_KEY)) return;
-    // Already on auth page — nothing to do.
-    if (window.location.pathname === "/auth") return;
-    // Lead magnets are intentionally public; background authenticated queries
-    // must not interrupt a guest while they are taking a diagnostic.
-    if (
-      window.location.pathname === "/lead-magnets" ||
-      window.location.pathname.startsWith("/lead-magnets/")
-    ) return;
-    // Only redirect once; multiple in-flight 401s after logout cause a cascade loop.
-    if (_redirectingToAuth) return;
-    _redirectingToAuth = true;
-    window.location.href = "/auth";
   }
 }
 
@@ -124,6 +166,7 @@ export async function apiRequest(
   data?: unknown | undefined,
   options?: { signal?: AbortSignal },
 ): Promise<Response> {
+  const requestGeneration = authCredentialGeneration;
   const res = await fetch(buildUrl(url), {
     method,
     headers: {
@@ -135,6 +178,7 @@ export async function apiRequest(
     signal: options?.signal,
   });
 
+  await processAuthResponse(res, requestGeneration);
   await throwIfResNotOk(res);
   return res;
 }
@@ -146,13 +190,16 @@ export const getQueryFn: <T>(options: {
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
     const url = buildUrl(queryKey.join("/") as string);
+    const requestGeneration = authCredentialGeneration;
     const res = await fetch(url, {
       credentials: "include",
       headers: getAuthHeaders(),
     });
 
+    await processAuthResponse(res, requestGeneration);
     if (unauthorizedBehavior === "returnNull" && res.status === 401) {
-      return null;
+      const payload = await res.clone().json().catch(() => null);
+      if (isMissingAuthResponse(payload)) return null;
     }
 
     await throwIfResNotOk(res);
@@ -160,12 +207,6 @@ export const getQueryFn: <T>(options: {
   };
 
 export const queryClient = new QueryClient({
-  queryCache: new QueryCache({
-    onError: (error) => handle401(error),
-  }),
-  mutationCache: new MutationCache({
-    onError: (error) => handle401(error),
-  }),
   defaultOptions: {
     queries: {
       queryFn: getQueryFn({ on401: "throw" }),

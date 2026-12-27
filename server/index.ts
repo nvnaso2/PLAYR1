@@ -30,11 +30,17 @@ app.use(
 
 app.use((req, res, next) => {
   const origin = req.headers.origin;
-  if (origin && (origin.startsWith("capacitor://") || origin.startsWith("ionic://"))) {
+  if (origin && (
+    origin.startsWith("capacitor://")
+    || origin.startsWith("ionic://")
+    || origin === "http://localhost"
+    || origin === "https://localhost"
+  )) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Access-Control-Allow-Credentials", "true");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
+    res.setHeader("Access-Control-Expose-Headers", "X-Auth-Token");
     if (req.method === "OPTIONS") return res.status(204).end();
   }
   next();

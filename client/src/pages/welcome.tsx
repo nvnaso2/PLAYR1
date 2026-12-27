@@ -629,7 +629,7 @@ export default function WelcomePage({
         setStepIdx(STEPS.findIndex(s=>s.type==="email")); setPhase("quiz"); return;
       }
       const registerData = await registerRes.json();
-      if (registerData?.token) storeAuthToken(registerData.token);
+      if (registerData?.token) await storeAuthToken(registerData.token);
       const { token: _t, ...userData } = registerData;
       setRegisteredUser(userData);
       track("signup", { userId: userData?.id, source: "assessment-onboarding" });

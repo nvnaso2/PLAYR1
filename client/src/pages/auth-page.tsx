@@ -214,8 +214,8 @@ function LoginForm({
       const res = await apiRequest("POST", "/api/auth/login", data);
       return res.json();
     },
-    onSuccess: (data) => {
-      if (data?.token) storeAuthToken(data.token);
+    onSuccess: async (data) => {
+      if (data?.token) await storeAuthToken(data.token);
       const { token: _t, ...user } = data;
       queryClient.setQueryData(["/api/auth/user"], user);
       navigate(safeReturnPath());
@@ -359,8 +359,8 @@ function RegisterForm({
       const res = await apiRequest("POST", "/api/auth/register", registrationPayload);
       return res.json();
     },
-    onSuccess: (data) => {
-      if (data?.token) storeAuthToken(data.token);
+    onSuccess: async (data) => {
+      if (data?.token) await storeAuthToken(data.token);
       const { token: _t, ...user } = data;
       queryClient.setQueryData(["/api/auth/user"], user);
       track("signup", { userId: user?.id });
