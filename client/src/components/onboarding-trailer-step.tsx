@@ -12,7 +12,12 @@ export function OnboardingTrailerStep({ previewMode = false }: { previewMode?: b
   const videoRef = useRef<HTMLVideoElement>(null);
   const continuedRef = useRef(false);
   const [skipVisible, setSkipVisible] = useState(false);
-  const [videoEnded, setVideoEnded] = useState(false);
+  const [directPopupPreview] = useState(() =>
+    previewMode
+    && typeof window !== "undefined"
+    && new URLSearchParams(window.location.search).get("popup") === "3for3"
+  );
+  const [videoEnded, setVideoEnded] = useState(directPopupPreview);
   const [continueError, setContinueError] = useState("");
   const finishWatching = () => {
     videoRef.current?.pause();
@@ -50,9 +55,13 @@ export function OnboardingTrailerStep({ previewMode = false }: { previewMode?: b
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => setSkipVisible(true), 5000);
-    videoRef.current?.play().catch(() => undefined);
+    if (directPopupPreview) {
+      videoRef.current?.pause();
+    } else {
+      videoRef.current?.play().catch(() => undefined);
+    }
     return () => window.clearTimeout(timeoutId);
-  }, []);
+  }, [directPopupPreview]);
 
   return (
     <main className="fixed inset-0 overflow-hidden bg-[#090a0b] text-white" data-testid="onboarding-welcome-video-step">
