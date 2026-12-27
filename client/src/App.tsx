@@ -347,9 +347,8 @@ function HeaderShortcut() {
             <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 h-52 w-52 rounded-full bg-orange-500/10 blur-3xl" />
             <DialogHeader className="relative items-center text-center">
               <div aria-hidden="true" className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-orange-300/25 bg-gradient-to-br from-orange-300/15 to-orange-600/[0.04] text-orange-300 shadow-[inset_0_1px_0_rgba(255,255,255,.08)]">
-                <Crosshair className="h-6 w-6" strokeWidth={1.8} />
+                <Playr1Logo className="h-9 w-9 object-contain" />
               </div>
-              <p className="text-[9px] font-black uppercase tracking-[0.24em] text-orange-300">PLAYR1 · Shooting</p>
               <DialogTitle className="mt-1 font-heading text-[25px] font-black uppercase leading-tight tracking-[-0.03em] sm:text-[29px]">
                 {isActiveMember
                   ? "Your Shooting Cohort"

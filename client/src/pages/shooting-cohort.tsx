@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import {
   Activity, ArrowRight, ArrowUp, CalendarDays, Check, ChevronDown, CircleHelp,
   ClipboardList, Clock3, Dumbbell, FileVideo, Film, Loader2, LockKeyhole, MessageCircle, Send,
@@ -578,7 +578,7 @@ function ApplicationForm({ onSubmit, pending, isOpen, initialAnswers, editing = 
           </fieldset>
         </section>
 
-        <div className="sticky bottom-0 -mx-4 flex flex-col gap-3 border-t border-white/10 bg-[#111110]/95 px-4 pb-2 pt-4 shadow-[0_-12px_28px_rgba(0,0,0,0.32)] backdrop-blur-xl sm:-mx-6 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="sticky bottom-0 z-20 -mx-4 flex flex-col gap-3 border-t border-white/10 bg-[#111110] px-4 pb-3 pt-4 shadow-[0_-12px_28px_rgba(0,0,0,0.32)] sm:-mx-6 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:pb-4">
           <p className="max-w-xl text-xs leading-5 text-zinc-500">{editing ? "Only your application answers change. Your cohort status stays the same." : "Your application details are private to the player and cohort admins."}</p>
           <div className="flex flex-wrap justify-end gap-2">
             {onCancel && <Button type="button" variant="ghost" onClick={onCancel} className="text-zinc-400 hover:text-white">Cancel</Button>}
@@ -1439,7 +1439,8 @@ function CohortScheduleEditor({
 }
 
 export default function ShootingCohortPage() {
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
+  const search = useSearch();
   const { toast } = useToast();
   const playerQuery = useShootingCohortQuery();
   const submitApplication = useSubmitShootingCohortApplication();
@@ -1462,13 +1463,13 @@ export default function ShootingCohortPage() {
   const isMember = application?.status === "active";
   const isEditingSurvey = Boolean(application && !closedApplicationStatus);
   useEffect(() => {
-    const hasApplyRequest = new URLSearchParams(location.split("?")[1] || "").get("apply") === "1";
+    const hasApplyRequest = new URLSearchParams(search).get("apply") === "1";
     if (!hasApplyRequest || playerQuery.isLoading || (!playerQuery.data && !playerQuery.isError)) return;
     if (playerQuery.data && canStartApplication && playerQuery.data.settings.applicationsOpen) setShowInterestSurvey(true);
     const nextUrl = new URL(window.location.href);
     nextUrl.searchParams.delete("apply");
     setLocation(`${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`, { replace: true });
-  }, [canStartApplication, location, playerQuery.data, playerQuery.isError, playerQuery.isLoading, setLocation]);
+  }, [canStartApplication, playerQuery.data, playerQuery.isError, playerQuery.isLoading, search, setLocation]);
   const invitationBusy = respondInvitation.isPending;
   const settings = playerQuery.data?.settings;
   const changeCohortSection = (section: CohortDashboardSection) => {
@@ -1614,7 +1615,7 @@ export default function ShootingCohortPage() {
               <div><p className="text-sm font-semibold text-zinc-200">Applications are paused</p><p className="mt-1 text-xs leading-5 text-zinc-500">You can review the form, but you can submit when applications reopen.</p></div>
             </div>
           )}
-          <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overflow-x-hidden overscroll-y-contain px-4 py-4 [scrollbar-color:rgba(255,255,255,0.22)_transparent] [scrollbar-width:thin] [-webkit-overflow-scrolling:touch] sm:px-6 sm:py-5">
+          <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overflow-x-hidden overscroll-y-contain px-4 pt-4 [scrollbar-color:rgba(255,255,255,0.22)_transparent] [scrollbar-width:thin] [-webkit-overflow-scrolling:touch] sm:px-6 sm:pt-5">
             <ApplicationForm
               initialAnswers={isEditingSurvey ? application?.answers : undefined}
               editing={isEditingSurvey}
