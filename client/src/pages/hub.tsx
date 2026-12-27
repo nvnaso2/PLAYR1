@@ -44,6 +44,7 @@ import {
   Clock3,
   X,
   CheckCircle2,
+  Gift,
   Play,
   PlayCircle,
   UserRound,
@@ -255,7 +256,7 @@ export default function HubPage() {
   const search = useSearch();
   const liveOnboarding = new URLSearchParams(search).get("onboarding") === "7day";
   const previewPage = new URLSearchParams(search).get("page");
-  const threeForThreePreviewPage = /^3for3-(0|1|2|3|expired)$/.test(previewPage || "") ? previewPage : null;
+  const threeForThreePreviewPage = /^3for3-(0|1|2|profile|expired)$/.test(previewPage || "") ? previewPage : null;
   const threeForThreePreview = Boolean(threeForThreePreviewPage);
   const dayTwoProfileStep = (location.split("?")[0] === "/admin/onboarding-preview" && previewPage === "player-profile")
     || (liveOnboarding && new URLSearchParams(search).get("step") === "player-profile");
@@ -601,6 +602,7 @@ export default function HubPage() {
   });
   const previewThreeForThreeCount = Number(threeForThreePreviewPage?.replace("3for3-", "") || 0) || 0;
   const previewThreeForThreeExpired = threeForThreePreviewPage === "3for3-expired";
+  const previewThreeForThreeProfileComplete = threeForThreePreviewPage === "3for3-profile";
   const previewThreeForThreeState: HubThreeForThree | null = threeForThreePreview ? {
     startedAt: new Date(challengeClock - 2 * 24 * 60 * 60 * 1000).toISOString(),
     endsAt: new Date(challengeClock + 5 * 24 * 60 * 60 * 1000).toISOString(),
@@ -611,9 +613,7 @@ export default function HubPage() {
     completedCount: previewThreeForThreeCount,
     active: !previewThreeForThreeExpired && previewThreeForThreeCount < 3,
     expired: previewThreeForThreeExpired,
-    profileCompleted: false,
-    rewardGrantedAt: previewThreeForThreeCount === 3 ? new Date(challengeClock).toISOString() : undefined,
-    rewardCelebrationShownAt: previewThreeForThreeCount === 3 ? new Date(challengeClock).toISOString() : undefined,
+    profileCompleted: previewThreeForThreeProfileComplete,
   } : null;
   const threeForThree: HubThreeForThree | null = previewThreeForThreeState ?? threeForThreeSnapshot?.challenge ?? null;
   const challengeActive = Boolean(threeForThree?.active);
@@ -1711,12 +1711,13 @@ export default function HubPage() {
         <section className="flex min-w-0 flex-col space-y-2" data-testid="section-everyday-custom-workout">
           <h2 className="font-heading text-[11px] font-black uppercase tracking-[0.16em] text-zinc-400">{challengeVisible ? "Suggested Workout" : "Custom Workout"}</h2>
           {challengeVisible && threeForThree ? (
-            !currentThreeForThreeWorkout ? (
+            threeForThree.expired ? (
               <div className="flex aspect-[3/4] flex-col justify-center rounded-xl border border-emerald-400/20 bg-emerald-400/[0.04] p-3" data-testid="card-hub-three-for-three-suggested">
                 <CheckCircle2 className="h-6 w-6 text-emerald-300" />
-                <p className="mt-3 font-heading text-sm font-black uppercase text-white">{threeForThree.expired ? "Challenge ended" : "All three complete"}</p>
-                <p className="mt-1 text-[10px] leading-relaxed text-zinc-400">{threeForThree.expired ? "Your regular Hub is ready." : "Your regular Hub is ready. Nice work."}</p>
+                <p className="mt-3 font-heading text-sm font-black uppercase text-white">Challenge ended</p>
+                <p className="mt-1 text-[10px] leading-relaxed text-zinc-400">Your regular Hub is ready.</p>
               </div>
+            ) : !currentThreeForThreeWorkout ? null
             ) : currentThreeForThreeWorkout === "personalized" ? (
               drillLibraryLoading || playerSetupLoading ? (
                 <Skeleton className="aspect-[3/4] w-full rounded-xl" aria-label="Building suggested workout" />
@@ -3140,14 +3141,29 @@ export default function HubPage() {
         setRewardDialogOpen(open);
         if (!open) void markThreeForThreeNoticeSeen("reward");
       }}>
-        <DialogContent className="max-w-sm border-orange-400/30 bg-[#0c0c0c] text-white" data-testid="dialog-three-for-three-reward">
-          <DialogTitle className="font-heading text-2xl font-black uppercase">3 for 3 complete</DialogTitle>
-          <DialogDescription className="text-zinc-300">
-            {(threeForThree as any)?.rewardType === "existing-pro"
-              ? "You finished all three workouts. Your current Pro access stays unchanged."
-              : "You finished all three workouts within seven days. Your one-time, non-renewing Pro week is ready."}
-          </DialogDescription>
-          <button type="button" onClick={() => setRewardDialogOpen(false)} className="mt-2 min-h-11 w-full rounded-full bg-orange-500 px-4 text-xs font-black uppercase tracking-wide text-black hover:bg-orange-400">Back to Hub</button>
+        <DialogContent className="max-w-[min(400px,calc(100vw-2rem))] overflow-hidden border border-orange-300/25 bg-[#080909] p-0 text-white shadow-[0_28px_100px_rgba(0,0,0,.8)] sm:rounded-[26px]" data-testid="dialog-three-for-three-reward">
+          <div className="relative overflow-hidden px-5 pb-6 pt-7 text-center sm:px-7 sm:pb-7 sm:pt-8">
+            <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 h-52 w-52 rounded-full bg-orange-500/15 blur-3xl" />
+            <div className="relative mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-orange-300/30 bg-gradient-to-br from-orange-300/20 to-orange-600/5 text-orange-300 shadow-[0_0_30px_rgba(249,115,22,.18)]">
+              <Gift className="h-7 w-7" strokeWidth={1.8} />
+            </div>
+            <p className="relative text-[9px] font-black uppercase tracking-[0.24em] text-orange-300">Challenge complete</p>
+            <DialogTitle className="relative mt-1 font-heading text-[25px] font-black uppercase leading-tight tracking-[-0.03em] sm:text-[29px]">
+              {(threeForThree as any)?.rewardType === "existing-pro" ? "You went 3 for 3" : "Your Pro week is ready"}
+            </DialogTitle>
+            <DialogDescription className="relative mx-auto mt-2 max-w-[310px] text-[13px] leading-relaxed text-zinc-300">
+              {(threeForThree as any)?.rewardType === "existing-pro"
+                ? "You completed all three workouts. Your current PLAYR1 Pro access stays unchanged."
+                : "Your free 7-day PLAYR1 Pro access is active. It’s a one-time reward and will not renew or charge you."}
+            </DialogDescription>
+            {(threeForThree as any)?.rewardType !== "existing-pro" && (
+              <div className="relative mx-auto mt-5 flex max-w-[280px] items-center justify-center gap-2 rounded-2xl border border-orange-300/20 bg-orange-500/[0.08] px-4 py-3">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-orange-300" />
+                <span className="text-[10px] font-black uppercase tracking-[0.12em] text-white">7 days · Free · No renewal</span>
+              </div>
+            )}
+            <button type="button" onClick={() => setRewardDialogOpen(false)} className="relative mt-5 min-h-12 w-full rounded-full bg-orange-500 px-4 text-[11px] font-black uppercase tracking-[0.1em] text-black shadow-[0_8px_26px_rgba(234,88,12,.25)] transition hover:bg-orange-400">Back to your Hub</button>
+          </div>
         </DialogContent>
       </Dialog>
       <Dialog open={keepProDialogOpen} onOpenChange={(open) => setKeepProDialogOpen(open)}>
