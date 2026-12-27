@@ -28,3 +28,9 @@ export function safeAuthReturnTo(value: unknown): string {
     return "/";
   }
 }
+
+export function getOAuthSignInNextPath(isNewAccount: boolean, returnTo: unknown): string {
+  const safeReturnTo = safeAuthReturnTo(returnTo);
+  const isLeadMagnetResult = /^\/lead-magnets\/(shooting-mechanics|footwork-open-shots|confidence-reality-check|game-speed-shooting)(?:[?#]|$)/.test(safeReturnTo);
+  return isNewAccount && !isLeadMagnetResult ? "/onboarding-profile" : safeReturnTo;
+}

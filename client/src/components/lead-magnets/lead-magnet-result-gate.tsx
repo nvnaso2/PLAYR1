@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, LockKeyhole } from "lucide-react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,10 @@ export function LeadMagnetResultGate({
   const queryClient = useQueryClient();
   const [, navigate] = useLocation();
   const day4Preview = new URLSearchParams(window.location.search).get("day4Preview") === "1";
+  const { data: playerSetup } = useQuery<{ answers?: { sevenDaySignupStage?: string } }>({
+    queryKey: ["/api/player-setup"],
+    enabled: Boolean(user) && !day4Preview,
+  });
   const answersJson = useMemo(() => JSON.stringify(answers), [answers]);
   const [draft, setDraft] = useState<LeadMagnetDraft | null>(() => readLeadMagnetDraft(leadMagnetId));
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error" | "account-mismatch">("idle");
@@ -137,6 +141,13 @@ export function LeadMagnetResultGate({
               <p className="text-sm font-semibold text-zinc-300">Your Day 4 insight is ready.</p>
               <Button type="button" onClick={() => navigate("/admin/onboarding-preview?page=day4-hub")} className="bg-orange-500 font-black text-black hover:bg-orange-400">
                 Continue to Day 4 Hub <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </div>
+          ) : playerSetup?.answers?.sevenDaySignupStage === "profile" ? (
+            <div className="mt-5 flex flex-col gap-3 rounded-xl border border-orange-500/25 bg-orange-500/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm font-semibold text-zinc-200">Your insight is saved. Finish your player setup to start the 3 for 3 challenge.</p>
+              <Button type="button" onClick={() => navigate("/onboarding-profile")} className="shrink-0 bg-orange-500 font-black text-black hover:bg-orange-400" data-testid="button-continue-seven-day-onboarding">
+                Continue setup <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </div>
           ) : null}

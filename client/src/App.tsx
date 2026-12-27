@@ -609,7 +609,38 @@ function LoadingScreen() {
 }
 
 function SetupAwareLayout({ children }: { children: React.ReactNode }) {
-  return <AuthenticatedLayout>{children}</AuthenticatedLayout>;
+  return (
+    <SetupFlowGuard>
+      <AuthenticatedLayout>{children}</AuthenticatedLayout>
+    </SetupFlowGuard>
+  );
+}
+
+function SetupFlowGuard({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const [location] = useLocation();
+  const currentPath = location.split("?")[0];
+  const search = location.split("?")[1] ?? "";
+  const { data: setup, isLoading: setupLoading } = useQuery<{ answers?: Record<string, unknown> }>({
+    queryKey: ["/api/player-setup"],
+    enabled: isAuthenticated,
+    retry: false,
+  });
+
+  if (!isAuthenticated || authLoading || setupLoading) return <>{children}</>;
+
+  const signupStage = setup?.answers?.sevenDaySignupStage;
+  const isLeadMagnetRoute = currentPath === "/lead-magnets" || currentPath.startsWith("/lead-magnets/");
+  if (signupStage === "profile" && currentPath !== "/onboarding-profile" && !isLeadMagnetRoute) {
+    return <Redirect to="/onboarding-profile" />;
+  }
+  if (signupStage === "welcome") {
+    const isChallengeWelcome = currentPath === "/welcome-video"
+      && new URLSearchParams(search).get("onboarding") === "7day";
+    if (!isChallengeWelcome) return <Redirect to="/welcome-video?onboarding=7day" />;
+  }
+
+  return <>{children}</>;
 }
 
 function HomeRedirect() {
@@ -746,9 +777,14 @@ function Router() {
   }, [currentPath, isAuthenticated, navigate, user?.id]);
 
   if (isLeadMagnetDeepLink) {
+    const leadMagnetContent = (
+      <SetupFlowGuard>
+        <LeadMagnets />
+      </SetupFlowGuard>
+    );
     return isAuthenticated && Capacitor.isNativePlatform()
-      ? <AuthenticatedLayout><LeadMagnets /></AuthenticatedLayout>
-      : <Suspense fallback={<LoadingScreen />}><LeadMagnets /></Suspense>;
+      ? <AuthenticatedLayout>{leadMagnetContent}</AuthenticatedLayout>
+      : <Suspense fallback={<LoadingScreen />}>{leadMagnetContent}</Suspense>;
   }
 
   if (!splashDone && !isQuizDeepLink && !isLeadMagnetAuthRoute && !isLoginRoute && !isPlayerCardDeepLink) {
@@ -772,11 +808,11 @@ function Router() {
         if (isAuthenticated) return <Redirect to={authParams.get("returnTo")?.startsWith("/") ? authParams.get("returnTo")! : "/"} />;
         return <AuthPage />;
       }}</Route>
-      <Route path="/app-setup">{() => <Redirect to={isAuthenticated ? "/hub" : "/auth"} />}</Route>
+      <Route path="/app-setup">{() => <Redirect to={isAuthenticated ? "/" : "/auth"} />}</Route>
       <Route path="/quiz/:quizId" component={MicroQuizPage} />
       <Route path="/quiz" component={MicroQuizPage} />
       <Route path="/assessment">{() => isAuthenticated
-        ? <WelcomePage authenticatedMode />
+        ? <SetupFlowGuard><WelcomePage authenticatedMode /></SetupFlowGuard>
         : <Redirect to="/auth?returnTo=/assessment" />}</Route>
       <Route path="/welcome">{() => <Redirect to={isAuthenticated ? "/" : "/auth"} />}</Route>
       <Route path="/forgot-password" component={ForgotPassword} />

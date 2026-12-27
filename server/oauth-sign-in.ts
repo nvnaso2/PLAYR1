@@ -13,7 +13,7 @@ import {
 } from "@shared/schema";
 import { db } from "./db";
 import { setAuthSession } from "./auth";
-import { createPkceChallenge, createPkceVerifier, hashOAuthValue, safeAuthReturnTo } from "./auth-oauth-utils";
+import { createPkceChallenge, createPkceVerifier, getOAuthSignInNextPath, hashOAuthValue, safeAuthReturnTo } from "./auth-oauth-utils";
 
 type OAuthProvider = "google" | "apple";
 
@@ -300,7 +300,7 @@ async function finishProviderSignIn(
   options: { nativeHtmlRedirect?: boolean } = {},
 ): Promise<void> {
   const { user, isNewAccount } = await createOrLinkUser({ provider, ...identity });
-  const nextPath = isNewAccount ? "/onboarding-profile" : safeAuthReturnTo(state.returnTo);
+  const nextPath = getOAuthSignInNextPath(isNewAccount, state.returnTo);
 
   if (state.clientType === "native") {
     if (!state.nativeCodeChallenge) throw new Error("The native sign-in request is incomplete");

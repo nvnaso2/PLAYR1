@@ -4,6 +4,7 @@ import crypto from "crypto";
 import {
   createPkceChallenge,
   createPkceVerifier,
+  getOAuthSignInNextPath,
   hashOAuthValue,
   isValidPkceVerifier,
   safeAuthReturnTo,
@@ -24,6 +25,13 @@ test("OAuth sign-in helpers reject external and malformed return destinations", 
   assert.equal(safeAuthReturnTo("/\\example.com"), "/");
   assert.equal(safeAuthReturnTo("https://example.com"), "/");
   assert.equal(safeAuthReturnTo("/safe\npath"), "/");
+});
+
+test("new OAuth accounts enter onboarding while lead-magnet accounts return to their result", () => {
+  assert.equal(getOAuthSignInNextPath(true, "/courses"), "/onboarding-profile");
+  assert.equal(getOAuthSignInNextPath(true, "/lead-magnets/shooting-mechanics?resume=app"), "/lead-magnets/shooting-mechanics?resume=app");
+  assert.equal(getOAuthSignInNextPath(true, "/lead-magnets/not-a-result"), "/onboarding-profile");
+  assert.equal(getOAuthSignInNextPath(false, "/hub?tab=profile"), "/hub?tab=profile");
 });
 
 test("OAuth sign-in helpers hash state before it is persisted", () => {
