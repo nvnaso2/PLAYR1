@@ -393,8 +393,8 @@ function ApplicationForm({ onSubmit, pending, isOpen, initialAnswers, editing = 
     percentNeedsContext(answers.currentFreeThrowPercent, answers.currentFreeThrowContext) &&
     percentNeedsContext(answers.goalFreeThrowPercent, answers.goalFreeThrowContext);
   const pillInputClass = "auth-pill-input h-11 w-full min-w-0 px-4 text-[14px] text-[#f5f2eb] placeholder:text-[#88837e] outline-none focus-visible:ring-0 focus-visible:ring-offset-0";
-  const labelClass = "text-[11px] font-semibold uppercase tracking-[0.16em] text-[#d7d3cb]";
-  const choiceClass = (selected: boolean) => `rounded-full border px-3 py-2 text-xs font-semibold transition ${selected ? "border-primary bg-primary text-black" : "border-white/15 bg-[#0a0a0a] text-zinc-300 hover:border-orange-400/60"}`;
+  const labelClass = "text-[10px] font-semibold uppercase tracking-[0.14em] text-[#d7d3cb]";
+  const choiceClass = (selected: boolean) => `min-h-9 rounded-full border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#111] ${selected ? "border-primary bg-primary text-black" : "border-white/15 bg-[#0a0a0a] text-zinc-300 hover:border-orange-400/60"}`;
   const toPercent = (value: string) => value === "" ? null : Number(value);
   const toContext = (value: string) => value === "" ? null : value as "practice" | "game";
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -436,13 +436,13 @@ function ApplicationForm({ onSubmit, pending, isOpen, initialAnswers, editing = 
   };
   return (
     <form onSubmit={submit} className="min-h-0 w-full min-w-0 text-[#f5f2eb]" aria-label="Shooting Cohort application">
-      <div className="space-y-6">
-        <section className="space-y-4" aria-labelledby="cohort-application-player">
-          <h3 id="cohort-application-player" className="border-b border-white/10 pb-2 font-heading text-lg uppercase tracking-wide">Player</h3>
+      <div className="space-y-5">
+        <section className="space-y-3.5" aria-labelledby="cohort-application-player">
+          <h3 id="cohort-application-player" className="border-b border-white/10 pb-2 font-heading text-base uppercase tracking-[0.12em]">Player</h3>
           <label className={`grid gap-2 ${labelClass}`}>Name
             <Input required autoComplete="name" value={answers.fullName} onChange={(event) => setAnswers({ ...answers, fullName: event.target.value })} placeholder="Your name" className={pillInputClass} />
           </label>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-[0.72fr_1.28fr] gap-3 sm:grid-cols-2">
             <label className={`grid gap-2 ${labelClass}`}>Age
               <Input required type="number" min="0" max="120" value={answers.age} onChange={(event) => setAnswers({ ...answers, age: event.target.value })} placeholder="Age" className={`${pillInputClass} text-center`} />
             </label>
@@ -457,7 +457,10 @@ function ApplicationForm({ onSubmit, pending, isOpen, initialAnswers, editing = 
           <fieldset className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <legend className={labelClass}>Teams and your role on each</legend>
-              <button type="button" onClick={addTeam} disabled={answers.teams.length >= 8} className="text-xs font-semibold text-orange-300 hover:text-orange-200 disabled:opacity-40">+ Add a team</button>
+              <button type="button" onClick={addTeam} disabled={answers.teams.length >= 8} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-orange-400/35 bg-orange-400/[0.07] px-3.5 text-xs font-semibold text-orange-200 transition-colors hover:border-orange-300/70 hover:bg-orange-400/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#111] disabled:cursor-not-allowed disabled:opacity-40">
+                <span aria-hidden="true" className="text-base leading-none">+</span>
+                Add a team
+              </button>
             </div>
             {answers.teams.length === 0
               ? <p className="text-xs text-zinc-500">Optional · Add current or previous teams if applicable.</p>
@@ -471,8 +474,8 @@ function ApplicationForm({ onSubmit, pending, isOpen, initialAnswers, editing = 
           </fieldset>
         </section>
 
-        <section className="space-y-4" aria-labelledby="cohort-application-training">
-          <h3 id="cohort-application-training" className="border-b border-white/10 pb-2 font-heading text-lg uppercase tracking-wide">Training</h3>
+        <section className="space-y-3.5" aria-labelledby="cohort-application-training">
+          <h3 id="cohort-application-training" className="border-b border-white/10 pb-2 font-heading text-base uppercase tracking-[0.12em]">Training</h3>
           <div className="grid gap-2">
             <label htmlFor="cohort-training-frequency" className={labelClass}>How often do you train outside of practice?</label>
             <div className="grid grid-cols-[0.7fr_1.3fr] gap-3">
@@ -508,8 +511,8 @@ function ApplicationForm({ onSubmit, pending, isOpen, initialAnswers, editing = 
           </div>
         </section>
 
-        <section className="space-y-4" aria-labelledby="cohort-application-shooting">
-          <h3 id="cohort-application-shooting" className="border-b border-white/10 pb-2 font-heading text-lg uppercase tracking-wide">Shooting</h3>
+        <section className="space-y-3.5" aria-labelledby="cohort-application-shooting">
+          <h3 id="cohort-application-shooting" className="border-b border-white/10 pb-2 font-heading text-base uppercase tracking-[0.12em]">Shooting</h3>
           <label className={`grid gap-2 ${labelClass}`}>What specifically do you want to improve in your shooting?
             <Textarea required minLength={8} maxLength={1000} value={answers.shootingFocus} onChange={(event) => setAnswers({ ...answers, shootingFocus: event.target.value })} placeholder="What would you most like to get better at?" className="min-h-24 rounded-2xl border-orange-500/40 bg-[#0a0a0a] px-4 py-3 text-sm normal-case tracking-normal text-white placeholder:text-zinc-500 focus-visible:ring-orange-400" />
           </label>
@@ -525,7 +528,7 @@ function ApplicationForm({ onSubmit, pending, isOpen, initialAnswers, editing = 
               ["Free throw", "currentFreeThrowPercent", "currentFreeThrowContext", "goalFreeThrowPercent", "goalFreeThrowContext"],
             ] as const).map(([label, currentKey, currentContextKey, goalKey, goalContextKey]) => (
               <div key={label} className="space-y-3 border-b border-white/10 pb-4 last:border-0">
-                <h4 className="font-heading text-lg uppercase">{label}</h4>
+                <h4 className="font-heading text-base uppercase tracking-wide">{label}</h4>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {([
                     ["Current", currentKey, currentContextKey],
@@ -548,8 +551,8 @@ function ApplicationForm({ onSubmit, pending, isOpen, initialAnswers, editing = 
           </fieldset>
         </section>
 
-        <section className="space-y-4" aria-labelledby="cohort-application-coaching">
-          <h3 id="cohort-application-coaching" className="border-b border-white/10 pb-2 font-heading text-lg uppercase tracking-wide">Coaching and goals</h3>
+        <section className="space-y-3.5" aria-labelledby="cohort-application-coaching">
+          <h3 id="cohort-application-coaching" className="border-b border-white/10 pb-2 font-heading text-base uppercase tracking-[0.12em]">Coaching and goals</h3>
           <fieldset className="space-y-3">
             <legend className={labelClass}>Do you live in Georgia?</legend>
             <div className="flex gap-2">{[true, false].map((value) => <button key={String(value)} type="button" aria-pressed={answers.livesInGeorgia === value} onClick={() => setAnswers({ ...answers, livesInGeorgia: value, georgiaCity: value ? answers.georgiaCity : "", wantsInPersonTraining: value ? answers.wantsInPersonTraining : null, wantsVideoOrPhoneCall: value ? null : answers.wantsVideoOrPhoneCall })} className={choiceClass(answers.livesInGeorgia === value)}>{value ? "Yes" : "No"}</button>)}</div>
@@ -575,7 +578,7 @@ function ApplicationForm({ onSubmit, pending, isOpen, initialAnswers, editing = 
           </fieldset>
         </section>
 
-        <div className="flex flex-col gap-3 border-t border-white/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="sticky bottom-0 -mx-4 flex flex-col gap-3 border-t border-white/10 bg-[#111110]/95 px-4 pb-2 pt-4 shadow-[0_-12px_28px_rgba(0,0,0,0.32)] backdrop-blur-xl sm:-mx-6 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p className="max-w-xl text-xs leading-5 text-zinc-500">{editing ? "Only your application answers change. Your cohort status stays the same." : "Your application details are private to the player and cohort admins."}</p>
           <div className="flex flex-wrap justify-end gap-2">
             {onCancel && <Button type="button" variant="ghost" onClick={onCancel} className="text-zinc-400 hover:text-white">Cancel</Button>}
@@ -1598,19 +1601,20 @@ export default function ShootingCohortPage() {
       />
       <Dialog open={showInterestSurvey} onOpenChange={(open) => open ? setShowInterestSurvey(true) : closeInterestSurvey()}>
         <DialogContent
-          className="flex h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-1.5rem)] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-1.5rem)] w-[calc(100vw-1rem)] max-w-3xl flex-col gap-3 overflow-hidden border-0 bg-transparent p-0 text-white shadow-none sm:w-[calc(100vw-2rem)]"
-          closeButtonClassName="right-2 top-1 z-[60] flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-zinc-950/95 text-white opacity-100 shadow-lg hover:bg-zinc-800"
+            className="flex h-[min(84dvh,820px)] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-2rem)] w-[calc(100vw-1rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-2xl border border-white/10 bg-[#111110] p-0 text-white shadow-[0_24px_80px_rgba(0,0,0,0.7)] sm:w-[calc(100vw-2rem)]"
+            overlayClassName="bg-black/90 backdrop-blur-[3px]"
+            closeButtonClassName="right-3 top-3 z-[60] flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#1b1b19] text-white opacity-100 shadow-md transition-colors hover:border-orange-400/50 hover:bg-[#242420] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
         >
-          <DialogHeader className="shrink-0 pr-12 text-left">
-            <DialogTitle className="font-heading text-xl uppercase leading-tight">{isEditingSurvey ? "Edit application" : "Shooting Cohort application"}</DialogTitle>
+          <DialogHeader className="shrink-0 border-b border-white/[0.07] px-4 py-4 pr-14 text-left sm:px-6">
+            <DialogTitle className="font-heading text-lg uppercase leading-tight tracking-[0.08em] sm:text-xl">{isEditingSurvey ? "Edit application" : "Shooting Cohort application"}</DialogTitle>
           </DialogHeader>
           {canStartApplication && !settings?.applicationsOpen && (
-            <div className="flex items-start gap-3 rounded-xl border border-zinc-800 bg-zinc-950 p-3">
+            <div className="mx-4 mt-3 flex shrink-0 items-start gap-3 rounded-xl border border-white/10 bg-[#191917] p-3 sm:mx-6">
               <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" />
               <div><p className="text-sm font-semibold text-zinc-200">Applications are paused</p><p className="mt-1 text-xs leading-5 text-zinc-500">You can review the form, but you can submit when applications reopen.</p></div>
             </div>
           )}
-          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+          <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overflow-x-hidden overscroll-y-contain px-4 py-4 [scrollbar-color:rgba(255,255,255,0.22)_transparent] [scrollbar-width:thin] [-webkit-overflow-scrolling:touch] sm:px-6 sm:py-5">
             <ApplicationForm
               initialAnswers={isEditingSurvey ? application?.answers : undefined}
               editing={isEditingSurvey}

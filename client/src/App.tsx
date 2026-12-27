@@ -342,53 +342,58 @@ function HeaderShortcut() {
           : <Crosshair aria-hidden="true" className="h-5 w-5 text-white" strokeWidth={1.8} />}
       </Button>
       <Dialog open={applicationPromptOpen} onOpenChange={setApplicationPromptOpen}>
-        <DialogContent className="max-w-sm border-zinc-800 bg-[#11100f] text-zinc-100">
-          <DialogHeader>
-            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-orange-300">PLAYR1 · Shooting</p>
-            <DialogTitle className="font-heading text-2xl uppercase">
-              {isActiveMember
-                ? "Your Shooting Cohort"
-                : hasOpenApplication ? "Your Cohort Application" : "Join the Shooting Cohort"}
-            </DialogTitle>
-            <DialogDescription className="text-sm leading-6 text-zinc-400">
-              {isActiveMember
-                ? "Open your active cohort portal and continue your shooting plan."
-                : hasOpenApplication
-                ? "Your application and any invitation stay in the cohort portal."
-                : "Apply to work on your shot with the PLAYR1 Founder. Your application stays in your cohort portal while it is reviewed."}
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className="max-w-[min(400px,calc(100vw-2rem))] overflow-hidden border border-orange-300/20 bg-[#080909] p-0 text-white shadow-[0_28px_100px_rgba(0,0,0,.8)] sm:rounded-[26px]">
+          <div className="relative overflow-hidden px-5 pb-6 pt-7 sm:px-7 sm:pb-7 sm:pt-8">
+            <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 h-52 w-52 rounded-full bg-orange-500/10 blur-3xl" />
+            <DialogHeader className="relative items-center text-center">
+              <div aria-hidden="true" className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-orange-300/25 bg-gradient-to-br from-orange-300/15 to-orange-600/[0.04] text-orange-300 shadow-[inset_0_1px_0_rgba(255,255,255,.08)]">
+                <Crosshair className="h-6 w-6" strokeWidth={1.8} />
+              </div>
+              <p className="text-[9px] font-black uppercase tracking-[0.24em] text-orange-300">PLAYR1 · Shooting</p>
+              <DialogTitle className="mt-1 font-heading text-[25px] font-black uppercase leading-tight tracking-[-0.03em] sm:text-[29px]">
+                {isActiveMember
+                  ? "Your Shooting Cohort"
+                  : hasOpenApplication ? "Your Cohort Application" : "Join the Shooting Cohort"}
+              </DialogTitle>
+              <DialogDescription className="mt-2 text-[13px] leading-relaxed text-zinc-300">
+                {isActiveMember
+                  ? "Open your active cohort portal and continue your shooting plan."
+                  : hasOpenApplication
+                    ? "Your application and any invitation stay in the cohort portal."
+                    : "Apply to work on your shot with the PLAYR1 Founder. Your application stays in your cohort portal while it is reviewed."}
+              </DialogDescription>
+            </DialogHeader>
           {cohortQuery.isLoading && (
-            <p role="status" className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-xs text-zinc-400">
+            <p role="status" className="relative mt-5 rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-3 text-xs text-zinc-300 shadow-[inset_0_1px_0_rgba(255,255,255,.08)] backdrop-blur-xl">
               Checking your cohort access…
             </p>
           )}
           {cohortQuery.isError && (
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5">
-              <p className="text-xs text-zinc-400">Cohort status couldn’t load.</p>
+            <div className="relative mt-5 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,.08)] backdrop-blur-xl">
+              <p className="text-xs text-zinc-300">Cohort status couldn’t load.</p>
               <Button type="button" variant="ghost" onClick={() => void cohortQuery.refetch()} className="h-8 text-xs text-orange-200 hover:bg-white/5">
                 Try again
               </Button>
             </div>
           )}
           {isActiveMember && (
-            <div className="rounded-xl border border-emerald-300/15 bg-emerald-500/[0.06] px-3 py-2.5">
+            <div className="relative mt-5 rounded-2xl border border-emerald-300/15 bg-emerald-500/[0.06] px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,.06)] backdrop-blur-xl">
               <p className="text-sm font-semibold text-emerald-100">Active cohort member</p>
             </div>
           )}
           {hasOpenApplication && (
-            <div className="rounded-xl border border-orange-300/15 bg-orange-500/[0.06] px-3 py-2.5">
+            <div className="relative mt-5 rounded-2xl border border-orange-300/20 bg-orange-500/[0.055] px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,.07)] backdrop-blur-xl">
               <p className="text-sm font-semibold text-orange-100">{applicationStatusLabel}</p>
               <p className="mt-1 text-xs leading-5 text-zinc-400">{applicationStatusDetail}</p>
             </div>
           )}
           {canApply && cohortQuery.data && !applicationsOpen && (
-            <p className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-xs leading-5 text-zinc-400">
+            <p className="relative mt-5 rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-3 text-xs leading-5 text-zinc-300 shadow-[inset_0_1px_0_rgba(255,255,255,.08)] backdrop-blur-xl">
               Applications are paused right now. You can visit the cohort portal to check your status.
             </p>
           )}
-          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-            <Button type="button" variant="ghost" onClick={() => setApplicationPromptOpen(false)} className="text-zinc-400 hover:text-white">
+          <div className="relative mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="ghost" onClick={() => setApplicationPromptOpen(false)} className="min-h-12 rounded-full border border-white/10 bg-white/[0.035] px-5 text-[11px] font-black uppercase tracking-[0.1em] text-zinc-300 shadow-[inset_0_1px_0_rgba(255,255,255,.08)] backdrop-blur-xl hover:bg-white/[0.08] hover:text-white">
               Not now
             </Button>
             {cohortQuery.data && !cohortQuery.isError && (
@@ -399,7 +404,7 @@ function HeaderShortcut() {
                   setApplicationPromptOpen(false);
                   setLocation(canApply ? "/shooting-cohort?apply=1" : "/shooting-cohort");
                 }}
-                className="bg-orange-500 font-bold text-zinc-950 hover:bg-orange-400 disabled:bg-zinc-800 disabled:text-zinc-500"
+                className="min-h-12 rounded-full border border-orange-200/75 bg-gradient-to-br from-orange-300 via-orange-500 to-orange-700 px-5 text-[11px] font-black uppercase tracking-[0.08em] text-zinc-950 shadow-[0_0_18px_rgba(249,115,22,.2)] transition hover:brightness-110 hover:shadow-[0_0_24px_rgba(249,115,22,.32)] disabled:cursor-not-allowed disabled:border-white/10 disabled:bg-none disabled:bg-white/[0.06] disabled:text-zinc-500 disabled:shadow-none"
               >
                 {isActiveMember
                   ? "Open Cohort"
@@ -411,6 +416,7 @@ function HeaderShortcut() {
                   : null}
               </Button>
             )}
+          </div>
           </div>
         </DialogContent>
       </Dialog>
@@ -609,9 +615,16 @@ function LoadingScreen() {
 }
 
 function SetupAwareLayout({ children }: { children: React.ReactNode }) {
+  const [location] = useLocation();
+  const isFullScreenWelcomeVideo = location.split("?")[0] === "/welcome-video";
+
   return (
     <SetupFlowGuard>
-      <AuthenticatedLayout>{children}</AuthenticatedLayout>
+      {isFullScreenWelcomeVideo ? (
+        <Suspense fallback={<LoadingScreen />}>{children}</Suspense>
+      ) : (
+        <AuthenticatedLayout>{children}</AuthenticatedLayout>
+      )}
     </SetupFlowGuard>
   );
 }
