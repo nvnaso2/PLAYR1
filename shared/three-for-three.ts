@@ -68,10 +68,11 @@ export function applyThreeForThreeReward(
     const completedAt = new Date(state.completions[workout]?.completedAt ?? "").getTime();
     return Number.isFinite(completedAt) && completedAt >= start && completedAt < end;
   });
-  if (!completionsInWindow || now.getTime() >= end) return { state, promotionExpiresAt: null };
+  if (!completionsInWindow) return { state, promotionExpiresAt: null };
   const rewardState: ThreeForThreeState = {
     ...state,
     rewardGrantedAt: now.toISOString(),
+    rewardCelebrationShownAt: now.toISOString(),
     ...(playerAlreadyHasPro ? { rewardType: "existing-pro" } : { rewardType: "promotion" }),
   };
   return {

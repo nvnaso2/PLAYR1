@@ -41,9 +41,9 @@ export default function OnboardingPreviewPage() {
   const search = useSearch();
   const requestedPageRaw = new URLSearchParams(search).get("page");
   const requestedPage = requestedPageRaw === "day5-profile" ? "day5-hub" : requestedPageRaw;
-  const page = (["login", "register", "profile", "welcome", "welcome-popup", "hub", "player-profile", "day2", "day3", "day4-interest", "day4-magnet", "day4-hub", "day5-profile-edit", "day5-hub", "day6-hub", "day7-hub", "3for3-0", "3for3-1", "3for3-2", "3for3-profile", "3for3-expired"].includes(requestedPage || "")
+  const page = (["login", "register", "profile", "welcome", "welcome-popup", "hub", "player-profile", "day2", "day3", "day4-interest", "day4-magnet", "day4-hub", "day5-profile-edit", "day5-hub", "day6-hub", "day7-hub", "3for3-0", "3for3-1", "3for3-2", "3for3-profile", "3for3-reward", "3for3-missed"].includes(requestedPage || "")
     ? requestedPage
-    : "login") as "login" | "register" | "profile" | "welcome" | "welcome-popup" | "hub" | "player-profile" | "day2" | "day3" | "day4-interest" | "day4-magnet" | "day4-hub" | "day5-profile-edit" | "day5-hub" | "day6-hub" | "day7-hub" | "3for3-0" | "3for3-1" | "3for3-2" | "3for3-profile" | "3for3-expired";
+    : "login") as "login" | "register" | "profile" | "welcome" | "welcome-popup" | "hub" | "player-profile" | "day2" | "day3" | "day4-interest" | "day4-magnet" | "day4-hub" | "day5-profile-edit" | "day5-hub" | "day6-hub" | "day7-hub" | "3for3-0" | "3for3-1" | "3for3-2" | "3for3-profile" | "3for3-reward" | "3for3-missed";
   const requestedMagnet = new URLSearchParams(search).get("magnet") as LeadMagnetId | null;
   const dayFiveRoute = page === "day5-profile-edit" || page === "day5-hub";
   const { data: existingUserProfile, isLoading: userProfileLoading } = useQuery<any>({ queryKey: ["/api/profile"], enabled: dayFiveRoute });
@@ -142,7 +142,7 @@ export default function OnboardingPreviewPage() {
   }
 
   if (page === "hub" || page === "player-profile" || page === "day2" || page === "day3" || page === "day4-hub" || page === "day5-hub" || page === "day6-hub" || page === "day7-hub"
-    || page === "3for3-0" || page === "3for3-1" || page === "3for3-2" || page === "3for3-profile" || page === "3for3-expired") {
+    || page === "3for3-0" || page === "3for3-1" || page === "3for3-2" || page === "3for3-profile" || page === "3for3-reward" || page === "3for3-missed") {
     return <HubPage />;
   }
 

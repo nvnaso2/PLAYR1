@@ -232,8 +232,7 @@ async function recordThreeForThreeCompletion(
   workout: ThreeForThreeWorkout,
   loggingMode: ThreeForThreeLoggingMode,
   now = new Date(),
-): Promise<{ state: ThreeForThreeState | null; grantedPromotion: boolean }> {
-  let grantedPromotion = false;
+): Promise<{ state: ThreeForThreeState | null }> {
   const { state } = await db.transaction(async (tx) => {
     const [setup] = (await tx.execute(sql`
       SELECT answers FROM player_setup_profiles WHERE user_id = ${userId} FOR UPDATE
@@ -244,31 +243,6 @@ async function recordThreeForThreeCompletion(
 
     const next = addThreeForThreeCompletion(current, workout, loggingMode, now);
     if (next === current) return { state: current };
-    const completesAll = getThreeForThreeCompletedCount(next) === THREE_FOR_THREE_WORKOUTS.length;
-    if (completesAll && !next.rewardGrantedAt) {
-      const [user] = (await tx.execute(sql`
-        SELECT subscription_plan, subscription_status, revenuecat_pro_active, revenuecat_pro_expires_at
-        FROM users WHERE id = ${userId} FOR UPDATE
-      `)).rows as Array<{
-        subscription_plan?: string;
-        subscription_status?: string;
-        revenuecat_pro_active?: boolean;
-        revenuecat_pro_expires_at?: Date | string | null;
-      }>;
-      const paidNow = user?.subscription_plan === "pro-infinity"
-        || (user?.subscription_plan === "pro" && ["active", "trialing"].includes(user.subscription_status ?? ""))
-        || (user?.revenuecat_pro_active === true
-          && (!user.revenuecat_pro_expires_at || new Date(user.revenuecat_pro_expires_at).getTime() > now.getTime()));
-      const reward = applyThreeForThreeReward(next, paidNow, now);
-      Object.assign(next, reward.state);
-      if (reward.promotionExpiresAt) {
-        await tx.execute(sql`
-          UPDATE users SET three_for_three_pro_expires_at = ${reward.promotionExpiresAt}, updated_at = NOW()
-          WHERE id = ${userId} AND three_for_three_pro_expires_at IS NULL
-        `);
-        grantedPromotion = true;
-      }
-    }
     await tx.execute(sql`
       UPDATE player_setup_profiles
       SET answers = COALESCE(answers, '{}'::jsonb) || jsonb_build_object('threeForThree', ${JSON.stringify(next)}::jsonb),
@@ -277,7 +251,7 @@ async function recordThreeForThreeCompletion(
     `);
     return { state: next };
   });
-  return { state, grantedPromotion };
+  return { state };
 }
 
 async function getThreeForThreeSnapshot(userId: string, now = new Date()) {
@@ -6286,7 +6260,6 @@ ${JSON.stringify(catalogForPrompt)}
           threeForThree: {
             challenge: challengeResult.state,
             completedCount: getThreeForThreeCompletedCount(challengeResult.state),
-            grantedPromotion: challengeResult.grantedPromotion,
           },
         } : {}),
       });
@@ -6549,11 +6522,72 @@ ${JSON.stringify(catalogForPrompt)}
       res.json({
         challenge: result.state,
         completedCount: getThreeForThreeCompletedCount(result.state),
-        grantedPromotion: result.grantedPromotion,
       });
     } catch (error) {
       console.error("Could not save 3 for 3 progress:", error);
       res.status(500).json({ message: "Could not save challenge progress." });
+    }
+  });
+
+  app.post("/api/three-for-three/claim", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const now = new Date();
+      const result = await db.transaction(async (tx) => {
+        const [setup] = (await tx.execute(sql`
+          SELECT answers FROM player_setup_profiles WHERE user_id = ${userId} FOR UPDATE
+        `)).rows as Array<{ answers?: Record<string, unknown> }>;
+        const answers = setup?.answers && typeof setup.answers === "object" ? setup.answers : {};
+        const current = readThreeForThreeState(answers);
+        if (!current) return { state: null, claimed: false, error: "The 3 for 3 Challenge was not found." };
+        if (current.rewardGrantedAt) return { state: current, claimed: false };
+        if (getThreeForThreeCompletedCount(current) !== THREE_FOR_THREE_WORKOUTS.length) {
+          return { state: current, claimed: false, error: "Complete all three challenge workouts to claim the Pro week." };
+        }
+
+        const [user] = (await tx.execute(sql`
+          SELECT subscription_plan, subscription_status, revenuecat_pro_active, revenuecat_pro_expires_at,
+            three_for_three_pro_expires_at
+          FROM users WHERE id = ${userId} FOR UPDATE
+        `)).rows as Array<{
+          subscription_plan?: string;
+          subscription_status?: string;
+          revenuecat_pro_active?: boolean;
+          revenuecat_pro_expires_at?: Date | string | null;
+          three_for_three_pro_expires_at?: Date | string | null;
+        }>;
+        const paidNow = user?.subscription_plan === "pro-infinity"
+          || (user?.subscription_plan === "pro" && ["active", "trialing"].includes(user.subscription_status ?? ""))
+          || (user?.revenuecat_pro_active === true
+            && (!user.revenuecat_pro_expires_at || new Date(user.revenuecat_pro_expires_at).getTime() > now.getTime()))
+          || Boolean(user?.three_for_three_pro_expires_at
+            && new Date(user.three_for_three_pro_expires_at).getTime() > now.getTime());
+        const reward = applyThreeForThreeReward(current, paidNow, now);
+        if (reward.state === current) {
+          return { state: current, claimed: false, error: "The challenge workouts were not all completed within the challenge window." };
+        }
+
+        if (reward.promotionExpiresAt) {
+          await tx.execute(sql`
+            UPDATE users SET three_for_three_pro_expires_at = ${reward.promotionExpiresAt}, updated_at = NOW()
+            WHERE id = ${userId}
+          `);
+        }
+        await tx.execute(sql`
+          UPDATE player_setup_profiles
+          SET answers = COALESCE(answers, '{}'::jsonb) || jsonb_build_object('threeForThree', ${JSON.stringify(reward.state)}::jsonb),
+            updated_at = NOW()
+          WHERE user_id = ${userId}
+        `);
+        return { state: reward.state, claimed: true };
+      });
+
+      if (result.error) return res.status(409).json({ message: result.error });
+      const snapshot = await getThreeForThreeSnapshot(userId, now);
+      res.json({ ...snapshot, claimed: result.claimed });
+    } catch (error) {
+      console.error("Could not claim the 3 for 3 Pro reward:", error);
+      res.status(500).json({ message: "Could not claim the Pro reward." });
     }
   });
 

@@ -42,22 +42,34 @@ test("late and expired workouts do not earn completion credit", () => {
   assert.equal(isThreeForThreeFinished(state, new Date("2026-06-08T12:00:00.000Z")), true);
 });
 
-test("finishing in-window grants one non-renewing week, but paid players receive no extra promotion", () => {
+test("claiming a completed challenge grants one week, even after the challenge window ends", () => {
   let state = createThreeForThreeState(startAt);
   for (const workout of ["baseline", "builder", "personalized"] as const) {
     state = addThreeForThreeCompletion(state, workout, "track", new Date("2026-06-04T12:00:00.000Z"));
   }
-  const rewardTime = new Date("2026-06-04T12:00:00.000Z");
+  const rewardTime = new Date("2026-06-09T12:00:00.000Z");
   const earned = applyThreeForThreeReward(state, false, rewardTime);
   const alreadyProcessed = applyThreeForThreeReward(earned.state, false, rewardTime);
   const existingPro = applyThreeForThreeReward(state, true, rewardTime);
 
-  assert.equal(earned.promotionExpiresAt?.toISOString(), "2026-06-11T12:00:00.000Z");
+  assert.equal(earned.promotionExpiresAt?.toISOString(), "2026-06-16T12:00:00.000Z");
   assert.equal(earned.state.rewardType, "promotion");
+  assert.equal(earned.state.rewardGrantedAt, rewardTime.toISOString());
+  assert.equal(earned.state.rewardCelebrationShownAt, rewardTime.toISOString());
   assert.equal(alreadyProcessed.promotionExpiresAt, null);
   assert.equal(alreadyProcessed.state.rewardGrantedAt, earned.state.rewardGrantedAt);
   assert.equal(existingPro.promotionExpiresAt, null);
   assert.equal(existingPro.state.rewardType, "existing-pro");
+});
+
+test("claiming an incomplete challenge never grants Pro", () => {
+  const state = createThreeForThreeState(startAt);
+  state.completions.baseline = { completedAt: "2026-06-02T12:00:00.000Z", loggingMode: "track" };
+
+  const result = applyThreeForThreeReward(state, false, new Date("2026-06-09T12:00:00.000Z"));
+
+  assert.equal(result.state, state);
+  assert.equal(result.promotionExpiresAt, null);
 });
 
 test("promotion entitlement expires exactly at its server timestamp", () => {

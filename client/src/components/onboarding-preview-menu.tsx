@@ -1,7 +1,7 @@
 import { useLocation } from "wouter";
 import { ChevronDown, MessageSquarePlus, X } from "lucide-react";
 
-type PreviewPage = "login" | "register" | "profile" | "welcome" | "welcome-popup" | "hub" | "player-profile" | "day2" | "day3" | "day4-interest" | "day4-magnet" | "day4-hub" | "day5-profile" | "day5-profile-edit" | "day5-hub" | "day6-hub" | "day7-hub" | "3for3-0" | "3for3-1" | "3for3-2" | "3for3-profile" | "3for3-expired";
+type PreviewPage = "login" | "register" | "profile" | "welcome" | "welcome-popup" | "hub" | "player-profile" | "day2" | "day3" | "day4-interest" | "day4-magnet" | "day4-hub" | "day5-profile" | "day5-profile-edit" | "day5-hub" | "day6-hub" | "day7-hub" | "3for3-0" | "3for3-1" | "3for3-2" | "3for3-profile" | "3for3-reward" | "3for3-missed";
 
 const previewPages: Array<{ value: PreviewPage; label: string }> = [
   { value: "login", label: "Sign in" },
@@ -14,7 +14,8 @@ const previewPages: Array<{ value: PreviewPage; label: string }> = [
   { value: "3for3-1", label: "3 for 3 · 1/3" },
   { value: "3for3-2", label: "3 for 3 · 2/3" },
   { value: "3for3-profile", label: "3 for 3 · Profile complete" },
-  { value: "3for3-expired", label: "3 for 3 · Expired" },
+  { value: "3for3-reward", label: "Challenge complete result" },
+  { value: "3for3-missed", label: "Challenge missed result" },
   { value: "player-profile", label: "Day 2 profile questions" },
   { value: "day2", label: "Day 2 Hub" },
   { value: "day3", label: "Day 3 Hub" },
