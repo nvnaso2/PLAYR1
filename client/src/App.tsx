@@ -1,4 +1,4 @@
-import { Switch, Route, Redirect, useLocation } from "wouter";
+import { Switch, Route, Redirect, useLocation, useSearch } from "wouter";
 import { apiRequest, queryClient, storeAuthToken } from "./lib/queryClient";
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
@@ -620,7 +620,7 @@ function SetupFlowGuard({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [location] = useLocation();
   const currentPath = location.split("?")[0];
-  const search = location.split("?")[1] ?? "";
+  const search = useSearch();
   const { data: setup, isLoading: setupLoading } = useQuery<{ answers?: Record<string, unknown> }>({
     queryKey: ["/api/player-setup"],
     enabled: isAuthenticated,
