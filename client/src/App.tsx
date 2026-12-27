@@ -1,5 +1,5 @@
 import { Switch, Route, Redirect, useLocation, useSearch } from "wouter";
-import { apiRequest, queryClient, storeAuthToken } from "./lib/queryClient";
+import { apiRequest, clearQueryCache, queryClient, storeAuthToken } from "./lib/queryClient";
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
@@ -208,6 +208,7 @@ function NativeOAuthCallbackHandler() {
         };
         if (!result.token || !result.user) throw new Error("The sign-in response was incomplete");
 
+        clearQueryCache();
         await storeAuthToken(result.token);
         flushSync(() => {
           localStorage.removeItem(NATIVE_OAUTH_PENDING_KEY);

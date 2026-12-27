@@ -21,7 +21,8 @@ import { HubTodayCarousel, type HubTodaySlide } from "@/components/hub/today-car
 import { TrainingStreakIndicator } from "@/components/hub/training-streak-indicator";
 import { ThreeForThreeProfileAction } from "@/components/hub/three-for-three-profile-action";
 import { CoachPIcon } from "@/components/coach-p-icon";
-import { apiRequest, getObjectUrl, nativeFetch, queryClient, statsUrl } from "@/lib/queryClient";
+import { apiRequest, getObjectUrl, nativeFetch, periodStartTs, queryClient } from "@/lib/queryClient";
+import { prefetchHubDestinations } from "@/lib/hub-prefetch";
 import {
   HUB_STAT_DEFINITIONS,
   HUB_STAT_ACCENTS,
@@ -153,6 +154,14 @@ type HubThreeForThree = {
   expiryNoticeShownAt?: string;
   keepProNoticeShownAt?: string;
   rewardType?: string;
+};
+type HubStatsSnapshot = {
+  overview: any;
+  weeklyStats: WeeklyStatPoint[];
+  monthlyStats: WeeklyStatPoint[];
+  dashboardTraining: Record<string, number>;
+  monthlyCategoryStats: CategoryStatPoint[];
+  monthlyTrends: WeeklyTrendPoint[];
 };
 
 function readPlayerSkillRankings(value?: Partial<PlayerSetupSkillRankings> | null): PlayerSetupSkillRankings {
@@ -547,54 +556,30 @@ export default function HubPage() {
     return () => window.clearTimeout(timeout);
   }, [recommendationDay]);
   const { data: careerData } = useQuery<any>({ queryKey: ["/api/career"] });
-  const { data: overview, isLoading: overviewLoading } = useQuery<any>({
-    queryKey: ["/api/stats/overview", "hub-monthly"],
+  const { data: hubStats, isLoading: hubStatsLoading } = useQuery<HubStatsSnapshot>({
+    queryKey: ["/api/hub/stats"],
     queryFn: async () => {
-      const res = await nativeFetch(statsUrl("/api/stats/overview", "monthly"));
-      if (!res.ok) throw new Error("Failed to fetch monthly stats");
+      const params = new URLSearchParams({
+        weeklyStartTs: String(periodStartTs("weekly")),
+        monthlyStartTs: String(periodStartTs("monthly")),
+      });
+      const res = await nativeFetch(`/api/hub/stats?${params}`);
+      if (!res.ok) throw new Error("Failed to fetch Hub stats");
       return res.json();
     },
   });
-  const { data: weeklyStats, isLoading: weeklyStatsLoading } = useQuery<WeeklyStatPoint[]>({
-    queryKey: ["/api/stats/weekly", "hub"],
-    queryFn: async () => {
-      const res = await nativeFetch(statsUrl("/api/stats/weekly", "weekly"));
-      if (!res.ok) throw new Error("Failed to fetch weekly recap");
-      return res.json();
-    },
-  });
-  const { data: monthlyStats, isLoading: monthlyStatsLoading } = useQuery<WeeklyStatPoint[]>({
-    queryKey: ["/api/stats/weekly", "hub-monthly"],
-    queryFn: async () => {
-      const res = await nativeFetch(statsUrl("/api/stats/weekly", "monthly"));
-      if (!res.ok) throw new Error("Failed to fetch monthly stats");
-      return res.json();
-    },
-  });
-  const { data: dashboardTraining, isLoading: dashboardTrainingLoading } = useQuery<Record<string, number>>({
-    queryKey: ["/api/stats/dashboard-training", "hub-monthly"],
-    queryFn: async () => {
-      const res = await nativeFetch(statsUrl("/api/stats/dashboard-training", "monthly"));
-      if (!res.ok) throw new Error("Failed to fetch dashboard training stats");
-      return res.json();
-    },
-  });
-  const { data: monthlyCategoryStats, isLoading: monthlyCategoryStatsLoading } = useQuery<CategoryStatPoint[]>({
-    queryKey: ["/api/stats/by-category", "hub-monthly"],
-    queryFn: async () => {
-      const res = await nativeFetch(statsUrl("/api/stats/by-category", "monthly"));
-      if (!res.ok) throw new Error("Failed to fetch category stats");
-      return res.json();
-    },
-  });
-  const { data: monthlyTrends, isLoading: monthlyTrendsLoading } = useQuery<WeeklyTrendPoint[]>({
-    queryKey: ["/api/stats/trends", "hub-monthly"],
-    queryFn: async () => {
-      const res = await nativeFetch(statsUrl("/api/stats/trends", "monthly"));
-      if (!res.ok) throw new Error("Failed to fetch monthly shooting stats");
-      return res.json();
-    },
-  });
+  const overview = hubStats?.overview;
+  const weeklyStats = hubStats?.weeklyStats;
+  const monthlyStats = hubStats?.monthlyStats;
+  const dashboardTraining = hubStats?.dashboardTraining;
+  const monthlyCategoryStats = hubStats?.monthlyCategoryStats;
+  const monthlyTrends = hubStats?.monthlyTrends;
+  const overviewLoading = hubStatsLoading;
+  const weeklyStatsLoading = hubStatsLoading;
+  const monthlyStatsLoading = hubStatsLoading;
+  const dashboardTrainingLoading = hubStatsLoading;
+  const monthlyCategoryStatsLoading = hubStatsLoading;
+  const monthlyTrendsLoading = hubStatsLoading;
   const { data: setupData, isLoading: playerSetupLoading } = useQuery<{ answers?: Record<string, any> }>({
     queryKey: ["/api/player-setup"],
     enabled: !!user,
@@ -704,6 +689,25 @@ export default function HubPage() {
     ? testHubView === "onboarding"
     : profileIncomplete);
   const isEverydayHub = (!onboardingPreview || threeForThreePreview) && !showProfileSetup;
+  useEffect(() => {
+    if (!user || onboardingPreview) return;
+    let timeoutId: number | undefined;
+    let idleId: number | undefined;
+    const startPrefetch = () => {
+      void prefetchHubDestinations();
+    };
+    const requestIdle = (window as Window & {
+      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+    }).requestIdleCallback;
+    if (requestIdle) idleId = requestIdle(startPrefetch, { timeout: 1800 });
+    else timeoutId = window.setTimeout(startPrefetch, 500);
+    return () => {
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      if (idleId !== undefined) {
+        (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(idleId);
+      }
+    };
+  }, [user?.id, onboardingPreview]);
   const streakTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const { data: weeklyGoalStreak } = useQuery<{
     currentStreak: number;
@@ -767,7 +771,7 @@ export default function HubPage() {
       if (!response.ok) throw new Error("Could not load the workout library.");
       return response.json();
     },
-    enabled: !!user && isEverydayHub && !personalWorkoutsLoading && !personalWorkouts.some((workout) => !workout.isAssigned),
+    enabled: !!user && isEverydayHub,
     staleTime: 5 * 60_000,
   });
   const fallbackCatalogWorkout = useMemo(() => {
@@ -874,7 +878,7 @@ export default function HubPage() {
   } = useQuery<Drill[]>({
     queryKey: ["/api/drills"],
     enabled: !!user && !showProfileSetup,
-    staleTime: 5 * 60_000,
+    staleTime: 60 * 60_000,
   });
   const dailyDrillSuggestions = useMemo(() => selectDailyDrillSuggestions(
     drillLibrary,

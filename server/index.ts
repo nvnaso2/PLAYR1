@@ -107,6 +107,10 @@ app.use((req, res, next) => {
   res.on("finish", () => {
     const duration = Date.now() - start;
     if (path.startsWith("/api")) {
+      if (duration > 300) {
+        const route = req.route?.path ? `${req.baseUrl}${req.route.path}` : path;
+        log(`SLOW API RESPONSE ${req.method} ${route} ${res.statusCode} ${duration}ms (threshold: 300ms)`, "performance");
+      }
       log(`${req.method} ${path} ${res.statusCode} in ${duration}ms`);
     }
   });

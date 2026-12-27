@@ -1,6 +1,7 @@
-import { QueryClient, QueryFunction } from "@tanstack/react-query";
+import { dehydrate, hydrate, QueryClient, QueryFunction } from "@tanstack/react-query";
 import { Capacitor } from "@capacitor/core";
 import { Preferences } from "@capacitor/preferences";
+import { isPersistableQueryKey, isPersistedQueryCacheFresh } from "./query-cache-policy";
 import {
   AUTH_TOKEN_KEY,
   isExplicitInvalidAuthResponse,
@@ -11,6 +12,8 @@ import {
 } from "./auth-token-storage";
 
 const NATIVE_API_BASE = import.meta.env.VITE_NATIVE_API_BASE_URL || "https://PLAYR1Basketball.replit.app";
+const QUERY_CACHE_VERSION = 1;
+const QUERY_CACHE_STORAGE_KEY = `playr1-query-cache-v${QUERY_CACHE_VERSION}`;
 
 const nativeTokenStore = {
   async get() {
@@ -60,6 +63,84 @@ export async function clearAuthToken(): Promise<void> {
   } else {
     localStorage.removeItem(AUTH_TOKEN_KEY);
   }
+}
+
+let persistenceTimer: ReturnType<typeof setTimeout> | undefined;
+let isRestoringQueryCache = false;
+let persistenceSubscriptionInstalled = false;
+let isClearingQueryCache = false;
+
+function removePersistedQueryCache(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(QUERY_CACHE_STORAGE_KEY);
+  } catch (error) {
+    console.warn("Could not clear the persisted query cache:", error);
+  }
+}
+
+function persistQueryCache(): void {
+  if (typeof window === "undefined" || isRestoringQueryCache) return;
+  try {
+    const clientState = dehydrate(queryClient, {
+      shouldDehydrateQuery: (query) =>
+        query.state.status === "success" && isPersistableQueryKey(query.queryKey, query.state.data),
+    });
+    window.localStorage.setItem(QUERY_CACHE_STORAGE_KEY, JSON.stringify({
+      version: QUERY_CACHE_VERSION,
+      timestamp: Date.now(),
+      clientState,
+    }));
+  } catch (error) {
+    console.warn("Could not persist the query cache. Check available browser storage.", error);
+  }
+}
+
+export async function restoreQueryCache(): Promise<void> {
+  if (typeof window === "undefined") return;
+  isRestoringQueryCache = true;
+  try {
+    const serialized = window.localStorage.getItem(QUERY_CACHE_STORAGE_KEY);
+    if (!serialized) return;
+    const persisted = JSON.parse(serialized) as {
+      version?: number;
+      timestamp?: number;
+      clientState?: Parameters<typeof hydrate>[1];
+    };
+    if (
+      persisted.version !== QUERY_CACHE_VERSION
+      || !isPersistedQueryCacheFresh(Number(persisted.timestamp))
+      || !persisted.clientState
+    ) {
+      removePersistedQueryCache();
+      return;
+    }
+    hydrate(queryClient, persisted.clientState);
+  } catch (error) {
+    removePersistedQueryCache();
+    console.warn("Could not restore the persisted query cache:", error);
+  } finally {
+    isRestoringQueryCache = false;
+    if (!persistenceSubscriptionInstalled) {
+      persistenceSubscriptionInstalled = true;
+      queryClient.getQueryCache().subscribe(() => {
+        if (isRestoringQueryCache || isClearingQueryCache) return;
+        if (persistenceTimer) clearTimeout(persistenceTimer);
+        persistenceTimer = setTimeout(persistQueryCache, 300);
+      });
+    }
+  }
+}
+
+export function clearQueryCache(): void {
+  isClearingQueryCache = true;
+  if (persistenceTimer) {
+    clearTimeout(persistenceTimer);
+    persistenceTimer = undefined;
+  }
+  queryClient.clear();
+  removePersistedQueryCache();
+  isClearingQueryCache = false;
 }
 
 export function getAuthHeaders(): Record<string, string> {
@@ -123,7 +204,7 @@ export async function nativeFetch(url: string, options: RequestInit = {}): Promi
 
 async function endInvalidAuthSession(): Promise<void> {
   await clearAuthToken();
-  queryClient.clear();
+  clearQueryCache();
   if (typeof window !== "undefined" && window.location.pathname !== "/auth") {
     window.location.assign("/auth");
   }
@@ -211,8 +292,11 @@ export const queryClient = new QueryClient({
     queries: {
       queryFn: getQueryFn({ on401: "throw" }),
       refetchInterval: false,
-      refetchOnWindowFocus: false,
-      staleTime: Infinity,
+      refetchOnWindowFocus: true,
+      refetchOnMount: true,
+      refetchOnReconnect: true,
+      staleTime: 5 * 60 * 1000,
+      gcTime: 7 * 24 * 60 * 60 * 1000,
       retry: false,
     },
     mutations: {
@@ -220,3 +304,11 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+queryClient.setQueryDefaults(["/api/drills"], {
+  // Query defaults use prefix matching; keep drill metrics/details on the
+  // five-minute default while the full catalog gets its longer freshness.
+  staleTime: (query) => query.queryKey.length === 1 ? 60 * 60 * 1000 : 5 * 60 * 1000,
+});
+queryClient.setQueryDefaults(["/api/drills/featured"], { staleTime: 24 * 60 * 60 * 1000 });
+queryClient.setQueryDefaults(["/api/workouts/handlz"], { staleTime: 24 * 60 * 60 * 1000 });

@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
-import { apiRequest, queryClient, storeAuthToken } from "@/lib/queryClient";
+import { apiRequest, clearQueryCache, queryClient, storeAuthToken } from "@/lib/queryClient";
 
 type SkillRankKey = "best" | "secondBest" | "worst" | "improveMost";
 type SkillRankings = Record<SkillRankKey, string>;
@@ -567,6 +567,7 @@ export default function AppOnboardingPage({
           password,
         });
         const registrationData = await registerResponse.json();
+        clearQueryCache();
         if (registrationData?.token) await storeAuthToken(registrationData.token);
         const { token: _token, ...userData } = registrationData;
         userForCache = userData;

@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { useLocation } from "wouter";
-import { apiRequest, storeAuthToken, buildUrl, getAuthHeaders } from "@/lib/queryClient";
+import { apiRequest, storeAuthToken, clearQueryCache, buildUrl, getAuthHeaders } from "@/lib/queryClient";
 import { useQueryClient } from "@tanstack/react-query";
 import { track } from "@/lib/track";
 import logoImg from "@assets/PNG_image_auth_trimmed.png";
@@ -629,6 +629,7 @@ export default function WelcomePage({
         setStepIdx(STEPS.findIndex(s=>s.type==="email")); setPhase("quiz"); return;
       }
       const registerData = await registerRes.json();
+      clearQueryCache();
       if (registerData?.token) await storeAuthToken(registerData.token);
       const { token: _t, ...userData } = registerData;
       setRegisteredUser(userData);

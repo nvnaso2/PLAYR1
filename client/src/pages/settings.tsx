@@ -10,7 +10,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { queryClient, apiRequest, clearAuthToken } from "@/lib/queryClient";
+import { apiRequest, clearAuthToken, clearQueryCache, queryClient } from "@/lib/queryClient";
 import { usePushNotifications } from "@/hooks/use-push-notifications";
 import { SETTINGS_NOTIFICATION_GROUPS, type SettingsNotificationSetting } from "@shared/notification-catalog";
 import {
@@ -126,7 +126,7 @@ export default function SettingsPage() {
     mutationFn: async () => apiRequest("DELETE", "/api/auth/me"),
     onSuccess: async () => {
       await clearAuthToken();
-      queryClient.clear();
+      clearQueryCache();
       toast({ title: "Account deleted", description: "Your account has been permanently deleted." });
       setLocation("/auth");
     },

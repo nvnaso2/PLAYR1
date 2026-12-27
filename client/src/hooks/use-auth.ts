@@ -1,9 +1,8 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { apiRequest, clearAuthToken, getQueryFn } from "@/lib/queryClient";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, clearAuthToken, clearQueryCache, getQueryFn } from "@/lib/queryClient";
 import type { User } from "@shared/models/auth";
 
 export function useAuth() {
-  const queryClient = useQueryClient();
   const authQuery = useQuery<User | null>({
     queryKey: ["/api/auth/user"],
     queryFn: getQueryFn({ on401: "returnNull" }),
@@ -23,7 +22,7 @@ export function useAuth() {
       }
     },
     onSettled: () => {
-      queryClient.clear();
+      clearQueryCache();
       if (window.location.pathname !== "/auth") window.location.href = "/auth";
     },
   });

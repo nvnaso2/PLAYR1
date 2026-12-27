@@ -1072,6 +1072,42 @@ export async function registerRoutes(
     }
   });
 
+  // Load the Hub's six related stats panels in one authenticated round trip.
+  // The database work remains parallel so the response does not serialize
+  // independent calculations behind one another.
+  app.get("/api/hub/stats", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    try {
+      const userId = req.user!.claims.sub;
+      const parseStartTs = (value: unknown): number | undefined => {
+        const parsed = Number(value);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+      };
+      const weeklyStartTs = parseStartTs(req.query.weeklyStartTs);
+      const monthlyStartTs = parseStartTs(req.query.monthlyStartTs);
+      const [overview, weeklyStats, monthlyStats, dashboardTraining, monthlyCategoryStats, monthlyTrends] =
+        await Promise.all([
+          storage.getUserStats(userId, "monthly", monthlyStartTs),
+          storage.getWeeklyStats(userId, "weekly", weeklyStartTs),
+          storage.getWeeklyStats(userId, "monthly", monthlyStartTs),
+          storage.getDashboardTrainingStats(userId, "monthly", monthlyStartTs),
+          storage.getCategoryStats(userId, "monthly", monthlyStartTs),
+          storage.getProgressTrends(userId, "monthly", monthlyStartTs),
+        ]);
+      res.json({
+        overview,
+        weeklyStats,
+        monthlyStats,
+        dashboardTraining,
+        monthlyCategoryStats,
+        monthlyTrends,
+      });
+    } catch (error) {
+      console.error("Error fetching Hub stats:", error);
+      res.status(500).json({ message: "Failed to fetch Hub stats" });
+    }
+  });
+
   // The Hub's primary next action. All candidates are assembled from records
   // already authorized by userId; the client only receives a launch route.
   app.get("/api/hub/recommendation", isAuthenticated, async (req: AuthenticatedRequest, res) => {

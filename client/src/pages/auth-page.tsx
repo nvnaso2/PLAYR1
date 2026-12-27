@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { apiRequest, storeAuthToken } from "@/lib/queryClient";
+import { apiRequest, clearQueryCache, storeAuthToken } from "@/lib/queryClient";
 import { Capacitor } from "@capacitor/core";
 import { Browser } from "@capacitor/browser";
 import { track } from "@/lib/track";
@@ -215,6 +215,7 @@ function LoginForm({
       return res.json();
     },
     onSuccess: async (data) => {
+      clearQueryCache();
       if (data?.token) await storeAuthToken(data.token);
       const { token: _t, ...user } = data;
       queryClient.setQueryData(["/api/auth/user"], user);
@@ -360,6 +361,7 @@ function RegisterForm({
       return res.json();
     },
     onSuccess: async (data) => {
+      clearQueryCache();
       if (data?.token) await storeAuthToken(data.token);
       const { token: _t, ...user } = data;
       queryClient.setQueryData(["/api/auth/user"], user);
