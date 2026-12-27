@@ -1717,7 +1717,6 @@ export default function HubPage() {
                 <p className="mt-3 font-heading text-sm font-black uppercase text-white">Challenge ended</p>
                 <p className="mt-1 text-[10px] leading-relaxed text-zinc-400">Your regular Hub is ready.</p>
               </div>
-            ) : !currentThreeForThreeWorkout ? null
             ) : currentThreeForThreeWorkout === "personalized" ? (
               drillLibraryLoading || playerSetupLoading ? (
                 <Skeleton className="aspect-[3/4] w-full rounded-xl" aria-label="Building suggested workout" />
@@ -1741,31 +1740,33 @@ export default function HubPage() {
                   <button type="button" onClick={() => void refetchDrillLibrary()} className="text-xs font-bold text-orange-300 hover:text-orange-200">Try again</button>
                 </div>
               )
-            ) : drillLibraryLoading ? (
-              <Skeleton className="aspect-[3/4] w-full rounded-xl" aria-label="Loading drills from the library" />
-            ) : (
-              <WorkoutPreviewCard
-                name={currentThreeForThreeWorkout === "baseline" ? "Shooting Baseline" : "Build a Workout"}
-                description={currentThreeForThreeWorkout === "baseline"
-                  ? "Shoot each group, record your makes, and save your starting percentages."
-                  : "Choose drills for a session that fits your goals. Suggested mode: Complete."}
-                number={currentThreeForThreeWorkout === "baseline" ? "01" : "02"}
-                drills={currentThreeForThreeWorkout === "baseline"
-                  ? threeForThreeCoverDrills.baseline
-                  : threeForThreeCoverDrills.builder}
-                detailsLabel={currentThreeForThreeWorkout === "baseline"
-                  ? `${selectedBaseline.name} · ${baselineTotal} total shots · Track`
-                  : "Workout builder · Complete"}
-                emptyMessage={currentThreeForThreeWorkout === "baseline" ? "SHOOTING TEST · TRACK MODE" : "CHOOSE YOUR DRILLS · COMPLETE MODE"}
-                articleTestId="card-hub-three-for-three-suggested"
-                startTestId="button-hub-start-three-for-three-suggested"
-                startAriaLabel={currentThreeForThreeWorkout === "baseline" ? "Start the shooting baseline" : "Build the 3 for 3 workout"}
-                startLabel={currentThreeForThreeWorkout === "baseline" ? "Start Workout 1" : "Start Workout 2"}
-                onStart={() => currentThreeForThreeWorkout === "baseline"
-                  ? setBaselinePickerOpen(true)
-                  : handOffThreeForThreeWorkout("builder", "complete")}
-              />
-            )
+            ) : currentThreeForThreeWorkout ? (
+              drillLibraryLoading ? (
+                <Skeleton className="aspect-[3/4] w-full rounded-xl" aria-label="Loading drills from the library" />
+              ) : (
+                <WorkoutPreviewCard
+                  name={currentThreeForThreeWorkout === "baseline" ? "Shooting Baseline" : "Build a Workout"}
+                  description={currentThreeForThreeWorkout === "baseline"
+                    ? "Shoot each group, record your makes, and save your starting percentages."
+                    : "Choose drills for a session that fits your goals. Suggested mode: Complete."}
+                  number={currentThreeForThreeWorkout === "baseline" ? "01" : "02"}
+                  drills={currentThreeForThreeWorkout === "baseline"
+                    ? threeForThreeCoverDrills.baseline
+                    : threeForThreeCoverDrills.builder}
+                  detailsLabel={currentThreeForThreeWorkout === "baseline"
+                    ? `${selectedBaseline.name} · ${baselineTotal} total shots · Track`
+                    : "Workout builder · Complete"}
+                  emptyMessage={currentThreeForThreeWorkout === "baseline" ? "SHOOTING TEST · TRACK MODE" : "CHOOSE YOUR DRILLS · COMPLETE MODE"}
+                  articleTestId="card-hub-three-for-three-suggested"
+                  startTestId="button-hub-start-three-for-three-suggested"
+                  startAriaLabel={currentThreeForThreeWorkout === "baseline" ? "Start the shooting baseline" : "Build the 3 for 3 workout"}
+                  startLabel={currentThreeForThreeWorkout === "baseline" ? "Start Workout 1" : "Start Workout 2"}
+                  onStart={() => currentThreeForThreeWorkout === "baseline"
+                    ? setBaselinePickerOpen(true)
+                    : handOffThreeForThreeWorkout("builder", "complete")}
+                />
+              )
+            ) : null
           ) : drillLibraryLoading || playerSetupLoading || subscriptionLoading ? (
             <Skeleton className="aspect-[3/4] w-full rounded-xl" aria-label="Building custom workout" />
           ) : dailyProWorkoutCardDrills.length ? (
