@@ -15,6 +15,7 @@ import { AdminAppModeProvider, useAdminAppMode } from "@/components/admin-app-mo
 import { Button } from "@/components/ui/button";
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Playr1Logo } from "@/components/playr1-logo";
+import logoLandscape from "@assets/PNG_image_auth_trimmed.png";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useRole, RoleProvider } from "@/hooks/use-role";
@@ -346,9 +347,7 @@ function HeaderShortcut() {
           <div className="relative overflow-hidden px-5 pb-6 pt-7 sm:px-7 sm:pb-7 sm:pt-8">
             <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 h-52 w-52 rounded-full bg-orange-500/10 blur-3xl" />
             <DialogHeader className="relative items-center text-center">
-              <div aria-hidden="true" className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-orange-300/25 bg-gradient-to-br from-orange-300/15 to-orange-600/[0.04] text-orange-300 shadow-[inset_0_1px_0_rgba(255,255,255,.08)]">
-                <Playr1Logo className="h-9 w-9 object-contain" />
-              </div>
+              <img src={logoLandscape} alt="PLAYR1" className="mb-4 h-9 w-[170px] object-contain object-center" />
               <DialogTitle className="mt-1 font-heading text-[25px] font-black uppercase leading-tight tracking-[-0.03em] sm:text-[29px]">
                 {isActiveMember
                   ? "Your Shooting Cohort"
