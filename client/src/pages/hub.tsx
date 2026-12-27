@@ -3253,7 +3253,7 @@ export default function HubPage() {
             <p className="relative text-[9px] font-black uppercase tracking-[0.24em] text-zinc-400">Challenge result</p>
             <DialogTitle className="relative mt-1 font-heading text-[25px] font-black uppercase leading-tight tracking-[-0.03em] sm:text-[29px]">Not this time</DialogTitle>
             <DialogDescription className="relative mx-auto mt-2 max-w-[310px] text-[13px] leading-relaxed text-zinc-300">
-              You completed {threeForThree?.completedCount ?? 0} of 3 workouts. Your regular Hub is ready—keep training and start another workout whenever you’re ready.
+              You completed {threeForThree?.completedCount ?? 0} of 3 workouts. Your regular Hub is ready. Keep training and start another workout whenever you’re ready.
             </DialogDescription>
             <button type="button" onClick={() => setChallengeMissedDialogOpen(false)} className="relative mt-5 min-h-12 w-full rounded-full border border-white/20 bg-white/[0.08] px-4 text-[11px] font-black uppercase tracking-[0.1em] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.1)] backdrop-blur-xl transition hover:bg-white/[0.13]">Continue to the Hub</button>
           </div>
