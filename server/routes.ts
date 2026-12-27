@@ -5,8 +5,16 @@ import { spawn } from "child_process";
 import { unlink } from "node:fs/promises";
 import path from "path";
 import { storage } from "./storage";
-import { DAY_TWO_RANGE_WORKOUT_ID, ensureDayTwoRangeWorkout, ensureDayFiveGameLikeWorkout } from "./seed";
-import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
+import {
+  DAY_TWO_RANGE_WORKOUT_ID,
+  ensureDayTwoRangeWorkout,
+  ensureDayFiveGameLikeWorkout,
+  ensureShootingBaselineWorkout,
+} from "./seed";
+import {
+  DAY_FIVE_GAME_LIKE_WORKOUT_ID,
+  SHOOTING_BASELINE_WORKOUT_ID,
+} from "@shared/onboarding-workout-ids";
 import { FREE_SAVED_WORKOUT_LIMIT } from "@shared/workout-limits";
 import { getCoachPEditPrefix } from "@shared/coach-p-chat-controls";
 import { getLockedCourseDays } from "@shared/course-access";
@@ -96,6 +104,7 @@ import {
 
 let dayTwoRangeWorkoutEnsurePromise: Promise<void> | null = null;
 let dayFiveWorkoutEnsurePromise: Promise<void> | null = null;
+let shootingBaselineWorkoutEnsurePromise: Promise<void> | null = null;
 import {
   formatCoachPLeadMagnetResults,
   selectRelevantCoachPLeadMagnetResults,
@@ -140,6 +149,20 @@ import {
   shootingConfidenceSubmissionSchema,
 } from "@shared/shooting-confidence";
 import {
+  addThreeForThreeCompletion,
+  applyThreeForThreeReward,
+  canStartThreeForThree,
+  createThreeForThreeState,
+  getThreeForThreeCompletedCount,
+  isChallengeInWindow,
+  isThreeForThreeFinished,
+  isThreeForThreePromotionActive,
+  THREE_FOR_THREE_WORKOUTS,
+  type ThreeForThreeLoggingMode,
+  type ThreeForThreeState,
+  type ThreeForThreeWorkout,
+} from "@shared/three-for-three";
+import {
   createShootingCohortVideoSubmission,
   createShootingCohortCoachClip,
   createShootingCohortAssessment,
@@ -169,6 +192,139 @@ import {
   updateShootingCohortVideoPublicUseConsent,
   updateShootingCohortSettings,
 } from "./shooting-cohort";
+
+function readThreeForThreeState(answers: Record<string, unknown>): ThreeForThreeState | null {
+  const value = answers.threeForThree;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const state = value as ThreeForThreeState;
+  return typeof state.startedAt === "string" && typeof state.endsAt === "string"
+    && state.completions && typeof state.completions === "object"
+    ? state
+    : null;
+}
+
+async function updateThreeForThreeState(
+  userId: string,
+  update: (state: ThreeForThreeState | null, answers: Record<string, unknown>) => ThreeForThreeState | null,
+): Promise<{ state: ThreeForThreeState | null; answers: Record<string, unknown> }> {
+  return db.transaction(async (tx) => {
+    const [row] = (await tx.execute(sql`
+      SELECT answers FROM player_setup_profiles WHERE user_id = ${userId} FOR UPDATE
+    `)).rows as Array<{ answers?: Record<string, unknown> }>;
+    const answers = row?.answers && typeof row.answers === "object" ? row.answers : {};
+    const nextState = update(readThreeForThreeState(answers), answers);
+    if (nextState) {
+      await tx.execute(sql`
+        INSERT INTO player_setup_profiles (user_id, answers, updated_at)
+        VALUES (${userId}, ${JSON.stringify({ ...answers, threeForThree: nextState })}::jsonb, NOW())
+        ON CONFLICT (user_id) DO UPDATE
+        SET answers = COALESCE(player_setup_profiles.answers, '{}'::jsonb)
+          || jsonb_build_object('threeForThree', ${JSON.stringify(nextState)}::jsonb),
+          updated_at = NOW()
+      `);
+    }
+    return { state: nextState, answers: { ...answers, ...(nextState ? { threeForThree: nextState } : {}) } };
+  });
+}
+
+async function recordThreeForThreeCompletion(
+  userId: string,
+  workout: ThreeForThreeWorkout,
+  loggingMode: ThreeForThreeLoggingMode,
+  now = new Date(),
+): Promise<{ state: ThreeForThreeState | null; grantedPromotion: boolean }> {
+  let grantedPromotion = false;
+  const { state } = await db.transaction(async (tx) => {
+    const [setup] = (await tx.execute(sql`
+      SELECT answers FROM player_setup_profiles WHERE user_id = ${userId} FOR UPDATE
+    `)).rows as Array<{ answers?: Record<string, unknown> }>;
+    const answers = setup?.answers && typeof setup.answers === "object" ? setup.answers : {};
+    const current = readThreeForThreeState(answers);
+    if (!current || !isChallengeInWindow(current, now)) return { state: current };
+
+    const next = addThreeForThreeCompletion(current, workout, loggingMode, now);
+    if (next === current) return { state: current };
+    const completesAll = getThreeForThreeCompletedCount(next) === THREE_FOR_THREE_WORKOUTS.length;
+    if (completesAll && !next.rewardGrantedAt) {
+      const [user] = (await tx.execute(sql`
+        SELECT subscription_plan, subscription_status, revenuecat_pro_active, revenuecat_pro_expires_at
+        FROM users WHERE id = ${userId} FOR UPDATE
+      `)).rows as Array<{
+        subscription_plan?: string;
+        subscription_status?: string;
+        revenuecat_pro_active?: boolean;
+        revenuecat_pro_expires_at?: Date | string | null;
+      }>;
+      const paidNow = user?.subscription_plan === "pro-infinity"
+        || (user?.subscription_plan === "pro" && ["active", "trialing"].includes(user.subscription_status ?? ""))
+        || (user?.revenuecat_pro_active === true
+          && (!user.revenuecat_pro_expires_at || new Date(user.revenuecat_pro_expires_at).getTime() > now.getTime()));
+      const reward = applyThreeForThreeReward(next, paidNow, now);
+      Object.assign(next, reward.state);
+      if (reward.promotionExpiresAt) {
+        await tx.execute(sql`
+          UPDATE users SET three_for_three_pro_expires_at = ${reward.promotionExpiresAt}, updated_at = NOW()
+          WHERE id = ${userId} AND three_for_three_pro_expires_at IS NULL
+        `);
+        grantedPromotion = true;
+      }
+    }
+    await tx.execute(sql`
+      UPDATE player_setup_profiles
+      SET answers = COALESCE(answers, '{}'::jsonb) || jsonb_build_object('threeForThree', ${JSON.stringify(next)}::jsonb),
+        updated_at = NOW()
+      WHERE user_id = ${userId}
+    `);
+    return { state: next };
+  });
+  return { state, grantedPromotion };
+}
+
+async function getThreeForThreeSnapshot(userId: string, now = new Date()) {
+  const [[setup], [profile], [user]] = await Promise.all([
+    db.select({ answers: playerSetupProfiles.answers }).from(playerSetupProfiles).where(eq(playerSetupProfiles.userId, userId)).limit(1),
+    db.select({
+      fullProfileCompleted: userProfiles.fullProfileCompleted,
+      positions: careerProfiles.positions,
+    }).from(userProfiles)
+      .leftJoin(careerProfiles, eq(careerProfiles.userId, userProfiles.userId))
+      .where(eq(userProfiles.userId, userId)).limit(1),
+    db.select({
+      promotionExpiresAt: users.threeForThreeProExpiresAt,
+      lastName: users.lastName,
+    }).from(users).where(eq(users.id, userId)).limit(1),
+  ]);
+  const answers = setup?.answers ?? {};
+  let state = readThreeForThreeState(answers);
+  if (!state && answers.sevenDaySignupStage === "journey"
+    && canStartThreeForThree(answers.sevenDaySignupStage, answers.leadMagnetOnboardingComplete)) {
+    const result = await updateThreeForThreeState(userId, (existing, currentAnswers) => {
+      if (existing) return existing;
+      if (currentAnswers.sevenDaySignupStage !== "journey"
+        || !canStartThreeForThree(currentAnswers.sevenDaySignupStage, currentAnswers.leadMagnetOnboardingComplete)) return null;
+      return createThreeForThreeState(now);
+    });
+    state = result.state;
+  }
+  const profileIsComplete = profile?.fullProfileCompleted === true || Boolean(user?.lastName && profile?.positions?.length);
+  if (state && profileIsComplete && !state.profileCompletedAt) {
+    const result = await updateThreeForThreeState(userId, (current) => current
+      ? { ...current, profileCompletedAt: now.toISOString() }
+      : null);
+    state = result.state;
+  }
+  const completedCount = state ? getThreeForThreeCompletedCount(state) : 0;
+  return {
+    challenge: state ? {
+      ...state,
+      completedCount,
+      active: !isThreeForThreeFinished(state, now),
+      expired: now.getTime() >= new Date(state.endsAt).getTime() && completedCount < THREE_FOR_THREE_WORKOUTS.length,
+      profileCompleted: Boolean(state.profileCompletedAt),
+    } : null,
+    promotionExpiresAt: user?.promotionExpiresAt ?? null,
+  };
+}
 
 function workoutCopySignature(entry: {
   workout: {
@@ -549,25 +705,28 @@ export async function registerRoutes(
       (user.subscriptionStatus === "active" || user.subscriptionStatus === "trialing");
     const revenueCatActive = user?.revenuecatProActive === true &&
       (!user.revenuecatProExpiresAt || user.revenuecatProExpiresAt.getTime() > Date.now());
+    const threeForThreeActive = isThreeForThreePromotionActive(user?.threeForThreeProExpiresAt, new Date());
     const isInfinity = user?.subscriptionPlan === "pro-infinity";
-    const isPro = stripeActive || revenueCatActive || isInfinity;
+    const isPro = stripeActive || revenueCatActive || threeForThreeActive || isInfinity;
     const billingSource = isInfinity ? "pro-infinity" : stripeActive ? "stripe" : revenueCatActive ? "app_store" : null;
     const isCoachPUnlimited = user?.coachPUnlimited === true;
     const used = usageResult[0]?.questionCount ?? 0;
     const coachPIsUnlimited = isPro || isCoachPUnlimited;
     return {
       plan: isInfinity ? "pro-infinity" : isPro ? "pro" : "free",
-      status: isInfinity ? "pro-infinity" : stripeActive ? user?.subscriptionStatus ?? "active" : revenueCatActive ? "active" : user?.subscriptionStatus ?? "free",
+      status: isInfinity ? "pro-infinity" : stripeActive ? user?.subscriptionStatus ?? "active" : revenueCatActive ? "active" : threeForThreeActive ? "promotional" : user?.subscriptionStatus ?? "free",
       billingSource,
       interval: billingSource === "app_store"
         ? user?.revenuecatProProductId?.toLowerCase().includes("annual") ? "year" : "month"
         : user?.subscriptionPriceInterval ?? null,
       currentPeriodEnd: billingSource === "app_store"
         ? user?.revenuecatProExpiresAt ?? null
-        : user?.subscriptionCurrentPeriodEnd ?? null,
+        : threeForThreeActive ? user?.threeForThreeProExpiresAt ?? null : user?.subscriptionCurrentPeriodEnd ?? null,
       cancelAtPeriodEnd: billingSource === "app_store"
         ? user?.revenuecatProWillRenew === false
-        : user?.subscriptionCancelAtPeriodEnd ?? false,
+        : threeForThreeActive && !stripeActive && !revenueCatActive ? true : user?.subscriptionCancelAtPeriodEnd ?? false,
+      promotionalAccess: threeForThreeActive && !stripeActive && !revenueCatActive,
+      promotionExpiresAt: user?.threeForThreeProExpiresAt ?? null,
       coachP: {
         used,
         limit: coachPIsUnlimited ? null : FREE_COACH_P_LIMIT,
@@ -5459,6 +5618,14 @@ ${JSON.stringify(catalogForPrompt)}
         await dayFiveWorkoutEnsurePromise;
         result = await storage.getWorkoutWithDrills(req.params.id);
       }
+      if (!result && req.params.id === SHOOTING_BASELINE_WORKOUT_ID) {
+        shootingBaselineWorkoutEnsurePromise ??= ensureShootingBaselineWorkout().catch((error) => {
+          shootingBaselineWorkoutEnsurePromise = null;
+          throw error;
+        });
+        await shootingBaselineWorkoutEnsurePromise;
+        result = await storage.getWorkoutWithDrills(req.params.id);
+      }
       if (!result) {
         return res.status(404).json({ message: "Workout not found" });
       }
@@ -6037,9 +6204,26 @@ ${JSON.stringify(catalogForPrompt)}
   app.post("/api/training-logs/bulk", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { entries, workoutId } = req.body;
+      const { entries, workoutId, challengeSlot, challengeMode } = req.body;
       if (!Array.isArray(entries) || entries.length === 0) {
         return res.status(400).json({ message: "entries must be a non-empty array" });
+      }
+      let baselineWorkoutValid = false;
+      if (challengeSlot === "baseline") {
+        if (workoutId !== SHOOTING_BASELINE_WORKOUT_ID) {
+          return res.status(400).json({ message: "Start the Shooting Baseline workout to complete this challenge step." });
+        }
+        let baselineWorkout = await storage.getWorkoutWithDrills(SHOOTING_BASELINE_WORKOUT_ID);
+        if (!baselineWorkout) {
+          await ensureShootingBaselineWorkout();
+          baselineWorkout = await storage.getWorkoutWithDrills(SHOOTING_BASELINE_WORKOUT_ID);
+        }
+        const requiredDrillIds = baselineWorkout?.drills.map((entry) => entry.drillId) ?? [];
+        const submittedDrillIds = new Set(entries.map((entry: any) => entry?.drillId).filter((id: unknown): id is string => typeof id === "string"));
+        if (requiredDrillIds.length !== 3 || requiredDrillIds.some((drillId) => !submittedDrillIds.has(drillId))) {
+          return res.status(400).json({ message: "Log all three Shooting Baseline drills before completing this challenge step." });
+        }
+        baselineWorkoutValid = true;
       }
       // Fetch shared data once — avoids N DB round-trips for N entries in the workout
       const [metricTemplates, allActiveAssignments] = await Promise.all([
@@ -6083,7 +6267,29 @@ ${JSON.stringify(catalogForPrompt)}
         return log;
       }));
 
-      res.status(201).json({ logs, streakResult: null });
+      const challengeWorkout: ThreeForThreeWorkout | null =
+        challengeSlot === "builder" || challengeSlot === "personalized"
+          ? challengeSlot
+          : challengeSlot === "baseline" && baselineWorkoutValid
+            ? "baseline"
+            : null;
+      const validChallengeMode: ThreeForThreeLoggingMode | null = challengeMode === "track" || challengeMode === "complete"
+        ? challengeMode
+        : null;
+      const challengeResult = challengeWorkout && validChallengeMode && logs[0]?.workoutSessionId
+        ? await recordThreeForThreeCompletion(userId, challengeWorkout, validChallengeMode)
+        : null;
+      res.status(201).json({
+        logs,
+        streakResult: null,
+        ...(challengeResult?.state ? {
+          threeForThree: {
+            challenge: challengeResult.state,
+            completedCount: getThreeForThreeCompletedCount(challengeResult.state),
+            grantedPromotion: challengeResult.grantedPromotion,
+          },
+        } : {}),
+      });
       // PR checks and assignment bookkeeping are useful follow-up work, but the
       // saved logs and metrics are already durable. Do not hold the completion
       // screen open for these per-drill queries or streak bookkeeping.
@@ -6262,6 +6468,114 @@ ${JSON.stringify(catalogForPrompt)}
   });
 
   // ===== FIRST-RUN PLAYER SETUP =====
+
+  app.post("/api/three-for-three/start", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const now = new Date();
+      const result = await updateThreeForThreeState(userId, (current, answers) => {
+        if (current) return current;
+        if (!canStartThreeForThree(answers.sevenDaySignupStage, answers.leadMagnetOnboardingComplete)) return null;
+        return createThreeForThreeState(now);
+      });
+      if (!result.state) {
+        return res.status(409).json({ message: "This account is not eligible to start the 3 for 3 Challenge." });
+      }
+      await db.update(playerSetupProfiles).set({
+        answers: { ...result.answers, sevenDaySignupStage: "complete" },
+        updatedAt: now,
+      }).where(eq(playerSetupProfiles.userId, userId));
+      res.json(await getThreeForThreeSnapshot(userId, now));
+    } catch (error) {
+      console.error("Could not start the 3 for 3 Challenge:", error);
+      res.status(500).json({ message: "Could not start the challenge." });
+    }
+  });
+
+  app.get("/api/three-for-three", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const snapshot = await getThreeForThreeSnapshot(userId);
+      if (snapshot.challenge && snapshot.challenge.startedAt) {
+        const [setup] = await db.select({ answers: playerSetupProfiles.answers })
+          .from(playerSetupProfiles).where(eq(playerSetupProfiles.userId, userId)).limit(1);
+        if (setup?.answers.sevenDaySignupStage === "journey"
+          && setup.answers.leadMagnetOnboardingComplete !== true) {
+          await db.update(playerSetupProfiles).set({
+            answers: { ...setup.answers, sevenDaySignupStage: "complete" },
+            updatedAt: new Date(),
+          }).where(eq(playerSetupProfiles.userId, userId));
+        }
+      }
+      res.setHeader("Cache-Control", "no-store");
+      res.json(snapshot);
+    } catch (error) {
+      console.error("Could not load the 3 for 3 Challenge:", error);
+      res.status(500).json({ message: "Could not load challenge progress." });
+    }
+  });
+
+  app.post("/api/three-for-three/completions", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    const parsed = z.object({
+      workout: z.enum(THREE_FOR_THREE_WORKOUTS),
+      loggingMode: z.enum(["track", "complete"]),
+      sessionId: z.string().min(1).optional(),
+    }).strict().safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Choose a valid challenge workout and logging mode." });
+    try {
+      const userId = req.user.claims.sub;
+      if (parsed.data.workout !== "baseline") return res.status(400).json({ message: "Only the baseline can be submitted directly." });
+      const challenge = (await getThreeForThreeSnapshot(userId)).challenge;
+      if (!challenge?.active) return res.status(409).json({ message: "The 3 for 3 Challenge is not active." });
+      const [setup] = await db.select({ answers: playerSetupProfiles.answers })
+        .from(playerSetupProfiles).where(eq(playerSetupProfiles.userId, userId)).limit(1);
+      const baseline = setup?.answers.shootingBaseline as Record<string, unknown> | undefined;
+      if (!baseline?.threes || !baseline?.midrange || !baseline?.freeThrows) {
+        return res.status(400).json({ message: "Save the shooting baseline before completing this workout." });
+      }
+      const history = setup?.answers.shootingBaselineHistory;
+      const latestBaseline = Array.isArray(history) ? history.at(-1) as Record<string, unknown> | undefined : undefined;
+      const baselineRecordedAt = typeof latestBaseline?.recordedAt === "string" ? new Date(latestBaseline.recordedAt).getTime() : 0;
+      if (!latestBaseline || latestBaseline.legacy === true
+        || !Number.isFinite(baselineRecordedAt) || baselineRecordedAt < new Date(challenge.startedAt).getTime()) {
+        return res.status(409).json({ message: "Record a new shooting baseline during this challenge." });
+      }
+      const result = await recordThreeForThreeCompletion(
+        userId,
+        parsed.data.workout,
+        parsed.data.loggingMode,
+      );
+      if (!result.state) return res.status(409).json({ message: "The 3 for 3 Challenge has not started." });
+      res.json({
+        challenge: result.state,
+        completedCount: getThreeForThreeCompletedCount(result.state),
+        grantedPromotion: result.grantedPromotion,
+      });
+    } catch (error) {
+      console.error("Could not save 3 for 3 progress:", error);
+      res.status(500).json({ message: "Could not save challenge progress." });
+    }
+  });
+
+  app.post("/api/three-for-three/notices/:notice/seen", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    const notice = req.params.notice;
+    const field = notice === "reward" ? "rewardCelebrationShownAt"
+      : notice === "expiry" ? "expiryNoticeShownAt"
+        : notice === "keep-pro" ? "keepProNoticeShownAt"
+          : null;
+    if (!field) return res.status(400).json({ message: "Unknown challenge notice." });
+    try {
+      const now = new Date();
+      const { state } = await updateThreeForThreeState(req.user.claims.sub, (current) => {
+        if (!current || current[field]) return current;
+        return { ...current, [field]: now.toISOString() };
+      });
+      res.json({ ok: Boolean(state?.[field]) });
+    } catch (error) {
+      console.error("Could not record challenge notice:", error);
+      res.status(500).json({ message: "Could not save notice state." });
+    }
+  });
 
   app.get("/api/player-setup", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
@@ -14322,6 +14636,43 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
     } catch (err) {
       console.error("Error getting analytics:", err);
       res.status(500).json({ message: "Failed to get analytics" });
+    }
+  });
+
+  app.get("/api/admin/analytics/three-for-three", isAuthenticated, isAdmin, async (_req: AuthenticatedRequest, res) => {
+    try {
+      const rows = (await db.execute(sql`
+        SELECT p.answers->'threeForThree' AS challenge
+        FROM player_setup_profiles p
+        LEFT JOIN user_profiles up ON up.user_id = p.user_id
+        WHERE p.answers->'threeForThree' IS NOT NULL
+          AND COALESCE(up.is_admin, false) = false
+      `)).rows as Array<{ challenge?: ThreeForThreeState | null }>;
+      const challenges = rows.map((row) => row.challenge).filter((state): state is ThreeForThreeState =>
+        Boolean(state && typeof state.startedAt === "string" && state.completions),
+      );
+      const starts = challenges.length;
+      const workoutCompletions = Object.fromEntries(THREE_FOR_THREE_WORKOUTS.map((workout) => [
+        workout,
+        challenges.filter((state) => Boolean(state.completions[workout]?.completedAt)).length,
+      ])) as Record<ThreeForThreeWorkout, number>;
+      const allThreeInWindow = challenges.filter((state) => {
+        const start = new Date(state.startedAt).getTime();
+        const windowEnd = start + 7 * 24 * 60 * 60 * 1000;
+        return THREE_FOR_THREE_WORKOUTS.every((workout) => {
+          const completedAt = new Date(state.completions[workout]?.completedAt ?? "").getTime();
+          return Number.isFinite(completedAt) && completedAt >= start && completedAt < windowEnd;
+        });
+      }).length;
+      res.json({
+        challengeStarts: starts,
+        workoutCompletions,
+        completedAllWithinSevenDays: allThreeInWindow,
+        completionSharePercent: starts ? Math.round(allThreeInWindow / starts * 100) : 0,
+      });
+    } catch (error) {
+      console.error("Could not load 3 for 3 analytics:", error);
+      res.status(500).json({ message: "Could not load challenge analytics." });
     }
   });
 

@@ -20,6 +20,8 @@ type WorkoutPreviewCardProps = {
   onStart: () => void;
   coverOverlay?: ReactNode;
   footerActions?: ReactNode;
+  detailsLabel?: string;
+  emptyMessage?: string;
 };
 
 export function WorkoutPreviewCard({
@@ -39,12 +41,14 @@ export function WorkoutPreviewCard({
   onStart,
   coverOverlay,
   footerActions,
+  detailsLabel,
+  emptyMessage,
 }: WorkoutPreviewCardProps) {
   const duration = getWorkoutPreviewSummary(estimatedDuration, drills).duration;
-  const details = [
-    `${drillCount} drill${drillCount === 1 ? "" : "s"}`,
-    duration != null ? `${duration} min` : "Time not set",
-  ].filter(Boolean).join(" · ");
+  const details = detailsLabel ?? [
+      `${drillCount} drill${drillCount === 1 ? "" : "s"}`,
+      duration != null ? `${duration} min` : "Time not set",
+    ].filter(Boolean).join(" · ");
 
   return (
     <article className={className || "w-full"} data-testid={articleTestId}>
@@ -62,6 +66,7 @@ export function WorkoutPreviewCard({
           status={status}
           estimatedDuration={duration}
           drills={drills}
+          emptyMessage={emptyMessage}
         />
         {coverOverlay}
         <span className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-[#151613]/90 px-2.5 py-1 text-[10px] font-semibold text-[#eee8dc] opacity-95 transition group-hover:bg-white group-hover:text-black">

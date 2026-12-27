@@ -139,6 +139,12 @@ import { countSavedWorkouts, getSavedWorkoutLimit, isAtSavedWorkoutLimit } from 
 import { DAY_TWO_RANGE_WORKOUT_ID, dayTwoWorkoutArt, dayTwoWorkoutTotals } from "@/lib/day-two-workout-art";
 import { DAY_THREE_VOLUME_WORKOUT_ID, volumeWorkoutArt, volumeWorkoutCardArt, volumeWorkoutDrills } from "@/lib/day-three-workout-art";
 import { isAnalyticsDemoWorkoutId } from "@shared/workout-library-visibility";
+import {
+  getShootingBaselineDrillKey,
+  getShootingBaselineOption,
+  type ShootingBaselineVariant,
+} from "@shared/shooting-baseline";
+import { SHOOTING_BASELINE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
 
 type DrillMetricWithTemplate = DrillMetric & { template: MetricTemplate };
 const EMPTY_DRILL_METRICS: DrillMetricWithTemplate[] = [];
@@ -176,6 +182,46 @@ const CUSTOM_DRILL_CATEGORIES = DRILL_CATEGORIES.filter(
 );
 
 type WorkoutMode = "complete" | "track";
+type ThreeForThreeLaunch = {
+  slot: "baseline" | "builder" | "personalized";
+  mode: WorkoutMode;
+  baselineVariant?: ShootingBaselineVariant;
+};
+const THREE_FOR_THREE_LAUNCH_STORAGE_KEY = "playr1-three-for-three-launch";
+
+function parseThreeForThreeLaunch(params: URLSearchParams): ThreeForThreeLaunch | null {
+  const slot = params.get("challengeSlot");
+  if (slot === "baseline") {
+    return {
+      slot,
+      mode: params.get("mode") === "track" ? "track" : "complete",
+      baselineVariant: getShootingBaselineOption(params.get("baselineVariant")).id,
+    };
+  }
+  if (slot === "builder" || slot === "personalized") {
+    return { slot, mode: params.get("mode") === "track" ? "track" : "complete" };
+  }
+  return null;
+}
+
+function readStoredThreeForThreeLaunch(): ThreeForThreeLaunch | null {
+  try {
+    const value: unknown = JSON.parse(window.sessionStorage.getItem(THREE_FOR_THREE_LAUNCH_STORAGE_KEY) ?? "null");
+    if (!value || typeof value !== "object") return null;
+    const launch = value as Partial<ThreeForThreeLaunch>;
+    if (!["baseline", "builder", "personalized"].includes(launch.slot ?? "")) return null;
+    return {
+      slot: launch.slot as ThreeForThreeLaunch["slot"],
+      mode: launch.mode === "track" ? "track" : "complete",
+      ...(launch.slot === "baseline"
+        ? { baselineVariant: getShootingBaselineOption(launch.baselineVariant).id }
+        : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
 const isTrackingWorkoutMode = (mode: WorkoutMode): boolean => mode === "track";
 const getWorkoutEntryKey = (entry: WorkoutDrillEntry) => entry.courseEntryKey ?? entry.drillId;
 
@@ -209,6 +255,19 @@ export default function TrainingLogPage() {
   const { toast } = useToast();
   const searchParams = useSearch();
   const routeParams = new URLSearchParams(searchParams);
+  const threeForThreeLaunch = parseThreeForThreeLaunch(routeParams);
+  const [activeThreeForThreeLaunch, setActiveThreeForThreeLaunch] = useState<ThreeForThreeLaunch | null>(
+    () => threeForThreeLaunch ?? readStoredThreeForThreeLaunch(),
+  );
+  const persistThreeForThreeLaunch = (launch: ThreeForThreeLaunch | null) => {
+    setActiveThreeForThreeLaunch(launch);
+    try {
+      if (launch) window.sessionStorage.setItem(THREE_FOR_THREE_LAUNCH_STORAGE_KEY, JSON.stringify(launch));
+      else window.sessionStorage.removeItem(THREE_FOR_THREE_LAUNCH_STORAGE_KEY);
+    } catch {
+      // Challenge progress still works when session storage is unavailable.
+    }
+  };
   const isCatalogDrillCreate = routeParams.get("catalog") === "1";
   const catalogEditDrillId = routeParams.get("editDrillId");
   const isCatalogDrillEdit = isCatalogDrillCreate && Boolean(catalogEditDrillId);
@@ -1518,6 +1577,7 @@ export default function TrainingLogPage() {
   // Quick start a single drill (for dropdown selection)
   const quickStartDrill = async (drillId: string) => {
     if (refuseToReplacePausedWorkout()) return;
+    persistThreeForThreeLaunch(null);
     const drill = allDrills?.find(d => d.id === drillId);
     if (!drill) {
       toast({ title: "Drill not found", variant: "destructive" });
@@ -1548,6 +1608,7 @@ export default function TrainingLogPage() {
   // Start workout from saved workout template
   const startWorkoutFromTemplate = async (workoutId: string): Promise<boolean> => {
     if (refuseToReplacePausedWorkout()) return false;
+    persistThreeForThreeLaunch(threeForThreeLaunch);
     try {
       const response = await nativeFetch(`/api/workouts/${workoutId}`);
       if (!response.ok) throw new Error("Failed to fetch workout");
@@ -1564,7 +1625,15 @@ export default function TrainingLogPage() {
         const variationDuration = variation?.durationSeconds
           ? Math.max(1, Math.ceil(variation.durationSeconds / 60))
           : undefined;
-        const selectedReps = wd.defaultReps ?? variation?.targetReps;
+        const baselineDrillKey = workoutId === SHOOTING_BASELINE_WORKOUT_ID
+          ? getShootingBaselineDrillKey(wd.drill.title)
+          : null;
+        const selectedBaseline = getShootingBaselineOption(
+          threeForThreeLaunch?.slot === "baseline" ? threeForThreeLaunch.baselineVariant : "standard",
+        );
+        const selectedReps = baselineDrillKey
+          ? selectedBaseline[baselineDrillKey]
+          : wd.defaultReps ?? variation?.targetReps;
         const rounds = await buildDrillEntries(
           wd.drillId,
           selectedDrill,
@@ -1583,7 +1652,7 @@ export default function TrainingLogPage() {
         }));
       }))).flat();
 
-      setWorkoutMode(workoutId === DAY_TWO_RANGE_WORKOUT_ID ? "complete" : preferredWorkoutMode);
+      setWorkoutMode(workoutId === DAY_TWO_RANGE_WORKOUT_ID ? "complete" : threeForThreeLaunch?.mode ?? preferredWorkoutMode);
       setActiveWorkoutTemplateId(workoutId);
       setActiveWorkoutName(data.workout.name);
       setPendingProgramCompletion(null);
@@ -1603,6 +1672,7 @@ export default function TrainingLogPage() {
       setDrillStartTimes(entries.reduce((acc, e) => ({ ...acc, [e.drillId]: acc[e.drillId] ?? now }), {} as Record<string, number>));
       return true;
     } catch {
+      persistThreeForThreeLaunch(null);
       toast({ title: "Failed to load workout", variant: "destructive" });
       return false;
     }
@@ -1648,7 +1718,7 @@ export default function TrainingLogPage() {
     const saveTemplate = params.get("saveTemplate") === "1";
     const mode: WorkoutMode = cohortBaseline
       ? "track"
-      : params.get("mode") === "complete" ? "complete" : params.get("mode") === "track" ? "track" : preferredWorkoutMode;
+      : params.get("mode") === "complete" ? "complete" : params.get("mode") === "track" ? "track" : threeForThreeLaunch?.mode ?? preferredWorkoutMode;
     const dedupKey = [courseWorkoutParam ?? list, programItemId, enrollmentId, mode, saveTemplate ? "save" : "", cohortBaseline ? String(validCohortWeek) : ""].filter(Boolean).join("|");
     if (dedupKey === lastAutoStartKey) return;
     if (refuseToReplacePausedWorkout()) {
@@ -1699,6 +1769,7 @@ export default function TrainingLogPage() {
       return;
     }
     setLastAutoStartKey(dedupKey);
+    persistThreeForThreeLaunch(threeForThreeLaunch);
     if (programItemId && enrollmentId) {
       setPendingProgramCompletion({ enrollmentId, programItemId });
     } else {
@@ -2026,6 +2097,20 @@ export default function TrainingLogPage() {
       ? quickEntries.filter((entry) => quickCompletedDrillIds.has(getWorkoutEntryKey(entry)))
       : workoutEntries.filter((entry) => entry.courseCustomType !== "check" || quickCompletedDrillIds.has(getWorkoutEntryKey(entry)));
 
+    if (
+      activeWorkoutTemplateId === SHOOTING_BASELINE_WORKOUT_ID &&
+      (["threes", "midrange", "freeThrows"] as const).some((key) =>
+        !entriesToSave.some((entry) => getShootingBaselineDrillKey(entry.drill.title) === key),
+      )
+    ) {
+      toast({
+        title: "Finish all three baseline drills",
+        description: "Complete Catch & Shoot 3's, Mid Range Pull-ups, and Free Throws before saving this workout.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     if (workoutMode === "complete" && entriesToSave.length === 0) {
       toast({
         title: "Check off at least one drill",
@@ -2168,6 +2253,44 @@ export default function TrainingLogPage() {
         };
       });
 
+      const isShootingBaselineWorkout = activeWorkoutTemplateId === SHOOTING_BASELINE_WORKOUT_ID;
+      const baselineVariant = activeThreeForThreeLaunch?.slot === "baseline"
+        ? activeThreeForThreeLaunch.baselineVariant
+        : "standard";
+      const selectedBaseline = getShootingBaselineOption(baselineVariant);
+      if (isShootingBaselineWorkout && workoutMode === "track") {
+        const baseline = {
+          threes: { makes: 0, attempts: 0 },
+          midrange: { makes: 0, attempts: 0 },
+          freeThrows: { makes: 0, attempts: 0 },
+        };
+        for (const entry of entriesToSave) {
+          const key = getShootingBaselineDrillKey(entry.drill.title);
+          if (!key) continue;
+          const attemptsMetric = entry.drillMetrics.find((metric) =>
+            /attempt/i.test(`${metric.template.name} ${metric.template.label}`),
+          );
+          const madeMetric = entry.drillMetrics.find((metric) => {
+            const label = `${metric.template.name} ${metric.template.label}`.toLowerCase();
+            return label.includes("made") && !label.includes("attempt");
+          });
+          const attempts = attemptsMetric
+            ? Number(entry.metrics[attemptsMetric.metricTemplateId] ?? 0)
+            : Number(entry.shotsAttempted ?? entry.plannedReps ?? 0);
+          const makes = madeMetric
+            ? Number(entry.metrics[madeMetric.metricTemplateId] ?? 0)
+            : Number(entry.shotsMade ?? 0);
+          baseline[key].attempts += attempts;
+          baseline[key].makes += makes;
+        }
+        for (const key of ["threes", "midrange", "freeThrows"] as const) {
+          if (baseline[key].attempts < 1) baseline[key].attempts = selectedBaseline[key];
+          baseline[key].makes = Math.min(baseline[key].makes, baseline[key].attempts);
+        }
+        await apiRequest("PUT", "/api/player-setup", { answers: { shootingBaseline: baseline } });
+        queryClient.invalidateQueries({ queryKey: ["/api/player-setup"] });
+      }
+
       // Snapshot pending program completion before we clear state below
       const programCompletion = pendingProgramCompletion;
       setCompletedWorkoutEntries(entriesToSave);
@@ -2184,7 +2307,16 @@ export default function TrainingLogPage() {
       });
 
       const clientDate = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in local timezone
-      const bulkRes = await apiRequest("POST", "/api/training-logs/bulk", { entries: bulkEntries, clientDate, workoutId: activeWorkoutTemplateId || undefined });
+      const bulkRes = await apiRequest("POST", "/api/training-logs/bulk", {
+        entries: bulkEntries,
+        clientDate,
+        workoutId: activeWorkoutTemplateId || undefined,
+        ...(activeThreeForThreeLaunch ? { challengeSlot: activeThreeForThreeLaunch.slot, challengeMode: workoutMode } : {}),
+      });
+      if (bulkRes.ok && activeThreeForThreeLaunch) {
+        queryClient.invalidateQueries({ queryKey: ["/api/three-for-three"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/billing/subscription"] });
+      }
       void Promise.all(challengeRequests).catch((error) => console.error("Challenge progress update failed:", error));
 
       if (bulkRes.ok && cohortCheckIn) {
@@ -2225,6 +2357,7 @@ export default function TrainingLogPage() {
       // then show the completion dialog. Use startTransition so React treats this as
       // a low-priority update and keeps the UI responsive.
       clearWorkoutDraft();
+      persistThreeForThreeLaunch(null);
       startTransition(() => {
         setWorkoutEntries([]);
         setWorkoutInProgress(false);
@@ -2386,6 +2519,7 @@ export default function TrainingLogPage() {
   // Explicitly discard a workout and its saved progress.
   const cancelWorkout = () => {
     clearWorkoutDraft();
+    persistThreeForThreeLaunch(null);
     setWorkoutInProgress(false);
     setWorkoutPaused(false);
     setWorkoutEntries([]);
@@ -2407,6 +2541,7 @@ export default function TrainingLogPage() {
   useEffect(() => {
     const resetAfterExternalDiscard = () => {
       if (readWorkoutDraft() || !workoutPaused) return;
+      persistThreeForThreeLaunch(null);
       setWorkoutPaused(false);
       setWorkoutInProgress(false);
       setWorkoutEntries([]);

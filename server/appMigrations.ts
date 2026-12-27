@@ -15,6 +15,7 @@ export async function runApplicationMigrations(): Promise<void> {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_cancel_at_period_end boolean DEFAULT false;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS revenuecat_pro_active boolean NOT NULL DEFAULT false;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS revenuecat_pro_expires_at timestamp;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS three_for_three_pro_expires_at timestamp;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS revenuecat_pro_will_renew boolean;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS revenuecat_pro_product_id varchar;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS revenuecat_pro_store varchar;

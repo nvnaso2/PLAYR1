@@ -354,7 +354,7 @@ function RegisterForm({
       const registrationPayload = {
         ...payload,
         firstName: "Player",
-        ...(leadMagnetFlow ? {} : { startSevenDayOnboarding: true }),
+        startSevenDayOnboarding: true,
       };
       const res = await apiRequest("POST", "/api/auth/register", registrationPayload);
       return res.json();

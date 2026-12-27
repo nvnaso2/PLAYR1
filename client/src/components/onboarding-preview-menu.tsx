@@ -1,7 +1,7 @@
 import { useLocation } from "wouter";
 import { ChevronDown, MessageSquarePlus, X } from "lucide-react";
 
-type PreviewPage = "login" | "register" | "profile" | "welcome" | "hub" | "player-profile" | "day2" | "day3" | "day4-interest" | "day4-magnet" | "day4-hub" | "day5-profile" | "day5-profile-edit" | "day5-hub" | "day6-hub" | "day7-hub";
+type PreviewPage = "login" | "register" | "profile" | "welcome" | "hub" | "player-profile" | "day2" | "day3" | "day4-interest" | "day4-magnet" | "day4-hub" | "day5-profile" | "day5-profile-edit" | "day5-hub" | "day6-hub" | "day7-hub" | "3for3-0" | "3for3-1" | "3for3-2" | "3for3-3" | "3for3-expired";
 
 const previewPages: Array<{ value: PreviewPage; label: string }> = [
   { value: "login", label: "Sign in" },
@@ -9,6 +9,11 @@ const previewPages: Array<{ value: PreviewPage; label: string }> = [
   { value: "profile", label: "Complete profile" },
   { value: "welcome", label: "Welcome video" },
   { value: "hub", label: "Day 1 Hub" },
+  { value: "3for3-0", label: "3 for 3 · 0/3" },
+  { value: "3for3-1", label: "3 for 3 · 1/3" },
+  { value: "3for3-2", label: "3 for 3 · 2/3" },
+  { value: "3for3-3", label: "3 for 3 · 3/3" },
+  { value: "3for3-expired", label: "3 for 3 · Expired" },
   { value: "player-profile", label: "Day 2 profile questions" },
   { value: "day2", label: "Day 2 Hub" },
   { value: "day3", label: "Day 3 Hub" },

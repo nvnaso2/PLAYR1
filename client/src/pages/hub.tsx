@@ -19,6 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import type { WorkoutCoverDrill } from "@/components/workout-cover";
 import { HubTodayCarousel, type HubTodaySlide } from "@/components/hub/today-carousel";
 import { TrainingStreakIndicator } from "@/components/hub/training-streak-indicator";
+import { ThreeForThreeProfileAction } from "@/components/hub/three-for-three-profile-action";
 import { CoachPIcon } from "@/components/coach-p-icon";
 import { apiRequest, getObjectUrl, nativeFetch, queryClient, statsUrl } from "@/lib/queryClient";
 import {
@@ -56,6 +57,11 @@ import {
 import type { Drill, Program, ProgramEnrollment, ProgramItem, Workout, WorkoutDrill } from "@shared/schema";
 import { selectDailyDrillSuggestions } from "@shared/daily-drill-recommendations";
 import {
+  SHOOTING_BASELINE_DRILL_TITLES,
+  SHOOTING_BASELINE_OPTIONS,
+  type ShootingBaselineVariant,
+} from "@shared/shooting-baseline";
+import {
   selectDailyProWorkout,
 } from "@shared/daily-pro-workout";
 import { getEstimatedDrillDurationSeconds, getEstimatedDrillDurationMinutes } from "@shared/drill-duration";
@@ -74,7 +80,8 @@ import { BottomTabBar } from "@/components/bottom-tab-bar";
 import { Day4HubActionSurface } from "@/components/onboarding-day4/day4-components";
 import { DayFiveHubActionSurface, DayFiveProfileStep, DayFiveWorkoutPreview, mergeDayFiveProfileDraft, readDayFiveProfileDraft, type DayFiveProfileDraft } from "@/components/onboarding-day5/day5-components";
 import { DaySixHubActionSurface } from "@/components/onboarding-day6/day6-components";
-import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
+import { DAY_FIVE_GAME_LIKE_WORKOUT_ID, SHOOTING_BASELINE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
+import { FREE_SAVED_WORKOUT_LIMIT } from "@shared/workout-limits";
 import {
   PLAYER_SETUP_GOALS,
   PLAYER_SETUP_SITUATIONS,
@@ -114,6 +121,10 @@ type HubWorkoutDetail = {
   workout: Workout;
   drills: Array<WorkoutDrill & { drill: Drill }>;
 };
+type HubWorkoutLibraryEntry = {
+  workout: Workout;
+  drills: Array<WorkoutDrill & { drill: Drill }>;
+};
 type HubCohortAssignment = {
   id: string;
   workoutId: string;
@@ -126,6 +137,20 @@ type HubCohortAssignment = {
     drills?: Array<WorkoutDrill & { drill: Drill }>;
   } | null;
 };
+type HubThreeForThree = {
+  startedAt: string;
+  endsAt: string;
+  completions: Record<string, { completedAt: string; loggingMode: "track" | "complete" }>;
+  completedCount: number;
+  active: boolean;
+  expired: boolean;
+  profileCompleted: boolean;
+  rewardGrantedAt?: string;
+  rewardCelebrationShownAt?: string;
+  expiryNoticeShownAt?: string;
+  keepProNoticeShownAt?: string;
+  rewardType?: string;
+};
 
 function readPlayerSkillRankings(value?: Partial<PlayerSetupSkillRankings> | null): PlayerSetupSkillRankings {
   const defaults = makeUniqueRankings();
@@ -137,27 +162,25 @@ function readPlayerSkillRankings(value?: Partial<PlayerSetupSkillRankings> | nul
   })) as PlayerSetupSkillRankings;
 }
 
-const onboardingBaselines: Array<{
-  id: "full" | "standard" | "quick";
-  name: string;
-  threes: number;
-  midrange: number;
-  freeThrows: number;
-}> = [
-  { id: "full", name: "Full session", threes: 100, midrange: 40, freeThrows: 25 },
-  { id: "standard", name: "Balanced", threes: 50, midrange: 40, freeThrows: 25 },
-  { id: "quick", name: "Quick session", threes: 50, midrange: 20, freeThrows: 15 },
-];
+const onboardingBaselines = SHOOTING_BASELINE_OPTIONS;
 const previewShotTypes: Array<{ key: PreviewShotKey; label: string; color: string }> = [
   { key: "threes", label: "3-pointers", color: "#ffd84d" },
   { key: "midrange", label: "Mid-range", color: "#ff5364" },
   { key: "freeThrows", label: "Free throws", color: "#70f06a" },
 ];
 const dayTwoWorkoutId = DAY_TWO_RANGE_WORKOUT_ID;
+const quickStartFallbackWorkoutIds = [
+  DAY_THREE_VOLUME_WORKOUT_ID,
+  DAY_TWO_RANGE_WORKOUT_ID,
+  DAY_FIVE_GAME_LIKE_WORKOUT_ID,
+];
 
 function BasketballIcon({ className = "" }: { className?: string }) {
   return (
-    <span aria-hidden="true" className={`inline-flex items-center justify-center text-[18px] leading-none ${className}`}>🏀</span>
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3.2 12h17.6M12 3.1c2.5 2.2 3.8 5.2 3.8 8.9s-1.3 6.7-3.8 8.9M12 3.1C9.5 5.3 8.2 8.3 8.2 12s1.3 6.7 3.8 8.9" />
+    </svg>
   );
 }
 
@@ -204,10 +227,15 @@ const HUB_STAT_GLOW_COLORS: Partial<Record<HubStatKey, string>> = {
 // Keep the test panel available in source for later; flip this to true to show it in development.
 const SHOW_HUB_DEV_TEST_TOOLS = false;
 
+function firstNameOnly(name?: string | null) {
+  return name?.trim().split(/\s+/)[0] || "";
+}
+
 function greeting(firstName?: string | null) {
   const h = new Date().getHours();
   const word = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-  return `${word}${firstName ? `, ${firstName}` : ""}`;
+  const shortName = firstNameOnly(firstName);
+  return `${word}${shortName ? `, ${shortName}` : ""}`;
 }
 
 function formatDate() {
@@ -227,6 +255,8 @@ export default function HubPage() {
   const search = useSearch();
   const liveOnboarding = new URLSearchParams(search).get("onboarding") === "7day";
   const previewPage = new URLSearchParams(search).get("page");
+  const threeForThreePreviewPage = /^3for3-(0|1|2|3|expired)$/.test(previewPage || "") ? previewPage : null;
+  const threeForThreePreview = Boolean(threeForThreePreviewPage);
   const dayTwoProfileStep = (location.split("?")[0] === "/admin/onboarding-preview" && previewPage === "player-profile")
     || (liveOnboarding && new URLSearchParams(search).get("step") === "player-profile");
   const dayTwoProfileOpen = dayTwoProfileStep;
@@ -235,10 +265,12 @@ export default function HubPage() {
     || location.split("?")[0] === "/admin/onboarding-preview";
   const onboardingPreview = reopenBaseline || new URLSearchParams(search).get("preview") === "onboarding"
     || liveOnboarding
+    || threeForThreePreview
     || (location.split("?")[0] === "/admin/onboarding-preview" && ["hub", "player-profile", "day2", "day3", "day4-hub", "day5-hub", "day6-hub", "day7-hub"].includes(previewPage || ""));
-  const [baselineId, setBaselineId] = useState<"full" | "standard" | "quick">("standard");
+  const [baselineId, setBaselineId] = useState<ShootingBaselineVariant>("standard");
   const [baselinePickerOpen, setBaselinePickerOpen] = useState(reopenBaseline);
   const [baselineLogging, setBaselineLogging] = useState(false);
+  const [baselineLoggingMode, setBaselineLoggingMode] = useState<"track" | "complete">("track");
   const closeBaselinePicker = () => {
     setBaselinePickerOpen(false);
     if (reopenBaseline) navigate("/dashboard");
@@ -250,6 +282,9 @@ export default function HubPage() {
   const [baselineComplete, setBaselineComplete] = useState(false);
   const [baselineSaving, setBaselineSaving] = useState(false);
   const [baselineSaveError, setBaselineSaveError] = useState("");
+  const [challengeClock, setChallengeClock] = useState(Date.now());
+  const [rewardDialogOpen, setRewardDialogOpen] = useState(false);
+  const [keepProDialogOpen, setKeepProDialogOpen] = useState(false);
   const [activeProjectionType, setActiveProjectionType] = useState<PreviewShotKey | null>(null);
   const [scheduleEditing, setScheduleEditing] = useState(false);
   const [scheduleCalendarIndex, setScheduleCalendarIndex] = useState(0);
@@ -549,11 +584,82 @@ export default function HubPage() {
       return res.json();
     },
   });
+  const { data: setupData, isLoading: playerSetupLoading } = useQuery<{ answers?: Record<string, any> }>({
+    queryKey: ["/api/player-setup"],
+    enabled: !!user,
+    staleTime: 60_000,
+  });
+  const { data: threeForThreeSnapshot, isLoading: threeForThreeLoading, isError: threeForThreeError, refetch: refetchThreeForThree } = useQuery<{
+    challenge: HubThreeForThree | null;
+    promotionExpiresAt: string | null;
+  }>({
+    queryKey: ["/api/three-for-three"],
+    enabled: !!user && !threeForThreePreview,
+    staleTime: 0,
+    refetchInterval: (query) => query.state.data?.challenge?.active ? 60_000 : false,
+    refetchOnWindowFocus: true,
+  });
+  const previewThreeForThreeCount = Number(threeForThreePreviewPage?.replace("3for3-", "") || 0) || 0;
+  const previewThreeForThreeExpired = threeForThreePreviewPage === "3for3-expired";
+  const previewThreeForThreeState: HubThreeForThree | null = threeForThreePreview ? {
+    startedAt: new Date(challengeClock - 2 * 24 * 60 * 60 * 1000).toISOString(),
+    endsAt: new Date(challengeClock + 5 * 24 * 60 * 60 * 1000).toISOString(),
+    completions: Object.fromEntries(["baseline", "builder", "personalized"].slice(0, previewThreeForThreeCount).map((slot) => [
+      slot,
+      { completedAt: new Date(challengeClock - 24 * 60 * 60 * 1000).toISOString(), loggingMode: (slot === "baseline" ? "track" : "complete") as "track" | "complete" },
+    ])),
+    completedCount: previewThreeForThreeCount,
+    active: !previewThreeForThreeExpired && previewThreeForThreeCount < 3,
+    expired: previewThreeForThreeExpired,
+    profileCompleted: false,
+    rewardGrantedAt: previewThreeForThreeCount === 3 ? new Date(challengeClock).toISOString() : undefined,
+    rewardCelebrationShownAt: previewThreeForThreeCount === 3 ? new Date(challengeClock).toISOString() : undefined,
+  } : null;
+  const threeForThree: HubThreeForThree | null = previewThreeForThreeState ?? threeForThreeSnapshot?.challenge ?? null;
+  const challengeActive = Boolean(threeForThree?.active);
+  const challengeVisible = challengeActive || threeForThreePreview;
+  const legacyChallengeEntry = setupData?.answers?.sevenDaySignupStage === "journey"
+    && setupData.answers.leadMagnetOnboardingComplete !== true;
+  const challengeIsInitializing = legacyChallengeEntry && threeForThreeLoading;
+  useEffect(() => {
+    const timer = window.setInterval(() => setChallengeClock(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const challengeRemainingMs = threeForThree
+    ? Math.max(0, new Date(threeForThree.endsAt).getTime() - challengeClock)
+    : 0;
+  const challengeRemainingDays = Math.floor(challengeRemainingMs / (24 * 60 * 60 * 1000));
+  const challengeRemainingHours = Math.floor((challengeRemainingMs % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
+  const challengeRemainingLabel = challengeRemainingMs > 0
+    ? `${challengeRemainingDays}d ${challengeRemainingHours}h left`
+    : "Challenge ended";
+  const currentThreeForThreeWorkout = challengeVisible && threeForThree && !threeForThree.expired
+    ? (["baseline", "builder", "personalized"] as const).find((slot) => !threeForThree.completions?.[slot]) ?? null
+    : null;
+  const markThreeForThreeNoticeSeen = async (notice: "reward" | "expiry" | "keep-pro") => {
+    if (threeForThreePreview) return;
+    try {
+      await apiRequest("POST", `/api/three-for-three/notices/${notice}/seen`, {});
+      await refetchThreeForThree();
+    } catch {
+      // The challenge remains usable if a one-time notice acknowledgement fails.
+    }
+  };
+  useEffect(() => {
+    if (!threeForThree || threeForThreePreview) return;
+    if (threeForThree.rewardGrantedAt && !threeForThree.rewardCelebrationShownAt) {
+      setRewardDialogOpen(true);
+      void markThreeForThreeNoticeSeen("reward");
+    } else if (threeForThree.expired && !threeForThree.expiryNoticeShownAt) {
+      toast({ title: "3 for 3 Challenge ended", description: "Your regular Hub is ready whenever you are." });
+      void markThreeForThreeNoticeSeen("expiry");
+    }
+  }, [threeForThree?.rewardGrantedAt, threeForThree?.rewardCelebrationShownAt, threeForThree?.expired, threeForThree?.expiryNoticeShownAt, threeForThreePreview]);
   const profileIncomplete = !user?.lastName || !careerData?.positions?.length;
-  const showProfileSetup = onboardingPreview || (import.meta.env.DEV && testHubView !== null
+  const showProfileSetup = challengeVisible || legacyChallengeEntry ? false : onboardingPreview || (import.meta.env.DEV && testHubView !== null
     ? testHubView === "onboarding"
     : profileIncomplete);
-  const isEverydayHub = !onboardingPreview && !showProfileSetup;
+  const isEverydayHub = (!onboardingPreview || threeForThreePreview) && !showProfileSetup;
   const streakTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const { data: weeklyGoalStreak } = useQuery<{
     currentStreak: number;
@@ -590,7 +696,10 @@ export default function HubPage() {
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
   });
-  const { data: subscription, isLoading: subscriptionLoading } = useQuery<{ plan: "free" | "pro" | "pro-infinity" }>({
+  const { data: subscription, isLoading: subscriptionLoading } = useQuery<{
+    plan: "free" | "pro" | "pro-infinity";
+    promotionalAccess?: boolean;
+  }>({
     queryKey: ["/api/billing/subscription"],
     enabled: !!user,
   });
@@ -603,14 +712,41 @@ export default function HubPage() {
     enabled: !!user && isEverydayHub,
     staleTime: 30_000,
   });
-  const isProUser = subscription?.plan === "pro" || subscription?.plan === "pro-infinity";
-  const { data: setupData, isLoading: playerSetupLoading } = useQuery<{ answers?: Record<string, any> }>({
-    queryKey: ["/api/player-setup"],
-    enabled: !!user,
-    staleTime: 60_000,
+  const {
+    data: workoutLibraryEntries = [],
+    isLoading: workoutLibraryLoading,
+    refetch: refetchWorkoutLibrary,
+  } = useQuery<HubWorkoutLibraryEntry[]>({
+    queryKey: ["/api/workouts/library"],
+    queryFn: async () => {
+      const response = await nativeFetch("/api/workouts/library", { cache: "no-store" });
+      if (!response.ok) throw new Error("Could not load the workout library.");
+      return response.json();
+    },
+    enabled: !!user && isEverydayHub && !personalWorkoutsLoading && !personalWorkouts.some((workout) => !workout.isAssigned),
+    staleTime: 5 * 60_000,
   });
+  const fallbackCatalogWorkout = useMemo(() => {
+    const byId = new Map(workoutLibraryEntries.map((entry) => [entry.workout.id, entry]));
+    for (const workoutId of quickStartFallbackWorkoutIds) {
+      const entry = byId.get(workoutId);
+      if (entry && entry.drills.length > 0) return entry;
+    }
+    return null;
+  }, [workoutLibraryEntries]);
+  const isProUser = subscription?.plan === "pro" || subscription?.plan === "pro-infinity";
   useEffect(() => {
-    if (!liveOnboarding || !setupData?.answers) return;
+    const expiresAt = threeForThreeSnapshot?.promotionExpiresAt
+      ? new Date(threeForThreeSnapshot.promotionExpiresAt).getTime()
+      : 0;
+    const timeLeft = expiresAt - challengeClock;
+    if (!threeForThree || threeForThreePreview || subscription?.promotionalAccess !== true
+      || !expiresAt || timeLeft <= 0 || timeLeft > 24 * 60 * 60 * 1000 || threeForThree.keepProNoticeShownAt) return;
+    setKeepProDialogOpen(true);
+    void markThreeForThreeNoticeSeen("keep-pro");
+  }, [threeForThree?.keepProNoticeShownAt, threeForThreeSnapshot?.promotionExpiresAt, challengeClock, threeForThreePreview, subscription?.promotionalAccess]);
+  useEffect(() => {
+    if ((!liveOnboarding && !challengeActive) || !setupData?.answers) return;
     const answers = setupData.answers;
     const savedNextSession = typeof answers.nextSession === "string" ? new Date(answers.nextSession) : null;
     const savedSchedule = Array.isArray(answers.trainingSchedule)
@@ -651,7 +787,7 @@ export default function HubPage() {
       );
       if (savedBaseline) setBaselineId(savedBaseline.id);
     }
-  }, [liveOnboarding, setupData, user?.firstName]);
+  }, [liveOnboarding, challengeActive, setupData, user?.firstName]);
   useEffect(() => {
     if (!liveOnboarding || setupData?.answers?.sevenDaySignupStage !== "journey") return;
     const saveTimer = window.setTimeout(() => {
@@ -896,6 +1032,73 @@ export default function HubPage() {
     defaultSets: null,
     defaultReps: null,
   })), [dailyProWorkout]);
+  const threeForThreeCoverDrills = useMemo(() => {
+    const toCoverDrill = (drill: Drill): WorkoutCoverDrill => ({
+      drill,
+      defaultDuration: getEstimatedDrillDurationMinutes(drill),
+      defaultSets: null,
+      defaultReps: null,
+    });
+    const builderDrills = dailyDrillSuggestions.length > 0
+      ? dailyDrillSuggestions
+      : drillLibrary.slice(0, 3);
+    const normalizeTitle = (title: string) => title.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const baselineDrills = Object.values(SHOOTING_BASELINE_DRILL_TITLES).flatMap((title) => {
+      const matches = drillLibrary.filter((candidate) => normalizeTitle(candidate.title) === normalizeTitle(title));
+      const drill = matches.find((candidate) => candidate.userId == null) ?? matches[0];
+      return drill ? [drill] : [];
+    });
+    return {
+      baseline: baselineDrills.slice(0, 3).map(toCoverDrill),
+      builder: builderDrills.slice(0, 3).map(toCoverDrill),
+    };
+  }, [dailyDrillSuggestions, drillLibrary]);
+  const handOffThreeForThreeWorkout = (slot: "builder" | "personalized", mode: "track" | "complete") => {
+    if (threeForThreePreview || !challengeActive) return;
+    if (slot === "builder") {
+      const params = new URLSearchParams({
+        build: "1",
+        fromStartChoice: "1",
+        returnTo: "/hub",
+        challengeSlot: "builder",
+        mode,
+      });
+      navigate(`/drills?${params.toString()}`);
+      return;
+    }
+    if (dailyProWorkout.length === 0) {
+      toast({ title: "Personalized workout unavailable", description: "Try again after your workout recommendations load.", variant: "destructive" });
+      return;
+    }
+    const params = new URLSearchParams({
+      startDrills: dailyProWorkout.map((drill) => drill.id).join(","),
+      mode,
+      challengeSlot: "personalized",
+    });
+    navigate(`/log?${params.toString()}`);
+  };
+  const threeForThreeSection = challengeVisible && threeForThree ? (
+    <section className="mt-2 flex items-center gap-2.5 px-1" data-testid="section-three-for-three-challenge" aria-label="3 for 3 workout progress">
+      <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5" role="progressbar" aria-label={`${threeForThree.completedCount} of 3 challenge workouts complete`} aria-valuemin={0} aria-valuemax={3} aria-valuenow={threeForThree.completedCount}>
+        {[0, 1, 2].map((step) => (
+          <span key={step} className={`h-1.5 rounded-full transition-colors ${step < threeForThree.completedCount ? "bg-orange-500" : "bg-white/15"}`} />
+        ))}
+      </div>
+      <span className="shrink-0 text-[9px] font-black uppercase tracking-wide text-zinc-300">{threeForThree.completedCount}/3 workouts</span>
+      <span className={`inline-flex shrink-0 items-center gap-1 text-[9px] font-bold ${threeForThree.expired ? "text-zinc-500" : "text-orange-500"}`}>
+        <Clock3 className="h-3 w-3" aria-hidden="true" />
+        {threeForThree.expired ? "Ended" : challengeRemainingLabel}
+      </span>
+    </section>
+  ) : challengeIsInitializing ? (
+    <section className="mt-2 h-8 animate-pulse rounded-lg bg-white/[0.06]" aria-busy="true" aria-label="Loading your 3 for 3 Challenge">
+    </section>
+  ) : legacyChallengeEntry && threeForThreeError ? (
+    <section className="mt-2 flex items-center justify-between gap-3 text-xs text-zinc-300" role="alert">
+      <span>We couldn’t load your challenge progress.</span>
+      <button type="button" onClick={() => void refetchThreeForThree()} className="font-bold text-orange-300 underline underline-offset-2">Try again</button>
+    </section>
+  ) : null;
 
   const saveDayTwoProfile = async () => {
     setDayTwoSaving(true);
@@ -1263,6 +1466,14 @@ export default function HubPage() {
       {
         id: "quick-start",
         type: "quick-start",
+        fallbackWorkout: !recentSavedWorkout && !personalWorkoutsLoading && !workoutLibraryLoading && fallbackCatalogWorkout
+          ? {
+              id: fallbackCatalogWorkout.workout.id,
+              name: fallbackCatalogWorkout.workout.name,
+              estimatedDuration: fallbackCatalogWorkout.workout.estimatedDuration,
+              drillCount: fallbackCatalogWorkout.drills.length,
+            }
+          : null,
         recentWorkout: recentSavedWorkout
           ? {
               id: recentSavedWorkout.id,
@@ -1311,11 +1522,14 @@ export default function HubPage() {
     cohortNextWorkout,
     cohortSupportUnread?.unreadCount,
     coursePreview,
+    fallbackCatalogWorkout,
     hubGameInsightQuiz,
     latestCohortFilm,
     latestCohortMessage,
     recentSavedWorkout,
     recentSavedWorkoutDetailQuery.data,
+    personalWorkoutsLoading,
+    workoutLibraryLoading,
     shootingCohortQuery.data?.application?.status,
   ]);
   const defaultHubTodaySlideId = "quick-start";
@@ -1421,41 +1635,137 @@ export default function HubPage() {
   const everydaySuggestedTrainingSection = (
     <section className="min-h-0" data-testid="section-everyday-suggested-training">
       <div className="grid grid-cols-2 items-start gap-3">
-        <section className="min-w-0 space-y-2" data-testid="section-everyday-custom-drills">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-heading text-[11px] font-black uppercase tracking-[0.16em] text-zinc-400">Custom Drills</h2>
-          </div>
-          {drillLibraryLoading ? (
-            <div className="grid aspect-[0.65/1] grid-rows-2 gap-2" aria-label="Loading suggested drills">
-              {[0, 1].map((item) => <Skeleton key={item} className="h-full rounded-xl" />)}
+        {challengeVisible ? (
+          <section className="min-w-0 space-y-2" data-testid="section-three-for-three-profile-baseline">
+            <h2 className="font-heading text-[11px] font-black uppercase tracking-[0.16em] text-zinc-400">
+              {threeForThree?.profileCompleted ? "Suggested Drills" : "Your Setup"}
+            </h2>
+            {threeForThree?.profileCompleted ? (
+              drillLibraryLoading ? (
+                <div className="grid aspect-[0.65/1] grid-rows-2 gap-2" aria-label="Loading suggested drills">
+                  {[0, 1].map((item) => <Skeleton key={item} className="h-full rounded-xl" />)}
+                </div>
+              ) : drillLibraryError ? (
+                <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-center" role="status">
+                  <p className="text-xs text-zinc-400">Suggested drills are unavailable.</p>
+                  <button type="button" onClick={() => void refetchDrillLibrary()} className="mt-1.5 text-xs font-bold text-orange-300 hover:text-orange-200">Try again</button>
+                </div>
+              ) : dailyDrillSuggestions.length > 0 ? (
+                <div className="grid aspect-[0.65/1] grid-rows-2 gap-2" data-testid="three-for-three-setup-cards">
+                  {dailyDrillSuggestions.slice(0, 2).map((drill) => (
+                    <DrillCard key={drill.id} drill={drill} viewMode="grid" hubCompact />
+                  ))}
+                </div>
+              ) : (
+                <p className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-xs text-zinc-400" role="status">No drills are available yet.</p>
+              )
+            ) : (
+              <div className="flex flex-col gap-2" data-testid="three-for-three-setup-cards">
+                <ThreeForThreeProfileAction
+                  completed={false}
+                  disabled={threeForThreePreview}
+                  onClick={() => navigate(`/profile/edit?returnTo=${encodeURIComponent("/hub")}`)}
+                />
+                {drillLibraryLoading ? (
+                  <Skeleton className="h-[124px] rounded-xl" aria-label="Loading suggested drill" />
+                ) : drillLibraryError ? (
+                  <div className="flex h-[124px] items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/60 px-2 text-center text-[10px] text-zinc-400" role="status">
+                    Suggested drill unavailable
+                  </div>
+                ) : dailyDrillSuggestions[0] ? (
+                  <div className="h-[124px]">
+                    <DrillCard drill={dailyDrillSuggestions[0]} viewMode="grid" hubCompact />
+                  </div>
+                ) : (
+                  <div className="flex h-[124px] items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/60 px-2 text-center text-[10px] text-zinc-400" role="status">
+                    No suggested drill yet
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        ) : (
+          <section className="min-w-0 space-y-2" data-testid="section-everyday-custom-drills">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-heading text-[11px] font-black uppercase tracking-[0.16em] text-zinc-400">Custom Drills</h2>
             </div>
-          ) : drillLibraryError ? (
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-center">
-              <p className="text-xs text-zinc-400">Custom drills are unavailable.</p>
-              <button
-                type="button"
-                onClick={() => void refetchDrillLibrary()}
-                className="mt-1.5 text-xs font-bold text-orange-300 hover:text-orange-200"
-              >
-                Try again
-              </button>
-            </div>
-          ) : dailyDrillSuggestions.length > 0 ? (
-            <div className="grid aspect-[0.65/1] grid-rows-2 gap-2" data-testid="everyday-suggested-drills">
-              {dailyDrillSuggestions.slice(0, 2).map((drill) => (
-                <DrillCard key={drill.id} drill={drill} viewMode="grid" hubCompact />
-              ))}
-            </div>
-          ) : (
-            <p className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-xs text-zinc-400" role="status">
-              No drills are available yet.
-            </p>
-          )}
-        </section>
+            {drillLibraryLoading ? (
+              <div className="grid aspect-[0.65/1] grid-rows-2 gap-2" aria-label="Loading suggested drills">
+                {[0, 1].map((item) => <Skeleton key={item} className="h-full rounded-xl" />)}
+              </div>
+            ) : drillLibraryError ? (
+              <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-center">
+                <p className="text-xs text-zinc-400">Custom drills are unavailable.</p>
+                <button type="button" onClick={() => void refetchDrillLibrary()} className="mt-1.5 text-xs font-bold text-orange-300 hover:text-orange-200">Try again</button>
+              </div>
+            ) : dailyDrillSuggestions.length > 0 ? (
+              <div className="grid aspect-[0.65/1] grid-rows-2 gap-2" data-testid="everyday-suggested-drills">
+                {dailyDrillSuggestions.slice(0, 2).map((drill) => <DrillCard key={drill.id} drill={drill} viewMode="grid" hubCompact />)}
+              </div>
+            ) : (
+              <p className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-xs text-zinc-400" role="status">No drills are available yet.</p>
+            )}
+          </section>
+        )}
 
         <section className="flex min-w-0 flex-col space-y-2" data-testid="section-everyday-custom-workout">
-          <h2 className="font-heading text-[11px] font-black uppercase tracking-[0.16em] text-zinc-400">Custom Workout</h2>
-          {drillLibraryLoading || playerSetupLoading || subscriptionLoading ? (
+          <h2 className="font-heading text-[11px] font-black uppercase tracking-[0.16em] text-zinc-400">{challengeVisible ? "Suggested Workout" : "Custom Workout"}</h2>
+          {challengeVisible && threeForThree ? (
+            !currentThreeForThreeWorkout ? (
+              <div className="flex aspect-[3/4] flex-col justify-center rounded-xl border border-emerald-400/20 bg-emerald-400/[0.04] p-3" data-testid="card-hub-three-for-three-suggested">
+                <CheckCircle2 className="h-6 w-6 text-emerald-300" />
+                <p className="mt-3 font-heading text-sm font-black uppercase text-white">{threeForThree.expired ? "Challenge ended" : "All three complete"}</p>
+                <p className="mt-1 text-[10px] leading-relaxed text-zinc-400">{threeForThree.expired ? "Your regular Hub is ready." : "Your regular Hub is ready. Nice work."}</p>
+              </div>
+            ) : currentThreeForThreeWorkout === "personalized" ? (
+              drillLibraryLoading || playerSetupLoading ? (
+                <Skeleton className="aspect-[3/4] w-full rounded-xl" aria-label="Building suggested workout" />
+              ) : dailyProWorkoutCardDrills.length ? (
+                <WorkoutPreviewCard
+                  name="Workout 3 · Personalized"
+                  description="A profile-based session. Suggested mode: Quick Complete."
+                  number="03"
+                  estimatedDuration={dailyProWorkoutDurationMinutes}
+                  drills={dailyProWorkoutCardDrills}
+                  articleTestId="card-hub-three-for-three-suggested"
+                  startTestId="button-hub-start-three-for-three-suggested"
+                  startAriaLabel="Start the personalized 3 for 3 workout"
+                  startLabel="Start Workout 3"
+                  detailsLabel="Profile-based workout · Quick Complete"
+                  onStart={() => handOffThreeForThreeWorkout("personalized", "complete")}
+                />
+              ) : (
+                <div className="flex aspect-[3/4] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-white/[0.025] p-3 text-center">
+                  <p className="text-xs font-semibold text-zinc-300">Personalized workout unavailable.</p>
+                  <button type="button" onClick={() => void refetchDrillLibrary()} className="text-xs font-bold text-orange-300 hover:text-orange-200">Try again</button>
+                </div>
+              )
+            ) : drillLibraryLoading ? (
+              <Skeleton className="aspect-[3/4] w-full rounded-xl" aria-label="Loading drills from the library" />
+            ) : (
+              <WorkoutPreviewCard
+                name={currentThreeForThreeWorkout === "baseline" ? "Shooting Baseline" : "Build a Workout"}
+                description={currentThreeForThreeWorkout === "baseline"
+                  ? "Shoot each group, record your makes, and save your starting percentages."
+                  : "Choose drills for a session that fits your goals. Suggested mode: Complete."}
+                number={currentThreeForThreeWorkout === "baseline" ? "01" : "02"}
+                drills={currentThreeForThreeWorkout === "baseline"
+                  ? threeForThreeCoverDrills.baseline
+                  : threeForThreeCoverDrills.builder}
+                detailsLabel={currentThreeForThreeWorkout === "baseline"
+                  ? `${selectedBaseline.name} · ${baselineTotal} total shots · Track`
+                  : "Workout builder · Complete"}
+                emptyMessage={currentThreeForThreeWorkout === "baseline" ? "SHOOTING TEST · TRACK MODE" : "CHOOSE YOUR DRILLS · COMPLETE MODE"}
+                articleTestId="card-hub-three-for-three-suggested"
+                startTestId="button-hub-start-three-for-three-suggested"
+                startAriaLabel={currentThreeForThreeWorkout === "baseline" ? "Start the shooting baseline" : "Build the 3 for 3 workout"}
+                startLabel={currentThreeForThreeWorkout === "baseline" ? "Start Workout 1" : "Start Workout 2"}
+                onStart={() => currentThreeForThreeWorkout === "baseline"
+                  ? setBaselinePickerOpen(true)
+                  : handOffThreeForThreeWorkout("builder", "complete")}
+              />
+            )
+          ) : drillLibraryLoading || playerSetupLoading || subscriptionLoading ? (
             <Skeleton className="aspect-[3/4] w-full rounded-xl" aria-label="Building custom workout" />
           ) : dailyProWorkoutCardDrills.length ? (
             <WorkoutPreviewCard
@@ -1465,21 +1775,13 @@ export default function HubPage() {
               estimatedDuration={dailyProWorkoutDurationMinutes}
               drills={dailyProWorkoutCardDrills}
               articleTestId="card-hub-daily-custom-workout"
-              startTestId={isProUser
-                ? "button-hub-start-daily-custom-workout"
-                : "button-hub-unlock-daily-custom-workout"}
+              startTestId={isProUser ? "button-hub-start-daily-custom-workout" : "button-hub-unlock-daily-custom-workout"}
               startAriaLabel={isProUser ? "Start custom workout" : "Unlock the personalized custom workout with PLAYR1 Pro"}
               startLabel={isProUser ? undefined : "Unlock with Pro"}
               startIcon={isProUser ? undefined : <LockKeyhole className="h-3 w-3" aria-hidden="true" />}
               coverOverlay={!isProUser ? (
-                <div
-                  className="hub-workout-lock-fade pointer-events-none absolute inset-x-0 bottom-0 top-[34%] flex items-center justify-center overflow-hidden"
-                  data-testid="overlay-hub-daily-custom-workout-locked"
-                  aria-hidden="true"
-                >
-                  <span className="relative z-10 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/85 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-[0.12em] text-white shadow-lg">
-                    PLAYR1 Pro
-                  </span>
+                <div className="hub-workout-lock-fade pointer-events-none absolute inset-x-0 bottom-0 top-[34%] flex items-center justify-center overflow-hidden" data-testid="overlay-hub-daily-custom-workout-locked" aria-hidden="true">
+                  <span className="relative z-10 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/85 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-[0.12em] text-white shadow-lg">PLAYR1 Pro</span>
                 </div>
               ) : undefined}
               onStart={() => {
@@ -1487,31 +1789,17 @@ export default function HubPage() {
                   openProOffer("Pro Workout Builder");
                   return;
                 }
-                const params = new URLSearchParams({
-                  startDrills: dailyProWorkout.map((drill) => drill.id).join(","),
-                });
-                navigate(`/log?${params.toString()}`);
+                navigate(`/log?startDrills=${encodeURIComponent(dailyProWorkout.map((drill) => drill.id).join(","))}`);
               }}
             />
           ) : (
             <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-white/[0.025] p-3 text-center">
               <p className="text-xs font-semibold text-zinc-300">Custom workout unavailable.</p>
               {isProUser ? (
-                <button
-                  type="button"
-                  onClick={() => navigate("/drills?build=pro")}
-                  className="text-xs font-bold text-orange-300 hover:text-orange-200"
-                >
-                  Open the workout builder
-                </button>
+                <button type="button" onClick={() => navigate("/drills?build=pro")} className="text-xs font-bold text-orange-300 hover:text-orange-200">Open the workout builder</button>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => openProOffer("Pro Workout Builder")}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-orange-300 hover:text-orange-200"
-                >
-                  <LockKeyhole className="h-3 w-3" aria-hidden="true" />
-                  Preview PLAYR1 Pro
+                <button type="button" onClick={() => openProOffer("Pro Workout Builder")} className="inline-flex items-center gap-1.5 text-xs font-bold text-orange-300 hover:text-orange-200">
+                  <LockKeyhole className="h-3 w-3" aria-hidden="true" /> Preview PLAYR1 Pro
                 </button>
               )}
             </div>
@@ -1531,7 +1819,7 @@ export default function HubPage() {
           : "min-h-full bg-background pb-6"}>
       {/* Greeting Header */}
       <div className={`shrink-0 px-5 pb-0 ${isEverydayHub ? "pt-3" : "pt-[calc(env(safe-area-inset-top,0px)+0.75rem)]"}`}>
-        {isSandboxPreview && <OnboardingPreviewMenu page={dayTwoProfileStep ? "player-profile" : previewDay === 7 ? "day7-hub" : previewDay === 6 ? "day6-hub" : previewDay === 5 ? "day5-hub" : previewDay === 4 ? "day4-hub" : previewDay === 3 ? "day3" : previewDay === 2 ? "day2" : "hub"} showFeedback />}
+        {isSandboxPreview && <OnboardingPreviewMenu page={threeForThreePreview ? threeForThreePreviewPage as any : dayTwoProfileStep ? "player-profile" : previewDay === 7 ? "day7-hub" : previewDay === 6 ? "day6-hub" : previewDay === 5 ? "day5-hub" : previewDay === 4 ? "day4-hub" : previewDay === 3 ? "day3" : previewDay === 2 ? "day2" : "hub"} showFeedback />}
         {import.meta.env.DEV && SHOW_HUB_DEV_TEST_TOOLS && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-amber-500/35 bg-amber-500/[0.06] px-3 py-2" data-testid="hub-test-view-toggle">
             <div className="flex flex-wrap items-center gap-2">
@@ -1582,8 +1870,8 @@ export default function HubPage() {
             </div>
             <div className="min-w-0">
               <p className="text-zinc-400 text-sm">{formatDate()}</p>
-              <h1 className="mt-0.5 truncate text-2xl font-bold text-white">
-                {onboardingPreview && previewProfile.playerName ? `Welcome, ${previewProfile.playerName}` : greetText}
+              <h1 className="mt-0.5 max-w-full truncate text-xl font-bold leading-tight text-white sm:text-2xl">
+                {onboardingPreview && previewProfile.playerName ? `Welcome, ${firstNameOnly(previewProfile.playerName)}` : greetText}
               </h1>
             </div>
           </div>
@@ -1598,7 +1886,8 @@ export default function HubPage() {
             />
           )}
         </div>
-        {onboardingPreview && (
+        {threeForThreeSection}
+        {onboardingPreview && !threeForThreePreview && (
           <div className="mt-2" data-testid="onboarding-day-progress">
               <div className="hidden">
               <div className="flex items-center justify-end gap-1.5 text-right">
@@ -1806,7 +2095,7 @@ export default function HubPage() {
         : isEverydayHub
           ? "min-h-0 flex flex-1 flex-col overflow-hidden px-4 pb-2 mt-1"
           : "px-4 space-y-5 mt-4"}>
-        {onboardingPreview ? (
+        {onboardingPreview && !threeForThreePreview ? (
           <>
             <div className={previewDay === 1 || previewDay === 7 ? "flex min-h-0 flex-1 flex-col" : "hidden"} data-testid={previewDay === 7 ? "card-day-seven-mission" : "card-day-one-mission"}>
 
@@ -2690,6 +2979,7 @@ export default function HubPage() {
                 defaultSlideId={defaultHubTodaySlideId}
                 loading={
                   personalWorkoutsLoading ||
+                  workoutLibraryLoading ||
                   recentSavedWorkoutDetailQuery.isLoading ||
                   hubCourseProgramsLoading ||
                   hubCourseEnrollmentsLoading ||
@@ -2705,6 +2995,7 @@ export default function HubPage() {
                 onRetry={() => {
                   void refetchDrillLibrary();
                   void refetchPersonalWorkouts();
+                  void refetchWorkoutLibrary();
                   void refetchHubCourseDetail();
                   void shootingCohortQuery.refetch();
                 }}
@@ -2788,6 +3079,89 @@ export default function HubPage() {
           </>
         )}
       </div>
+      {challengeVisible && !threeForThreePreview && baselinePickerOpen && (
+        <div className="fixed inset-0 z-[75] flex items-end justify-center bg-black/80 px-0 pt-8 backdrop-blur-sm sm:items-center sm:p-4" onClick={closeBaselinePicker}>
+          <section role="dialog" aria-modal="true" aria-labelledby="three-for-three-baseline-title" className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-white/15 bg-[#101010] p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] shadow-2xl sm:rounded-3xl sm:p-6" onClick={(event) => event.stopPropagation()}>
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-zinc-300">Workout 1 · Track Stats suggested</p>
+                <h3 id="three-for-three-baseline-title" className="mt-1 font-heading text-xl font-black uppercase text-white">Choose your shooting baseline</h3>
+              </div>
+              <button type="button" onClick={closeBaselinePicker} aria-label="Close baseline choices" className="rounded-full border border-white/10 p-2 text-zinc-400 transition hover:bg-white/5 hover:text-white"><X className="h-4 w-4" /></button>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-3" role="group" aria-label="Choose baseline workout size">
+              {onboardingBaselines.map((option) => {
+                const total = option.threes + option.midrange + option.freeThrows;
+                const active = baselineId === option.id;
+                return (
+                  <button key={option.id} type="button" aria-pressed={active} onClick={() => setBaselineId(option.id)}
+                    className={`rounded-2xl border p-3 text-left transition-all ${active ? "border-white/70 bg-[linear-gradient(145deg,rgba(255,255,255,0.10),rgba(12,12,12,0.96)_75%)] shadow-[0_0_18px_rgba(255,255,255,0.12)]" : "border-white/[0.09] bg-zinc-950/80 hover:border-white/20 hover:bg-zinc-900"}`}>
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-white">{option.name}</span>
+                      {active && <CheckCircle2 className="h-4 w-4 text-white" />}
+                    </span>
+                    <span className="mt-2 block text-2xl font-black leading-none text-white">{total}<span className="ml-1 text-[9px] font-semibold uppercase text-zinc-500">shots</span></span>
+                    <span className="mt-3 grid grid-cols-3 gap-1 border-t border-white/[0.08] pt-2 text-center">
+                      <span><span className="block text-sm font-bold" style={{ color: "#ffd84d" }}>{option.threes}</span><span className="text-[7px] uppercase text-zinc-500">3PT</span></span>
+                      <span><span className="block text-sm font-bold" style={{ color: "#ff5364" }}>{option.midrange}</span><span className="text-[7px] uppercase text-zinc-500">Mid</span></span>
+                      <span><span className="block text-sm font-bold" style={{ color: "#70f06a" }}>{option.freeThrows}</span><span className="text-[7px] uppercase text-zinc-500">FT</span></span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/40 p-3">
+              <span className="text-[10px] font-bold uppercase tracking-wide text-zinc-300">Logging mode</span>
+              <div className="inline-flex rounded-full border border-white/10 bg-black p-1">
+                {(["track", "complete"] as const).map((mode) => (
+                  <button key={mode} type="button" onClick={() => setBaselineLoggingMode(mode)} aria-pressed={baselineLoggingMode === mode}
+                    className={`rounded-full px-3 py-1.5 text-[9px] font-black uppercase tracking-wide ${baselineLoggingMode === mode ? "bg-white text-black" : "text-zinc-400"}`}>
+                    {mode === "track" ? "Track" : "Complete"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <button type="button" onClick={() => {
+              setBaselinePickerOpen(false);
+              const params = new URLSearchParams({
+                workoutId: SHOOTING_BASELINE_WORKOUT_ID,
+                challengeSlot: "baseline",
+                baselineVariant: baselineId,
+                mode: baselineLoggingMode,
+              });
+              navigate(`/log?${params.toString()}`);
+            }} className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-white px-4 text-xs font-black uppercase tracking-[0.14em] text-black transition hover:bg-zinc-200" data-testid="button-start-three-for-three-baseline">
+              <Play className="h-4 w-4 fill-current" /> Start baseline workout
+            </button>
+          </section>
+        </div>
+      )}
+      <Dialog open={rewardDialogOpen} onOpenChange={(open) => {
+        setRewardDialogOpen(open);
+        if (!open) void markThreeForThreeNoticeSeen("reward");
+      }}>
+        <DialogContent className="max-w-sm border-orange-400/30 bg-[#0c0c0c] text-white" data-testid="dialog-three-for-three-reward">
+          <DialogTitle className="font-heading text-2xl font-black uppercase">3 for 3 complete</DialogTitle>
+          <DialogDescription className="text-zinc-300">
+            {(threeForThree as any)?.rewardType === "existing-pro"
+              ? "You finished all three workouts. Your current Pro access stays unchanged."
+              : "You finished all three workouts within seven days. Your one-time, non-renewing Pro week is ready."}
+          </DialogDescription>
+          <button type="button" onClick={() => setRewardDialogOpen(false)} className="mt-2 min-h-11 w-full rounded-full bg-orange-500 px-4 text-xs font-black uppercase tracking-wide text-black hover:bg-orange-400">Back to Hub</button>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={keepProDialogOpen} onOpenChange={(open) => setKeepProDialogOpen(open)}>
+        <DialogContent className="max-w-md border-orange-400/30 bg-[#0c0c0c] text-white" data-testid="dialog-three-for-three-keep-pro">
+          <DialogTitle className="font-heading text-2xl font-black uppercase">Keep Pro</DialogTitle>
+          <DialogDescription className="text-zinc-300">
+            Your earned Pro week ends soon. Without an active plan, you return to the {FREE_SAVED_WORKOUT_LIMIT}-workout saved limit, limited Coach P access, and locked Pro courses.
+          </DialogDescription>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <button type="button" onClick={() => { setKeepProDialogOpen(false); openProOffer("Keep Pro after your earned week"); }} className="min-h-11 rounded-full bg-orange-500 px-4 text-xs font-black uppercase tracking-wide text-black hover:bg-orange-400">See Pro options</button>
+            <button type="button" onClick={() => setKeepProDialogOpen(false)} className="min-h-11 rounded-full border border-white/15 px-4 text-xs font-bold text-zinc-200 hover:bg-white/[0.06]">Not now</button>
+          </div>
+        </DialogContent>
+      </Dialog>
       {liveOnboarding && previewDay === 7 && !dayTwoProfileStep && (
         <div className="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] z-[58] px-4 pb-2">
           {journeyFinishError && <p className="mb-2 text-center text-xs font-semibold text-red-300" role="alert">{journeyFinishError}</p>}

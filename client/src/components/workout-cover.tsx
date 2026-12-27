@@ -17,6 +17,7 @@ type WorkoutCoverProps = {
   showAllDrills?: boolean;
   headerAction?: ReactNode;
   coachingNotesLabel?: string;
+  emptyMessage?: string;
 };
 
 function drillTargetLabel(entry: WorkoutCoverDrill) {
@@ -45,6 +46,7 @@ export function WorkoutCover({
   showAllDrills = false,
   headerAction,
   coachingNotesLabel = "Coach note",
+  emptyMessage = "Workout details unavailable",
 }: WorkoutCoverProps) {
   const isDetailPresentation = presentation === "detail";
   const orderedDrills = orderWorkoutDrillEntries(drills);
@@ -116,12 +118,12 @@ export function WorkoutCover({
 
       <div
         className={isDetailPresentation ? "mt-3 grid gap-3" : "mt-1 grid min-h-0 flex-1 gap-1"}
-        style={isDetailPresentation ? undefined : { gridTemplateRows: `repeat(${coverDrills.length}, minmax(0, 1fr))` }}
+        style={isDetailPresentation ? undefined : { gridTemplateRows: `repeat(${Math.max(1, coverDrills.length)}, minmax(0, 1fr))` }}
       >
         {coverDrills.length === 0 && (
           <div className="flex min-h-20 items-center justify-center border border-dashed border-zinc-300 bg-white/75 px-3 text-center">
             <span className="font-mono text-[7px] font-bold uppercase tracking-wide text-zinc-500">
-              Workout details unavailable
+              {emptyMessage}
             </span>
           </div>
         )}

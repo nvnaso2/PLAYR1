@@ -6,8 +6,13 @@ import { eq, sql, notInArray, inArray, isNull, and, or, like } from "drizzle-orm
 import { readFileSync } from "fs";
 import { join } from "path";
 import { JOURNAL_PROMPTS } from "@shared/journalPrompts";
-import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
+import { DAY_FIVE_GAME_LIKE_WORKOUT_ID, SHOOTING_BASELINE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
 import { DRILL_TAG_CATALOG_IDS } from "@shared/drill-tag-catalog";
+import {
+  SHOOTING_BASELINE_DRILL_TITLES,
+  getShootingBaselineOption,
+  type ShootingBaselineDrillKey,
+} from "@shared/shooting-baseline";
 
 async function retainOnlyMechanicalFoundationCourse() {
   await db.transaction(async (tx) => {
@@ -482,6 +487,70 @@ async function ensureDayThreeVolumeWorkout() {
     workoutId: DAY_THREE_VOLUME_WORKOUT_ID, drillId: drill.id, sortOrder,
     defaultDuration: duration, defaultReps: reps, coachingNotes: drill.description,
   })));
+}
+
+export async function ensureShootingBaselineWorkout() {
+  const balanced = getShootingBaselineOption("standard");
+  const titles = Object.values(SHOOTING_BASELINE_DRILL_TITLES);
+  const catalogDrills = await db.select().from(drills)
+    .where(and(isNull(drills.userId), inArray(drills.title, titles)));
+  const selectedDrills = titles.map((title) => {
+    const drill = catalogDrills.find((candidate) => candidate.title === title);
+    if (!drill || !DRILL_TAG_CATALOG_IDS.has(drill.id)) {
+      throw new Error(`Shooting Baseline requires the catalog drill "${title}".`);
+    }
+    return drill;
+  });
+  const estimatedDuration = selectedDrills.reduce(
+    (total, drill) => total + Math.max(1, Math.ceil((drill.duration ?? 0) / 60)),
+    0,
+  );
+
+  const workoutValues = {
+    name: "Shooting Baseline",
+    description: "Set your starting shooting percentages with Catch & Shoot 3's, Mid Range Pull-ups, and Free Throws.",
+    userId: null,
+    category: "shooting" as const,
+    estimatedDuration,
+    isFavorite: false,
+  };
+  const [existingWorkout] = await db.select().from(workouts)
+    .where(eq(workouts.id, SHOOTING_BASELINE_WORKOUT_ID)).limit(1);
+  if (existingWorkout) {
+    await db.update(workouts).set(workoutValues)
+      .where(eq(workouts.id, SHOOTING_BASELINE_WORKOUT_ID));
+  } else {
+    await db.insert(workouts).values({
+      id: SHOOTING_BASELINE_WORKOUT_ID,
+      ...workoutValues,
+    });
+  }
+
+  const existingLinks = await db.select().from(workoutDrills)
+    .where(eq(workoutDrills.workoutId, SHOOTING_BASELINE_WORKOUT_ID));
+  for (const [sortOrder, drill] of selectedDrills.entries()) {
+    const key = (Object.entries(SHOOTING_BASELINE_DRILL_TITLES)
+      .find(([, title]) => title === drill.title)?.[0] as ShootingBaselineDrillKey | undefined);
+    if (!key) throw new Error(`Shooting Baseline has no shot target configured for "${drill.title}".`);
+    const values = {
+      sortOrder,
+      defaultDuration: Math.max(1, Math.ceil((drill.duration ?? 0) / 60)),
+      defaultSets: null,
+      defaultReps: balanced[key],
+      coachingNotes: drill.description,
+    };
+    const existingLink = existingLinks.find((entry) => entry.drillId === drill.id);
+    if (existingLink) {
+      await db.update(workoutDrills).set(values)
+        .where(eq(workoutDrills.id, existingLink.id));
+    } else {
+      await db.insert(workoutDrills).values({
+        workoutId: SHOOTING_BASELINE_WORKOUT_ID,
+        drillId: drill.id,
+        ...values,
+      });
+    }
+  }
 }
 
 type DayFiveWorkoutDrillSeed = {
@@ -2019,6 +2088,7 @@ export async function seedDatabase() {
     // so seed them only after those shared tables have been synchronized.
     await ensureDayTwoRangeWorkout();
     await ensureDayFiveGameLikeWorkout();
+    await ensureShootingBaselineWorkout();
 
     const existingTeams = await db.select().from(teamClubs).limit(1);
     if (existingTeams.length === 0) {

@@ -10,6 +10,11 @@ import { users } from "@shared/models/auth";
 import { and, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
 import { calculateWeeklyTrainingGoalStreak, getWeeklyTrainingTarget } from "@shared/training-goal-streak";
 import {
+  getThreeForThreeCompletedCount,
+  getThreeForThreeReminderDay,
+  type ThreeForThreeState,
+} from "@shared/three-for-three";
+import {
   getCurrentLocalWeekBounds,
   getLocalDateKey,
   getPreviousLocalWeekBounds,
@@ -199,6 +204,27 @@ async function sendStreakReminders(now: Date, recipients: PlayerNotificationReci
   }));
 }
 
+async function sendThreeForThreeReminders(now: Date, recipients: PlayerNotificationRecipient[]) {
+  await Promise.all(recipients.filter(({ timeZone }) => isLocalNoon(now, timeZone)).map(async ({ userId, timeZone }) => {
+    const [setup] = await db.select({ answers: playerSetupProfiles.answers })
+      .from(playerSetupProfiles).where(eq(playerSetupProfiles.userId, userId)).limit(1);
+    const rawState = setup?.answers.threeForThree as ThreeForThreeState | undefined;
+    if (!rawState || typeof rawState.startedAt !== "string" || !rawState.completions) return;
+    if (getThreeForThreeCompletedCount(rawState) >= 3 || now.getTime() >= new Date(rawState.endsAt).getTime()) return;
+    const reminderDay = getThreeForThreeReminderDay(rawState, now, timeZone);
+    if (!reminderDay) return;
+    const periodKey = `${new Date(rawState.startedAt).toISOString().slice(0, 10)}:day-${reminderDay}`;
+    if (!await claimDispatch(userId, "three-for-three-reminder", periodKey)) return;
+    await sendPushNotification(userId, {
+      title: reminderDay === 2 ? "Your 3 for 3 Challenge is ready" : "Two challenge workouts left",
+      body: reminderDay === 2
+        ? "Start your shooting baseline, build a workout, and try your personalized session this week."
+        : "Your seven-day challenge is still open. Finish the remaining workouts to complete your 3 for 3.",
+      url: "/hub",
+    }, "trainingSuggestions");
+  }));
+}
+
 /**
  * The job is intentionally safe to call often. It only emits weekly work on
  * Local player reminders use each recipient's saved time zone and unique
@@ -218,5 +244,6 @@ export async function runNotificationJobs(now = new Date()): Promise<void> {
     sendWeeklyPlayerSummaries(now, recipients),
     sendReengagementReminders(now, recipients),
     sendStreakReminders(now, recipients),
+    sendThreeForThreeReminders(now, recipients),
   ]);
 }

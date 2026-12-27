@@ -34,6 +34,7 @@ export const users = pgTable("users", {
   subscriptionCancelAtPeriodEnd: boolean("subscription_cancel_at_period_end").default(false),
   revenuecatProActive: boolean("revenuecat_pro_active").notNull().default(false),
   revenuecatProExpiresAt: timestamp("revenuecat_pro_expires_at"),
+  threeForThreeProExpiresAt: timestamp("three_for_three_pro_expires_at"),
   revenuecatProWillRenew: boolean("revenuecat_pro_will_renew"),
   revenuecatProProductId: varchar("revenuecat_pro_product_id"),
   revenuecatProStore: varchar("revenuecat_pro_store"),

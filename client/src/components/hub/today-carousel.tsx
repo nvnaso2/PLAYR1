@@ -47,6 +47,12 @@ export type HubTodaySlide =
         number?: string;
         coverDrills?: WorkoutCoverDrill[];
       } | null;
+      fallbackWorkout?: {
+        id: string;
+        name: string;
+        estimatedDuration?: number | null;
+        drillCount: number;
+      } | null;
     }
   | {
       id: string;
@@ -266,6 +272,7 @@ export function HubTodayCarousel({
                   {slide.type === "quick-start" && (
                     <QuickStartSlide
                       recentWorkout={slide.recentWorkout}
+                      fallbackWorkout={slide.fallbackWorkout ?? null}
                       onNavigate={onNavigate}
                       onStartWorkoutRegular={onStartWorkoutRegular}
                       onStartWorkoutPro={onStartWorkoutPro}
@@ -407,11 +414,13 @@ function CoachPromptSlide({ prompt, onCoachSend }: { prompt: string; onCoachSend
 
 function QuickStartSlide({
   recentWorkout,
+  fallbackWorkout,
   onNavigate,
   onStartWorkoutRegular,
   onStartWorkoutPro,
 }: {
   recentWorkout: Extract<HubTodaySlide, { type: "quick-start" }>["recentWorkout"];
+  fallbackWorkout: Extract<HubTodaySlide, { type: "quick-start" }>["fallbackWorkout"];
   onNavigate: Props["onNavigate"];
   onStartWorkoutRegular?: Props["onStartWorkoutRegular"];
   onStartWorkoutPro?: Props["onStartWorkoutPro"];
@@ -463,8 +472,32 @@ function QuickStartSlide({
             Start <ArrowRight className="h-3 w-3" aria-hidden="true" />
           </button>
         </div>
+      ) : fallbackWorkout ? (
+        <div className="mt-auto flex min-h-[58px] shrink-0 items-center gap-2.5 overflow-hidden rounded-xl border border-[#dedbd4] bg-[#fbfaf7] px-2.5 py-2 text-[#25231f] shadow-[0_5px_16px_rgba(0,0,0,.14)]">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#111111] text-white" aria-hidden="true">
+            <Dumbbell className="h-4 w-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[8px] font-bold uppercase tracking-[.16em] text-[#68645c]">Suggested workout</p>
+            <p className="truncate text-xs font-semibold" title={fallbackWorkout.name}>{fallbackWorkout.name}</p>
+            <p className="flex items-center gap-1 text-[9px] capitalize text-[#514d45]">
+              <Clock3 className="h-2.5 w-2.5" aria-hidden="true" />
+              {fallbackWorkout.estimatedDuration != null ? `${fallbackWorkout.estimatedDuration} min` : "Ready to play"}
+              <span aria-hidden="true">·</span>
+              {fallbackWorkout.drillCount} drills
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate(`/log?workoutId=${encodeURIComponent(fallbackWorkout.id)}`)}
+            aria-label={`Start ${fallbackWorkout.name}`}
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-[#171816] px-2.5 text-[9px] font-extrabold uppercase tracking-wide text-white transition hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500"
+          >
+            Start <ArrowRight className="h-3 w-3" aria-hidden="true" />
+          </button>
+        </div>
       ) : (
-        <p className="mt-auto border-t border-white/10 pt-3 text-[10px] text-zinc-500">Favorite workouts will appear here when you have one ready.</p>
+        <p className="mt-auto border-t border-white/10 pt-3 text-[10px] text-zinc-500">No saved or featured workouts are available right now.</p>
       )}
     </div>
   );

@@ -6,7 +6,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { DAY_TWO_RANGE_WORKOUT_ID } from "@/lib/day-two-workout-art";
 import { DAY_THREE_VOLUME_WORKOUT_ID } from "@/lib/day-three-workout-art";
-import { DAY_FIVE_GAME_LIKE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
+import { DAY_FIVE_GAME_LIKE_WORKOUT_ID, SHOOTING_BASELINE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
 import type { Drill, Workout, WorkoutDrill } from "@shared/schema";
 import { filterOutSavedCatalogCopies, isAnalyticsDemoWorkoutId } from "@shared/workout-library-visibility";
 
@@ -35,6 +35,11 @@ const featuredWorkouts: Array<{
     id: DAY_FIVE_GAME_LIKE_WORKOUT_ID,
     name: "Game-Like Reps",
     number: "3",
+  },
+  {
+    id: SHOOTING_BASELINE_WORKOUT_ID,
+    name: "Shooting Baseline",
+    number: "4",
   },
 ];
 

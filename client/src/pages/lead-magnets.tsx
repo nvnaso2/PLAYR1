@@ -150,8 +150,8 @@ export default function LeadMagnetsPage({
     return (
       <main className="flex min-h-[70dvh] flex-col items-center justify-center gap-3 bg-black px-5 text-center text-white">
         <p className="font-semibold">{resumeError}</p>
-        <button type="button" onClick={() => navigate("/hub?onboarding=7day")} className="rounded-full bg-orange-500 px-5 py-3 text-sm font-bold text-black">
-          Continue to the 7-day Hub
+        <button type="button" onClick={() => navigate("/")} className="rounded-full bg-orange-500 px-5 py-3 text-sm font-bold text-black">
+          Continue to PLAYR1
         </button>
       </main>
     );

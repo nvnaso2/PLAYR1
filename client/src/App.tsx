@@ -631,10 +631,7 @@ function HomeRedirect() {
   if (isParentOnlyAccount) return <Redirect to="/parent" />;
   if (setup?.answers?.sevenDaySignupStage === "profile") return <Redirect to="/onboarding-profile" />;
   if (setup?.answers?.sevenDaySignupStage === "welcome") return <Redirect to="/welcome-video?onboarding=7day" />;
-  if (setup?.answers?.sevenDaySignupStage === "journey" && !setup.answers.leadMagnetOnboardingComplete) {
-    const day = Math.min(7, Math.max(1, Number(setup.answers.leadMagnetOnboardingDay) || 1));
-    return <Redirect to={`/hub?onboarding=7day&day=${day}`} />;
-  }
+  if (setup?.answers?.sevenDaySignupStage === "journey" && !setup.answers.leadMagnetOnboardingComplete) return <Redirect to="/hub" />;
   if (activeView === "trainer") return <Redirect to="/hub" />;
   return <Redirect to="/hub" />;
 }

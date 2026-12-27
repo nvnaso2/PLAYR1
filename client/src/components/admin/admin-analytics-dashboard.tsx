@@ -827,6 +827,18 @@ function PromptUsageChart({
 
 export function AdminAnalyticsDashboard() {
   const sectionStorageKey = "playr1.admin.analytics.section";
+  const threeForThreeAnalytics = useQuery<{
+    challengeStarts: number;
+    workoutCompletions: { baseline: number; builder: number; personalized: number };
+    completedAllWithinSevenDays: number;
+    completionSharePercent: number;
+  }>({
+    queryKey: ["/api/admin/analytics/three-for-three"],
+    queryFn: async () => {
+      const response = await apiRequest("GET", "/api/admin/analytics/three-for-three");
+      return response.json();
+    },
+  });
   const [section, setSection] = useState<"business" | "engagement">(() => {
     if (typeof window === "undefined") return "business";
     try {
@@ -860,6 +872,26 @@ export function AdminAnalyticsDashboard() {
           Lead magnets
         </Button>
       </div>
+
+      <section className="space-y-2" data-testid="section-three-for-three-analytics">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-orange-300">3 for 3 Challenge</p>
+          <p className="mt-1 text-xs text-zinc-500">Starts and completed workouts across all challenge cohorts.</p>
+        </div>
+        {threeForThreeAnalytics.isLoading ? (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">{[1, 2, 3, 4, 5].map((item) => <div key={item} className="h-[76px] animate-pulse rounded-xl border border-zinc-800 bg-zinc-900/50" />)}</div>
+        ) : threeForThreeAnalytics.isError ? (
+          <p className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-400">Challenge reporting is unavailable.</p>
+        ) : (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            <StatsCard title="Challenge starts" value={threeForThreeAnalytics.data?.challengeStarts ?? 0} icon={<Users />} testId="stat-three-for-three-starts" compact />
+            <StatsCard title="Baseline complete" value={threeForThreeAnalytics.data?.workoutCompletions.baseline ?? 0} icon={<Activity />} testId="stat-three-for-three-baseline" compact />
+            <StatsCard title="Builder complete" value={threeForThreeAnalytics.data?.workoutCompletions.builder ?? 0} icon={<Activity />} testId="stat-three-for-three-builder" compact />
+            <StatsCard title="Personal workout complete" value={threeForThreeAnalytics.data?.workoutCompletions.personalized ?? 0} icon={<Activity />} testId="stat-three-for-three-personalized" compact />
+            <StatsCard title="Finished within seven days" value={`${threeForThreeAnalytics.data?.completionSharePercent ?? 0}%`} icon={<Percent />} testId="stat-three-for-three-finished" compact />
+          </div>
+        )}
+      </section>
 
       <Dialog open={leadMagnetOpen} onOpenChange={setLeadMagnetOpen}>
         <DialogContent className="flex h-[88dvh] max-h-[calc(100dvh-24px)] w-[calc(100vw-24px)] max-w-5xl flex-col gap-3 overflow-hidden border-white/15 bg-black/95 p-4 text-white backdrop-blur-xl sm:gap-4 sm:p-6">

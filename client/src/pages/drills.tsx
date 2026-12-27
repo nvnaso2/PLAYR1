@@ -893,6 +893,7 @@ export default function Drills() {
     const ids = Array.from(selectedDrillIds).join(",");
     track("drill_library_workout_started", { mode, drillCount: selectedDrillIds.size });
     const startParams = new URLSearchParams({ startDrills: ids, mode });
+    if (params.get("challengeSlot") === "builder") startParams.set("challengeSlot", "builder");
     if (workoutReturnTo) startParams.set("returnTo", workoutReturnTo);
     setLocation(`/log?${startParams.toString()}`);
   };
