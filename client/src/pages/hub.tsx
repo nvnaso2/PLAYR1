@@ -291,6 +291,10 @@ export default function HubPage() {
   const [challengeMissedDialogOpen, setChallengeMissedDialogOpen] = useState(threeForThreePreviewPage === "3for3-missed");
   const [claimingThreeForThreeReward, setClaimingThreeForThreeReward] = useState(false);
   const [claimThreeForThreeError, setClaimThreeForThreeError] = useState("");
+  useEffect(() => {
+    setRewardDialogOpen(threeForThreePreviewPage === "3for3-reward");
+    setChallengeMissedDialogOpen(threeForThreePreviewPage === "3for3-missed");
+  }, [threeForThreePreviewPage]);
   const [keepProDialogOpen, setKeepProDialogOpen] = useState(false);
   const [activeProjectionType, setActiveProjectionType] = useState<PreviewShotKey | null>(null);
   const [scheduleEditing, setScheduleEditing] = useState(false);
