@@ -85,6 +85,7 @@ import {
   chooseCoachPWorkoutTarget,
   formatCoachPWorkoutIntake,
   getCoachPWorkoutBuilderPreferences,
+  fitCoachPWorkoutToRequestedDuration,
   normalizeCoachPWorkoutAnswers,
   normalizeCoachPWorkoutResponse,
   recoverLegacyCoachPProWorkoutPreview,
@@ -3470,9 +3471,16 @@ COACHING RULES:
         const catalogForPrompt = availableDrills.map((drill: any) => ({
           id: drill.id,
           title: drill.title,
+          description: drill.description,
           category: drill.category,
           difficulty: drill.difficulty,
-          durationMinutes: drill.duration ? Math.max(1, Math.round(drill.duration / 60)) : null,
+          equipment: drill.equipment,
+          skillTags: drill.skillTags,
+          workoutTags: drill.workoutTags,
+          durationMinutes: drill.category === "ball-handling"
+            ? 1
+            : drill.duration ? Math.max(1, Math.ceil(drill.duration / 60)) : null,
+          presetRoundCount: drill.presetRounds?.length ?? 0,
         }));
         const workoutInstructions = `
 You are producing a server-validated Coach P workout response.
@@ -3484,7 +3492,7 @@ Return JSON only with this shape:
     "name": "short workout name",
     "purpose": "what this workout is designed to improve",
     "selectionRationale": "why these specific drills were chosen for the player's focus and what they will help improve",
-    "estimatedDuration": ${welcomeWorkoutStartRequest ? 30 : 45},
+    "estimatedDuration": ${welcomeWorkoutStartRequest ? 30 : workoutAnswers?.durationMinutes ?? 45},
     "successMeasure": "specific way the player will know it worked",
     "drills": [
       {
@@ -3501,7 +3509,7 @@ Build exactly one focused workout session, never a multi-day plan or weekly prog
           welcomeWorkoutStartRequest
             ? `This is the player's first Coach P conversation after completing setup. Do not return a null workout or ask another intake question. Use a 30-minute solo session as a clearly stated starter assumption because setup does not capture session length or training setting. Choose the primary focus from the completed setup's "top improvement focus" first, then the assessment bottleneck or strongest supported profile signal. Use skill rankings, relevant saved quiz answers, and player context to shape supporting work. Select catalog drills that do not require specialized equipment; never claim an unknown facility or piece of equipment is available.`
             : `If one important constraint is missing (especially the skill, game situation, or weakness the player wants to work on, available time, equipment/access, or desired intensity), return "workout": null and ask exactly one focused followUpQuestion. When asking about focus, ask what the player specifically wants to work on in this workout. Do not ask multiple questions. Once the constraint is clear, return the complete workout.`
-        } The response must explain how the workout connects to the player's stated focus, selectionRationale must explain why the drills were chosen as a group, and every drill's coachingNotes must explain why that drill was chosen and what it will help the player improve. Never invent a drill ID: use only the catalog below. Use 1 to 8 catalog drills in the requested order. Use either sets or reps when the drill calls for it, and always include durationMinutes.
+        } The response must explain how the workout connects to the player's stated focus, selectionRationale must explain why the drills were chosen as a group, and every drill's coachingNotes must explain why that drill was chosen and what it will help the player improve. Never invent a drill ID: use only the catalog below. Use 1 to 8 catalog drills in the requested order. Use either sets or reps when the drill calls for it, and always include durationMinutes. Treat durationMinutes as minutes per player-visible preset round, not a total across rounds. The total estimate must count every preset round and each ball-handling round as one minute. For an answered intake, target its requested length within ten minutes; add or adjust work using only drills that preserve the selected focus, level, setting, and equipment constraints.
 Use the completed five-step setup, player profile and career details, training history, and relevant saved lead-magnet answers above. Do not ask the player to repeat setup facts they have already provided. Treat lead-magnet answers as self-reported context, and use them only when they relate to the selected workout focus.
 ${welcomeWorkoutStartRequest
   ? `WELCOME CONVERSATION RESPONSE REQUIREMENTS:
@@ -3545,6 +3553,12 @@ ${JSON.stringify(catalogForPrompt)}
           structuredWorkout = normalizeCoachPWorkoutResponse(rawOutput, availableDrills.map((drill: any) => ({
             id: drill.id,
             title: drill.title,
+            category: drill.category,
+            duration: drill.duration,
+            presetRounds: drill.presetRounds,
+            skillTags: drill.skillTags,
+            workoutTags: drill.workoutTags,
+            description: drill.description,
           })));
         } catch (firstError) {
           console.warn("[Coach P workout] Retrying invalid structured output", {
@@ -3566,7 +3580,31 @@ ${JSON.stringify(catalogForPrompt)}
           structuredWorkout = normalizeCoachPWorkoutResponse(rawOutput, availableDrills.map((drill: any) => ({
             id: drill.id,
             title: drill.title,
+            category: drill.category,
+            duration: drill.duration,
+            presetRounds: drill.presetRounds,
+            skillTags: drill.skillTags,
+            workoutTags: drill.workoutTags,
+            description: drill.description,
           })));
+        }
+        if (structuredWorkout.workout && workoutAnswers) {
+          structuredWorkout.workout = fitCoachPWorkoutToRequestedDuration(
+            structuredWorkout.workout,
+            availableDrills.map((drill: any) => ({
+              id: drill.id,
+              title: drill.title,
+              category: drill.category,
+              duration: drill.duration,
+              presetRounds: drill.presetRounds,
+              skillTags: drill.skillTags,
+              workoutTags: drill.workoutTags,
+              description: drill.description,
+            })),
+            workoutAnswers.durationMinutes,
+            workoutAnswers.primaryFocus,
+            workoutAnswers.secondaryFocuses,
+          );
         }
         const message = [
           structuredWorkout.response,

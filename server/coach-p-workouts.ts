@@ -2,6 +2,10 @@ import { z } from "zod";
 import type { DailyProWorkoutDrill } from "@shared/daily-pro-workout";
 import type { Drill } from "@shared/schema";
 import {
+  getEstimatedDrillDurationMinutes,
+  getEstimatedWorkoutDrillDurationMinutes,
+} from "@shared/drill-duration";
+import {
   getWorkoutSkillTags,
   WORKOUT_BUILDER_SKILL_OPTIONS,
 } from "@shared/workout-builder-taxonomy";
@@ -10,6 +14,12 @@ import type { WorkoutCoverDrill } from "@shared/workout-cover";
 export type CoachPWorkoutCatalogDrill = {
   id: string;
   title: string;
+  category?: Drill["category"];
+  duration?: number | null;
+  presetRounds?: Drill["presetRounds"];
+  skillTags?: string[] | null;
+  workoutTags?: string[] | null;
+  description?: string | null;
 };
 
 export type CoachPWorkoutDrillPreview = {
@@ -187,10 +197,14 @@ export const COACH_P_WORKOUT_INTAKE: CoachPWorkoutIntake = {
       question: "How long should the workout be?",
       selection: "single",
       options: [
+        { label: "15 minutes", value: "15" },
         { label: "20 minutes", value: "20" },
         { label: "30 minutes", value: "30" },
         { label: "45 minutes", value: "45" },
         { label: "60 minutes", value: "60" },
+        { label: "75 minutes", value: "75" },
+        { label: "90 minutes", value: "90" },
+        { label: "120 minutes", value: "120" },
       ],
     },
     {
@@ -495,11 +509,12 @@ export function createCoachPProWorkoutPreview(
 ): { response: string; workout: CoachPWorkoutPreview } {
   if (drills.length === 0) throw new Error("The Pro Workout Builder found no matching catalog drills.");
 
-  const drillDurationMinutes = (drill: CoachPProWorkoutDrill) => {
-    if (drill.category === "ball-handling") return 1;
-    const duration = drill.duration && drill.duration > 0 ? drill.duration : 5 * 60;
-    return Math.max(1, Math.ceil((duration * Math.max(1, drill.presetRounds?.length ?? 0)) / 60));
-  };
+  const drillDurationPerRound = (drill: CoachPProWorkoutDrill) =>
+    drill.category === "ball-handling"
+      ? 1
+      : getEstimatedDrillDurationMinutes(drill) ?? 5;
+  const drillWorkoutDuration = (drill: CoachPProWorkoutDrill) =>
+    getEstimatedWorkoutDrillDurationMinutes(drill, drillDurationPerRound(drill));
   const target = profile.workoutTarget ?? chooseCoachPWorkoutTarget(profile);
   const focus = target
     ? target.focus
@@ -516,12 +531,12 @@ export function createCoachPProWorkoutPreview(
   const selectedSkills = [...new Set(drills.flatMap((drill) => getWorkoutSkillTags(drill)))]
     .filter((skill) => ["shooting", "finishing", "ball-handling"].includes(skill))
     .map(skillLabel);
-  const estimatedDuration = drills.reduce((total, drill) => total + drillDurationMinutes(drill), 0);
+  const estimatedDuration = drills.reduce((total, drill) => total + drillWorkoutDuration(drill), 0);
   const durationBySkill = new Map<string, number>();
   drills.forEach((drill) => {
     const skill = getWorkoutSkillTags(drill)
       .find((tag) => ["shooting", "finishing", "ball-handling"].includes(tag));
-    if (skill) durationBySkill.set(skill, (durationBySkill.get(skill) ?? 0) + drillDurationMinutes(drill));
+    if (skill) durationBySkill.set(skill, (durationBySkill.get(skill) ?? 0) + drillWorkoutDuration(drill));
   });
   const skillBreakdown = ["shooting", "finishing", "ball-handling"]
     .filter((skill) => durationBySkill.has(skill))
@@ -599,7 +614,7 @@ export function createCoachPProWorkoutPreview(
       `Why it helps: ${drillExplanation}.`,
       cue ? `Coach cue: ${cue}` : null,
     ].filter(Boolean).join(" ");
-    const durationMinutes = drillDurationMinutes(drill);
+    const durationMinutes = drillDurationPerRound(drill);
     const coverDrill: WorkoutCoverDrill = {
       drill: {
         id: drill.id,
@@ -612,6 +627,7 @@ export function createCoachPProWorkoutPreview(
         trackShots: drill.trackShots ?? false,
         diagramData: drill.diagramData ?? null,
         thumbnailUrl: drill.thumbnailUrl ?? null,
+        presetRounds: drill.presetRounds ?? null,
       },
       defaultDuration: durationMinutes,
       defaultSets: null,
@@ -695,7 +711,7 @@ export function normalizeCoachPWorkoutAnswers(input: unknown): CoachPWorkoutAnsw
   if (!input || typeof input !== "object") throw new Error("Coach P workout preferences are required.");
   const value = input as Record<string, unknown>;
   const durationMinutes = Number(value.durationMinutes);
-  if (![20, 30, 45, 60].includes(durationMinutes)) {
+  if (![15, 20, 30, 45, 60, 75, 90, 120].includes(durationMinutes)) {
     throw new Error("Choose a valid workout duration.");
   }
   const setting = value.setting;
@@ -720,6 +736,150 @@ export function normalizeCoachPWorkoutAnswers(input: unknown): CoachPWorkoutAnsw
     setting,
     primaryFocus,
     secondaryFocuses,
+  };
+}
+
+/**
+ * Fit a validated AI draft to the requested time using the same per-round
+ * duration rules as Training Log. Only selected drills are adjusted; if a
+ * ball-handling-only plan is short, repeat a selected drill to add its
+ * fixed one-minute rounds rather than overriding the player-facing estimate.
+ */
+export function fitCoachPWorkoutToRequestedDuration(
+  workout: CoachPWorkoutPreview,
+  catalog: CoachPWorkoutCatalogDrill[],
+  requestedMinutes: number,
+  primaryFocus?: string | null,
+  secondaryFocuses: string[] = [],
+): CoachPWorkoutPreview {
+  const target = Math.max(15, Math.min(120, Math.round(requestedMinutes)));
+  const drillById = new Map(catalog.map((drill) => [drill.id, drill]));
+  let drills = workout.drills.map((drill) => ({ ...drill }));
+  const metadataFor = (drillId: string) => drillById.get(drillId);
+  const roundCountFor = (drillId: string) => Math.max(1, metadataFor(drillId)?.presetRounds?.length ?? 0);
+  const isBallHandling = (drillId: string) => metadataFor(drillId)?.category === "ball-handling";
+  const durationOf = (drill: CoachPWorkoutDrillPreview) => getEstimatedWorkoutDrillDurationMinutes(
+    {
+      category: metadataFor(drill.drillId)?.category ?? "workouts",
+      duration: metadataFor(drill.drillId)?.duration ?? null,
+      presetRounds: metadataFor(drill.drillId)?.presetRounds,
+    },
+    drill.durationMinutes,
+  );
+  const totalDuration = () => drills.reduce((total, drill) => total + durationOf(drill), 0);
+  const requiredFocuses = [...new Set([primaryFocus, ...secondaryFocuses].filter((focus): focus is string => Boolean(focus)))];
+  const matchesRequestedFocus = (drill: CoachPWorkoutDrillPreview, focus: string) => {
+    const metadata = metadataFor(drill.drillId);
+    const catalogText = [
+      metadata?.category,
+      ...(metadata?.skillTags ?? []),
+      ...(metadata?.workoutTags ?? []),
+      metadata?.title ?? drill.title,
+      metadata?.description,
+    ].filter(Boolean).join(" ").toLowerCase();
+    const patterns: Record<string, RegExp> = {
+      shooting: /\b(shoot|shot|jumper|three.point)\b/,
+      finishing: /\b(finish|layup|rim|floater)\b/,
+      "ball-handling": /\b(ball.handling|handle|dribbl)\b/,
+      playmaking: /\b(pass|playmak)\b/,
+      "perimeter-defense": /\b(defen|perimeter|closeout)\b/,
+      footwork: /\b(footwork|pivot|balance)\b/,
+      athleticism: /\b(athletic|speed|quickness|conditioning)\b/,
+      "decision-making": /\b(decision|read|awareness|game iq)\b/,
+    };
+    const pattern = patterns[focus];
+    return pattern ? pattern.test(catalogText) : false;
+  };
+  const minimumDuration = () => drills.reduce(
+    (total, drill) => total + roundCountFor(drill.drillId),
+    0,
+  );
+
+  // First shorten each adjustable drill before dropping selected work. If
+  // even one minute per round cannot fit, trim only redundant focus coverage.
+  while (minimumDuration() > target && drills.length > 1) {
+    const removableIndex = [...drills.keys()].reverse().find((index) => {
+      const drill = drills[index];
+      return requiredFocuses.every((focus) =>
+        !matchesRequestedFocus(drill, focus)
+        || drills.filter((candidate) =>
+          candidate !== drill && matchesRequestedFocus(candidate, focus),
+        ).length > 0,
+      );
+    });
+    if (removableIndex == null) break;
+    drills.splice(removableIndex, 1);
+  }
+
+  const fixedDuration = () => drills.reduce(
+    (total, drill) => total + (isBallHandling(drill.drillId) ? roundCountFor(drill.drillId) : 0),
+    0,
+  );
+  const adjustableDrills = drills.filter((drill) => !isBallHandling(drill.drillId));
+  const variableTarget = Math.max(
+    adjustableDrills.reduce((total, drill) => total + roundCountFor(drill.drillId), 0),
+    target - fixedDuration(),
+  );
+
+  if (adjustableDrills.length > 0) {
+    const weights = adjustableDrills.map((drill) =>
+      Math.max(1, drill.durationMinutes) * roundCountFor(drill.drillId),
+    );
+    const weightTotal = weights.reduce((total, weight) => total + weight, 0);
+    adjustableDrills.forEach((drill, index) => {
+      const perRoundTarget = variableTarget * weights[index] / weightTotal / roundCountFor(drill.drillId);
+      drill.durationMinutes = Math.max(1, Math.floor(perRoundTarget));
+    });
+
+    // Add or remove one minute per preset round at a time, choosing the
+    // adjustment that brings the player-visible total closest to the target.
+    for (let pass = 0; pass < 240; pass += 1) {
+      const current = totalDuration();
+      if (current === target) break;
+      const direction = current < target ? 1 : -1;
+      const candidates = adjustableDrills
+        .filter((drill) => direction > 0 ? drill.durationMinutes < 120 : drill.durationMinutes > 1)
+        .map((drill) => {
+          const roundCount = roundCountFor(drill.drillId);
+          const nextTotal = current + direction * roundCount;
+          return { drill, roundCount, nextTotal, difference: Math.abs(target - nextTotal) };
+        })
+        .filter((candidate) => candidate.difference < Math.abs(target - current))
+        .sort((left, right) => left.difference - right.difference);
+      const chosen = candidates[0];
+      if (!chosen) break;
+      chosen.drill.durationMinutes += direction;
+    }
+  } else if (totalDuration() < target && drills.length > 0) {
+    // A ball-handling drill is always one minute per preset round. Repeat a
+    // selected drill, preserving the requested focus and equipment needs.
+    const repeatSource = [...drills].sort((left, right) =>
+      roundCountFor(left.drillId) - roundCountFor(right.drillId),
+    )[0];
+    while (totalDuration() < target) {
+      const before = totalDuration();
+      const repeated = {
+        ...repeatSource,
+        coachingNotes: `${repeatSource.coachingNotes} Additional round to reach your requested session length.`.trim(),
+      };
+      drills.push(repeated);
+      if (Math.abs(target - totalDuration()) >= Math.abs(target - before)) {
+        drills.pop();
+        break;
+      }
+    }
+  }
+
+  const estimatedDuration = totalDuration();
+  if (Math.abs(estimatedDuration - target) > 10) {
+    throw new Error("The selected drill rounds cannot fit the requested workout length. Try a different focus or session length.");
+  }
+  return {
+    ...workout,
+    purpose: workout.purpose.replace(/\b\d+\s*-\s*minute\b/gi, `${estimatedDuration}-minute`),
+    successMeasure: `Complete the selected drills in about ${estimatedDuration} minutes, following each drill’s saved rounds and tracking cues.`,
+    estimatedDuration,
+    drills,
   };
 }
 

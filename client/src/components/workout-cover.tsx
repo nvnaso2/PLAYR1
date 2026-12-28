@@ -4,6 +4,7 @@ import { DrillDiagramPreview } from "@/components/drill-diagram-preview";
 import { getWorkoutCoverDrills } from "@/lib/workout-cover-content";
 import type { WorkoutCoverDrill } from "@shared/workout-cover";
 import { getEstimatedDrillDurationMinutes } from "@shared/drill-duration";
+import { getWorkoutPreviewSummary } from "@/lib/workout-preview-summary";
 export type { WorkoutCoverDrill } from "@shared/workout-cover";
 
 type WorkoutCoverProps = {
@@ -51,15 +52,7 @@ export function WorkoutCover({
   const isDetailPresentation = presentation === "detail";
   const orderedDrills = orderWorkoutDrillEntries(drills);
   const coverDrills = showAllDrills ? orderedDrills : getWorkoutCoverDrills(orderedDrills);
-  const hasBallHandling = orderedDrills.some((entry) => entry.drill.category === "ball-handling");
-  const adjustedEstimatedDuration = hasBallHandling
-    ? orderedDrills.reduce((total, entry) => {
-      const minutes = entry.drill.category === "ball-handling"
-        ? 1
-        : entry.defaultDuration ?? getEstimatedDrillDurationMinutes(entry.drill) ?? 0;
-      return total + minutes;
-    }, 0)
-    : estimatedDuration;
+  const adjustedEstimatedDuration = getWorkoutPreviewSummary(estimatedDuration, orderedDrills).duration;
   const coverDescription = description?.trim()
     || [
       `${drills.length} drill${drills.length === 1 ? "" : "s"}`,

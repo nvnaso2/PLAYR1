@@ -1,5 +1,5 @@
 import type { DifficultyLevel, Drill } from "./schema";
-import { getEstimatedDrillDurationSeconds } from "./drill-duration";
+import { getEstimatedWorkoutDrillDurationMinutes } from "./drill-duration";
 import { getConfirmedWorkoutBuilderDrills } from "./workout-builder-catalog";
 import {
   matchesWorkoutBuilderDrillTags,
@@ -147,10 +147,7 @@ function weightedOrder<T extends DailyProWorkoutDrill>(
 }
 
 function drillDurationSeconds(drill: DailyProWorkoutDrill): number {
-  const estimatedSeconds = getEstimatedDrillDurationSeconds(drill);
-  if (estimatedSeconds == null) return 0;
-  const rounds = drill.category === "ball-handling" ? 1 : Math.max(1, drill.presetRounds?.length ?? 0);
-  return estimatedSeconds * rounds;
+  return getEstimatedWorkoutDrillDurationMinutes(drill) * 60;
 }
 
 function takeClosestDuration<T extends DailyProWorkoutDrill>(

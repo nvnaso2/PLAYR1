@@ -1,8 +1,16 @@
+import { getEstimatedWorkoutDrillDurationMinutes } from "@shared/drill-duration";
+import type { Drill } from "@shared/schema";
+
 export type WorkoutPreviewDrillTarget = {
   defaultDuration?: number | null;
   defaultSets?: number | null;
   defaultReps?: number | null;
-  drill: { trackShots?: boolean | null; category?: string | null; duration?: number | null };
+  drill: {
+    trackShots?: boolean | null;
+    category?: Drill["category"] | null;
+    duration?: number | null;
+    presetRounds?: Drill["presetRounds"];
+  };
 };
 
 export type WorkoutPreviewSummary = {
@@ -16,22 +24,23 @@ export function getWorkoutPreviewSummary(
   estimatedDuration: number | null | undefined,
   drills: WorkoutPreviewDrillTarget[],
 ): WorkoutPreviewSummary {
-  const fallbackDuration = drills.reduce((total, drill) => total + Math.max(0, drill.defaultDuration ?? 0), 0);
   const hasBallHandling = drills.some((drill) => drill.drill.category === "ball-handling");
-  const adjustedDuration = hasBallHandling
-    ? drills.reduce((total, drill) => {
-      if (drill.drill.category === "ball-handling") return total + 1;
-      const fallbackMinutes = drill.drill.duration && drill.drill.duration > 0
-        ? Math.max(1, Math.ceil(drill.drill.duration / 60))
-        : 0;
-      return total + Math.max(0, drill.defaultDuration ?? fallbackMinutes);
-    }, 0)
+  const hasRoundMetadata = drills.some((drill) => Array.isArray(drill.drill.presetRounds));
+  const adjustedDuration = hasRoundMetadata || hasBallHandling
+    ? drills.reduce((total, drill) => total + getEstimatedWorkoutDrillDurationMinutes(
+      {
+        category: drill.drill.category ?? "workouts",
+        duration: drill.drill.duration ?? null,
+        presetRounds: drill.drill.presetRounds,
+      },
+      drill.defaultDuration,
+    ), 0)
     : null;
   const duration = adjustedDuration != null
     ? adjustedDuration || null
     : estimatedDuration != null && estimatedDuration > 0
       ? estimatedDuration
-      : fallbackDuration > 0 ? fallbackDuration : null;
+      : drills.reduce((total, drill) => total + Math.max(0, drill.defaultDuration ?? 0), 0) || null;
   let shots = 0;
   let reps = 0;
 

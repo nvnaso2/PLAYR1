@@ -4,6 +4,7 @@ import {
   chooseCoachPWorkoutTarget,
   createCoachPProWorkoutPreview,
   createCoachPWorkoutIntake,
+  fitCoachPWorkoutToRequestedDuration,
   getCoachPWorkoutBuilderPreferences,
   normalizeCoachPWorkoutAnswers,
   normalizeCoachPWorkoutResponse,
@@ -11,6 +12,7 @@ import {
   recommendCoachPWorkoutFocus,
 } from "../server/coach-p-workouts";
 import type { Drill } from "../shared/schema";
+import { getWorkoutPreviewSummary } from "../client/src/lib/workout-preview-summary";
 
 const catalog = [
   { id: "drill-1", title: "Change of Pace" },
@@ -115,10 +117,17 @@ describe("Coach P workout contract", () => {
     assert.match(built.workout.purpose, /A 21-minute workout with 10 min shooting, 10 min finishing, 1 min ball handling\./);
     assert.equal(built.workout.purpose.split(/[.!?]+/).filter(Boolean).length, 2);
     assert.doesNotMatch(built.workout.purpose, /Build my next workout/i);
-    assert.deepEqual(built.workout.drills.map((drill) => drill.durationMinutes), [10, 10, 1]);
+    assert.deepEqual(built.workout.drills.map((drill) => drill.durationMinutes), [5, 10, 1]);
     assert.match(built.workout.drills[0].coachingNotes, /Coach cue: Keep the release balanced\./);
     assert.equal(built.workout.drills[1].drillId, "finishing-touch");
     assert.equal(built.workout.drills[2].drillId, "ball-handling-basics");
+    assert.equal(
+      getWorkoutPreviewSummary(
+        built.workout.estimatedDuration,
+        built.workout.drills.flatMap((drill) => drill.coverDrill ? [drill.coverDrill] : []),
+      ).duration,
+      21,
+    );
     assert.equal(built.workout.drills[0].coverDrill?.drill.title, "Form Shooting");
     assert.match(built.workout.drills[0].coverDrill?.coachingNotes ?? "", /directly supports your shooting priority/i);
     assert.match(built.workout.drills[1].coverDrill?.coachingNotes ?? "", /builds finishing alongside your shooting priority/i);
@@ -472,6 +481,129 @@ describe("Coach P workout contract", () => {
         secondaryFocuses: ["shooting", "footwork"],
       }),
       /two different secondary focuses/,
+    );
+    for (const durationMinutes of [15, 20, 30, 45, 60, 75, 90, 120]) {
+      assert.equal(normalizeCoachPWorkoutAnswers({
+        durationMinutes,
+        setting: "solo",
+        primaryFocus: "shooting",
+        secondaryFocuses: ["finishing", "footwork"],
+      }).durationMinutes, durationMinutes);
+    }
+    for (const durationMinutes of [14, 121]) {
+      assert.throws(() => normalizeCoachPWorkoutAnswers({
+        durationMinutes,
+        setting: "solo",
+        primaryFocus: "shooting",
+        secondaryFocuses: ["finishing", "footwork"],
+      }), /valid workout duration/);
+    }
+    assert.deepEqual(
+      createCoachPWorkoutIntake().questions.find((question) => question.id === "durationMinutes")?.options.map((option) => option.value),
+      ["15", "20", "30", "45", "60", "75", "90", "120"],
+    );
+  });
+
+  it("fits a workout to requested lengths using player-visible preset-round timing", () => {
+    const durationCatalog = [
+      {
+        id: "shooting-form",
+        title: "Form Shooting",
+        category: "shooting",
+        duration: 300,
+        presetRounds: [{ metricValues: {} }, { metricValues: {} }],
+        skillTags: ["shooting"],
+        workoutTags: ["form"],
+      },
+      {
+        id: "finishing-touch",
+        title: "Touch Finishes",
+        category: "finishing",
+        duration: 600,
+        presetRounds: [{ metricValues: {} }],
+        skillTags: ["finishing"],
+        workoutTags: ["touch"],
+      },
+      {
+        id: "ball-handling",
+        title: "Stationary Ball Control",
+        category: "ball-handling",
+        duration: 600,
+        presetRounds: [{ metricValues: {} }],
+        skillTags: ["ball-handling"],
+        workoutTags: ["basics"],
+      },
+    ];
+    const draft = {
+      name: "Focused Workout",
+      purpose: "A 45-minute workout with shooting and finishing.",
+      selectionRationale: "The drills support the focus.",
+      successMeasure: "Finish the workout.",
+      estimatedDuration: 21,
+      drills: [
+        { drillId: "shooting-form", title: "Form Shooting", durationMinutes: 5, sets: 2, reps: 10, coachingNotes: "Build a repeatable release." },
+        { drillId: "finishing-touch", title: "Touch Finishes", durationMinutes: 10, sets: 2, reps: 10, coachingNotes: "Develop controlled touch." },
+        { drillId: "ball-handling", title: "Stationary Ball Control", durationMinutes: 1, sets: 2, reps: 10, coachingNotes: "Keep the handle controlled." },
+      ],
+    };
+
+    for (const requestedMinutes of [30, 45, 60, 75, 90, 120, 15]) {
+      const fitted = fitCoachPWorkoutToRequestedDuration(
+        draft,
+        durationCatalog,
+        requestedMinutes,
+        "shooting",
+        ["finishing"],
+      );
+      assert.ok(
+        Math.abs(fitted.estimatedDuration - requestedMinutes) <= 10,
+        `${requestedMinutes}-minute request produced ${fitted.estimatedDuration} minutes`,
+      );
+      assert.equal(fitted.estimatedDuration, fitted.drills.reduce((total, drill) => {
+        const catalogDrill = durationCatalog.find((candidate) => candidate.id === drill.drillId)!;
+        const roundCount = Math.max(1, catalogDrill.presetRounds.length);
+        return total + (catalogDrill.category === "ball-handling"
+          ? roundCount
+          : drill.durationMinutes * roundCount);
+      }, 0));
+      assert.ok(fitted.drills.some((drill) => drill.drillId === "shooting-form"));
+      assert.ok(fitted.drills.some((drill) => drill.drillId === "finishing-touch"));
+      assert.equal(fitted.purpose, `A ${fitted.estimatedDuration}-minute workout with shooting and finishing.`);
+    }
+  });
+
+  it("rejects a workout that cannot fit without dropping the primary focus", () => {
+    const catalog = [{
+      id: "long-shooting",
+      title: "Long Shooting Drill",
+      category: "shooting",
+      duration: 300,
+      presetRounds: Array.from({ length: 30 }, () => ({ metricValues: {} })),
+      skillTags: ["shooting"],
+    }];
+    const workout = {
+      name: "Shooting Workout",
+      purpose: "A 30-minute shooting workout.",
+      selectionRationale: "This supports the shooting focus.",
+      successMeasure: "Complete the drill.",
+      estimatedDuration: 150,
+      drills: [{
+        drillId: "long-shooting",
+        title: "Long Shooting Drill",
+        durationMinutes: 5,
+        sets: null,
+        reps: null,
+        coachingNotes: "Keep the release steady.",
+      }],
+    };
+    assert.throws(
+      () => fitCoachPWorkoutToRequestedDuration(
+        workout,
+        catalog,
+        15,
+        "shooting",
+      ),
+      /cannot fit the requested workout length/,
     );
   });
 
