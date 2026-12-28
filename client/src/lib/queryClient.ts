@@ -6,27 +6,60 @@ import {
   AUTH_TOKEN_KEY,
   isExplicitInvalidAuthResponse,
   isMissingAuthResponse,
+  NATIVE_AUTH_STORAGE_TIMEOUT_MS,
   persistAuthToken,
   removeAuthToken,
   restoreAuthToken,
+  withTimeout,
 } from "./auth-token-storage";
 
 const NATIVE_API_BASE = import.meta.env.VITE_NATIVE_API_BASE_URL || "https://PLAYR1Basketball.replit.app";
 const QUERY_CACHE_VERSION = 1;
 const QUERY_CACHE_STORAGE_KEY = `playr1-query-cache-v${QUERY_CACHE_VERSION}`;
 
+let authCredentialGeneration = 0;
+let authTokenInitialization: Promise<void> = Promise.resolve();
+
+function reconcileNativeCredential(): void {
+  try {
+    const token = localStorage.getItem(AUTH_TOKEN_KEY);
+    const correction = token
+      ? Preferences.set({ key: AUTH_TOKEN_KEY, value: token })
+      : Preferences.remove({ key: AUTH_TOKEN_KEY });
+    void withTimeout(correction, NATIVE_AUTH_STORAGE_TIMEOUT_MS).catch(() => undefined);
+  } catch {
+    // The browser mirror remains the app's usable credential source.
+  }
+}
+
+function runNativeCredentialWrite(operation: Promise<void>, generation: number): Promise<void> {
+  // A timed-out plugin call cannot be cancelled. If it later finishes after a
+  // newer sign-in or logout, restore the current browser mirror to native storage.
+  void operation.then(() => {
+    if (generation !== authCredentialGeneration) reconcileNativeCredential();
+  }).catch(() => undefined);
+  return withTimeout(operation, NATIVE_AUTH_STORAGE_TIMEOUT_MS);
+}
+
 const nativeTokenStore = {
   async get() {
-    return (await Preferences.get({ key: AUTH_TOKEN_KEY })).value;
+    return withTimeout(
+      Preferences.get({ key: AUTH_TOKEN_KEY }).then((result) => result.value),
+      NATIVE_AUTH_STORAGE_TIMEOUT_MS,
+    );
   },
-  async set(token: string) {
-    await Preferences.set({ key: AUTH_TOKEN_KEY, value: token });
+  set(token: string) {
+    const generation = authCredentialGeneration;
+    return runNativeCredentialWrite(
+      Preferences.set({ key: AUTH_TOKEN_KEY, value: token }),
+      generation,
+    );
   },
-  async remove() {
-    await Preferences.remove({ key: AUTH_TOKEN_KEY });
+  remove() {
+    const generation = authCredentialGeneration;
+    return runNativeCredentialWrite(Preferences.remove({ key: AUTH_TOKEN_KEY }), generation);
   },
 };
-let authCredentialGeneration = 0;
 
 function isNativeApp(): boolean {
   if (typeof window === "undefined") return false;
@@ -37,14 +70,21 @@ function getApiBase(): string {
   return isNativeApp() ? NATIVE_API_BASE : (import.meta.env.VITE_API_BASE_URL || "");
 }
 
-export async function initializeAuthToken(): Promise<void> {
-  if (!Capacitor.isNativePlatform()) return;
-  try {
-    await restoreAuthToken(localStorage, nativeTokenStore);
-  } catch (error) {
+export function initializeAuthToken(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) {
+    authTokenInitialization = Promise.resolve();
+    return authTokenInitialization;
+  }
+  const generation = authCredentialGeneration;
+  authTokenInitialization = restoreAuthToken(
+    localStorage,
+    nativeTokenStore,
+    () => generation === authCredentialGeneration,
+  ).catch((error) => {
     // Keep any compatible localStorage credential if native storage is unavailable.
     console.error("Could not restore the native sign-in credential:", error);
-  }
+  });
+  return authTokenInitialization;
 }
 
 export async function storeAuthToken(token: string): Promise<void> {
@@ -270,6 +310,7 @@ export const getQueryFn: <T>(options: {
 }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
+    if (queryKey[0] === "/api/auth/user") await authTokenInitialization;
     const url = buildUrl(queryKey.join("/") as string);
     const requestGeneration = authCredentialGeneration;
     const res = await fetch(url, {

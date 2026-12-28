@@ -423,8 +423,7 @@ function HeaderShortcut() {
   );
 }
 
-function SplashScreen({ isAuthLoading, onComplete }: {
-  isAuthLoading: boolean;
+function SplashScreen({ onComplete }: {
   onComplete: () => void;
 }) {
   const [progress, setProgress] = useState(0);
@@ -450,10 +449,8 @@ function SplashScreen({ isAuthLoading, onComplete }: {
   }, []);
 
   useEffect(() => {
-    if (barFull && !isAuthLoading) {
-      onComplete();
-    }
-  }, [barFull, isAuthLoading, onComplete]);
+    if (barFull) onComplete();
+  }, [barFull, onComplete]);
 
   return (
     <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-12 bg-black px-6">
@@ -727,6 +724,22 @@ function Router() {
   const isLeadMagnetAuthRoute = currentPath === "/auth" && new URLSearchParams(window.location.search).get("flow") === "lead-magnet";
   const isLoginRoute = currentPath === "/auth" || currentPath === "/app-setup";
   const isPlayerCardDeepLink = /^\/player\/[^/]+(?:\/card)?\/?$/.test(currentPath);
+  const shouldShowSplash = !splashDone
+    && !isQuizDeepLink
+    && !isLeadMagnetAuthRoute
+    && !isLoginRoute
+    && !isPlayerCardDeepLink;
+
+  useEffect(() => {
+    if (shouldShowSplash || !Capacitor.isNativePlatform()) return;
+    const start = performance.getEntriesByName("playr1:startup-start", "mark")[0]?.startTime;
+    if (start === undefined) return;
+    const elapsedMs = performance.now() - start;
+    console.info(
+      `Native startup usable screen: ${Math.round(elapsedMs)}ms (target: under 1500ms)`,
+    );
+    performance.clearMarks("playr1:startup-start");
+  }, [shouldShowSplash]);
 
   useEffect(() => {
     if (!isAuthenticated || !user?.id) {
@@ -799,10 +812,9 @@ function Router() {
       : <Suspense fallback={<LoadingScreen />}>{leadMagnetContent}</Suspense>;
   }
 
-  if (!splashDone && !isQuizDeepLink && !isLeadMagnetAuthRoute && !isLoginRoute && !isPlayerCardDeepLink) {
+  if (shouldShowSplash) {
     return (
       <SplashScreen
-        isAuthLoading={isLoading}
         onComplete={() => setSplashDone(true)}
       />
     );
