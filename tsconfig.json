@@ -9,6 +9,7 @@
     "module": "ESNext",
     "strict": true,
     "strictFunctionTypes": false,
+    "resolveJsonModule": true,
     "lib": ["esnext", "dom", "dom.iterable"],
     "jsx": "preserve",
     "esModuleInterop": true,

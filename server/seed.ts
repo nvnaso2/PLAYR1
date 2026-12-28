@@ -8,6 +8,7 @@ import { join } from "path";
 import { JOURNAL_PROMPTS } from "@shared/journalPrompts";
 import { DAY_FIVE_GAME_LIKE_WORKOUT_ID, SHOOTING_BASELINE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
 import { DRILL_TAG_CATALOG_IDS } from "@shared/drill-tag-catalog";
+import { seedCanonicalDrillCatalog } from "./canonical-drill-catalog";
 import {
   SHOOTING_BASELINE_DRILL_TITLES,
   getShootingBaselineOption,
@@ -2025,6 +2026,10 @@ export async function seedDatabase() {
       console.log(`Adding ${missingMetrics.length} missing metric templates...`);
       await db.insert(metricTemplates).values(missingMetrics as any).onConflictDoNothing();
     } else console.log("Metric templates already synced");
+
+    if (process.env.NODE_ENV === "production") {
+      await seedCanonicalDrillCatalog();
+    }
 
     // Always ensure drill-metric associations exist for admin (system) drills
     const existingDrillMetrics = await db.select().from(drillMetrics).limit(1);
