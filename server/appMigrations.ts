@@ -68,6 +68,16 @@ export async function runApplicationMigrations(): Promise<void> {
       ALTER TABLE programs ADD COLUMN IF NOT EXISTS content_type varchar NOT NULL DEFAULT 'program';
       ALTER TABLE program_enrollments ADD COLUMN IF NOT EXISTS training_days_per_week integer;
       ALTER TABLE program_items ADD COLUMN IF NOT EXISTS key_takeaways text[];
+      CREATE TABLE IF NOT EXISTS course_interests (
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id varchar NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        program_id varchar NOT NULL REFERENCES programs(id) ON DELETE CASCADE,
+        created_at timestamp NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS course_interests_program_idx ON course_interests (program_id);
+      CREATE INDEX IF NOT EXISTS course_interests_user_idx ON course_interests (user_id);
+      CREATE UNIQUE INDEX IF NOT EXISTS course_interests_user_program_uq
+        ON course_interests (user_id, program_id);
       UPDATE programs SET is_pro = true WHERE is_published = true;
       ALTER TABLE workout_drills ADD COLUMN IF NOT EXISTS coaching_notes text;
       ALTER TABLE workout_drills ADD COLUMN IF NOT EXISTS variation_id varchar;

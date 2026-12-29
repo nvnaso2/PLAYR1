@@ -2426,10 +2426,22 @@ export const programItemCompletions = pgTable("program_item_completions", {
   uqEnrollmentItem: uniqueIndex("program_item_completions_enrollment_item_uq").on(table.enrollmentId, table.programItemId),
 }));
 
+export const courseInterests = pgTable("course_interests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  programId: varchar("program_id").notNull().references(() => programs.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => ({
+  byCourse: index("course_interests_program_idx").on(table.programId),
+  byUser: index("course_interests_user_idx").on(table.userId),
+  userProgramUnique: uniqueIndex("course_interests_user_program_uq").on(table.userId, table.programId),
+}));
+
 // Relations
 export const programsRelations = relations(programs, ({ many }) => ({
   items: many(programItems),
   enrollments: many(programEnrollments),
+  interests: many(courseInterests),
 }));
 
 export const programItemsRelations = relations(programItems, ({ one, many }) => ({
@@ -2441,6 +2453,11 @@ export const programItemsRelations = relations(programItems, ({ one, many }) => 
 export const programEnrollmentsRelations = relations(programEnrollments, ({ one, many }) => ({
   program: one(programs, { fields: [programEnrollments.programId], references: [programs.id] }),
   completions: many(programItemCompletions),
+}));
+
+export const courseInterestsRelations = relations(courseInterests, ({ one }) => ({
+  user: one(users, { fields: [courseInterests.userId], references: [users.id] }),
+  program: one(programs, { fields: [courseInterests.programId], references: [programs.id] }),
 }));
 
 export const programItemCompletionsRelations = relations(programItemCompletions, ({ one }) => ({
@@ -2477,6 +2494,7 @@ export type InsertProgramItem = z.infer<typeof insertProgramItemSchema>;
 export type ProgramEnrollment = typeof programEnrollments.$inferSelect;
 export type InsertProgramEnrollment = z.infer<typeof insertProgramEnrollmentSchema>;
 export type ProgramItemCompletion = typeof programItemCompletions.$inferSelect;
+export type CourseInterest = typeof courseInterests.$inferSelect;
 export type InsertProgramItemCompletion = z.infer<typeof insertProgramItemCompletionSchema>;
 
 export type CoachPUsage = typeof coachPUsage.$inferSelect;

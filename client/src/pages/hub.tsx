@@ -901,6 +901,12 @@ export default function HubPage() {
     enabled: !!user && isEverydayHub,
     staleTime: 5 * 60_000,
   });
+  const { data: courseAvailability, isFetching: courseAvailabilityFetching } = useQuery<{ available: boolean }>({
+    queryKey: ["/api/courses/availability"],
+    enabled: !!user && isEverydayHub,
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
   const { data: hubCourseEnrollments = [], isLoading: hubCourseEnrollmentsLoading } = useQuery<HubCourseEnrollment[]>({
     queryKey: ["/api/programs/me"],
     enabled: !!user && isEverydayHub,
@@ -977,6 +983,7 @@ export default function HubPage() {
     skillRankings: setupData?.answers?.skillRankings,
   }), [setupData]);
   const coursePreview = useMemo(() => {
+    if (courseAvailability?.available !== true || courseAvailabilityFetching) return null;
     const detail = hubCourseDetail;
     if (!detail || !selectedCourseSlug) return null;
     const courseEnrollment = detail.enrollment ?? activeCourseEnrollment;
@@ -1013,7 +1020,7 @@ export default function HubPage() {
         ? `/courses/${encodeURIComponent(selectedCourseSlug)}/today`
         : `/courses/${encodeURIComponent(selectedCourseSlug)}`,
     };
-  }, [activeCourseEnrollment, drillLibrary, hubCourseDetail, selectedCourseSlug]);
+  }, [activeCourseEnrollment, courseAvailability?.available, courseAvailabilityFetching, drillLibrary, hubCourseDetail, selectedCourseSlug]);
   const cohortNextWorkout = useMemo(() => {
     const assignments = (cohortAssignmentsData?.assignments ?? [])
       .filter((assignment) => assignment.status === "assigned" && assignment.workout?.workout)
@@ -1544,7 +1551,7 @@ export default function HubPage() {
           : null,
       },
       { id: "game-insights", type: "game-insights", quiz: hubGameInsightQuiz },
-      { id: "courses", type: "courses", course: coursePreview },
+      { id: "courses", type: "courses", course: coursePreview, comingSoon: courseAvailability?.available !== true || courseAvailabilityFetching },
       {
         id: "shooting-cohort",
         type: "shooting-cohort",
@@ -1574,6 +1581,8 @@ export default function HubPage() {
     cohortNextWorkout,
     cohortSupportUnread?.unreadCount,
     coursePreview,
+    courseAvailability?.available,
+    courseAvailabilityFetching,
     fallbackCatalogWorkout,
     hubGameInsightQuiz,
     latestCohortFilm,
@@ -2162,9 +2171,9 @@ export default function HubPage() {
                         ? <span className="max-w-[100px] text-[10px] font-bold leading-tight text-zinc-300">Shooting Cohort</span>
                         : <span className="sr-only">Shooting Cohort</span>}
                     </button>
-                    <button type="button" onClick={() => navigate("/courses")} className="group flex min-w-0 flex-col items-center gap-1.5 rounded-2xl px-1 py-1 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400" aria-label="Courses" data-testid="button-day-seven-courses">
+                    <button type="button" onClick={() => navigate("/courses")} className="group flex min-w-0 flex-col items-center gap-1.5 rounded-2xl px-1 py-1 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400" aria-label={courseAvailability?.available !== true || courseAvailabilityFetching ? "Courses, coming soon" : "Courses"} data-testid="button-day-seven-courses">
                       <span className="flex h-[68px] w-[68px] items-center justify-center rounded-[20px] border border-sky-200/65 bg-gradient-to-br from-sky-300 via-sky-500 to-blue-700 shadow-[0_7px_22px_rgba(56,189,248,0.22)] transition group-hover:scale-[1.04]"><BookOpen className="h-8 w-8 text-zinc-950" strokeWidth={2} /></span>
-                      <span className="text-[10px] font-bold leading-tight text-zinc-300">Courses</span>
+                      <span className="text-[10px] font-bold leading-tight text-zinc-300">{courseAvailability?.available !== true || courseAvailabilityFetching ? "Courses soon" : "Courses"}</span>
                     </button>
                   </div>
                 )}
@@ -3267,7 +3276,7 @@ export default function HubPage() {
         <DialogContent className="max-w-md border-orange-400/30 bg-[#0c0c0c] text-white" data-testid="dialog-three-for-three-keep-pro">
           <DialogTitle className="font-heading text-2xl font-black uppercase">Keep Pro</DialogTitle>
           <DialogDescription className="text-zinc-300">
-            Your earned Pro week ends soon. Without an active plan, you return to the {FREE_SAVED_WORKOUT_LIMIT}-workout saved limit, limited Coach P access, and locked Pro courses.
+            Your earned Pro week ends soon. Without an active plan, you return to the {FREE_SAVED_WORKOUT_LIMIT}-workout saved limit and limited Coach P access. Courses are coming soon.
           </DialogDescription>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             <button type="button" onClick={() => { setKeepProDialogOpen(false); openProOffer("Keep Pro after your earned week"); }} className="min-h-11 rounded-full bg-orange-500 px-4 text-xs font-black uppercase tracking-wide text-black hover:bg-orange-400">See Pro options</button>

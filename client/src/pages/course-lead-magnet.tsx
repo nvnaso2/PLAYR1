@@ -11,6 +11,11 @@ import type { Program } from "@shared/schema";
 export default function CourseLeadMagnetPage() {
   const { slug = "mechanical-foundation-14" } = useParams<{ slug: string }>();
   const { data } = useQuery<{ program: Program }>({ queryKey: [`/api/programs/${slug}`] });
+  const { data: availability } = useQuery<{ available: boolean }>({
+    queryKey: ["/api/courses/availability"],
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
 
   useEffect(() => {
     track("course_lead_magnet_view", { slug });
@@ -25,6 +30,7 @@ export default function CourseLeadMagnetPage() {
           <ArrowLeft className="w-4 h-4" /> Back to course
         </Link>
         <div className="mt-8 max-w-3xl">
+          {availability?.available === false && <Badge className="mb-2 border-orange-300/30 bg-orange-400/10 text-orange-200">Course lessons coming soon</Badge>}
           <Badge variant="outline" className="gap-1.5"><Sparkles className="w-3.5 h-3.5" /> Free starter</Badge>
           <h1 className="text-4xl md:text-6xl font-bold tracking-tight mt-4">Find the leak in your jumper.</h1>
           <p className="text-lg text-muted-foreground mt-4 leading-relaxed">
@@ -64,10 +70,14 @@ export default function CourseLeadMagnetPage() {
             <div>
               <p className="text-xs uppercase tracking-widest text-muted-foreground">Next step</p>
               <h2 className="text-2xl font-bold mt-1">{course?.title ?? "The Mechanical Foundation"}</h2>
-              <p className="text-sm text-muted-foreground mt-1">Unlock 14 days of lessons, workouts, and key takeaways.</p>
+              <p className="text-sm text-muted-foreground mt-1">
+                {availability?.available === false
+                  ? "Course lessons and videos are being prepared."
+                  : "Unlock 14 days of lessons, workouts, and key takeaways."}
+              </p>
             </div>
             <Link href={`/courses/${slug}`} onClick={() => track("course_lead_magnet_cta", { slug })}>
-              <Button size="lg" className="gap-2"><Lock className="w-4 h-4" /> See the full course <ArrowRight className="w-4 h-4" /></Button>
+              <Button size="lg" className="gap-2"><Lock className="w-4 h-4" /> {availability?.available === false ? "View course updates" : "See the full course"} <ArrowRight className="w-4 h-4" /></Button>
             </Link>
           </CardContent>
         </Card>

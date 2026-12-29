@@ -18,6 +18,8 @@ import {
 import { FREE_SAVED_WORKOUT_LIMIT } from "@shared/workout-limits";
 import { getCoachPEditPrefix } from "@shared/coach-p-chat-controls";
 import { getLockedCourseDays } from "@shared/course-access";
+import { areCoursesAvailable, getCoursesUnavailableResponse } from "@shared/course-availability";
+import { createCourseInterest } from "@shared/course-interest";
 import { calculateWeeklyTrainingGoalStreak, getWeeklyTrainingTarget } from "@shared/training-goal-streak";
 import { DRILL_TAG_CATALOG_IDS } from "../shared/drill-tag-catalog";
 import { buildDrillReviewStateUpdate } from "@shared/drill-review-state";
@@ -1130,6 +1132,7 @@ export async function registerRoutes(
       const candidates: HubRecommendationCandidate[] = [];
 
       programItems.forEach(({ enrollment, program, item }, index) => {
+        if (program.contentType === "course" && !areCoursesAvailable()) return;
         candidates.push({
           id: `program-${item.id}`,
           source: "active_program",
@@ -15338,6 +15341,36 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
 
   // ===== PROGRAMS =====
 
+  app.get("/api/courses/availability", isAuthenticated, (_req, res) => {
+    res.json({ available: areCoursesAvailable() });
+  });
+
+  app.post("/api/courses/:programId/interest", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    try {
+      const program = await storage.getProgramById(req.params.programId);
+      const userId = req.user!.claims.sub;
+      const result = await createCourseInterest({
+        available: areCoursesAvailable(),
+        userId,
+        course: program,
+        record: () => storage.recordCourseInterest(userId, program!.id),
+      });
+      res.status(result.status).json(result.body);
+    } catch (err) {
+      console.error("Error recording course interest:", err);
+      res.status(500).json({ message: "Failed to record course interest" });
+    }
+  });
+
+  app.get("/api/admin/course-interests", isAuthenticated, isAdmin, async (_req, res) => {
+    try {
+      res.json(await storage.listCourseInterests());
+    } catch (err) {
+      console.error("Error listing course interests:", err);
+      res.status(500).json({ message: "Failed to list course interests" });
+    }
+  });
+
   // List published, public programs
   app.get("/api/programs", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
@@ -15346,7 +15379,11 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       const authorType = (req.query.authorType as string) || undefined;
       const contentType = (req.query.contentType as string) || undefined;
       const programs = await storage.listPrograms({ category, difficulty, authorType, contentType });
-      res.json(programs);
+      res.json(areCoursesAvailable()
+        ? programs
+        : programs.map((program) => program.contentType === "course"
+          ? { ...program, trailerVideoUrl: null }
+          : program));
     } catch (err) {
       console.error("Error listing programs:", err);
       res.status(500).json({ message: "Failed to list programs" });
@@ -15358,7 +15395,9 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
     try {
       const userId = req.user!.claims.sub;
       const enrollments = await storage.getActiveEnrollmentsForUser(userId);
-      res.json(enrollments);
+      res.json(areCoursesAvailable()
+        ? enrollments
+        : enrollments.filter((enrollment) => enrollment.program.contentType !== "course"));
     } catch (err) {
       console.error("Error getting my programs:", err);
       res.status(500).json({ message: "Failed to get enrollments" });
@@ -15387,6 +15426,19 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
         return res.status(404).json({ message: "Program not found" });
       }
       const isCourse = program.contentType === "course";
+      const coursesAvailable = areCoursesAvailable();
+      if (isCourse && !coursesAvailable) {
+        return res.json({
+          program: { ...program, trailerVideoUrl: null },
+          items: [],
+          enrollment: null,
+          completions: [],
+          isLocked: false,
+          lockedDays: [],
+          coursesAvailable: false,
+          isInterested: await storage.hasCourseInterest(userId, program.id),
+        });
+      }
       const hasFullCourseAccess = isOwner || (isCourse && await hasProAccess(userId));
       const isLocked = !isCourse && Boolean(program.isPro) && !isOwner && !(await hasProAccess(userId));
       const allItems = await storage.getProgramItems(program.id);
@@ -15421,6 +15473,7 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
             : completions,
         isLocked,
         lockedDays: isCourse ? getLockedCourseDays(program.lengthDays, hasFullCourseAccess) : [],
+        coursesAvailable,
       });
     } catch (err) {
       console.error("Error getting program:", err);
@@ -15438,6 +15491,8 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
       if (!program) return res.status(404).json({ message: "Program not found" });
       const isOwner = program.authorUserId === userId;
       const isCourse = program.contentType === "course";
+      const unavailable = isCourse ? getCoursesUnavailableResponse(areCoursesAvailable()) : null;
+      if (unavailable) return res.status(unavailable.status).json(unavailable.body);
       if (!isCourse && program.isPro && !isOwner && !(await hasProAccess(userId))) {
         return res.status(402).json({ message: "PLAYR1 Pro is required for this program", code: "PRO_REQUIRED" });
       }
@@ -15483,9 +15538,17 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
         const userId = req.user!.claims.sub;
         const body = completeItemSchema.parse(req.body ?? {});
         // Capture pre-completion day so we can detect day advances
-        const [preEnroll] = await db.select({ currentDay: programEnrollments.currentDay, programId: programEnrollments.programId })
+        const [preEnroll] = await db.select({
+          currentDay: programEnrollments.currentDay,
+          programId: programEnrollments.programId,
+          userId: programEnrollments.userId,
+        })
           .from(programEnrollments).where(eq(programEnrollments.id, req.params.enrollmentId));
         const program = preEnroll?.programId ? await storage.getProgramById(preEnroll.programId) : null;
+        const unavailable = preEnroll?.userId === userId && program?.contentType === "course"
+          ? getCoursesUnavailableResponse(areCoursesAvailable())
+          : null;
+        if (unavailable) return res.status(unavailable.status).json(unavailable.body);
         if (program && program.authorUserId !== userId && (program.contentType === "course" || program.isPro) && !(await hasProAccess(userId))) {
           const item = program.contentType === "course"
             ? (await storage.getProgramItems(program.id)).find((candidate) => candidate.id === req.params.itemId)
@@ -15552,6 +15615,12 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
   app.post("/api/programs/enrollments/:enrollmentId/resume", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.claims.sub;
+      const existing = await storage.getEnrollmentById(req.params.enrollmentId);
+      const existingProgram = existing ? await storage.getProgramById(existing.programId) : undefined;
+      const unavailable = existing?.userId === userId && existingProgram?.contentType === "course"
+        ? getCoursesUnavailableResponse(areCoursesAvailable())
+        : null;
+      if (unavailable) return res.status(unavailable.status).json(unavailable.body);
       const enrollment = await storage.resumeEnrollment(req.params.enrollmentId, userId);
       if (!enrollment) return res.status(404).json({ message: "Enrollment not found" });
       res.json(enrollment);
@@ -15854,6 +15923,8 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
     try {
       const ctx = await loadProgramForEdit(req, res, req.params.id);
       if (!ctx) return;
+      const unavailable = ctx.program.contentType === "course" ? getCoursesUnavailableResponse(areCoursesAvailable()) : null;
+      if (unavailable) return res.status(unavailable.status).json(unavailable.body);
       const body = assignProgramSchema.parse(req.body ?? {});
       // Roster used for validation belongs to the program's actual author.
       // For admin-edited trainer programs that's still the trainer; for system
@@ -15876,7 +15947,9 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
     try {
       const userId = req.user!.claims.sub;
       const list = await storage.listAssignedProgramsForUser(userId);
-      res.json(list);
+      res.json(areCoursesAvailable()
+        ? list
+        : list.filter((row) => row.program.contentType !== "course"));
     } catch (err) {
       console.error("Error listing assigned programs:", err);
       res.status(500).json({ message: "Failed to list assigned programs" });
@@ -15889,7 +15962,9 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
     try {
       const userId = req.user!.claims.sub;
       const list = await storage.listProgramsFromConnectedTrainers(userId);
-      res.json(list);
+      res.json(areCoursesAvailable()
+        ? list
+        : list.filter((program) => program.contentType !== "course"));
     } catch (err) {
       console.error("Error listing trainer programs:", err);
       res.status(500).json({ message: "Failed to list trainer programs" });
@@ -15913,7 +15988,9 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
   app.get("/api/events", async (_req, res) => {
     try {
       const list = await storage.listEvents({ includeUnpublished: false });
-      res.json(list);
+      res.json(areCoursesAvailable()
+        ? list
+        : list.filter((event) => event.program?.contentType !== "course"));
     } catch (err) {
       console.error("Error listing events:", err);
       res.status(500).json({ message: "Failed to list events" });
@@ -15938,6 +16015,10 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
           res.status(404).json({ message: "Event not found" });
           return;
         }
+      }
+      const eventProgram = event.programId ? await storage.getProgramById(event.programId) : undefined;
+      if (eventProgram?.contentType === "course" && !areCoursesAvailable()) {
+        return res.status(503).json({ message: "Courses are coming soon.", code: "COURSES_UNAVAILABLE" });
       }
       const items = event.programId ? await storage.getProgramItems(event.programId) : [];
       let participant = null as Awaited<ReturnType<typeof storage.getEventParticipant>> | null;
@@ -15976,6 +16057,10 @@ ${principlesText ? `\nPLAYR1 BRAND PRINCIPLES:\n${principlesText}` : ""}
   app.post("/api/events/:id/join", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.claims.sub;
+      const event = await storage.getEventById(req.params.id);
+      const program = event ? await storage.getProgramById(event.programId) : undefined;
+      const unavailable = program?.contentType === "course" ? getCoursesUnavailableResponse(areCoursesAvailable()) : null;
+      if (unavailable) return res.status(unavailable.status).json(unavailable.body);
       const result = await storage.joinEvent(req.params.id, userId);
       res.json(result);
     } catch (err: any) {

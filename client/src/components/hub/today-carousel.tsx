@@ -71,6 +71,7 @@ export type HubTodaySlide =
         imageUrl?: string | null;
         route: string;
       } | null;
+      comingSoon?: boolean;
     }
   | {
       id: string;
@@ -282,7 +283,7 @@ export function HubTodayCarousel({
                     <GameInsightsSlide quiz={slide.quiz} onSelectQuiz={onSelectQuiz} />
                   )}
                   {slide.type === "courses" && (
-                    <CoursesSlide course={slide.course} onNavigate={onNavigate} />
+                    <CoursesSlide course={slide.course} comingSoon={slide.comingSoon} onNavigate={onNavigate} />
                   )}
                   {slide.type === "shooting-cohort" && (
                     <ShootingCohortSlide cohort={slide.cohort} onNavigate={onNavigate} />
@@ -559,18 +560,28 @@ function GameInsightsSlide({
 
 function CoursesSlide({
   course,
+  comingSoon = false,
   onNavigate,
 }: {
   course: Extract<HubTodaySlide, { type: "courses" }>["course"];
+  comingSoon?: boolean;
   onNavigate: Props["onNavigate"];
 }) {
   if (!course) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         <Eyebrow icon={CalendarDays}>Courses</Eyebrow>
-        <h3 className="mt-2 font-heading text-lg font-black uppercase leading-tight text-white">Build your next phase.</h3>
-        <p className="mt-1 text-xs leading-relaxed text-zinc-400">Browse structured training and find a plan that fits your game.</p>
-        <PrimaryButton onClick={() => onNavigate("/courses")} className="mt-auto w-full">Browse courses</PrimaryButton>
+        <h3 className="mt-2 font-heading text-lg font-black uppercase leading-tight text-white">
+          {comingSoon ? "Courses are coming soon." : "Build your next phase."}
+        </h3>
+        <p className="mt-1 text-xs leading-relaxed text-zinc-400">
+          {comingSoon
+            ? "Keep training with workouts, the full drill library, and Coach P while course lessons are prepared."
+            : "Browse structured training and find a plan that fits your game."}
+        </p>
+        <PrimaryButton onClick={() => onNavigate("/courses")} className="mt-auto w-full">
+          {comingSoon ? "See courses" : "Browse courses"}
+        </PrimaryButton>
       </div>
     );
   }

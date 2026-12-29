@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Check, Crown, Loader2 } from "lucide-react";
-import { FREE_PRO_FEATURE_MATRIX, type PlanMatrixValue } from "@shared/free-pro-feature-matrix";
+import { getFreeProFeatureMatrix, type PlanMatrixValue } from "@shared/free-pro-feature-matrix";
 import { isNativeIosPurchase, useRevenueCatPurchases } from "@/hooks/use-revenuecat-purchases";
 import type { PurchasesPackage } from "@revenuecat/purchases-capacitor";
 
@@ -56,6 +56,12 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
     staleTime: 0,
     refetchInterval: (query) =>
       checkoutStatus === "success" && query.state.data?.plan === "free" ? 2500 : false,
+  });
+  const courseAvailability = useQuery<{ available: boolean }>({
+    queryKey: ["/api/courses/availability"],
+    enabled: open,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 
   const checkout = useMutation({
@@ -137,6 +143,9 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
   const isPro = subscription?.plan === "pro" || isInfinity;
   const currentPlan = isInfinity ? "Pro Infinity" : isPro ? "PLAYR1 Pro" : "Free";
   const coachPUnlimited = subscription?.coachP.limit === null;
+  const featureMatrix = getFreeProFeatureMatrix(
+    courseAvailability.data?.available === true && !courseAvailability.isFetching,
+  );
   return (
     <ProUpgradeContext.Provider value={contextValue}>
       {children}
@@ -196,6 +205,11 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
                 Compare current Free and PLAYR1 Pro features.
               </DialogDescription>
             </DialogHeader>
+            <p className="text-xs leading-relaxed text-zinc-300">
+              {courseAvailability.data?.available === true && !courseAvailability.isFetching
+                ? "PLAYR1 Pro adds unlimited workouts, full course access, and unlimited Coach P. The full drill library remains available."
+                : "PLAYR1 Pro adds unlimited workouts and Coach P access. The full drill library remains available, and courses are coming soon."}
+            </p>
 
             {checkoutStatus === "success" && !isNativeIos && (
               <div role="status" className="rounded-xl border border-emerald-400/25 bg-emerald-400/[0.08] px-3 py-2 text-xs text-emerald-100">
@@ -249,7 +263,7 @@ export function ProUpgradeProvider({ children }: { children: ReactNode }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {FREE_PRO_FEATURE_MATRIX.map((row) => {
+                      {featureMatrix.map((row) => {
                         const freeValue = row.id === "coach-p" && !isPro && coachPUnlimited
                           ? "Unlimited"
                           : row.free;

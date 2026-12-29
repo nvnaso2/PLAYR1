@@ -10,7 +10,7 @@ export async function ensureProCatalog(): Promise<void> {
   const products = await stripe.products.search({ query: "metadata['playr1_plan']:'pro'" });
   const product = products.data[0] ?? await stripe.products.create({
     name: "PLAYR1 Pro",
-    description: "Full programs and unlimited Coach P access",
+    description: "Unlimited workout saves and Coach P access",
     metadata: PRO_PRODUCT_METADATA,
   });
   const existing = await stripe.prices.list({ product: product.id, active: true, limit: 100 });

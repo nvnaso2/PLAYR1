@@ -18,5 +18,10 @@ export const FREE_PRO_FEATURE_MATRIX: readonly PlanMatrixRow[] = [
   { id: "coach-p", feature: "Coach P Messages", free: "3", pro: "Unlimited" },
   { id: "saved-workouts", feature: "Saved Workouts", free: "3", pro: "Unlimited" },
   { id: "workout-builder", feature: "Workout Builder", free: "Basic", pro: "Pro" },
-  { id: "courses", feature: "Courses", free: false, pro: true },
 ];
+
+export function getFreeProFeatureMatrix(coursesAvailable: boolean): readonly PlanMatrixRow[] {
+  return coursesAvailable
+    ? [...FREE_PRO_FEATURE_MATRIX, { id: "full-courses", feature: "Full Course Access", free: false, pro: true }]
+    : FREE_PRO_FEATURE_MATRIX;
+}

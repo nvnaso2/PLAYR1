@@ -69,6 +69,7 @@ import {
   programItems, type ProgramItem, type InsertProgramItem,
   programEnrollments, type ProgramEnrollment, type InsertProgramEnrollment,
   programItemCompletions, type ProgramItemCompletion, type InsertProgramItemCompletion,
+  courseInterests, type CourseInterest,
   events, type Event, type InsertEvent,
   eventParticipants, type EventParticipant,
   type EventStatus,
@@ -791,6 +792,15 @@ export interface IStorage {
   }>>;
   getEnrollmentById(enrollmentId: string): Promise<ProgramEnrollment | undefined>;
   getEnrollmentForUserAndProgram(userId: string, programId: string): Promise<ProgramEnrollment | undefined>;
+  hasCourseInterest(userId: string, programId: string): Promise<boolean>;
+  recordCourseInterest(userId: string, programId: string): Promise<boolean>;
+  listCourseInterests(): Promise<Array<CourseInterest & {
+    courseTitle: string;
+    courseSlug: string;
+    email: string | null;
+    firstName: string | null;
+    lastName: string | null;
+  }>>;
   enrollUserInProgram(userId: string, programId: string, opts?: { assignedByTrainerId?: string; eventId?: string }): Promise<ProgramEnrollment>;
   abandonEnrollment(enrollmentId: string, userId: string): Promise<ProgramEnrollment | undefined>;
   resumeEnrollment(enrollmentId: string, userId: string): Promise<ProgramEnrollment | undefined>;
@@ -9318,6 +9328,50 @@ export class DatabaseStorage {
       .where(and(eq(programEnrollments.userId, userId), eq(programEnrollments.programId, programId)))
       .orderBy(desc(programEnrollments.startedAt));
     return rows.find((r) => r.status === "active") ?? rows[0];
+  }
+
+  async hasCourseInterest(userId: string, programId: string): Promise<boolean> {
+    const [row] = await db
+      .select({ id: courseInterests.id })
+      .from(courseInterests)
+      .where(and(eq(courseInterests.userId, userId), eq(courseInterests.programId, programId)))
+      .limit(1);
+    return Boolean(row);
+  }
+
+  async recordCourseInterest(userId: string, programId: string): Promise<boolean> {
+    const inserted = await db
+      .insert(courseInterests)
+      .values({ userId, programId })
+      .onConflictDoNothing({ target: [courseInterests.userId, courseInterests.programId] })
+      .returning({ id: courseInterests.id });
+    return inserted.length > 0;
+  }
+
+  async listCourseInterests(): Promise<Array<CourseInterest & {
+    courseTitle: string;
+    courseSlug: string;
+    email: string | null;
+    firstName: string | null;
+    lastName: string | null;
+  }>> {
+    return await db
+      .select({
+        id: courseInterests.id,
+        userId: courseInterests.userId,
+        programId: courseInterests.programId,
+        createdAt: courseInterests.createdAt,
+        courseTitle: programs.title,
+        courseSlug: programs.slug,
+        email: users.email,
+        firstName: users.firstName,
+        lastName: users.lastName,
+      })
+      .from(courseInterests)
+      .innerJoin(programs, eq(programs.id, courseInterests.programId))
+      .innerJoin(users, eq(users.id, courseInterests.userId))
+      .where(eq(programs.contentType, "course"))
+      .orderBy(desc(courseInterests.createdAt));
   }
 
   async enrollUserInProgram(

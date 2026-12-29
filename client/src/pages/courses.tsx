@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProgramCard } from "@/components/program-card";
+import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Search } from "lucide-react";
 import type { Program } from "@shared/schema";
 
@@ -20,6 +21,11 @@ export default function CoursesPage() {
 
   const { data: courses, isLoading } = useQuery<Program[]>({
     queryKey: ["/api/programs?contentType=course"],
+  });
+  const { data: availability } = useQuery<{ available: boolean }>({
+    queryKey: ["/api/courses/availability"],
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 
   const filtered = useMemo(() => {
@@ -45,6 +51,15 @@ export default function CoursesPage() {
           </span>
         </div>
       </div>
+
+      {availability?.available !== true && (
+        <Card className="border-orange-400/25 bg-orange-400/[0.04]" data-testid="banner-courses-coming-soon">
+          <CardContent className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:gap-3">
+            <Badge className="w-fit border-orange-300/30 bg-orange-400/10 text-orange-200">Coming soon</Badge>
+            <p className="text-sm text-zinc-200">Course videos and lessons are being prepared. You can browse courses and join the interest list from any course page.</p>
+          </CardContent>
+        </Card>
+      )}
 
       {(courses?.length ?? 0) > 1 && (
           <div className="flex flex-col gap-3 md:flex-row">
@@ -74,7 +89,7 @@ export default function CoursesPage() {
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="grid-courses">
           {filtered.map((course) => (
-            <ProgramCard key={course.id} program={course} hrefBase="/courses" />
+            <ProgramCard key={course.id} program={course} hrefBase="/courses" comingSoon={availability?.available !== true} />
           ))}
         </div>
       )}

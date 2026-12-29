@@ -66,6 +66,7 @@ interface ProgramDetailResponse {
   enrollment: ProgramEnrollment | null;
   completions: ProgramItemCompletion[];
   lockedDays?: number[];
+  coursesAvailable?: boolean;
 }
 
 const itemTypeMeta: Record<string, { label: string; Icon: any; color: string; verb: string }> = {
@@ -88,6 +89,13 @@ export default function ProgramTodayPage() {
   const { data, isLoading, isError } = useQuery<ProgramDetailResponse>({
     queryKey: ["/api/programs", slug],
     enabled: !!slug,
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
+  const courseAvailability = useQuery<{ available: boolean }>({
+    queryKey: ["/api/courses/availability"],
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 
   // Drill library — used to resolve titles/categories for workout breakdowns
@@ -208,6 +216,29 @@ export default function ProgramTodayPage() {
 
   const { program, items, enrollment, lockedDays = [] } = data;
   const isCourse = program.contentType === "course" || contentBase === "/courses";
+
+  if (isCourse && (courseAvailability.isLoading || courseAvailability.isFetching)) {
+    return <div className="mx-auto max-w-3xl space-y-4 px-4 py-12" data-testid="state-course-availability-check"><Skeleton className="h-12 w-48" /><Skeleton className="h-56 rounded-2xl" /></div>;
+  }
+
+  if (isCourse && courseAvailability.data?.available !== true) {
+    return (
+      <main className="mx-auto flex min-h-[70vh] max-w-3xl flex-col justify-center px-4 py-12 sm:px-6" data-testid="page-course-lesson-unavailable">
+        <Card className="border-orange-400/25 bg-zinc-950">
+          <CardContent className="p-8 text-center">
+            <Badge className="mb-4 border-orange-300/30 bg-orange-400/10 text-orange-200">Coming soon</Badge>
+            <h1 className="font-heading text-3xl font-black uppercase tracking-wide">{program.title}</h1>
+            <p className="mx-auto mt-3 max-w-lg text-sm text-muted-foreground">
+              Course lessons are not available yet. Your saved course progress is preserved.
+            </p>
+            <Link href={`${contentBase}/${slug}`}>
+              <Button className="mt-6" data-testid="button-back-to-course">View course updates</Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </main>
+    );
+  }
 
   // Not enrolled — bounce to detail
   if (!enrollment) {

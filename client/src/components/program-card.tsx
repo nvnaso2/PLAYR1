@@ -28,9 +28,10 @@ interface ProgramCardProps {
   variant?: "grid" | "featured";
   hrefBase?: "/programs" | "/courses";
   editHref?: string;
+  comingSoon?: boolean;
 }
 
-export function ProgramCard({ program, enrolledCount, totalItems, variant = "grid", hrefBase = "/programs", editHref }: ProgramCardProps) {
+export function ProgramCard({ program, enrolledCount, totalItems, variant = "grid", hrefBase = "/programs", editHref, comingSoon = false }: ProgramCardProps) {
   const accent = program.accentColor || "#f97316";
   const isFeatured = variant === "featured";
   const progressPct =
@@ -59,6 +60,11 @@ export function ProgramCard({ program, enrolledCount, totalItems, variant = "gri
             }}
           >
             <div className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/20" />
+            {comingSoon && (
+              <Badge className="absolute left-3 top-3 z-[2] border border-orange-200/30 bg-zinc-950/90 text-orange-100" data-testid={`badge-coming-soon-${program.slug}`}>
+                Coming soon
+              </Badge>
+            )}
             {editHref && (
               <Link
                 href={editHref}

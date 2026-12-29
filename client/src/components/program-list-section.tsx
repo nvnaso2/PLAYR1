@@ -21,6 +21,16 @@ import type { Program } from "@shared/schema";
 import { ProgramCard } from "@/components/program-card";
 
 type Mode = "admin" | "trainer";
+type CourseInterestRow = {
+  id: string;
+  userId: string;
+  courseTitle: string;
+  courseSlug: string;
+  email: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  createdAt: string | null;
+};
 
 export function ProgramListSection({
   mode,
@@ -35,6 +45,14 @@ export function ProgramListSection({
 }) {
   const endpoint = mode === "admin" ? "/api/admin/programs" : "/api/trainer/programs";
   const { data: programs, isLoading } = useQuery<Program[]>({ queryKey: [endpoint] });
+  const { data: courseAvailability } = useQuery<{ available: boolean }>({
+    queryKey: ["/api/courses/availability"],
+    enabled: mode === "admin",
+  });
+  const { data: courseInterests = [] } = useQuery<CourseInterestRow[]>({
+    queryKey: ["/api/admin/course-interests"],
+    enabled: mode === "admin",
+  });
   const [localCreateOpen, setLocalCreateOpen] = useState(false);
   const [search, setSearch] = useState("");
   const createOpen = controlledCreateOpen ?? localCreateOpen;
@@ -84,6 +102,44 @@ export function ProgramListSection({
       )}
 
       <div className={scrollable ? "min-h-0 flex-1 overflow-y-auto overscroll-contain pb-16 pr-1" : ""}>
+      {mode === "admin" && (
+        <div className="mb-4 space-y-3">
+          <Card className="border-orange-300/15 bg-orange-300/[0.04]" data-testid="admin-course-availability">
+            <CardContent className="p-4">
+              <p className="text-sm font-semibold text-white">
+                Courses are {courseAvailability?.available ? "available" : "coming soon"} to players.
+              </p>
+              <p className="mt-1 text-xs text-zinc-400">
+                To launch courses, set the single environment setting <code className="text-zinc-200">COURSES_AVAILABLE</code> to <code className="text-zinc-200">true</code>.
+              </p>
+            </CardContent>
+          </Card>
+          <Card className="border-white/10 bg-white/[0.025]" data-testid="admin-course-interest-list">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="font-heading text-sm font-black uppercase tracking-wide text-white">Players waiting for courses</h3>
+                <Badge variant="outline" className="border-white/15 text-zinc-300">{courseInterests.length}</Badge>
+              </div>
+              {courseInterests.length === 0 ? (
+                <p className="mt-3 text-xs text-zinc-500">No players have joined a course interest list yet.</p>
+              ) : (
+                <div className="mt-3 max-h-56 space-y-2 overflow-y-auto">
+                  {courseInterests.map((interest) => {
+                    const name = [interest.firstName, interest.lastName].filter(Boolean).join(" ").trim();
+                    return (
+                      <div key={interest.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-white/[0.07] pt-2 text-xs">
+                        <span className="font-medium text-zinc-100">{interest.courseTitle}</span>
+                        <span className="text-zinc-400">{name || interest.email || "Player"}{name && interest.email ? ` · ${interest.email}` : ""}</span>
+                        <time className="text-zinc-500">{interest.createdAt ? new Date(interest.createdAt).toLocaleDateString() : ""}</time>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
       {isLoading ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-xl" />)}

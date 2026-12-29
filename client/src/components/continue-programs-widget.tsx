@@ -23,6 +23,11 @@ export function ContinueProgramsWidget() {
   const { data: assigned } = useQuery<AssignedRow[]>({
     queryKey: ["/api/programs/discover/assigned"],
   });
+  const { data: courseAvailability, isFetching: courseAvailabilityFetching } = useQuery<{ available: boolean }>({
+    queryKey: ["/api/courses/availability"],
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
 
   if (isLoading) return null;
 
@@ -34,7 +39,9 @@ export function ContinueProgramsWidget() {
     else if (a.trainer) trainerByProgramId.set(a.programId, "your coach");
   });
 
-  const active = (enrollments ?? []).filter((e) => e.status === "active");
+  const active = (enrollments ?? []).filter((e) =>
+    e.status === "active" && (e.program.contentType !== "course" || (courseAvailability?.available === true && !courseAvailabilityFetching)),
+  );
 
   if (active.length === 0) {
     // Empty state — invite the user into the feature
@@ -48,14 +55,16 @@ export function ContinueProgramsWidget() {
             <Sparkles className="w-7 h-7 text-white" />
           </div>
           <div className="flex-1">
-            <h3 className="text-base font-bold">Start a Training Course</h3>
+            <h3 className="text-base font-bold">{courseAvailability?.available === true ? "Start a Training Course" : "Courses are coming soon"}</h3>
             <p className="text-sm text-muted-foreground mt-0.5">
-              Hand-built plans for handle, shooting, and finishing. Pick one and follow along.
+              {courseAvailability?.available === true
+                ? "Hand-built plans for handle, shooting, and finishing. Pick one and follow along."
+                : "Course lessons are being prepared. You can join an interest list from any course page."}
             </p>
           </div>
           <Link href="/courses">
             <Button size="sm" data-testid="button-browse-courses">
-              Browse courses
+              {courseAvailability?.available === true ? "Browse courses" : "See courses"}
               <ArrowRight className="w-4 h-4 ml-2" />
             </Button>
           </Link>

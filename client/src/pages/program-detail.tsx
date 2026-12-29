@@ -20,6 +20,7 @@ import {
   Sparkles,
   Users,
   Lock,
+  Bell,
 } from "lucide-react";
 import type { Program, ProgramItem, ProgramEnrollment, ProgramItemCompletion, Drill } from "@shared/schema";
 import { DayPlanGrid, ProgramStatRibbon } from "@/components/program-day-plan";
@@ -32,6 +33,8 @@ interface ProgramDetailResponse {
   completions: ProgramItemCompletion[];
   isLocked?: boolean;
   lockedDays?: number[];
+  coursesAvailable?: boolean;
+  isInterested?: boolean;
 }
 
 const difficultyColors: Record<string, string> = {
@@ -54,6 +57,13 @@ export default function ProgramDetailPage() {
   const { data, isLoading, isError } = useQuery<ProgramDetailResponse>({
     queryKey: ["/api/programs", slug],
     enabled: !!slug,
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
+  const courseAvailability = useQuery<{ available: boolean }>({
+    queryKey: ["/api/courses/availability"],
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 
   const { data: allDrills } = useQuery<Drill[]>({ queryKey: ["/api/drills"] });
@@ -89,6 +99,17 @@ export default function ProgramDetailPage() {
     },
     onError: () => toast({ title: "Couldn't enroll", description: "Try again in a moment.", variant: "destructive" }),
   });
+  const interest = useMutation({
+    mutationFn: async () => {
+      if (!data?.program.id) throw new Error("No course");
+      return await apiRequest("POST", `/api/courses/${data.program.id}/interest`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/programs", slug] });
+      toast({ title: "You're on the list", description: "We'll keep your interest saved for this course." });
+    },
+    onError: () => toast({ title: "Couldn't save your interest", description: "Try again in a moment.", variant: "destructive" }),
+  });
 
   const completedItemIds = useMemo(
     () => new Set((data?.completions ?? []).map((c) => c.programItemId)),
@@ -119,11 +140,53 @@ export default function ProgramDetailPage() {
 
   const { program, items, enrollment, isLocked, lockedDays = [] } = data;
   const isCourse = program.contentType === "course" || isCourseRoute;
+  if (isCourse && (courseAvailability.isLoading || courseAvailability.isFetching)) {
+    return <div className="mx-auto max-w-3xl space-y-4 px-4 py-12" data-testid="state-course-availability-check"><Skeleton className="h-12 w-48" /><Skeleton className="h-56 rounded-2xl" /></div>;
+  }
+  if (isCourse && courseAvailability.isError) {
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-12 text-center" data-testid="state-course-availability-error">
+        <h1 className="text-2xl font-bold">Course availability could not be checked</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Course lessons stay hidden until availability can be confirmed.</p>
+        <Link href="/courses"><Button className="mt-5">Back to Courses</Button></Link>
+      </main>
+    );
+  }
   const accent = program.accentColor || "#f97316";
   const completedCount = completedItemIds.size;
   const totalItems = items.length;
   const pct = totalItems > 0 ? Math.round((completedCount / totalItems) * 100) : 0;
   const totalDays = program.lengthDays;
+
+  if (isCourse && courseAvailability.data?.available !== true) {
+    return (
+      <main className="mx-auto flex min-h-[70vh] max-w-3xl flex-col justify-center px-4 py-12 sm:px-6" data-testid="page-course-coming-soon">
+        <Link href="/courses" className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="h-4 w-4" /> All Courses
+        </Link>
+        <Card className="border-orange-400/25 bg-zinc-950">
+          <CardContent className="p-6 text-center sm:p-10">
+            <Badge className="mb-4 border-orange-300/30 bg-orange-400/10 text-orange-200">Coming soon</Badge>
+            <h1 className="font-heading text-3xl font-black uppercase tracking-wide text-white" data-testid="text-program-title">{program.title}</h1>
+            {program.tagline && <p className="mx-auto mt-3 max-w-xl text-muted-foreground">{program.tagline}</p>}
+            <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-zinc-300">
+              Course videos and lessons are being prepared. Keep training with unlimited workouts, the full drill library, and Coach P.
+            </p>
+            {program.description && <p className="mx-auto mt-3 max-w-xl text-xs leading-relaxed text-muted-foreground">{program.description}</p>}
+            <Button
+              className="mt-6 min-w-40 bg-orange-400 font-bold text-zinc-950 hover:bg-orange-300"
+              onClick={() => interest.mutate()}
+              disabled={Boolean(data.isInterested) || interest.isPending}
+              data-testid="button-notify-course"
+            >
+              <Bell className="mr-2 h-4 w-4" />
+              {data.isInterested ? "You're on the list" : interest.isPending ? "Saving…" : "Notify me"}
+            </Button>
+          </CardContent>
+        </Card>
+      </main>
+    );
+  }
 
   if (isCourse) {
     return (
