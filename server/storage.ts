@@ -113,6 +113,7 @@ import { orderWorkoutDrillEntries } from "@shared/workout-builder-taxonomy";
 import { DRILL_TAG_CATALOG_IDS } from "../shared/drill-tag-catalog";
 import { generateAiDrill } from "./ai-drill-generator";
 import { getCohortWorkoutEditDisposition } from "./custom-workout";
+import { buildTrainingSessionDurationUpdates } from "@shared/training-session-edit";
 
 export type AdminUserListItem = {
   id: string;
@@ -227,6 +228,18 @@ export interface IStorage {
   getTrainingLog(id: string): Promise<TrainingLog | undefined>;
   createTrainingLog(log: InsertTrainingLog): Promise<TrainingLog>;
   updateTrainingLog(id: string, updates: Partial<InsertTrainingLog>): Promise<TrainingLog>;
+  createPastTrainingSession(input: {
+    userId: string;
+    workoutSessionId: string;
+    duration: number;
+    completedAt: Date;
+  }): Promise<TrainingLog>;
+  updateTrainingSessionDetails(
+    userId: string,
+    logId: string,
+    completedAt: Date,
+    duration: number,
+  ): Promise<TrainingLog[] | undefined>;
   deleteTrainingLog(id: string): Promise<boolean>;
 
   // Custom workout requests
@@ -1394,6 +1407,56 @@ export class DatabaseStorage {
       .where(eq(trainingLogs.id, id))
       .returning();
     return updated;
+  }
+
+  async createPastTrainingSession(input: {
+    userId: string;
+    workoutSessionId: string;
+    duration: number;
+    completedAt: Date;
+  }): Promise<TrainingLog> {
+    const [created] = await db.insert(trainingLogs).values({
+      userId: input.userId,
+      workoutSessionId: input.workoutSessionId,
+      drillId: null,
+      duration: input.duration,
+      completedAt: input.completedAt,
+    }).returning();
+    return created;
+  }
+
+  async updateTrainingSessionDetails(
+    userId: string,
+    logId: string,
+    completedAt: Date,
+    duration: number,
+  ): Promise<TrainingLog[] | undefined> {
+    return db.transaction(async (tx) => {
+      const [anchor] = await tx.select()
+        .from(trainingLogs)
+        .where(and(eq(trainingLogs.id, logId), eq(trainingLogs.userId, userId)))
+        .for("update");
+      if (!anchor) return undefined;
+
+      const sessionLogs = anchor.workoutSessionId
+        ? await tx.select().from(trainingLogs).where(and(
+            eq(trainingLogs.userId, userId),
+            eq(trainingLogs.workoutSessionId, anchor.workoutSessionId),
+          )).orderBy(asc(trainingLogs.completedAt), asc(trainingLogs.id)).for("update")
+        : [anchor];
+      const durationUpdates = buildTrainingSessionDurationUpdates(sessionLogs, duration);
+      const durationById = new Map(durationUpdates.map((update) => [update.id, update.duration]));
+      const updatedLogs: TrainingLog[] = [];
+
+      for (const log of sessionLogs) {
+        const [updated] = await tx.update(trainingLogs)
+          .set({ completedAt, duration: durationById.get(log.id) ?? 0 })
+          .where(and(eq(trainingLogs.id, log.id), eq(trainingLogs.userId, userId)))
+          .returning();
+        if (updated) updatedLogs.push(updated);
+      }
+      return updatedLogs;
+    });
   }
 
   async deleteTrainingLog(id: string): Promise<boolean> {

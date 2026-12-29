@@ -588,6 +588,12 @@ export default function TrainingLogPage() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [returnToViewAfterEdit, setReturnToViewAfterEdit] = useState(false);
   const [editLogDuration, setEditLogDuration] = useState(0);
+  const [editLogDate, setEditLogDate] = useState(() => format(new Date(), "yyyy-MM-dd"));
+  const [editLogTime, setEditLogTime] = useState(() => format(new Date(), "HH:mm"));
+  const [isPastSessionOpen, setIsPastSessionOpen] = useState(false);
+  const [pastSessionDate, setPastSessionDate] = useState(() => format(new Date(), "yyyy-MM-dd"));
+  const [pastSessionTime, setPastSessionTime] = useState(() => format(new Date(), "HH:mm"));
+  const [pastSessionDuration, setPastSessionDuration] = useState(30);
   const [editLogNotes, setEditLogNotes] = useState("");
   const [editLogMetrics, setEditLogMetrics] = useState<Record<string, number>>({});
   const [editLogShotLocation, setEditLogShotLocation] = useState<string | null>(null);
@@ -1086,6 +1092,10 @@ export default function TrainingLogPage() {
     mutationFn: async (data: { 
       id: string; 
       duration: number; 
+      sessionDate: string;
+      sessionTime: string;
+      sessionDuration: number;
+      timeZone: string;
       notes: string; 
       metrics: Array<{ metricId: string; value: number }>;
       shotLocation?: string | null;
@@ -1094,6 +1104,10 @@ export default function TrainingLogPage() {
     }) => {
       return await apiRequest("PUT", `/api/training-logs/${data.id}`, {
         duration: data.duration,
+        sessionDate: data.sessionDate,
+        sessionTime: data.sessionTime,
+        sessionDuration: data.sessionDuration,
+        timeZone: data.timeZone,
         notes: data.notes,
         metrics: data.metrics,
         shotLocation: data.shotLocation,
@@ -1106,7 +1120,14 @@ export default function TrainingLogPage() {
       queryClient.invalidateQueries({ queryKey: ['/api/training-logs', viewEditLogId] });
       queryClient.invalidateQueries({ queryKey: ['/api/stats/overview'] });
       queryClient.invalidateQueries({ queryKey: ['/api/stats/weekly'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/stats/by-category'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/stats/shots'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/stats/dashboard-training'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/stats/trends'] });
       queryClient.invalidateQueries({ queryKey: ['/api/stats/shot-heatmap-baselines'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/streak/weekly-goal'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/streak/me'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/hub/recommendation'] });
       toast({ title: "Training log updated" });
       setViewEditLogId(null);
       setIsEditMode(false);
@@ -1114,6 +1135,33 @@ export default function TrainingLogPage() {
     },
     onError: () => {
       toast({ title: "Failed to update log", variant: "destructive" });
+    },
+  });
+
+  const createPastSessionMutation = useMutation({
+    mutationFn: async (data: { date: string; time: string; duration: number; timeZone: string }) =>
+      apiRequest("POST", "/api/training-logs/past-session", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/training-logs'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/stats/overview'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/stats/weekly'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/stats/by-category'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/stats/shots'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/stats/dashboard-training'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/stats/trends'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/stats/shot-heatmap-baselines'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/streak/weekly-goal'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/streak/me'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/hub/recommendation'] });
+      setIsPastSessionOpen(false);
+      toast({ title: "Past workout added" });
+    },
+    onError: (error) => {
+      toast({
+        title: "Could not add past workout",
+        description: error instanceof Error ? error.message : "Check the date and duration, then try again.",
+        variant: "destructive",
+      });
     },
   });
 
@@ -1161,7 +1209,12 @@ export default function TrainingLogPage() {
     setViewEditLogId(log.id);
     setIsEditMode(true);
     setReturnToViewAfterEdit(false);
-    setEditLogDuration(log.duration);
+    const sessionLogs = log.workoutSessionId
+      ? (logs ?? []).filter((entry) => entry.workoutSessionId === log.workoutSessionId)
+      : [log];
+    setEditLogDuration(sessionLogs.reduce((total, entry) => total + (entry.duration || 0), 0));
+    setEditLogDate(log.completedAt ? format(new Date(log.completedAt), "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd"));
+    setEditLogTime(log.completedAt ? format(new Date(log.completedAt), "HH:mm") : format(new Date(), "HH:mm"));
     setEditLogNotes(log.notes || "");
     setEditLogMetrics({});
     setEditLogShotLocation(log.shotLocation || null);
@@ -1183,6 +1236,15 @@ export default function TrainingLogPage() {
   // Save edited log
   const saveEditedLog = async () => {
     if (!viewEditLogId || editDrillMetricsLoading) return;
+
+    if (!editLogDate || !editLogTime || !Number.isInteger(editLogDuration) || editLogDuration < 1 || editLogDuration > 300) {
+      toast({
+        title: "Check the workout details",
+        description: "Choose a date and start time, and enter a duration from 1 to 300 minutes.",
+        variant: "destructive",
+      });
+      return;
+    }
 
     const shotsMade = isEditingShootingDrill ? currentEditedShotsMade : editLogShotsMade;
     const shotsAttempted = isEditingShootingDrill ? currentEditedShotsAttempted : editLogShotsAttempted;
@@ -1209,11 +1271,33 @@ export default function TrainingLogPage() {
     updateLogMutation.mutate({
       id: viewEditLogId,
       duration: editLogDuration,
+      sessionDate: editLogDate,
+      sessionTime: editLogTime,
+      sessionDuration: editLogDuration,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
       notes: editLogNotes,
       metrics: metricsArray,
       shotLocation: editLogShotLocation,
       shotsAttempted,
       shotsMade,
+    });
+  };
+
+  const savePastSession = () => {
+    if (!pastSessionDate || !pastSessionTime || !Number.isInteger(pastSessionDuration)
+      || pastSessionDuration < 1 || pastSessionDuration > 300) {
+      toast({
+        title: "Check the workout details",
+        description: "Choose a date and start time, and enter a duration from 1 to 300 minutes.",
+        variant: "destructive",
+      });
+      return;
+    }
+    createPastSessionMutation.mutate({
+      date: pastSessionDate,
+      time: pastSessionTime,
+      duration: pastSessionDuration,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
     });
   };
 
@@ -2580,7 +2664,8 @@ export default function TrainingLogPage() {
   const groupSessionLogsByDrill = (sessionLogs: TrainingLogWithMetricsResponse[]) => {
     const groups = new Map<string, TrainingLogWithMetricsResponse[]>();
     sessionLogs.forEach((log) => {
-      const drillId = log.drillId ?? "unknown";
+      if (!log.drillId) return;
+      const drillId = log.drillId;
       const drillLogs = groups.get(drillId) ?? [];
       drillLogs.push(log);
       groups.set(drillId, drillLogs);
@@ -4789,6 +4874,23 @@ export default function TrainingLogPage() {
             <DialogDescription>Browse training records by date and open workouts to review their drills and rounds.</DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-14 sm:px-6 sm:pb-6">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="font-heading text-sm font-black uppercase tracking-[0.14em] text-white">Training History</h2>
+            <Button
+              type="button"
+              onClick={() => {
+                setPastSessionDate(format(new Date(), "yyyy-MM-dd"));
+                setPastSessionTime(format(new Date(), "HH:mm"));
+                setPastSessionDuration(30);
+                setIsPastSessionOpen(true);
+              }}
+              className="h-9 shrink-0 gap-2 rounded-full bg-[#ff7a1a] px-3 text-xs font-bold text-black hover:bg-[#ff9147]"
+              data-testid="button-log-past-session"
+            >
+              <Plus className="h-4 w-4" />
+              Log Past Session
+            </Button>
+          </div>
           {logsLoading ? (
             <div className="space-y-5" data-testid="training-history-loading">
               {[...Array(5)].map((_, i) => (
@@ -4810,7 +4912,9 @@ export default function TrainingLogPage() {
               {Object.entries(groupedLogs)
                 .sort(([a], [b]) => new Date(b).getTime() - new Date(a).getTime())
                 .map(([date, logGroups]) => {
-                  const totalLogs = logGroups.reduce((sum, g) => sum + g.logs.length, 0);
+                  const totalLogs = logGroups.reduce((sum, group) => (
+                    sum + group.logs.filter((log) => Boolean(log.drillId)).length
+                  ), 0);
                   return (
                     <div key={date} className="relative">
                       <div className="mb-2 flex items-center gap-3 sm:mb-3">
@@ -4842,7 +4946,7 @@ export default function TrainingLogPage() {
                             
                             const sessionShotData = aggregateShotData(group.logs);
                             const uniqueDrillCount = groupSessionLogsByDrill(group.logs).length;
-                            const totalRounds = group.logs.length;
+                            const totalRounds = group.logs.filter((log) => Boolean(log.drillId)).length;
                             const sessionDuration = formatDuration(group.logs.reduce((sum, log) => sum + log.duration, 0));
                             const sessionDate = group.logs[0]?.completedAt
                               ? new Date(group.logs[0].completedAt)
@@ -4874,7 +4978,9 @@ export default function TrainingLogPage() {
                                           Workout Session
                                         </span>
                                         <span className="min-w-0 truncate text-[11px] font-semibold text-zinc-500">
-                                          {uniqueDrillCount} drill{uniqueDrillCount > 1 ? "s" : ""} · {totalRounds} round{totalRounds > 1 ? "s" : ""}
+                                          {uniqueDrillCount > 0
+                                            ? `${uniqueDrillCount} drill${uniqueDrillCount > 1 ? "s" : ""} · ${totalRounds} round${totalRounds > 1 ? "s" : ""}`
+                                            : "Duration recorded"}
                                         </span>
                                       </button>
                                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-11 text-xs text-zinc-500">
@@ -5222,6 +5328,11 @@ export default function TrainingLogPage() {
                         </section>
                       );
                     })}
+                    {historySessionDrillGroups.length === 0 && (
+                      <p className="rounded-xl border border-black/10 bg-zinc-50 p-4 text-sm text-zinc-500">
+                        Session duration only; no drill or stat details were recorded.
+                      </p>
+                    )}
                   </div>
                 </>
               ) : (
@@ -5229,6 +5340,69 @@ export default function TrainingLogPage() {
               )}
             </DialogContent>
           </Dialog>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isPastSessionOpen} onOpenChange={setIsPastSessionOpen}>
+        <DialogContent
+          overlayClassName="z-[130] bg-black/65"
+          className="z-[140] max-w-md border border-black/10 bg-white text-zinc-900 shadow-[0_24px_70px_rgba(0,0,0,.55)]"
+          data-testid="dialog-past-session"
+        >
+          <DialogHeader>
+            <DialogTitle className="font-heading font-black uppercase tracking-wide">Log a Past Session</DialogTitle>
+            <DialogDescription>Record when you trained and how long the session lasted.</DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2">
+            <div className="space-y-2">
+              <label htmlFor="input-past-session-date" className="text-sm font-medium">Workout date</label>
+              <Input
+                id="input-past-session-date"
+                type="date"
+                max={format(new Date(), "yyyy-MM-dd")}
+                value={pastSessionDate}
+                onChange={(event) => setPastSessionDate(event.target.value)}
+                data-testid="input-past-session-date"
+              />
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="input-past-session-time" className="text-sm font-medium">Start time</label>
+              <Input
+                id="input-past-session-time"
+                type="time"
+                value={pastSessionTime}
+                onChange={(event) => setPastSessionTime(event.target.value)}
+                data-testid="input-past-session-time"
+              />
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <label htmlFor="input-past-session-duration" className="text-sm font-medium">Total duration (minutes)</label>
+              <Input
+                id="input-past-session-duration"
+                type="number"
+                min={1}
+                max={300}
+                step={1}
+                value={pastSessionDuration}
+                onChange={(event) => setPastSessionDuration(Number.parseInt(event.target.value, 10) || 0)}
+                data-testid="input-past-session-duration"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setIsPastSessionOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={savePastSession}
+              disabled={createPastSessionMutation.isPending}
+              className="bg-[#ff7a1a] font-bold text-black hover:bg-[#ff9147]"
+              data-testid="button-save-past-session"
+            >
+              {createPastSessionMutation.isPending ? "Saving…" : "Save Session"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -5247,10 +5421,14 @@ export default function TrainingLogPage() {
               {isEditMode
                 ? <Pencil className={`h-5 w-5 ${isHistoryOpen ? "text-[#c2410c]" : ""}`} />
                 : <Eye className={`h-5 w-5 ${isHistoryOpen ? "text-[#c2410c]" : ""}`} />}
-              {isEditMode ? "Edit Training Log" : "Training Log Details"}
+              {isEditMode
+                ? viewEditLog?.workoutSessionId ? "Edit Workout Session" : "Edit Training Log"
+                : "Training Log Details"}
             </DialogTitle>
             <DialogDescription className={isHistoryOpen ? "text-[#716c63]" : ""}>
-              {viewEditLog && getDrillTitle(viewEditLog.drillId ?? "")}
+              {viewEditLog?.workoutSessionId
+                ? "Date, start time, and duration apply to every drill in this session."
+                : viewEditLog && getDrillTitle(viewEditLog.drillId ?? "")}
             </DialogDescription>
           </DialogHeader>
           
@@ -5264,15 +5442,17 @@ export default function TrainingLogPage() {
             <div className="space-y-4 pt-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className={`text-sm font-medium ${isHistoryOpen ? "text-[#514b43]" : ""}`}>Duration (min)</label>
+                  <label className={`text-sm font-medium ${isHistoryOpen ? "text-[#514b43]" : ""}`}>Total duration (min)</label>
                   {isEditMode ? (
                     <Input
-                      type="text"
+                      type="number"
                       inputMode="numeric"
-                      pattern="[0-9]*"
+                      min={1}
+                      max={300}
+                      step={1}
                       value={editLogDuration || ''}
                       onChange={(e) => setEditLogDuration(parseInt(e.target.value) || 0)}
-                      placeholder="0"
+                      placeholder="30"
                       className={isHistoryOpen ? "border-[#d2c6b6] bg-white text-[#25231f] placeholder:text-[#8a8176] focus-visible:ring-[#c2410c]" : ""}
                       data-testid="input-edit-duration"
                     />
@@ -5283,6 +5463,33 @@ export default function TrainingLogPage() {
                     </div>
                   )}
                 </div>
+                {isEditMode && (
+                  <>
+                    <div className="space-y-2">
+                      <label htmlFor="input-edit-session-date" className={`text-sm font-medium ${isHistoryOpen ? "text-[#514b43]" : ""}`}>Workout date</label>
+                      <Input
+                        id="input-edit-session-date"
+                        type="date"
+                        max={format(new Date(), "yyyy-MM-dd")}
+                        value={editLogDate}
+                        onChange={(event) => setEditLogDate(event.target.value)}
+                        className={isHistoryOpen ? "border-[#d2c6b6] bg-white text-[#25231f]" : ""}
+                        data-testid="input-edit-session-date"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label htmlFor="input-edit-session-time" className={`text-sm font-medium ${isHistoryOpen ? "text-[#514b43]" : ""}`}>Start time</label>
+                      <Input
+                        id="input-edit-session-time"
+                        type="time"
+                        value={editLogTime}
+                        onChange={(event) => setEditLogTime(event.target.value)}
+                        className={isHistoryOpen ? "border-[#d2c6b6] bg-white text-[#25231f]" : ""}
+                        data-testid="input-edit-session-time"
+                      />
+                    </div>
+                  </>
+                )}
               </div>
 
               {!viewEditLog.workoutSessionId && (

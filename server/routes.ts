@@ -129,6 +129,11 @@ import { NOTIFICATION_CATALOG } from "@shared/notification-catalog";
 import { selectHubRecommendation, type HubRecommendationCandidate } from "./hub-recommendations";
 import type { HubRecommendationResponse } from "@shared/hub-recommendations";
 import {
+  isTrainingLogOwnedByUser,
+  isValidTrainingSessionDuration,
+  resolveTrainingSessionEdit,
+} from "@shared/training-session-edit";
+import {
   ADMIN_SHOOTING_COHORT_STATUSES,
   shootingCohortApplicationSchema,
   shootingCohortAssessmentSchema,
@@ -6248,6 +6253,25 @@ ${JSON.stringify(catalogForPrompt)}
     }
   });
 
+  app.post("/api/training-logs/past-session", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const sessionEdit = resolveTrainingSessionEdit(req.body);
+      if (!sessionEdit.success) return res.status(400).json({ message: sessionEdit.message });
+
+      const log = await storage.createPastTrainingSession({
+        userId,
+        workoutSessionId: randomUUID(),
+        duration: sessionEdit.duration,
+        completedAt: sessionEdit.completedAt,
+      });
+      res.status(201).json(log);
+    } catch (error) {
+      console.error("Error creating past training session:", error);
+      res.status(500).json({ message: "Failed to create past training session" });
+    }
+  });
+
   // Bulk save training logs (used by finish-workout for speed)
   app.post("/api/training-logs/bulk", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
@@ -6461,22 +6485,71 @@ ${JSON.stringify(catalogForPrompt)}
       if (!log) {
         return res.status(404).json({ message: "Training log not found" });
       }
-      if (log.userId !== userId) {
+      if (!isTrainingLogOwnedByUser(log, userId)) {
         return res.status(403).json({ message: "Access denied" });
       }
-      const { duration, score, notes, reps, sets, metrics, shotLocation, shotsAttempted, shotsMade } = req.body;
+      const {
+        duration,
+        score,
+        notes,
+        reps,
+        sets,
+        metrics,
+        shotLocation,
+        shotsAttempted,
+        shotsMade,
+        sessionDate,
+        sessionTime,
+        sessionDuration,
+        timeZone,
+      } = req.body;
+      const hasSessionDetails = sessionDate !== undefined
+        || sessionTime !== undefined
+        || sessionDuration !== undefined
+        || timeZone !== undefined;
       if (shotsMade !== undefined && shotsAttempted !== undefined &&
           shotsMade !== null && shotsAttempted !== null &&
           shotsMade > shotsAttempted) {
         return res.status(400).json({ message: "Shots made cannot exceed shots attempted" });
       }
-      const updated = await storage.updateTrainingLog(req.params.id, { duration, score, notes, reps, sets, shotLocation, shotsAttempted, shotsMade });
+      if (duration !== undefined && !isValidTrainingSessionDuration(duration)) {
+        return res.status(400).json({ message: "Duration must be between 1 and 300 minutes." });
+      }
+      let updatedSessionLogs: Awaited<ReturnType<typeof storage.updateTrainingSessionDetails>> | undefined;
+      if (hasSessionDetails) {
+        const sessionEdit = resolveTrainingSessionEdit({
+          date: sessionDate,
+          time: sessionTime,
+          duration: sessionDuration,
+          timeZone,
+        });
+        if (!sessionEdit.success) return res.status(400).json({ message: sessionEdit.message });
+        updatedSessionLogs = await storage.updateTrainingSessionDetails(
+          userId,
+          req.params.id,
+          sessionEdit.completedAt,
+          sessionEdit.duration,
+        );
+        if (!updatedSessionLogs?.length) {
+          return res.status(404).json({ message: "Training log not found" });
+        }
+      }
+      const updated = await storage.updateTrainingLog(req.params.id, {
+        ...(hasSessionDetails ? {} : { duration }),
+        score,
+        notes,
+        reps,
+        sets,
+        shotLocation,
+        shotsAttempted,
+        shotsMade,
+      });
       if (metrics && Array.isArray(metrics)) {
         await storage.saveTrainingLogMetrics(req.params.id, metrics);
       }
       
       const prMetrics: { metricName: string; value: number }[] = [];
-      const s = updated || log;
+      const s = updated || updatedSessionLogs?.find((entry) => entry.id === req.params.id) || log;
       if (s.score && s.score > 0) prMetrics.push({ metricName: "Score", value: s.score });
       if (s.shotsMade && s.shotsMade > 0) prMetrics.push({ metricName: "Shots Made", value: s.shotsMade });
       if (s.duration && s.duration > 0) prMetrics.push({ metricName: "Duration (min)", value: s.duration });
@@ -6489,7 +6562,7 @@ ${JSON.stringify(catalogForPrompt)}
         try { if (log.drillId) await storage.checkAndCreateDrillPRs(userId, log.drillId, req.params.id, prMetrics); } catch (e) { console.error("PR check error:", e); }
       }
       
-      res.json(updated);
+      res.json(updated || updatedSessionLogs?.find((entry) => entry.id === req.params.id));
     } catch (error) {
       console.error("Error updating training log:", error);
       res.status(500).json({ message: "Failed to update training log" });
