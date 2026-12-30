@@ -12,7 +12,6 @@ export type FreeShootSummary = {
 };
 
 export type FreeShootTrainingLogEntry = {
-  drillId: string;
   duration: number;
   workoutSessionId: string;
   shotLocation: string;
@@ -72,11 +71,9 @@ export function isValidFreeShootDuration(minutes: number): boolean {
 
 export function buildFreeShootTrainingLogEntries(
   shots: FreeShootShots,
-  drillId: string,
   duration: number,
   workoutSessionId: string,
 ): FreeShootTrainingLogEntry[] {
-  if (!drillId.trim()) throw new Error("Choose the drill for this session.");
   if (!isValidFreeShootDuration(duration)) throw new Error("Workout duration must be between 1 and 300 minutes.");
   const zones = Object.entries(shots);
   if (zones.length === 0) throw new Error("Add at least one court-zone result before saving.");
@@ -85,7 +82,6 @@ export function buildFreeShootTrainingLogEntries(
   }
 
   return zones.map(([shotLocation, totals], index) => ({
-    drillId,
     duration: index === 0 ? duration : 0,
     workoutSessionId,
     shotLocation,

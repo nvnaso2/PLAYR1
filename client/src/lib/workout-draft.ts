@@ -4,6 +4,12 @@ export const WORKOUT_RETURN_TO_KEY = "playr1_workout_return_to";
 
 export type WorkoutDraftMode = "complete" | "track";
 
+export type FreeShootWorkoutDraft = {
+  shots: Record<string, { made: number; attempted: number }>;
+  sessionDate: string;
+  durationInput: string;
+};
+
 export type WorkoutDraft = {
   version: 1;
   paused: boolean;
@@ -21,6 +27,7 @@ export type WorkoutDraft = {
   pendingProgramCompletion: { enrollmentId: string; programItemId: string } | null;
   pendingCohortCheckIn: number | null;
   returnTo: string | null;
+  freeShoot?: FreeShootWorkoutDraft;
 };
 
 export type WorkoutDraftSummary = {
@@ -29,6 +36,7 @@ export type WorkoutDraftSummary = {
   completedCount: number;
   totalCount: number;
   elapsedMs: number;
+  freeShoot?: { made: number; attempted: number; zones: number };
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -51,6 +59,27 @@ function stringRecord(value: unknown): Record<string, string> {
   }, {});
 }
 
+function parseFreeShootWorkoutDraft(value: unknown): FreeShootWorkoutDraft | undefined {
+  if (!isRecord(value) || !isRecord(value.shots)) return undefined;
+  const shots = Object.entries(value.shots).reduce<FreeShootWorkoutDraft["shots"]>((record, [zone, item]) => {
+    if (!isRecord(item)) return record;
+    const made = item.made;
+    const attempted = item.attempted;
+    if (
+      typeof made === "number" && Number.isSafeInteger(made) && made >= 0
+      && typeof attempted === "number" && Number.isSafeInteger(attempted) && attempted >= made
+    ) {
+      record[zone] = { made, attempted };
+    }
+    return record;
+  }, {});
+  return {
+    shots,
+    sessionDate: typeof value.sessionDate === "string" ? value.sessionDate : "",
+    durationInput: typeof value.durationInput === "string" ? value.durationInput : "1",
+  };
+}
+
 export function normalizeWorkoutReturnTo(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const path = value.trim();
@@ -67,9 +96,10 @@ function notifyDraftChanged() {
 export function parseWorkoutDraft(raw: string, now = Date.now()): WorkoutDraft | null {
   try {
     const value: unknown = JSON.parse(raw);
-    if (!isRecord(value) || !Array.isArray(value.workoutEntries) || value.workoutEntries.length === 0) {
-      return null;
-    }
+    if (!isRecord(value)) return null;
+    const freeShoot = parseFreeShootWorkoutDraft(value.freeShoot);
+    const workoutEntries = Array.isArray(value.workoutEntries) ? value.workoutEntries : [];
+    if (workoutEntries.length === 0 && !freeShoot) return null;
 
     const paused = value.paused === true;
     const storedStartTime = typeof value.workoutStartTime === "number" && Number.isFinite(value.workoutStartTime)
@@ -92,7 +122,7 @@ export function parseWorkoutDraft(raw: string, now = Date.now()): WorkoutDraft |
     return {
       version: 1,
       paused,
-      workoutEntries: value.workoutEntries,
+      workoutEntries,
       workoutStartTime: paused ? null : storedStartTime,
       elapsedOffsetMs: storedOffset,
       drillStartTimes: numberRecord(value.drillStartTimes),
@@ -116,6 +146,7 @@ export function parseWorkoutDraft(raw: string, now = Date.now()): WorkoutDraft |
         ? value.pendingCohortCheckIn
         : null,
       returnTo: normalizeWorkoutReturnTo(value.returnTo),
+      ...(freeShoot ? { freeShoot } : {}),
     };
   } catch {
     return null;
@@ -155,6 +186,20 @@ export function clearWorkoutDraft(): boolean {
 }
 
 export function getWorkoutDraftSummary(draft: WorkoutDraft): WorkoutDraftSummary {
+  if (draft.freeShoot) {
+    const makes = Object.values(draft.freeShoot.shots).reduce((sum, zone) => sum + zone.made, 0);
+    const attempted = Object.values(draft.freeShoot.shots).reduce((sum, zone) => sum + zone.attempted, 0);
+    const zones = Object.keys(draft.freeShoot.shots).length;
+    return {
+      workoutName: draft.activeWorkoutName,
+      mode: "track",
+      completedCount: zones,
+      totalCount: zones,
+      elapsedMs: draft.elapsedOffsetMs,
+      freeShoot: { made: makes, attempted, zones },
+    };
+  }
+
   const entries = draft.workoutEntries.map((value, index) => {
     const entry = isRecord(value) ? value : {};
     const key = typeof entry.courseEntryKey === "string"

@@ -129,6 +129,7 @@ import {
   WORKOUT_DRAFT_CHANGE_EVENT,
   WORKOUT_RETURN_TO_KEY,
   normalizeWorkoutReturnTo,
+  type FreeShootWorkoutDraft,
 } from "@/lib/workout-draft";
 import { DrillDetailScreen } from "@/pages/drill";
 import { WorkoutPreviewCard } from "@/components/workout-preview-card";
@@ -312,6 +313,9 @@ export default function TrainingLogPage() {
   const [selectedDrillIds, setSelectedDrillIds] = useState<Set<string>>(new Set());
   const [workoutInProgress, setWorkoutInProgress] = useState(false);
   const [workoutPaused, setWorkoutPaused] = useState(false);
+  const [showFreeShotMode, setShowFreeShotMode] = useState(false);
+  const [freeShootDraft, setFreeShootDraft] = useState<FreeShootWorkoutDraft | null>(null);
+  const [freeShootElapsedMs, setFreeShootElapsedMs] = useState(0);
   const [workoutEntries, setWorkoutEntries] = useState<WorkoutDrillEntry[]>([]);
   const [workoutMode, setWorkoutMode] = useState<WorkoutMode>("track");
   const { data: accountProfile } = useQuery<{ preferredWorkoutLoggingMode?: WorkoutMode | null }>({ queryKey: ["/api/profile"] });
@@ -420,6 +424,14 @@ export default function TrainingLogPage() {
     const draft = readWorkoutDraft();
     if (!draft) return;
 
+    if (draft.freeShoot) {
+      setFreeShootDraft(draft.freeShoot);
+      setFreeShootElapsedMs(draft.elapsedOffsetMs);
+      setWorkoutPaused(draft.paused);
+      setShowFreeShotMode(!draft.paused);
+      return;
+    }
+
     setWorkoutEntries(draft.workoutEntries as WorkoutDrillEntry[]);
     setWorkoutInProgress(!draft.paused);
     setWorkoutPaused(draft.paused);
@@ -444,7 +456,17 @@ export default function TrainingLogPage() {
   useEffect(() => {
     if (new URLSearchParams(searchParams).get("resumeWorkout") !== "1") return;
     const draft = readWorkoutDraft();
-    if (draft?.paused) {
+    if (draft?.paused && draft.freeShoot) {
+      saveWorkoutDraft({
+        ...draft,
+        paused: false,
+        workoutStartTime: Date.now(),
+      });
+      setFreeShootDraft(draft.freeShoot);
+      setFreeShootElapsedMs(draft.elapsedOffsetMs);
+      setWorkoutPaused(false);
+      setShowFreeShotMode(true);
+    } else if (draft?.paused) {
       setWorkoutEntries(draft.workoutEntries as WorkoutDrillEntry[]);
       setDrillStartTimes(draft.drillStartTimes);
       setWorkoutMode(draft.workoutMode);
@@ -557,7 +579,6 @@ export default function TrainingLogPage() {
   };
   
   // Free Shoot / Live Record state
-  const [showFreeShotMode, setShowFreeShotMode] = useState(false);
   const [recordingEntryIndex, setRecordingEntryIndex] = useState<number | null>(null);
 
   useEffect(() => {
@@ -3408,7 +3429,12 @@ export default function TrainingLogPage() {
                 <button
                   type="button"
                   className="group flex min-h-[94px] cursor-pointer flex-row items-center gap-2.5 rounded-xl border border-zinc-700/70 bg-zinc-900 p-3 text-left text-zinc-100 transition hover:border-zinc-500 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] sm:min-h-[132px] sm:flex-col sm:items-start sm:gap-3 sm:p-4"
-                  onClick={() => setShowFreeShotMode(true)}
+                  onClick={() => {
+                    if (refuseToReplacePausedWorkout()) return;
+                    setFreeShootDraft(null);
+                    setFreeShootElapsedMs(0);
+                    setShowFreeShotMode(true);
+                  }}
                   data-testid="action-free-shoot"
                   aria-label="Start free shoot"
                 >
@@ -5719,9 +5745,71 @@ export default function TrainingLogPage() {
       {/* Free Shoot Mode — full-screen overlay */}
       {showFreeShotMode && (
         <FreeShotMode
-          onClose={() => setShowFreeShotMode(false)}
-          drills={allDrills}
-          drillsLoading={handlzDrillsLoading || personalDrillsLoading || communityDrillsLoading}
+          initialShots={freeShootDraft?.shots}
+          initialSessionDate={freeShootDraft?.sessionDate}
+          initialDurationInput={freeShootDraft?.durationInput}
+          initialElapsedMs={freeShootElapsedMs}
+          onClose={() => {
+            clearWorkoutDraft();
+            setFreeShootDraft(null);
+            setFreeShootElapsedMs(0);
+            setWorkoutPaused(false);
+            setWorkoutInProgress(false);
+            setShowFreeShotMode(false);
+          }}
+          onSaveAndExit={(draft) => {
+            const existingDraft = readWorkoutDraft();
+            if (existingDraft?.paused && !existingDraft.freeShoot) {
+              toast({
+                title: "A workout is already paused",
+                description: "Resume or discard it before saving Free Shoot.",
+                variant: "destructive",
+              });
+              return false;
+            }
+            const saved = saveWorkoutDraft({
+              version: 1,
+              paused: true,
+              workoutEntries: [],
+              workoutStartTime: Date.now(),
+              elapsedOffsetMs: draft.elapsedMs,
+              drillStartTimes: {},
+              workoutMode: "track",
+              quickCompletedDrillIds: [],
+              trackedEntryIndexes: [],
+              selectedTrackRoundByDrill: {},
+              metricInputDrafts: {},
+              activeWorkoutTemplateId: null,
+              activeWorkoutName: "Free Shoot",
+              pendingProgramCompletion: null,
+              pendingCohortCheckIn: null,
+              returnTo: null,
+              freeShoot: {
+                shots: draft.shots,
+                sessionDate: draft.sessionDate,
+                durationInput: draft.durationInput,
+              },
+            });
+            if (!saved) {
+              toast({
+                title: "Could not save Free Shoot",
+                description: "Your session is still open. Try saving again.",
+                variant: "destructive",
+              });
+              return false;
+            }
+            setFreeShootDraft({
+              shots: draft.shots,
+              sessionDate: draft.sessionDate,
+              durationInput: draft.durationInput,
+            });
+            setFreeShootElapsedMs(draft.elapsedMs);
+            setWorkoutInProgress(false);
+            setWorkoutPaused(true);
+            setShowFreeShotMode(false);
+            toast({ title: "Free Shoot saved", description: "Resume it from the workout dock when you’re ready." });
+            return true;
+          }}
         />
       )}
 

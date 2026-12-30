@@ -6279,9 +6279,20 @@ ${JSON.stringify(catalogForPrompt)}
   app.post("/api/training-logs/bulk", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { entries, workoutId, challengeSlot, challengeMode } = req.body;
+      const { entries, workoutId, challengeSlot, challengeMode, sessionDate, sessionTime, timeZone } = req.body;
       if (!Array.isArray(entries) || entries.length === 0) {
         return res.status(400).json({ message: "entries must be a non-empty array" });
+      }
+      let sessionCompletedAt: Date | undefined;
+      if (sessionDate !== undefined || sessionTime !== undefined || timeZone !== undefined) {
+        const sessionEdit = resolveTrainingSessionEdit({
+          date: sessionDate,
+          time: sessionTime,
+          duration: entries[0]?.duration,
+          timeZone,
+        });
+        if (!sessionEdit.success) return res.status(400).json({ message: sessionEdit.message });
+        sessionCompletedAt = sessionEdit.completedAt;
       }
       let baselineWorkoutValid = false;
       if (challengeSlot === "baseline") {
@@ -6320,7 +6331,10 @@ ${JSON.stringify(catalogForPrompt)}
             data.shotsMade > data.shotsAttempted) {
           data.shotsMade = data.shotsAttempted;
         }
-        const log = await storage.createTrainingLog(data);
+        const log = await storage.createTrainingLog({
+          ...data,
+          ...(sessionCompletedAt ? { completedAt: sessionCompletedAt } : {}),
+        });
         const prMetrics: { metricName: string; value: number }[] = [];
         if (log.score && log.score > 0) prMetrics.push({ metricName: "Score", value: log.score });
         if (log.shotsMade && log.shotsMade > 0) prMetrics.push({ metricName: "Shots Made", value: log.shotsMade });

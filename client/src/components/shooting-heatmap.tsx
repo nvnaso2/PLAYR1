@@ -329,7 +329,7 @@ const PERSONAL_SHOT_HEAT_GRADIENT = `linear-gradient(90deg, ${PERSONAL_SHOT_HEAT
 
 const UNGRADED_ZONE_COLOR = "#52525B";
 
-function getHeatColor(pct: number): string {
+export function getShotHeatColor(pct: number): string {
   return SHOT_HEAT_COLOR_BANDS.find((band) => pct <= band.maxPct)?.color
     ?? SHOT_HEAT_COLOR_BANDS[SHOT_HEAT_COLOR_BANDS.length - 1].color;
 }
@@ -354,7 +354,7 @@ function getPersonalHeatColor(scalePosition: number): string {
 }
 
 // Zone opacity — ramp up from 0.72 to 0.90 with volume
-function zoneOpacity(total: number, maxTotal: number): number {
+export function getShotHeatmapZoneOpacity(total: number, maxTotal: number): number {
   if (maxTotal === 0) return 0.78;
   return 0.72 + 0.18 * Math.sqrt(total / maxTotal);
 }
@@ -557,8 +557,8 @@ function HeatmapCourtSVG({
           ? data.personalScalePosition !== undefined
             ? getPersonalHeatColor(data.personalScalePosition)
             : UNGRADED_ZONE_COLOR
-          : getHeatColor(data.percentage);
-        const alpha   = zoneOpacity(total, maxTotal);
+          : getShotHeatColor(data.percentage);
+        const alpha   = getShotHeatmapZoneOpacity(total, maxTotal);
         const cx      = zone.center.x;
         const cy      = zone.center.y;
         const comparisonText = data.personalBaselinePct !== undefined
@@ -854,7 +854,7 @@ export function ShootingHeatmap({
                             ? data.personalScalePosition !== undefined
                               ? getPersonalHeatColor(data.personalScalePosition)
                               : UNGRADED_ZONE_COLOR
-                            : getHeatColor(data.percentage);
+                            : getShotHeatColor(data.percentage);
                           const comparisonText = data.personalBaselinePct !== undefined
                             ? `${data.personalDeviationPct! >= 0 ? "+" : ""}${data.personalDeviationPct!.toFixed(1)} pp vs personal average`
                             : personalizedScale
@@ -980,7 +980,7 @@ export function ShootingHeatmap({
                     ? data.personalScalePosition !== undefined
                       ? getPersonalHeatColor(data.personalScalePosition)
                       : UNGRADED_ZONE_COLOR
-                    : getHeatColor(data.percentage);
+                    : getShotHeatColor(data.percentage);
                   const label = zoneLabelMap[zoneName]?.join(" / ") || zone.label;
                   const comparisonText = data.personalBaselinePct !== undefined
                     ? `${data.personalDeviationPct! >= 0 ? "+" : ""}${data.personalDeviationPct!.toFixed(1)} pp vs personal average`

@@ -98,6 +98,42 @@ test("empty and malformed workout drafts are ignored", () => {
   assert.equal(parseWorkoutDraft(JSON.stringify({ workoutEntries: [] })), null);
 });
 
+test("paused Free Shoot drafts restore shot zones and summarize them in the workout dock", () => {
+  const draft = parseWorkoutDraft(JSON.stringify({
+    paused: true,
+    workoutEntries: [],
+    activeWorkoutName: "Free Shoot",
+    elapsedOffsetMs: 83_000,
+    freeShoot: {
+      sessionDate: "2026-12-30",
+      durationInput: "18",
+      shots: {
+        "corner-left": { made: 3, attempted: 5 },
+        "free-throw": { made: 7, attempted: 10 },
+      },
+    },
+  }));
+
+  assert.ok(draft);
+  assert.equal(draft.paused, true);
+  assert.deepEqual(draft.freeShoot, {
+    sessionDate: "2026-12-30",
+    durationInput: "18",
+    shots: {
+      "corner-left": { made: 3, attempted: 5 },
+      "free-throw": { made: 7, attempted: 10 },
+    },
+  });
+  assert.deepEqual(getWorkoutDraftSummary(draft), {
+    workoutName: "Free Shoot",
+    mode: "track",
+    completedCount: 2,
+    totalCount: 2,
+    elapsedMs: 83_000,
+    freeShoot: { made: 10, attempted: 15, zones: 2 },
+  });
+});
+
 test("saved paused drafts survive reload reads and explicit discard clears them", () => {
   const values = new Map<string, string>();
   const events: string[] = [];

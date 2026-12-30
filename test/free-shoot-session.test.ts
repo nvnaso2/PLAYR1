@@ -55,10 +55,9 @@ test("saved zone entries share a session and drill and record total duration onc
     "corner-left": { made: 3, attempted: 5 },
     "free-throw": { made: 7, attempted: 10 },
   };
-  const entries = buildFreeShootTrainingLogEntries(shots, "shooting-drill", 24, "session-123");
+  const entries = buildFreeShootTrainingLogEntries(shots, 24, "session-123");
   assert.deepEqual(entries, [
     {
-      drillId: "shooting-drill",
       duration: 24,
       workoutSessionId: "session-123",
       shotLocation: "corner-left",
@@ -67,7 +66,6 @@ test("saved zone entries share a session and drill and record total duration onc
       metrics: [],
     },
     {
-      drillId: "shooting-drill",
       duration: 0,
       workoutSessionId: "session-123",
       shotLocation: "free-throw",
@@ -78,8 +76,7 @@ test("saved zone entries share a session and drill and record total duration onc
   ]);
 });
 
-test("save entries reject missing drill, empty sessions, and invalid totals", () => {
-  assert.throws(() => buildFreeShootTrainingLogEntries({}, "drill", 20, "session"), /at least one/i);
-  assert.throws(() => buildFreeShootTrainingLogEntries({ key: { made: 5, attempted: 4 } }, "drill", 20, "session"), /valid makes/i);
-  assert.throws(() => buildFreeShootTrainingLogEntries({ key: { made: 1, attempted: 1 } }, "", 20, "session"), /choose the drill/i);
+test("save entries reject empty sessions and invalid totals", () => {
+  assert.throws(() => buildFreeShootTrainingLogEntries({}, 20, "session"), /at least one/i);
+  assert.throws(() => buildFreeShootTrainingLogEntries({ key: { made: 5, attempted: 4 } }, 20, "session"), /valid makes/i);
 });

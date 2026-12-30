@@ -66,9 +66,19 @@ export function PausedWorkoutDock() {
         <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#c2410c]">Workout paused</p>
         <p className="truncate text-sm font-semibold" title={summary.workoutName}>{summary.workoutName}</p>
         <p className="text-xs text-[#25231f]">
-          {summary.completedCount}/{summary.totalCount} drills {progressLabel}
-          <span aria-hidden="true"> · </span>
-          <span>{formatElapsed(summary.elapsedMs)}</span>
+          {summary.freeShoot ? (
+            <>
+              {summary.freeShoot.made}/{summary.freeShoot.attempted} shots · {summary.freeShoot.zones} zones
+              <span aria-hidden="true"> · </span>
+              <span>{formatElapsed(summary.elapsedMs)}</span>
+            </>
+          ) : (
+            <>
+              {summary.completedCount}/{summary.totalCount} drills {progressLabel}
+              <span aria-hidden="true"> · </span>
+              <span>{formatElapsed(summary.elapsedMs)}</span>
+            </>
+          )}
         </p>
       </div>
       <AlertDialog>
