@@ -216,20 +216,13 @@ function WorkoutCard({
       startIcon={workout.isLocked ? <LockKeyhole className="h-3 w-3" aria-hidden="true" /> : undefined}
       startAriaLabel={workout.isLocked ? `Unlock ${workout.name} with PLAYR1 Pro` : `${previewOnSelect ? "Preview" : "Start"} ${workout.name}`}
       articleTestId={`card-workout-${workout.id}`}
-      detailsLabel={workout.isLocked ? "PLAYR1 Pro · Locked workout" : undefined}
-      emptyMessage={workout.isLocked ? "PLAYR1 PRO WORKOUT" : undefined}
-      coverOverlay={workout.isLocked ? (
-        <div
-          className="hub-workout-lock-fade pointer-events-none absolute inset-x-0 bottom-0 top-[34%] flex items-center justify-center overflow-hidden"
-          data-testid={`overlay-locked-workout-${workout.id}`}
-          aria-hidden="true"
-        >
-          <span className="relative z-10 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/85 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-[0.12em] text-white shadow-lg">
-            <LockKeyhole className="h-2.5 w-2.5" />
-            PLAYR1 Pro
-          </span>
-        </div>
-      ) : undefined}
+      detailsLabel={workout.isLocked
+        ? [
+            `${workout.drills.length} of ${workout.drillCount ?? workout.drills.length} drills`,
+            workout.estimatedDuration ? `${workout.estimatedDuration} min` : null,
+            "PLAYR1 Pro",
+          ].filter(Boolean).join(" · ")
+        : undefined}
       footerActions={onSave && !workout.isLocked ? (
         <Button
           type="button"

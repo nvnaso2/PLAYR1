@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   filterOutSavedCatalogCopies,
+  getWorkoutLibraryVisibleDrills,
   isAnalyticsDemoWorkoutId,
   normalizeWorkoutCopyTarget,
 } from "../shared/workout-library-visibility";
@@ -41,4 +42,11 @@ test("missing catalog-copy matches leave player-created workouts visible", () =>
     filterOutSavedCatalogCopies(authoredWorkouts, [{ savedCopyId: null }, {}]),
     authoredWorkouts,
   );
+});
+
+test("locked workout cards expose only their first drill as a teaser", () => {
+  const drills = ["first drill", "second drill", "third drill"];
+
+  assert.deepEqual(getWorkoutLibraryVisibleDrills(drills, true), ["first drill"]);
+  assert.deepEqual(getWorkoutLibraryVisibleDrills(drills, false), drills);
 });

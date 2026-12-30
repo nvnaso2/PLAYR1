@@ -127,6 +127,7 @@ import {
 } from "./coach-p-flows";
 import type { WorkoutDrillInput } from "./storage";
 import {
+  getWorkoutLibraryVisibleDrills,
   isAnalyticsDemoWorkoutId,
   normalizeWorkoutCopyTarget,
 } from "@shared/workout-library-visibility";
@@ -5660,7 +5661,7 @@ ${JSON.stringify(catalogForPrompt)}
           ...(isLocked ? { workout: { ...entry.workout, description: null } } : {}),
           isLocked,
           drillCount: entry.drills.length,
-          drills: isLocked ? [] : entry.drills,
+          drills: getWorkoutLibraryVisibleDrills(entry.drills, isLocked),
           ...(entry.workout.userId === null
             ? { savedCopyId: savedCopies.get(workoutCopySignature(entry)) ?? null }
             : {}),
