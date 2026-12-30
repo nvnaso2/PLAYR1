@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import type { Drill, DrillDiagramData } from "@shared/schema";
 import { WORKOUT_FORMAT_OPTIONS, WORKOUT_SKILL_OPTIONS } from "@shared/workout-builder-taxonomy";
-import { DRILL_TAG_CATALOG_IDS } from "@/lib/drill-tag-catalog";
+import { isCatalogDrill } from "@/lib/drill-tag-catalog";
 
 type ReviewStage = "diagram-tags" | "name-time" | "description" | "video" | "complete";
 type ReviewDrill = Drill & { tagReviewStage: ReviewStage; variationOfDrillId?: string | null };
@@ -109,7 +109,7 @@ export default function AdminDrillTagsPage() {
   const pendingDrills = useMemo(() => drills.filter((drill) => drill.tagReviewStage !== "complete"), [drills]);
   const catalogDrills = useMemo(
     () => drills
-      .filter((drill) => DRILL_TAG_CATALOG_IDS.has(drill.id))
+      .filter(isCatalogDrill)
       .sort((a, b) => a.title.localeCompare(b.title)),
     [drills],
   );

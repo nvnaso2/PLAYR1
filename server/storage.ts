@@ -973,7 +973,7 @@ export class DatabaseStorage {
   async getDrillLibrary(userId?: string): Promise<Drill[]> {
     const standardCatalog = and(
       isNull(drills.userId),
-      inArray(drills.id, [...DRILL_TAG_CATALOG_IDS]),
+      or(inArray(drills.id, [...DRILL_TAG_CATALOG_IDS]), eq(drills.isCatalog, true)),
       or(eq(drills.isAiGenerated, false), isNull(drills.isAiGenerated)),
     );
     const libraryWhere = userId

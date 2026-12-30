@@ -167,6 +167,17 @@ dd20e737-bdf5-45b2-b9f9-f36c6681cd90
 
 export const DRILL_TAG_CATALOG_IDS: ReadonlySet<string> = new Set(curatedDrillIds.trim().split(/\s+/));
 
+export function isCatalogDrill(drill: {
+  id: string;
+  userId?: string | null;
+  isAiGenerated?: boolean | null;
+  isCatalog?: boolean | null;
+}): boolean {
+  return !drill.userId
+    && !drill.isAiGenerated
+    && (DRILL_TAG_CATALOG_IDS.has(drill.id) || drill.isCatalog === true);
+}
+
 if (DRILL_TAG_CATALOG_IDS.size !== 164) {
   throw new Error(`Expected 164 curated drills, found ${DRILL_TAG_CATALOG_IDS.size}.`);
 }

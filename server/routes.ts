@@ -21,7 +21,7 @@ import { getLockedCourseDays } from "@shared/course-access";
 import { areCoursesAvailable, getCoursesUnavailableResponse } from "@shared/course-availability";
 import { createCourseInterest } from "@shared/course-interest";
 import { calculateWeeklyTrainingGoalStreak, getWeeklyTrainingTarget } from "@shared/training-goal-streak";
-import { DRILL_TAG_CATALOG_IDS } from "../shared/drill-tag-catalog";
+import { DRILL_TAG_CATALOG_IDS, isCatalogDrill } from "../shared/drill-tag-catalog";
 import { buildDrillReviewStateUpdate } from "@shared/drill-review-state";
 import {
   buildWorkoutShareDrills,
@@ -1557,7 +1557,7 @@ export async function registerRoutes(
       if (!drill) {
         return res.status(404).json({ message: "Drill not found" });
       }
-      if (drill.tagReviewStage !== "complete" && !drill.userId && !DRILL_TAG_CATALOG_IDS.has(drill.id)) {
+      if (drill.tagReviewStage !== "complete" && !isCatalogDrill(drill)) {
         const viewerId = req.user?.claims?.sub;
         const viewerIsAdmin = viewerId ? await storage.isUserAdmin(viewerId) : false;
         if (!viewerIsAdmin) return res.status(404).json({ message: "Drill not found" });
@@ -1597,9 +1597,7 @@ export async function registerRoutes(
   app.get("/api/admin/drill-tag-review", isAuthenticated, isAdmin, async (_req, res) => {
     try {
       const allDrills = await storage.getAllDrills();
-      res.json(allDrills.filter((drill) =>
-        DRILL_TAG_CATALOG_IDS.has(drill.id) && !drill.userId && !drill.isAiGenerated
-      ));
+      res.json(allDrills.filter(isCatalogDrill));
     } catch (error) {
       console.error("Error fetching drill tag review queue:", error);
       res.status(500).json({ message: "Failed to load drill tag review queue" });
@@ -1784,9 +1782,7 @@ export async function registerRoutes(
   app.post("/api/admin/drill-tag-review/reset", isAuthenticated, isAdmin, async (_req, res) => {
     try {
       const allDrills = await storage.getAllDrills();
-      const catalogDrills = allDrills.filter((drill) =>
-        DRILL_TAG_CATALOG_IDS.has(drill.id) && !drill.userId && !drill.isAiGenerated
-      );
+      const catalogDrills = allDrills.filter(isCatalogDrill);
       for (const drill of catalogDrills) {
         await storage.updateDrill(drill.id, {
           skillTags: [],
@@ -1807,7 +1803,7 @@ export async function registerRoutes(
     try {
       const parsed = insertDrillSchema.partial().parse(req.body);
       const current = await storage.getDrillById(req.params.id);
-      if (!current || !DRILL_TAG_CATALOG_IDS.has(current.id) || current.userId || current.isAiGenerated) {
+      if (!current || !isCatalogDrill(current)) {
         return res.status(404).json({ message: "Drill not found" });
       }
       const stage = parsed.tagReviewStage ?? current.tagReviewStage;
@@ -2008,6 +2004,7 @@ export async function registerRoutes(
         ...data,
         ...reviewState,
         variationOfDrillId: null,
+        isCatalog: true,
       });
       
       // Sync bidirectional PDF library link
@@ -4423,6 +4420,7 @@ ${JSON.stringify(catalogForPrompt)}
         ...req.body,
         userId, // Set the user as the owner
         isFeatured: false, // User drills can't be featured
+        isCatalog: false, // Only admins can add drills to the global catalog
       });
       const drill = await storage.createDrill(data);
       res.status(201).json(drill);
@@ -4446,9 +4444,9 @@ ${JSON.stringify(catalogForPrompt)}
         return res.status(403).json({ message: "Not authorized to edit this drill" });
       }
       
-      // Parse and strip restricted fields - users cannot modify userId or isFeatured
+      // Parse and strip restricted fields - users cannot modify ownership, catalog membership, or featured status.
       const rawData = insertDrillSchema.partial().parse(req.body);
-      const { userId: _, isFeatured: __, ...safeData } = rawData;
+      const { userId: _, isFeatured: __, isCatalog: ___, ...safeData } = rawData;
       
       const updated = await storage.updateDrill(req.params.id, safeData);
       res.json(updated);

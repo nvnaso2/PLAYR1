@@ -139,12 +139,14 @@ test("workout builder includes only confirmed catalog drills", () => {
   const [catalogId, anotherCatalogId] = [...DRILL_TAG_CATALOG_IDS];
   const result = getConfirmedWorkoutBuilderDrills([
     { id: catalogId, userId: null, isAiGenerated: false },
+    { id: "new-admin-catalog-drill", userId: null, isAiGenerated: false, isCatalog: true },
     { id: "uncatalogued-admin-drill", userId: null, isAiGenerated: false },
+    { id: "player-drill-marked-catalog", userId: "player-1", isAiGenerated: false, isCatalog: true },
     { id: anotherCatalogId, userId: "player-1", isAiGenerated: false },
     { id: anotherCatalogId, userId: null, isAiGenerated: true },
   ]);
 
-  assert.deepEqual(result.map((drill) => drill.id), [catalogId]);
+  assert.deepEqual(result.map((drill) => drill.id), [catalogId, "new-admin-catalog-drill"]);
 });
 
 test("passing drills use the Passing skill rather than Rebounding", () => {

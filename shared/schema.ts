@@ -454,6 +454,7 @@ export const drills = pgTable("drills", {
   trackShots: boolean("track_shots").default(false), // Enable shot location tracking
   isShared: boolean("is_shared").default(false), // Share user drill with community
   isAiGenerated: boolean("is_ai_generated").default(false), // true = AI-generated daily challenge drill
+  isCatalog: boolean("is_catalog").notNull().default(false), // admin-created global catalog drill
   userId: varchar("user_id"), // null = admin drill, set = user-created drill
   presetRounds: jsonb("preset_rounds").$type<Array<{ shotLocation?: string; metricValues: Record<string, number> }>>(), // Preset round configs for auto-loading when drill is started
   createdAt: timestamp("created_at").defaultNow()
