@@ -14,6 +14,7 @@ type WorkoutCoverProps = {
   status?: string | null;
   estimatedDuration?: number | null;
   drills: WorkoutCoverDrill[];
+  drillCount?: number;
   presentation?: "preview" | "detail";
   showAllDrills?: boolean;
   headerAction?: ReactNode;
@@ -47,6 +48,7 @@ export function WorkoutCover({
   status,
   estimatedDuration,
   drills,
+  drillCount = drills.length,
   presentation = "preview",
   showAllDrills = false,
   headerAction,
@@ -56,10 +58,12 @@ export function WorkoutCover({
   const isDetailPresentation = presentation === "detail";
   const orderedDrills = orderWorkoutDrillEntries(drills);
   const coverDrills = showAllDrills ? orderedDrills : getWorkoutCoverDrills(orderedDrills);
-  const adjustedEstimatedDuration = getWorkoutPreviewSummary(estimatedDuration, orderedDrills).duration;
+  const adjustedEstimatedDuration = drillCount > orderedDrills.length && estimatedDuration != null
+    ? estimatedDuration
+    : getWorkoutPreviewSummary(estimatedDuration, orderedDrills).duration;
   const coverDescription = description?.trim()
     || [
-      `${drills.length} drill${drills.length === 1 ? "" : "s"}`,
+      `${drillCount} drill${drillCount === 1 ? "" : "s"}`,
       adjustedEstimatedDuration ? `${adjustedEstimatedDuration} minute session` : null,
     ].filter(Boolean).join(" · ");
 
@@ -69,7 +73,7 @@ export function WorkoutCover({
         isDetailPresentation ? "p-4 sm:p-5" : "aspect-[3/4] p-2"
       }`}
       data-testid="workout-generated-cover"
-      aria-label={`Workout ${number}: ${name}, showing ${coverDrills.length} of ${drills.length} drills`}
+      aria-label={`Workout ${number}: ${name}, showing ${coverDrills.length} of ${drillCount} drills`}
       style={{
         backgroundImage: isDetailPresentation
           ? "linear-gradient(135deg, transparent 0 72%, rgba(24,24,27,.045) 72% 73%, transparent 73%), linear-gradient(150deg, transparent 0 85%, rgba(24,24,27,.035) 85% 86%, transparent 86%)"

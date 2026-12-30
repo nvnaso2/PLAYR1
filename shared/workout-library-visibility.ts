@@ -9,7 +9,7 @@ export function normalizeWorkoutCopyTarget(value: number | null | undefined): nu
 }
 
 export function getWorkoutLibraryVisibleDrills<T>(drills: readonly T[], isLocked: boolean): T[] {
-  return isLocked ? drills.slice(0, 1) : [...drills];
+  return isLocked ? drills.slice(0, 3) : [...drills];
 }
 
 export function filterOutSavedCatalogCopies<T extends { id: string }>(

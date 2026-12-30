@@ -44,7 +44,9 @@ export function WorkoutPreviewCard({
   detailsLabel,
   emptyMessage,
 }: WorkoutPreviewCardProps) {
-  const duration = getWorkoutPreviewSummary(estimatedDuration, drills).duration;
+  const duration = drillCount > drills.length && estimatedDuration != null
+    ? estimatedDuration
+    : getWorkoutPreviewSummary(estimatedDuration, drills).duration;
   const details = detailsLabel ?? [
       `${drillCount} drill${drillCount === 1 ? "" : "s"}`,
       duration != null ? `${duration} min` : "Time not set",
@@ -66,6 +68,7 @@ export function WorkoutPreviewCard({
           status={status}
           estimatedDuration={duration}
           drills={drills}
+          drillCount={drillCount}
           emptyMessage={emptyMessage}
         />
         {coverOverlay}

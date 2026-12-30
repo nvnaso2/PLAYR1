@@ -216,13 +216,13 @@ function WorkoutCard({
       startIcon={workout.isLocked ? <LockKeyhole className="h-3 w-3" aria-hidden="true" /> : undefined}
       startAriaLabel={workout.isLocked ? `Unlock ${workout.name} with PLAYR1 Pro` : `${previewOnSelect ? "Preview" : "Start"} ${workout.name}`}
       articleTestId={`card-workout-${workout.id}`}
-      detailsLabel={workout.isLocked
-        ? [
-            `${workout.drills.length} of ${workout.drillCount ?? workout.drills.length} drills`,
-            workout.estimatedDuration ? `${workout.estimatedDuration} min` : null,
-            "PLAYR1 Pro",
-          ].filter(Boolean).join(" · ")
-        : undefined}
+      coverOverlay={workout.isLocked ? (
+        <div
+          className="playr1-pro-preview-fade pointer-events-none absolute inset-x-0 bottom-0 top-[76%]"
+          data-testid={`overlay-locked-workout-${workout.id}`}
+          aria-hidden="true"
+        />
+      ) : undefined}
       footerActions={onSave && !workout.isLocked ? (
         <Button
           type="button"

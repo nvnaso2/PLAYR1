@@ -44,9 +44,9 @@ test("missing catalog-copy matches leave player-created workouts visible", () =>
   );
 });
 
-test("locked workout cards expose only their first drill as a teaser", () => {
-  const drills = ["first drill", "second drill", "third drill"];
+test("locked workout cards expose only their cover drills as a teaser", () => {
+  const drills = ["first drill", "second drill", "third drill", "fourth drill"];
 
-  assert.deepEqual(getWorkoutLibraryVisibleDrills(drills, true), ["first drill"]);
+  assert.deepEqual(getWorkoutLibraryVisibleDrills(drills, true), ["first drill", "second drill", "third drill"]);
   assert.deepEqual(getWorkoutLibraryVisibleDrills(drills, false), drills);
 });

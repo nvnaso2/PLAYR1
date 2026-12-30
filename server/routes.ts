@@ -20,6 +20,7 @@ import {
   isFreeWorkoutLibraryWorkout,
   isWorkoutLibraryLocked,
 } from "@shared/workout-limits";
+import { orderWorkoutDrillEntries } from "@shared/workout-builder-taxonomy";
 import { getCoachPEditPrefix } from "@shared/coach-p-chat-controls";
 import { getLockedCourseDays } from "@shared/course-access";
 import { areCoursesAvailable, getCoursesUnavailableResponse } from "@shared/course-availability";
@@ -5658,10 +5659,12 @@ ${JSON.stringify(catalogForPrompt)}
         );
         return {
           ...entry,
-          ...(isLocked ? { workout: { ...entry.workout, description: null } } : {}),
           isLocked,
           drillCount: entry.drills.length,
-          drills: getWorkoutLibraryVisibleDrills(entry.drills, isLocked),
+          drills: getWorkoutLibraryVisibleDrills(
+            isLocked ? orderWorkoutDrillEntries(entry.drills) : entry.drills,
+            isLocked,
+          ),
           ...(entry.workout.userId === null
             ? { savedCopyId: savedCopies.get(workoutCopySignature(entry)) ?? null }
             : {}),

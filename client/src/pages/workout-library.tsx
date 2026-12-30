@@ -93,9 +93,7 @@ export default function WorkoutLibraryPage() {
       item: {
         id: workout.id,
         name: workout.name,
-        description: isLocked
-          ? "Preview the first drill. Unlock the full workout with PLAYR1 Pro."
-          : workout.description,
+        description: workout.description,
         estimatedDuration: workout.estimatedDuration,
         category: workout.category,
         savedCopyId: savedCopyId ?? null,
