@@ -3396,36 +3396,6 @@ export default function TrainingLogPage() {
                   onPro={() => setLocation("/drills?build=pro&fromStartChoice=1&returnTo=%2Flog")}
                 />
 
-                <Link
-                  href="/drills"
-                  className="group flex min-h-[94px] min-w-0 cursor-pointer flex-row items-center gap-2.5 rounded-xl border border-zinc-700/70 bg-zinc-900 p-3 text-left text-zinc-100 transition hover:border-zinc-500 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] sm:min-h-[132px] sm:flex-col sm:items-start sm:gap-3 sm:p-4"
-                  data-testid="action-drill-library"
-                  aria-label="Open Drill Library"
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-gradient-to-br from-white/[0.08] via-zinc-900 to-black text-white shadow-[0_4px_14px_rgba(255,255,255,.06)] transition duration-300 group-hover:scale-105 group-hover:border-white/35 sm:h-12 sm:w-12">
-                    <LibraryBig className="h-5 w-5 transition-transform duration-300 group-hover:-rotate-3 sm:h-6 sm:w-6" strokeWidth={1.8} />
-                  </span>
-                  <span>
-                    <span className="block font-heading text-[11px] uppercase leading-tight tracking-wide sm:text-sm">Drill Library</span>
-                    <span className="mt-0.5 hidden text-[11px] text-zinc-500 sm:block">Browse every drill</span>
-                  </span>
-                </Link>
-
-                <Link
-                  href="/courses"
-                  className="group flex min-h-[94px] min-w-0 cursor-pointer flex-row items-center gap-2.5 rounded-xl border border-zinc-700/70 bg-zinc-900 p-3 text-left text-zinc-100 transition hover:border-zinc-500 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] sm:min-h-[132px] sm:flex-col sm:items-start sm:gap-3 sm:p-4"
-                  data-testid="action-courses"
-                  aria-label={coursesAvailable ? "Open Courses" : "Courses coming soon"}
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-gradient-to-br from-white/[0.08] via-zinc-900 to-black text-white shadow-[0_4px_14px_rgba(255,255,255,.06)] transition duration-300 group-hover:scale-105 group-hover:border-white/35 sm:h-12 sm:w-12">
-                    <GraduationCap className="h-5 w-5 transition-transform duration-300 group-hover:-rotate-3 sm:h-6 sm:w-6" strokeWidth={1.8} />
-                  </span>
-                  <span>
-                    <span className="block font-heading text-[11px] uppercase leading-tight tracking-wide sm:text-sm">{coursesAvailable ? "Courses" : "Courses · Coming soon"}</span>
-                    <span className="mt-0.5 hidden text-[11px] text-zinc-500 sm:block">{coursesAvailable ? "Follow a training plan" : "Browse upcoming courses"}</span>
-                  </span>
-                </Link>
-
                 <button
                   type="button"
                   className="group flex min-h-[94px] cursor-pointer flex-row items-center gap-2.5 rounded-xl border border-zinc-700/70 bg-zinc-900 p-3 text-left text-zinc-100 transition hover:border-zinc-500 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] sm:min-h-[132px] sm:flex-col sm:items-start sm:gap-3 sm:p-4"
@@ -3446,6 +3416,36 @@ export default function TrainingLogPage() {
                     <span className="mt-0.5 hidden text-[11px] text-zinc-500 sm:block">Tap zones to log shots live</span>
                   </span>
                 </button>
+
+                <Link
+                  href="/courses"
+                  className="group flex min-h-[94px] min-w-0 cursor-pointer flex-row items-center gap-2.5 rounded-xl border border-zinc-700/70 bg-zinc-900 p-3 text-left text-zinc-100 transition hover:border-zinc-500 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] sm:min-h-[132px] sm:flex-col sm:items-start sm:gap-3 sm:p-4"
+                  data-testid="action-courses"
+                  aria-label={coursesAvailable ? "Open Courses" : "Courses coming soon"}
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-gradient-to-br from-white/[0.08] via-zinc-900 to-black text-white shadow-[0_4px_14px_rgba(255,255,255,.06)] transition duration-300 group-hover:scale-105 group-hover:border-white/35 sm:h-12 sm:w-12">
+                    <GraduationCap className="h-5 w-5 transition-transform duration-300 group-hover:-rotate-3 sm:h-6 sm:w-6" strokeWidth={1.8} />
+                  </span>
+                  <span>
+                    <span className="block font-heading text-[11px] uppercase leading-tight tracking-wide sm:text-sm">{coursesAvailable ? "Courses" : "Courses · Coming soon"}</span>
+                    <span className="mt-0.5 hidden text-[11px] text-zinc-500 sm:block">{coursesAvailable ? "Follow a training plan" : "Browse upcoming courses"}</span>
+                  </span>
+                </Link>
+
+                <Link
+                  href="/drills"
+                  className="group flex min-h-[94px] min-w-0 cursor-pointer flex-row items-center gap-2.5 rounded-xl border border-zinc-700/70 bg-zinc-900 p-3 text-left text-zinc-100 transition hover:border-zinc-500 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] sm:min-h-[132px] sm:flex-col sm:items-start sm:gap-3 sm:p-4"
+                  data-testid="action-drill-library"
+                  aria-label="Open Drill Library"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-gradient-to-br from-white/[0.08] via-zinc-900 to-black text-white shadow-[0_4px_14px_rgba(255,255,255,.06)] transition duration-300 group-hover:scale-105 group-hover:border-white/35 sm:h-12 sm:w-12">
+                    <LibraryBig className="h-5 w-5 transition-transform duration-300 group-hover:-rotate-3 sm:h-6 sm:w-6" strokeWidth={1.8} />
+                  </span>
+                  <span>
+                    <span className="block font-heading text-[11px] uppercase leading-tight tracking-wide sm:text-sm">Drill Library</span>
+                    <span className="mt-0.5 hidden text-[11px] text-zinc-500 sm:block">Browse every drill</span>
+                  </span>
+                </Link>
               </section>
 
               <section data-testid="section-saved-workouts">
