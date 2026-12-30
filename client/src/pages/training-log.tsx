@@ -235,6 +235,7 @@ const createDrillFormSchema = insertDrillSchema.pick({
   trackShots: true,
 }).extend({
   title: z.string().min(1, "Title is required"),
+  durationMinutes: z.number().int().min(1, "Enter at least 1 minute").max(240, "Enter 240 minutes or less").nullable().optional(),
   trackShots: z.boolean().default(false),
   isShared: z.boolean().default(false),
 });
@@ -824,6 +825,7 @@ export default function TrainingLogPage() {
       description: "",
       category: createDrillDefaultCategory,
       difficulty: "beginner",
+      durationMinutes: undefined,
       trackShots: false,
       isShared: false,
     },
@@ -839,6 +841,7 @@ export default function TrainingLogPage() {
       description: drill.description ?? "",
       category: drill.category,
       difficulty: drill.difficulty,
+      durationMinutes: drill.duration != null ? Math.max(1, Math.round(drill.duration / 60)) : undefined,
       trackShots: drill.trackShots ?? false,
       isShared: drill.isShared ?? false,
     });
@@ -893,6 +896,7 @@ export default function TrainingLogPage() {
       if (!hasCompatibleDrillDiagram) {
         throw new Error(`Add at least one marker to the ${isBallHandlingDrill ? "ball-handling" : "court"} diagram.`);
       }
+      const { durationMinutes, ...drillData } = data;
       let videoUrl: string | null = null;
       if (drillVideoFile) {
         setDrillVideoUploading(true);
@@ -925,7 +929,8 @@ export default function TrainingLogPage() {
         ? (catalogEditData.drill.tagReviewNeeds ?? []).filter((need) => need !== "video")
         : undefined;
       const response = await apiRequest(method, endpoint, {
-        ...data,
+        ...drillData,
+        duration: durationMinutes != null ? durationMinutes * 60 : null,
         diagramData: drillDiagramData,
         ...(videoUrl ? { videoUrl } : {}),
         ...(isCatalogDrillEdit ? { presetRounds } : presetRounds.length > 0 ? { presetRounds } : {}),
@@ -3137,6 +3142,28 @@ export default function TrainingLogPage() {
                           </select>
                         </label>
                       </div>
+                      <label className="block space-y-2">
+                        <span className="block text-[11px] font-bold uppercase tracking-[0.16em] text-zinc-300">Estimated time (minutes) <span className="font-normal tracking-normal text-zinc-500">(optional)</span></span>
+                        <Input
+                          id="input-drill-duration-minutes"
+                          type="number"
+                          min={1}
+                          max={240}
+                          step={1}
+                          value={createDrillForm.watch("durationMinutes") ?? ""}
+                          onChange={(event) => {
+                            const value = event.currentTarget.value;
+                            createDrillForm.setValue("durationMinutes", value === "" ? undefined : Number(value), {
+                              shouldDirty: true,
+                              shouldValidate: true,
+                            });
+                          }}
+                          className="h-11 rounded-xl border-white/10 bg-[#0d0d0d] px-4 text-base text-zinc-100 placeholder:text-zinc-600 focus-visible:border-white/40 focus-visible:ring-white/10"
+                          placeholder="e.g. 10"
+                          data-testid="input-drill-duration-minutes"
+                        />
+                        {createDrillForm.formState.errors.durationMinutes?.message && <p className="text-sm text-red-400">{createDrillForm.formState.errors.durationMinutes.message}</p>}
+                      </label>
                       <div className="space-y-2">
                         <FormLabel htmlFor="input-drill-description" className="text-[11px] font-bold uppercase tracking-[0.16em] text-zinc-300">Description <span className="font-normal tracking-normal text-zinc-500">(optional)</span></FormLabel>
                         <Textarea id="input-drill-description" value={createDrillForm.watch("description") ?? ""} onChange={(event) => createDrillForm.setValue("description", event.currentTarget.value, { shouldDirty: true })} className="min-h-24 resize-y rounded-xl border-white/10 bg-[#0d0d0d] px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus-visible:border-white/40 focus-visible:ring-white/10" placeholder="What should the player focus on?" data-testid="input-drill-description" />

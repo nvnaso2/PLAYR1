@@ -14,16 +14,69 @@ test("workout preview totals planned time, shots, and reps", () => {
 
 test("workout preview prefers the saved duration and omits unavailable totals", () => {
   const summary = getWorkoutPreviewSummary(20, [
-    { defaultDuration: 8, defaultReps: null, drill: { trackShots: true } },
+    {
+      defaultDuration: 8,
+      defaultReps: null,
+      drill: {
+        trackShots: true,
+        presetRounds: [
+          { shotLocation: "corner-left", metricValues: {} },
+          { shotLocation: "corner-right", metricValues: {} },
+          { shotLocation: "top-of-key", metricValues: {} },
+        ],
+      },
+    },
   ]);
 
   assert.deepEqual(summary, { drillCount: 1, duration: 20, shots: null, reps: null });
 });
 
+test("workout preview does not multiply saved drill minutes by preset rounds", () => {
+  const rounds = Array.from({ length: 5 }, (_, index) => ({
+    shotLocation: `location-${index}`,
+    metricValues: {},
+  }));
+  const summary = getWorkoutPreviewSummary(42, [
+    { defaultDuration: 10, drill: { category: "shooting", presetRounds: rounds } },
+    { defaultDuration: 8, drill: { category: "shooting", presetRounds: rounds } },
+    { defaultDuration: 7, drill: { category: "shooting", presetRounds: rounds } },
+    { defaultDuration: 6, drill: { category: "shooting", presetRounds: rounds } },
+    { defaultDuration: 5, drill: { category: "shooting", presetRounds: rounds } },
+    { defaultDuration: 4, drill: { category: "shooting", presetRounds: rounds } },
+  ]);
+
+  assert.equal(summary.duration, 42);
+});
+
+test("workout preview sums drill durations once when no workout total is saved", () => {
+  const rounds = Array.from({ length: 3 }, (_, index) => ({
+    shotLocation: `location-${index}`,
+    metricValues: {},
+  }));
+  const summary = getWorkoutPreviewSummary(null, [
+    { defaultDuration: 7, drill: { category: "shooting", presetRounds: rounds } },
+    { defaultDuration: 5, drill: { category: "shooting", presetRounds: rounds } },
+  ]);
+
+  assert.equal(summary.duration, 12);
+});
+
 test("ball-handling workout cards count each handle drill as one estimated minute", () => {
   const summary = getWorkoutPreviewSummary(35, [
     { defaultDuration: 15, defaultReps: 30, drill: { category: "ball-handling", duration: 900 } },
-    { defaultDuration: 8, defaultReps: 12, drill: { category: "shooting", duration: 480, trackShots: true } },
+    {
+      defaultDuration: 8,
+      defaultReps: 12,
+      drill: {
+        category: "shooting",
+        duration: 480,
+        trackShots: true,
+        presetRounds: Array.from({ length: 5 }, (_, index) => ({
+          shotLocation: `location-${index}`,
+          metricValues: {},
+        })),
+      },
+    },
   ]);
 
   assert.equal(summary.duration, 9);

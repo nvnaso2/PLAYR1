@@ -1,4 +1,4 @@
-import { getEstimatedWorkoutDrillDurationMinutes } from "@shared/drill-duration";
+import { getEstimatedDrillDurationMinutes, getEstimatedWorkoutDrillDurationMinutes } from "@shared/drill-duration";
 import type { Drill } from "@shared/schema";
 
 export type WorkoutPreviewDrillTarget = {
@@ -25,22 +25,40 @@ export function getWorkoutPreviewSummary(
   drills: WorkoutPreviewDrillTarget[],
 ): WorkoutPreviewSummary {
   const hasBallHandling = drills.some((drill) => drill.drill.category === "ball-handling");
-  const hasRoundMetadata = drills.some((drill) => Array.isArray(drill.drill.presetRounds));
-  const adjustedDuration = hasRoundMetadata || hasBallHandling
-    ? drills.reduce((total, drill) => total + getEstimatedWorkoutDrillDurationMinutes(
-      {
-        category: drill.drill.category ?? "workouts",
-        duration: drill.drill.duration ?? null,
-        presetRounds: drill.drill.presetRounds,
-      },
-      drill.defaultDuration,
-    ), 0)
+  const adjustedDuration = hasBallHandling
+    ? drills.reduce((total, drill) => {
+      if (drill.drill.category === "ball-handling") {
+        return total + getEstimatedWorkoutDrillDurationMinutes(
+          {
+            category: "ball-handling",
+            duration: drill.drill.duration ?? null,
+            presetRounds: drill.drill.presetRounds,
+          },
+          drill.defaultDuration,
+        );
+      }
+      const drillMinutes = drill.defaultDuration != null && drill.defaultDuration > 0
+        ? drill.defaultDuration
+        : getEstimatedDrillDurationMinutes({
+          category: drill.drill.category ?? "workouts",
+          duration: drill.drill.duration ?? null,
+        }) ?? 0;
+      return total + drillMinutes;
+    }, 0)
     : null;
   const duration = adjustedDuration != null
     ? adjustedDuration || null
     : estimatedDuration != null && estimatedDuration > 0
       ? estimatedDuration
-      : drills.reduce((total, drill) => total + Math.max(0, drill.defaultDuration ?? 0), 0) || null;
+      : drills.reduce((total, drill) => total + Math.max(
+        0,
+        drill.defaultDuration != null && drill.defaultDuration > 0
+          ? drill.defaultDuration
+          : getEstimatedDrillDurationMinutes({
+            category: drill.drill.category ?? "workouts",
+            duration: drill.drill.duration ?? null,
+          }) ?? 0,
+      ), 0) || null;
   let shots = 0;
   let reps = 0;
 

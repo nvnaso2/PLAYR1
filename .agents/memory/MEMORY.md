@@ -27,7 +27,7 @@
 - [Training Log navigation](training-log-navigation.md) — keep My Challenges in Admin until its planned Profile move; show workout history as a popup with records only
 - [Feedback board layout](feedback-board-design.md) — keep card actions in a glass top row, content full-width, and category/comments/author/date together below
 - [Career Stats navigation](career-stats-navigation.md) — keep game entry primary, season creation secondary, and organize detailed stats and history behind one clear selector
-- [Workout-specific drill targets](workout-specific-tracking-targets.md) — keep shared drill defaults canonical; apply different targets and metrics per workout without seed drift
+- [Workout-specific drill targets](workout-specific-tracking-targets.md) — keep saved workout time as a total; preset shooting rounds do not multiply minutes
 - [Ball-handling time estimates](ball-handling-time-estimates.md) — estimate every ball-handling drill at one minute and treat its optional countdown separately from dribble counts
 - [PLAYR1 story sharing](workout-story-sharing.md) — keep story data distinct; workout recap stats use white horizontal cards with dark glass icon tiles
 - [PLAYR1 Project goal system](playr1-project-goal-system.md) — player-owned projects are broader than workouts; discovery is free, while ongoing coaching is Pro

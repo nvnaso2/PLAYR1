@@ -43,6 +43,10 @@ const featuredWorkouts: Array<{
   },
 ];
 
+function normalizeDrillTitle(title: string): string {
+  return title.toLowerCase().replace(/[-–—]/g, " ").replace(/\s+/g, " ").trim();
+}
+
 export default function WorkoutLibraryPage() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
@@ -70,6 +74,16 @@ export default function WorkoutLibraryPage() {
   });
 
   const { playr1Items, userCreatedItems } = useMemo(() => {
+    const diagramsByTitle = new Map<string, NonNullable<Drill["diagramData"]>>();
+    for (const entry of data ?? []) {
+      for (const workoutDrill of entry.drills) {
+        const diagram = workoutDrill.drill.diagramData;
+        if (diagram?.elements.length) {
+          const key = normalizeDrillTitle(workoutDrill.drill.title);
+          if (!diagramsByTitle.has(key)) diagramsByTitle.set(key, diagram);
+        }
+      }
+    }
     const entries = (data ?? []).map(({ workout, drills, savedCopyId }) => ({
       userId: workout.userId,
       item: {
@@ -79,7 +93,13 @@ export default function WorkoutLibraryPage() {
         estimatedDuration: workout.estimatedDuration,
         category: workout.category,
         savedCopyId: savedCopyId ?? null,
-        drills,
+        drills: drills.map((workoutDrill) => {
+          if (workoutDrill.drill.diagramData?.elements.length) return workoutDrill;
+          const fallbackDiagram = diagramsByTitle.get(normalizeDrillTitle(workoutDrill.drill.title));
+          return fallbackDiagram
+            ? { ...workoutDrill, drill: { ...workoutDrill.drill, diagramData: fallbackDiagram } }
+            : workoutDrill;
+        }),
       } satisfies WorkoutLibraryItem,
     }));
     const apiItems = entries
