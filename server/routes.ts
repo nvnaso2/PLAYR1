@@ -6253,7 +6253,9 @@ ${JSON.stringify(catalogForPrompt)}
           data.shotsMade > data.shotsAttempted) {
         return res.status(400).json({ message: "Shots made cannot exceed shots attempted" });
       }
-      const log = await storage.createTrainingLog(data);
+      const streakDate = new Date().toISOString().slice(0, 10);
+      const log = await storage.createTrainingLog({ ...data, streakDate });
+      await storage.recordTrainingStreakActivity(userId, streakDate);
       
       const prMetrics: { metricName: string; value: number }[] = [];
       if (log.score && log.score > 0) prMetrics.push({ metricName: "Score", value: log.score });
@@ -6332,7 +6334,9 @@ ${JSON.stringify(catalogForPrompt)}
         workoutSessionId: randomUUID(),
         duration: sessionEdit.duration,
         completedAt: sessionEdit.completedAt,
+        streakDate: req.body.date,
       });
+      await storage.recordTrainingStreakActivity(userId, req.body.date);
       res.status(201).json(log);
     } catch (error) {
       console.error("Error creating past training session:", error);
@@ -6349,6 +6353,7 @@ ${JSON.stringify(catalogForPrompt)}
         return res.status(400).json({ message: "entries must be a non-empty array" });
       }
       let sessionCompletedAt: Date | undefined;
+      let workoutStreakDate = new Date().toISOString().slice(0, 10);
       if (sessionDate !== undefined || sessionTime !== undefined || timeZone !== undefined) {
         const sessionEdit = resolveTrainingSessionEdit({
           date: sessionDate,
@@ -6358,6 +6363,7 @@ ${JSON.stringify(catalogForPrompt)}
         });
         if (!sessionEdit.success) return res.status(400).json({ message: sessionEdit.message });
         sessionCompletedAt = sessionEdit.completedAt;
+        workoutStreakDate = sessionDate;
       }
       let baselineWorkoutValid = false;
       if (challengeSlot === "baseline") {
@@ -6398,6 +6404,7 @@ ${JSON.stringify(catalogForPrompt)}
         }
         const log = await storage.createTrainingLog({
           ...data,
+          streakDate: workoutStreakDate,
           ...(sessionCompletedAt ? { completedAt: sessionCompletedAt } : {}),
         });
         const prMetrics: { metricName: string; value: number }[] = [];
@@ -6462,17 +6469,19 @@ ${JSON.stringify(catalogForPrompt)}
           try { await storage.completeCustomWorkoutAssignment(userId, workoutId); } catch (error) { console.error("Custom workout completion error:", error); }
         }
         try {
-          const todayStr = new Date().toISOString().split("T")[0];
-          const challengeData = await storage.getDailyChallenge(todayStr);
+          const challengeDate = workoutStreakDate;
+          const challengeData = await storage.getDailyChallenge(challengeDate);
           let streakResult: any = null;
           if (challengeData) {
-            const alreadyDone = await storage.getTodayCompletion(userId, todayStr);
+            const alreadyDone = await storage.getTodayCompletion(userId, challengeDate);
             if (!alreadyDone) {
               const matchingLog = logs.find((log) => log.drillId === challengeData.drill.id);
-              if (matchingLog) streakResult = await storage.completeDailyChallenge(userId, challengeData.drill.id, todayStr, matchingLog.id);
+              if (matchingLog) {
+                streakResult = await storage.completeDailyChallenge(userId, challengeData.drill.id, challengeDate, matchingLog.id);
+              }
             }
           }
-          if (!streakResult) await storage.recordTrainingStreakActivity(userId, todayStr);
+          if (!streakResult) await storage.recordTrainingStreakActivity(userId, workoutStreakDate);
         } catch {}
       })();
       // Friend activity — fire-and-forget
@@ -6611,10 +6620,12 @@ ${JSON.stringify(catalogForPrompt)}
           req.params.id,
           sessionEdit.completedAt,
           sessionEdit.duration,
+          sessionDate,
         );
         if (!updatedSessionLogs?.length) {
           return res.status(404).json({ message: "Training log not found" });
         }
+        await storage.recalculateTrainingStreak(userId);
       }
       const updated = await storage.updateTrainingLog(req.params.id, {
         ...(hasSessionDetails ? {} : { duration }),
@@ -6662,6 +6673,7 @@ ${JSON.stringify(catalogForPrompt)}
         return res.status(403).json({ message: "Access denied" });
       }
       await storage.deleteTrainingLog(req.params.id);
+      await storage.recalculateTrainingStreak(userId);
       res.json({ success: true });
     } catch (error) {
       console.error("Error deleting training log:", error);

@@ -1109,6 +1109,8 @@ export default function TrainingLogPage() {
       queryClient.invalidateQueries({ queryKey: ['/api/stats/overview'] });
       queryClient.invalidateQueries({ queryKey: ['/api/stats/shot-heatmap-baselines'] });
       queryClient.invalidateQueries({ queryKey: ['/api/assigned-drills'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/streak/me'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/streak/weekly-goal'] });
       track("drill_log_completed", { drillId: variables?.drillId, duration: variables?.duration });
     },
   });
@@ -1207,6 +1209,8 @@ export default function TrainingLogPage() {
       queryClient.invalidateQueries({ queryKey: ['/api/stats/overview'] });
       queryClient.invalidateQueries({ queryKey: ['/api/stats/weekly'] });
       queryClient.invalidateQueries({ queryKey: ['/api/stats/shot-heatmap-baselines'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/streak/me'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/streak/weekly-goal'] });
       toast({ title: "Training log deleted" });
     },
     onError: () => {
@@ -1223,6 +1227,8 @@ export default function TrainingLogPage() {
       queryClient.invalidateQueries({ queryKey: ['/api/stats/overview'] });
       queryClient.invalidateQueries({ queryKey: ['/api/stats/weekly'] });
       queryClient.invalidateQueries({ queryKey: ['/api/stats/shot-heatmap-baselines'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/streak/me'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/streak/weekly-goal'] });
       toast({ title: "Workout session deleted" });
     },
     onError: () => {
@@ -2521,6 +2527,7 @@ export default function TrainingLogPage() {
       queryClient.invalidateQueries({ queryKey: ['/api/assigned-drills'] });
       queryClient.invalidateQueries({ queryKey: ['/api/custom-workout-requests'] });
       queryClient.invalidateQueries({ queryKey: ['/api/hub/recommendation'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/streak/me'] });
       queryClient.invalidateQueries({ queryKey: ['/api/streak/weekly-goal'] });
 
       // Compute summary before state is cleared

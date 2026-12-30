@@ -106,6 +106,7 @@ import {
   type InsertCoachPConversation, type InsertCoachPMessage, type InsertCoachPRequest,
   journalPromptVotes,
 } from "@shared/schema";
+import { calculateTrainingStreak } from "@shared/training-streak";
 import { users, type User } from "@shared/models/auth";
 import { db, pool } from "./db";
 import { eq, desc, asc, and, or, sql, gte, isNotNull, isNull, inArray, notExists } from "drizzle-orm";
@@ -227,19 +228,21 @@ export interface IStorage {
   getTrainingLogs(userId: string): Promise<TrainingLog[]>;
   getRecentTrainingLogs(userId: string, limit?: number): Promise<TrainingLog[]>;
   getTrainingLog(id: string): Promise<TrainingLog | undefined>;
-  createTrainingLog(log: InsertTrainingLog): Promise<TrainingLog>;
+  createTrainingLog(log: InsertTrainingLog & { streakDate?: string | null }): Promise<TrainingLog>;
   updateTrainingLog(id: string, updates: Partial<InsertTrainingLog>): Promise<TrainingLog>;
   createPastTrainingSession(input: {
     userId: string;
     workoutSessionId: string;
     duration: number;
     completedAt: Date;
+    streakDate: string;
   }): Promise<TrainingLog>;
   updateTrainingSessionDetails(
     userId: string,
     logId: string,
     completedAt: Date,
     duration: number,
+    streakDate: string,
   ): Promise<TrainingLog[] | undefined>;
   deleteTrainingLog(id: string): Promise<boolean>;
 
@@ -711,6 +714,7 @@ export interface IStorage {
   getTodayCompletion(userId: string, dateStr: string): Promise<DailyCompletion | null>;
   completeDailyChallenge(userId: string, drillId: string, dateStr: string, trainingLogId?: string): Promise<{ completion: DailyCompletion; streak: UserStreak; milestoneReached: number | null }>;
   recordTrainingStreakActivity(userId: string, dateStr: string): Promise<{ streak: UserStreak; milestoneReached: number | null }>;
+  recalculateTrainingStreak(userId: string): Promise<{ streak: UserStreak; milestoneReached: number | null }>;
   getUserStreak(userId: string): Promise<UserStreak>;
   getStreakLeaderboard(): Promise<Array<{ userId: string; displayName: string; currentStreak: number; profilePhotoUrl: string | null }>>;
 
@@ -1406,7 +1410,7 @@ export class DatabaseStorage {
     return log;
   }
 
-  async createTrainingLog(log: InsertTrainingLog): Promise<TrainingLog> {
+  async createTrainingLog(log: InsertTrainingLog & { streakDate?: string | null }): Promise<TrainingLog> {
     const [newLog] = await db.insert(trainingLogs).values(log as any).returning();
     
     // Update drill progress
@@ -1430,6 +1434,7 @@ export class DatabaseStorage {
     workoutSessionId: string;
     duration: number;
     completedAt: Date;
+    streakDate: string;
   }): Promise<TrainingLog> {
     const [created] = await db.insert(trainingLogs).values({
       userId: input.userId,
@@ -1437,6 +1442,7 @@ export class DatabaseStorage {
       drillId: null,
       duration: input.duration,
       completedAt: input.completedAt,
+      streakDate: input.streakDate,
     }).returning();
     return created;
   }
@@ -1446,6 +1452,7 @@ export class DatabaseStorage {
     logId: string,
     completedAt: Date,
     duration: number,
+    streakDate: string,
   ): Promise<TrainingLog[] | undefined> {
     return db.transaction(async (tx) => {
       const [anchor] = await tx.select()
@@ -1466,7 +1473,7 @@ export class DatabaseStorage {
 
       for (const log of sessionLogs) {
         const [updated] = await tx.update(trainingLogs)
-          .set({ completedAt, duration: durationById.get(log.id) ?? 0 })
+          .set({ completedAt, duration: durationById.get(log.id) ?? 0, streakDate })
           .where(and(eq(trainingLogs.id, log.id), eq(trainingLogs.userId, userId)))
           .returning();
         if (updated) updatedLogs.push(updated);
@@ -9043,37 +9050,58 @@ export class DatabaseStorage {
 
   async recordTrainingStreakActivity(
     userId: string,
-    dateStr: string
+    _dateStr: string
   ): Promise<{ streak: UserStreak; milestoneReached: number | null }> {
-    const streak = await this.getUserStreak(userId);
-    if (streak.lastCompletedDate && streak.lastCompletedDate >= dateStr) {
-      return { streak, milestoneReached: null };
-    }
+    return this.recalculateTrainingStreak(userId);
+  }
 
-    const yesterday = new Date(`${dateStr}T00:00:00Z`);
-    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
-    const yesterdayStr = yesterday.toISOString().split("T")[0];
-
-    let newCurrent = 1;
-    if (streak.lastCompletedDate === yesterdayStr) {
-      newCurrent = (streak.currentStreak ?? 0) + 1;
-    }
-
-    const newLongest = Math.max(streak.longestStreak ?? 0, newCurrent);
-
-    const MILESTONES = [3, 7, 14, 30, 60, 100];
-    const milestoneReached = MILESTONES.includes(newCurrent) ? newCurrent : null;
-
-    const [updatedStreak] = await db
-      .insert(userStreaks)
-      .values({ userId, currentStreak: newCurrent, longestStreak: newLongest, lastCompletedDate: dateStr })
-      .onConflictDoUpdate({
-        target: userStreaks.userId,
-        set: { currentStreak: newCurrent, longestStreak: newLongest, lastCompletedDate: dateStr, updatedAt: new Date() },
-      })
-      .returning();
-
-    return { streak: updatedStreak, milestoneReached };
+  async recalculateTrainingStreak(
+    userId: string,
+  ): Promise<{ streak: UserStreak; milestoneReached: number | null }> {
+    await this.getUserStreak(userId);
+    return db.transaction(async (tx) => {
+      const [previous] = await tx
+        .select()
+        .from(userStreaks)
+        .where(eq(userStreaks.userId, userId))
+        .for("update");
+      const [logs, completions] = await Promise.all([
+        tx
+          .select({ streakDate: trainingLogs.streakDate, completedAt: trainingLogs.completedAt })
+          .from(trainingLogs)
+          .where(eq(trainingLogs.userId, userId)),
+        tx
+          .select({ challengeDate: dailyCompletions.challengeDate })
+          .from(dailyCompletions)
+          .where(eq(dailyCompletions.userId, userId)),
+      ]);
+      const logDates = logs.map(({ streakDate, completedAt }) => {
+        if (streakDate) return streakDate;
+        if (!completedAt) return null;
+        const timestamp = completedAt instanceof Date ? completedAt : new Date(completedAt);
+        return Number.isFinite(timestamp.getTime()) ? timestamp.toISOString().slice(0, 10) : null;
+      });
+      const summary = calculateTrainingStreak(
+        [...logDates, ...completions.map(({ challengeDate }) => challengeDate)],
+        previous?.longestStreak ?? 0,
+      );
+      const milestones = [3, 7, 14, 30, 60, 100];
+      const previousCurrent = previous?.currentStreak ?? 0;
+      const milestoneReached = milestones
+        .filter((milestone) => milestone > previousCurrent && milestone <= summary.currentStreak)
+        .slice(-1)[0] ?? null;
+      const [streak] = await tx
+        .update(userStreaks)
+        .set({
+          currentStreak: summary.currentStreak,
+          longestStreak: summary.longestStreak,
+          lastCompletedDate: summary.lastCompletedDate,
+          updatedAt: new Date(),
+        })
+        .where(eq(userStreaks.userId, userId))
+        .returning();
+      return { streak, milestoneReached };
+    });
   }
 
   async getStreakLeaderboard(): Promise<Array<{ userId: string; displayName: string; currentStreak: number; profilePhotoUrl: string | null }>> {

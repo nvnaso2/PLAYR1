@@ -22,6 +22,9 @@ export async function runApplicationMigrations(): Promise<void> {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS revenuecat_pro_environment varchar;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS revenuecat_last_event_at timestamp;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS coach_p_unlimited boolean NOT NULL DEFAULT false;
+      ALTER TABLE training_logs ADD COLUMN IF NOT EXISTS streak_date varchar(10);
+      CREATE INDEX IF NOT EXISTS training_logs_user_streak_date_idx
+        ON training_logs (user_id, streak_date);
       CREATE TABLE IF NOT EXISTS auth_provider_identities (
         id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
         user_id varchar NOT NULL REFERENCES users(id) ON DELETE CASCADE,

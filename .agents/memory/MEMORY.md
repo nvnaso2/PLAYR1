@@ -18,7 +18,7 @@
 - [Coach P navigation](coach-p-navigation.md) — keep Coach P on the bottom tab and Hub, not the sidebar menu; saved chats remain in its internal drawer
 - [Subscription entitlement boundary](subscription-entitlement-boundary.md) — effective plan and Stripe status are read from the users table, while Pro Infinity bypasses Stripe activity
 - [Shopify subscription access](shopify-subscription-access.md) — the generic Replit Shopify connector lacks contract scopes and cannot reliably sync Pro entitlements
-- [Training streak activity](training-streak-activity.md) — any saved workout advances the streak once per server day; daily challenge completion remains drill-specific
+- [Training streak activity](training-streak-activity.md) — backdated sessions count on the selected day; recalculate from unique session dates and challenge completions
 - [Player notification timing](player-notification-timing.md) — schedule recaps, inactivity nudges, and Hub streak reminders by the player's saved IANA time zone
 - [Workout builder flow](workout-builder-flow.md) — choose saved shot-count variations per workout and preserve the shared drill defaults
 - [Free Shoot session lifecycle](free-shoot-session-lifecycle.md) — save-and-exit keeps a resumable draft in the shared workout dock; history waits for explicit final save

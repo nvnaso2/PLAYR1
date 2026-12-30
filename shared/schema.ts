@@ -798,6 +798,7 @@ export const trainingLogs = pgTable("training_logs", {
   shotLocation: varchar("shot_location").$type<ShotLocation>(), // Shot location for shooting drills
   shotsAttempted: integer("shots_attempted"), // Number of shots attempted
   shotsMade: integer("shots_made"), // Number of shots made
+  streakDate: varchar("streak_date", { length: 10 }), // Player-selected calendar day for streak activity
   completedAt: timestamp("completed_at").defaultNow()
 });
 
@@ -1258,7 +1259,7 @@ export const insertPdfLibrarySchema = createInsertSchema(pdfLibrary).omit({ id: 
   thumbnailUrl: urlOrObjectPath,
 });
 export const insertMetricTemplateSchema = createInsertSchema(metricTemplates).omit({ id: true, createdAt: true });
-export const insertTrainingLogSchema = createInsertSchema(trainingLogs).omit({ id: true, completedAt: true });
+export const insertTrainingLogSchema = createInsertSchema(trainingLogs).omit({ id: true, completedAt: true, streakDate: true });
 export const insertUserVideoSchema = createInsertSchema(userVideos).omit({ id: true, createdAt: true });
 export const insertDrillProgressSchema = createInsertSchema(drillProgress).omit({ id: true, updatedAt: true });
 export const insertDrillMetricSchema = createInsertSchema(drillMetrics).omit({ id: true, createdAt: true });
