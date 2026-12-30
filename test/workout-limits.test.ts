@@ -4,10 +4,31 @@ import {
   FREE_SAVED_WORKOUT_LIMIT,
   countSavedWorkouts,
   getSavedWorkoutLimit,
+  isFreeWorkoutLibraryWorkout,
   isAtSavedWorkoutLimit,
   isProPlan,
   isWorkoutBuilderDrillLocked,
 } from "../shared/workout-limits";
+import {
+  DAY_TWO_RANGE_WORKOUT_ID,
+  DAY_THREE_VOLUME_WORKOUT_ID,
+  DAY_FIVE_GAME_LIKE_WORKOUT_ID,
+  SHOOTING_BASELINE_WORKOUT_ID,
+} from "../shared/onboarding-workout-ids";
+
+test("free users can access only the original four PLAYR1 library workouts", () => {
+  for (const workoutId of [
+    DAY_TWO_RANGE_WORKOUT_ID,
+    DAY_THREE_VOLUME_WORKOUT_ID,
+    DAY_FIVE_GAME_LIKE_WORKOUT_ID,
+    SHOOTING_BASELINE_WORKOUT_ID,
+  ]) {
+    assert.equal(isFreeWorkoutLibraryWorkout(workoutId), true);
+  }
+
+  assert.equal(isFreeWorkoutLibraryWorkout("new-playr1-workout"), false);
+  assert.equal(isFreeWorkoutLibraryWorkout("user-created-workout"), false);
+});
 
 test("free accounts can save up to three workouts", () => {
   const limit = getSavedWorkoutLimit("free");

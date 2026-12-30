@@ -1722,7 +1722,13 @@ export default function TrainingLogPage() {
     persistThreeForThreeLaunch(threeForThreeLaunch);
     try {
       const response = await nativeFetch(`/api/workouts/${workoutId}`);
-      if (!response.ok) throw new Error("Failed to fetch workout");
+      if (!response.ok) {
+        if (response.status === 403) {
+          openProOffer("the full PLAYR1 Workout Library");
+          return false;
+        }
+        throw new Error("Failed to fetch workout");
+      }
       const data: WorkoutWithDrills = await response.json();
 
       const metricsByDrillId = await fetchDrillMetricsBatch(data.drills.map((entry) => entry.drillId));
@@ -3323,7 +3329,7 @@ export default function TrainingLogPage() {
                                               <SelectTrigger className="h-8 w-full min-w-0 text-xs" data-testid={`select-preset-round-loc-${roundIndex}`}>
                                                 <SelectValue placeholder="Location" />
                                               </SelectTrigger>
-                                              <SelectContent>
+                                              <SelectContent className="z-[160]">
                                                 <SelectItem value="__any__">Any</SelectItem>
                                                 {(shotLocationOptions ?? []).map((location) => (
                                                   <SelectItem key={location.slug} value={location.slug}>{location.label}</SelectItem>

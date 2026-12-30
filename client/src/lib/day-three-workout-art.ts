@@ -5,7 +5,7 @@ import map4 from "@/assets/volume-workout-drill-4.png";
 import map5 from "@/assets/volume-workout-drill-5.png";
 import map6 from "@/assets/volume-workout-drill-6.png";
 
-export const DAY_THREE_VOLUME_WORKOUT_ID = "playr1-onboarding-day3-volume-workout";
+export { DAY_THREE_VOLUME_WORKOUT_ID } from "@shared/onboarding-workout-ids";
 export const volumeWorkoutArt = [map1, map2, map3, map4, map5, map6];
 // Reuse the complete, bordered drill map instead of the separately cropped card art.
 export const volumeWorkoutCardArt = map6;

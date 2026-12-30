@@ -6,7 +6,12 @@ import { eq, sql, notInArray, inArray, isNull, and, or, like } from "drizzle-orm
 import { readFileSync } from "fs";
 import { join } from "path";
 import { JOURNAL_PROMPTS } from "@shared/journalPrompts";
-import { DAY_FIVE_GAME_LIKE_WORKOUT_ID, SHOOTING_BASELINE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
+import {
+  DAY_TWO_RANGE_WORKOUT_ID,
+  DAY_THREE_VOLUME_WORKOUT_ID,
+  DAY_FIVE_GAME_LIKE_WORKOUT_ID,
+  SHOOTING_BASELINE_WORKOUT_ID,
+} from "@shared/onboarding-workout-ids";
 import { DRILL_TAG_CATALOG_IDS } from "@shared/drill-tag-catalog";
 import { seedCanonicalDrillCatalog } from "./canonical-drill-catalog";
 import {
@@ -378,8 +383,6 @@ const dayTwoRangeWorkoutDrills = [
   },
 ] as const;
 
-export const DAY_TWO_RANGE_WORKOUT_ID = "playr1-onboarding-day2-find-your-shooting-range";
-
 export async function ensureDayTwoRangeWorkout() {
   const metricRows = await db.select().from(metricTemplates);
   const makesId = metricRows.find((metric) => metric.name === "shots-made")?.id;
@@ -454,8 +457,6 @@ const dayThreeVolumeDrills = [
   { title: "Curling Wing 3's", description: "Take 10 shots at each wing. Start at the top of the key, spin the ball to a wing, plant your inside foot, square your shoulders, and shoot.", duration: 600, rounds: [["wing-left", 10], ["wing-right", 10]] },
   { title: "Make X 3's in a Row", description: "Choose one of the five three-point spots and set your X target (3–5 is a good start). Track every attempt until you make X in a row or reach your 5- or 10-minute limit.", duration: 600, rounds: [[undefined, undefined]] },
 ] as const;
-
-export const DAY_THREE_VOLUME_WORKOUT_ID = "playr1-onboarding-day3-volume-workout";
 
 async function ensureDayThreeVolumeWorkout() {
   const metricRows = await db.select().from(metricTemplates);

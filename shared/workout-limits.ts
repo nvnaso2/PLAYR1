@@ -1,7 +1,24 @@
+import {
+  DAY_TWO_RANGE_WORKOUT_ID,
+  DAY_THREE_VOLUME_WORKOUT_ID,
+  DAY_FIVE_GAME_LIKE_WORKOUT_ID,
+  SHOOTING_BASELINE_WORKOUT_ID,
+} from "@shared/onboarding-workout-ids";
+
 export const FREE_SAVED_WORKOUT_LIMIT = 3;
+export const FREE_WORKOUT_LIBRARY_IDS = new Set([
+  DAY_TWO_RANGE_WORKOUT_ID,
+  DAY_THREE_VOLUME_WORKOUT_ID,
+  DAY_FIVE_GAME_LIKE_WORKOUT_ID,
+  SHOOTING_BASELINE_WORKOUT_ID,
+]);
 
 export function isProPlan(plan?: string | null): boolean {
   return plan === "pro" || plan === "pro-infinity";
+}
+
+export function isFreeWorkoutLibraryWorkout(workoutId: string): boolean {
+  return FREE_WORKOUT_LIBRARY_IDS.has(workoutId);
 }
 
 export function getSavedWorkoutLimit(plan?: string | null): number | null {

@@ -6,16 +6,16 @@ import { unlink } from "node:fs/promises";
 import path from "path";
 import { storage } from "./storage";
 import {
-  DAY_TWO_RANGE_WORKOUT_ID,
   ensureDayTwoRangeWorkout,
   ensureDayFiveGameLikeWorkout,
   ensureShootingBaselineWorkout,
 } from "./seed";
 import {
+  DAY_TWO_RANGE_WORKOUT_ID,
   DAY_FIVE_GAME_LIKE_WORKOUT_ID,
   SHOOTING_BASELINE_WORKOUT_ID,
 } from "@shared/onboarding-workout-ids";
-import { FREE_SAVED_WORKOUT_LIMIT } from "@shared/workout-limits";
+import { FREE_SAVED_WORKOUT_LIMIT, isFreeWorkoutLibraryWorkout } from "@shared/workout-limits";
 import { getCoachPEditPrefix } from "@shared/coach-p-chat-controls";
 import { getLockedCourseDays } from "@shared/course-access";
 import { areCoursesAvailable, getCoursesUnavailableResponse } from "@shared/course-availability";
@@ -5633,14 +5633,17 @@ ${JSON.stringify(catalogForPrompt)}
     res.setHeader("Cache-Control", "no-store");
     try {
       const userId = req.user.claims.sub;
-      const [workouts, assignedWorkoutIds] = await Promise.all([
+      const [workouts, assignedWorkoutIds, hasPro, isAdminUser] = await Promise.all([
         storage.getWorkoutLibraryForUser(userId),
         storage.getUserAssignedWorkoutIds(userId),
+        hasProAccess(userId),
+        storage.isUserAdmin(userId),
       ]);
       const assignedIds = new Set(assignedWorkoutIds);
       const visibleWorkouts = workouts.filter(({ workout }) => (
         !isAnalyticsDemoWorkoutId(workout.id)
         && (workout.userId === null || !assignedIds.has(workout.id))
+        && (hasPro || isAdminUser || workout.userId !== null || isFreeWorkoutLibraryWorkout(workout.id))
       ));
       const userWorkouts = visibleWorkouts.filter(({ workout }) => workout.userId === userId);
       const savedCopies = new Map(userWorkouts.map((entry) => [workoutCopySignature(entry), entry.workout.id]));
@@ -5690,6 +5693,17 @@ ${JSON.stringify(catalogForPrompt)}
       if (result.workout.userId && result.workout.userId !== userId && !isAdminUser) {
         return res.status(403).json({ message: "Not authorized to view this workout" });
       }
+      if (
+        !isAdminUser
+        && result.workout.userId === null
+        && !isFreeWorkoutLibraryWorkout(result.workout.id)
+        && !(await hasProAccess(userId))
+      ) {
+        return res.status(403).json({
+          code: "PRO_WORKOUT_REQUIRED",
+          message: "This PLAYR1 workout is available with an active PLAYR1 Pro subscription.",
+        });
+      }
       res.json(result);
     } catch (error) {
       console.error("Error fetching workout:", error);
@@ -5707,6 +5721,12 @@ ${JSON.stringify(catalogForPrompt)}
         || isAnalyticsDemoWorkoutId(source.workout.id)
       ) {
         return res.status(404).json({ message: "PLAYR1 workout not found." });
+      }
+      if (!isFreeWorkoutLibraryWorkout(source.workout.id) && !(await hasProAccess(userId))) {
+        return res.status(403).json({
+          code: "PRO_WORKOUT_REQUIRED",
+          message: "This PLAYR1 workout is available with an active PLAYR1 Pro subscription.",
+        });
       }
       if (source.drills.length === 0) {
         return res.status(400).json({ message: "This workout has no drills to save." });

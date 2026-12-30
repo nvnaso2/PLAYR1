@@ -5,7 +5,7 @@ import drillFourMap from "@/assets/workout-2-drill-4.png";
 import drillFiveMap from "@/assets/workout-2-drill-5.png";
 import bonusDrillMap from "@/assets/workout-2-drill-6.png";
 
-export const DAY_TWO_RANGE_WORKOUT_ID = "playr1-onboarding-day2-find-your-shooting-range";
+export { DAY_TWO_RANGE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
 
 export const dayTwoWorkoutArt = [
   drillOneMap,
