@@ -45,6 +45,12 @@ All of a player's saved workout templates, including Coach P-generated workouts,
 
 **How to apply:** Show the authenticated player's complete personal workout list and launch each saved template through the existing workout-start flow.
 
+When a drill has saved shot-count variations, players choose the variation while building the workout, not by changing the shared drill. Carry its variation ID, target count, and duration into the workout and use "makes" targets for shot-make variations and "attempts" targets for shot-count variations.
+
+**Why:** The user chose per-workout selection so players can set different shot counts without modifying the catalog drill.
+
+**How to apply:** Prompt when a varied drill is selected, display the selected count in the workout, and persist it on that workout-drill entry for both saved and immediately started workouts.
+
 Admin-created PLAYR1 workouts should use the same free drill-card selection builder as Start Workout, but save to the shared admin workout catalog rather than the signed-in admin's personal workout list.
 
 **Why:** The admin specifically asked for the free builder's selection experience while keeping created workouts in the catalog that every player sees.

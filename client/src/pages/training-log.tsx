@@ -70,6 +70,7 @@ import {
   isDribbleMetric,
   separateDribbleTargetValues,
 } from "@/lib/drill-tracking-targets";
+import { getDrillVariationShotTarget } from "@/lib/drill-variation-target";
 import { 
   Plus, 
   Clock, 
@@ -1622,14 +1623,16 @@ export default function TrainingLogPage() {
     drill: Drill,
     plannedReps?: number | null,
     preloadedMetrics?: DrillMetricWithTemplate[],
+    shotTargetKind?: "makes" | "attempts",
   ): Promise<WorkoutDrillEntry[]> => {
     const drillMetrics = preloadedMetrics ?? await fetchDrillMetrics(drillId);
     const rounds = (drill as any).presetRounds as Array<{ shotLocation?: string; metricValues: Record<string, number> }> | undefined;
-    const targetMetric = drillMetrics.find((metric) =>
-      /attempt/i.test(`${metric.template.name} ${metric.template.label}`)
-    ) ?? drillMetrics.find((metric) =>
-      /dribble|passes/i.test(`${metric.template.name} ${metric.template.label}`)
-    );
+    const targetMetric = shotTargetKind === "makes"
+      ? drillMetrics.find((metric) => /made|make/i.test(`${metric.template.name} ${metric.template.label}`))
+      : drillMetrics.find((metric) => /attempt/i.test(`${metric.template.name} ${metric.template.label}`))
+        ?? (shotTargetKind ? undefined : drillMetrics.find((metric) =>
+          /dribble|passes/i.test(`${metric.template.name} ${metric.template.label}`)
+        ));
     const requestedTarget = Number(plannedReps);
     const hasPlannedTarget = Number.isFinite(requestedTarget) && requestedTarget > 0 && Boolean(targetMetric);
 
@@ -1761,6 +1764,7 @@ export default function TrainingLogPage() {
           selectedDrill,
           selectedReps,
           metricsByDrillId ? metricsByDrillId.get(wd.drillId) ?? [] : undefined,
+          getDrillVariationShotTarget(variation?.title),
         );
         return rounds.map((entry) => ({
           ...entry,
@@ -1822,6 +1826,7 @@ export default function TrainingLogPage() {
   useEffect(() => {
     const params = new URLSearchParams(searchParams);
     const list = params.get("startDrills");
+    const startVariationsParam = params.get("startVariations");
     const courseWorkoutParam = params.get("courseWorkout");
     if (!list && !courseWorkoutParam) return;
     const isDrillsLoading = handlzDrillsLoading || personalDrillsLoading || communityDrillsLoading;
@@ -1838,10 +1843,28 @@ export default function TrainingLogPage() {
     const programItemId = params.get("programItemId");
     const enrollmentId = params.get("enrollmentId");
     const saveTemplate = params.get("saveTemplate") === "1";
+    let startVariationIds: Record<string, string> = {};
+    if (startVariationsParam) {
+      try {
+        const parsed: unknown = JSON.parse(startVariationsParam);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          startVariationIds = Object.fromEntries(
+            Object.entries(parsed).filter((entry): entry is [string, string] =>
+              typeof entry[0] === "string" && typeof entry[1] === "string",
+            ),
+          );
+        }
+      } catch {
+        toast({ title: "Couldn't read the selected shot-count options", variant: "destructive" });
+        setLocation("/log", { replace: true });
+        setIsStartingWorkout(false);
+        return;
+      }
+    }
     const mode: WorkoutMode = cohortBaseline
       ? "track"
       : params.get("mode") === "complete" ? "complete" : params.get("mode") === "track" ? "track" : threeForThreeLaunch?.mode ?? preferredWorkoutMode;
-    const dedupKey = [courseWorkoutParam ?? list, programItemId, enrollmentId, mode, saveTemplate ? "save" : "", cohortBaseline ? String(validCohortWeek) : ""].filter(Boolean).join("|");
+    const dedupKey = [courseWorkoutParam ?? list, startVariationsParam, programItemId, enrollmentId, mode, saveTemplate ? "save" : "", cohortBaseline ? String(validCohortWeek) : ""].filter(Boolean).join("|");
     if (dedupKey === lastAutoStartKey) return;
     if (refuseToReplacePausedWorkout()) {
       setLastAutoStartKey(dedupKey);
@@ -1985,6 +2008,7 @@ export default function TrainingLogPage() {
         }
       } else {
         const metricsByDrillId = await fetchDrillMetricsBatch(ids);
+        let invalidVariationTitle: string | null = null;
         const entriesArrays = await Promise.all(ids.map(async (id) => {
           let drill: Drill | undefined = allDrills.find((candidate) => candidate.id === id);
           if (!drill) {
@@ -1994,13 +2018,44 @@ export default function TrainingLogPage() {
             } catch {}
           }
           if (!drill) return [];
-          return buildDrillEntries(
+          const variationId = startVariationIds[id];
+          const variation = variationId
+            ? drill.drillVariations?.find((item) => item.id === variationId)
+            : undefined;
+          if (variationId && !variation) {
+            invalidVariationTitle = drill.title;
+            return [];
+          }
+          const selectedDrill = variation?.videoUrl
+            ? { ...drill, videoUrl: variation.videoUrl }
+            : drill;
+          const builtEntries = await buildDrillEntries(
             id,
-            drill,
-            undefined,
+            selectedDrill,
+            variation?.targetReps,
             metricsByDrillId ? metricsByDrillId.get(id) ?? [] : undefined,
+            getDrillVariationShotTarget(variation?.title),
           );
+          return builtEntries.map((entry) => ({
+            ...entry,
+            ...(variation ? {
+              duration: variation.durationSeconds
+                ? Math.max(1, Math.ceil(variation.durationSeconds / 60))
+                : entry.duration,
+              plannedReps: variation.targetReps ?? null,
+              courseVariationLabel: variation.title,
+            } : {}),
+          }));
         }));
+        if (invalidVariationTitle) {
+          setPendingProgramCompletion(null);
+          toast({
+            title: "A shot-count option is no longer available",
+            description: `Choose another option for ${invalidVariationTitle}.`,
+            variant: "destructive",
+          });
+          return;
+        }
         entries.push(...entriesArrays.flat());
       }
       if (entries.length === 0) {

@@ -377,6 +377,7 @@ export default function Drills() {
   const [selectionMode, setSelectionMode] = useState(launchedFromTrain || cohortBuilderMode);
   const [showProBuilder, setShowProBuilder] = useState(proBuildRequested);
   const [selectedDrillIds, setSelectedDrillIds] = useState<Set<string>>(new Set());
+  const [selectedVariationIds, setSelectedVariationIds] = useState<Record<string, string>>({});
   const [selectedWorkoutMode, setSelectedWorkoutMode] = useState<"complete" | "track">("track");
   const [isSaveTemplateDialogOpen, setIsSaveTemplateDialogOpen] = useState(false);
   const [saveTemplateName, setSaveTemplateName] = useState("");
@@ -463,7 +464,12 @@ export default function Drills() {
     mutationFn: async (payload: {
       name: string;
       description: string;
-      drillIds: string[];
+      drillEntries: Array<{
+        drillId: string;
+        variationId?: string | null;
+        defaultDuration?: number | null;
+        defaultReps?: number | null;
+      }>;
       estimatedDuration?: number;
     }) => adminCatalogCreateMode
       ? apiRequest("POST", "/api/workouts/handlz", payload)
@@ -485,6 +491,7 @@ export default function Drills() {
       setSaveTemplateName("");
       setSaveTemplateDescription("");
       setSelectedDrillIds(new Set());
+      setSelectedVariationIds({});
       setLocation(adminCatalogCreateMode
         ? workoutReturnTo ?? "/admin?tab=training&training=workouts"
         : "/log", { replace: true });
@@ -756,6 +763,14 @@ export default function Drills() {
       updateActiveCohortDraft({ drills, saved: false });
       return;
     }
+    const wasSelected = selectedDrillIds.has(drillId);
+    if (wasSelected) {
+      setSelectedVariationIds((current) => {
+        const next = { ...current };
+        delete next[drillId];
+        return next;
+      });
+    }
     setSelectedDrillIds((current) => {
       const next = new Set(current);
       if (next.has(drillId)) next.delete(drillId);
@@ -886,6 +901,7 @@ export default function Drills() {
     }
     setSelectionMode(false);
     setSelectedDrillIds(new Set());
+    setSelectedVariationIds({});
   };
 
   const startSelectedWorkout = (mode: "complete" | "track") => {
@@ -893,6 +909,10 @@ export default function Drills() {
     const ids = Array.from(selectedDrillIds).join(",");
     track("drill_library_workout_started", { mode, drillCount: selectedDrillIds.size });
     const startParams = new URLSearchParams({ startDrills: ids, mode });
+    const variations = Object.fromEntries(
+      Object.entries(selectedVariationIds).filter(([drillId]) => selectedDrillIds.has(drillId)),
+    );
+    if (Object.keys(variations).length) startParams.set("startVariations", JSON.stringify(variations));
     if (params.get("challengeSlot") === "builder") startParams.set("challengeSlot", "builder");
     if (workoutReturnTo) startParams.set("returnTo", workoutReturnTo);
     setLocation(`/log?${startParams.toString()}`);
@@ -980,20 +1000,45 @@ export default function Drills() {
   const submitSavedWorkout = () => {
     const drillIds = Array.from(selectedDrillIds);
     if (!drillIds.length || !saveTemplateName.trim() || savedWorkoutLimitReached) return;
-    const durationSeconds = allAvailableDrills
-      .filter((drill) => selectedDrillIds.has(drill.id))
-      .reduce((total, drill) => total + (getEstimatedDrillDurationSeconds(drill) ?? 0), 0);
+    const drillEntries = drillIds.map((drillId) => {
+      const drill = allAvailableDrills.find((item) => item.id === drillId);
+      const variationId = selectedVariationIds[drillId] ?? null;
+      const variation = drill?.drillVariations?.find((item) => item.id === variationId);
+      return {
+        drillId,
+        variationId,
+        defaultDuration: variation?.durationSeconds
+          ? Math.max(1, Math.ceil(variation.durationSeconds / 60))
+          : null,
+        defaultReps: variation?.targetReps ?? null,
+      };
+    });
+    const durationSeconds = drillEntries.reduce((total, entry) => {
+      const drill = allAvailableDrills.find((item) => item.id === entry.drillId);
+      const variation = drill?.drillVariations?.find((item) => item.id === entry.variationId);
+      return total + (variation?.durationSeconds ?? drill?.duration ?? 0);
+    }, 0);
     const estimatedDuration = durationSeconds > 0 ? Math.ceil(durationSeconds / 60) : undefined;
     saveTemplateMutation.mutate({
       name: saveTemplateName.trim(),
       description: saveTemplateDescription.trim(),
-      drillIds,
+      drillEntries,
       ...(estimatedDuration ? { estimatedDuration } : {}),
     });
   };
 
   const handleDrillSelection = (drillId: string) => {
     if (!cohortBuilderMode) {
+      if (selectedDrillIds.has(drillId)) {
+        toggleDrillSelection(drillId);
+        return;
+      }
+      const drill = allAvailableDrills.find((item) => item.id === drillId);
+      if (drill?.drillVariations?.length) {
+        setVariationDialogDrill(drill);
+        setSelectedVariationId(selectedVariationIds[drillId] ?? "");
+        return;
+      }
       toggleDrillSelection(drillId);
       return;
     }
@@ -1043,6 +1088,23 @@ export default function Drills() {
 
     updateActiveCohortDraft({ drills, saved: false });
     setVariationDialogDrill(null);
+  };
+
+  const saveWorkoutVariation = () => {
+    if (!variationDialogDrill || !selectedVariationId) return;
+    setSelectedDrillIds((current) => new Set(current).add(variationDialogDrill.id));
+    setSelectedVariationIds((current) => ({
+      ...current,
+      [variationDialogDrill.id]: selectedVariationId,
+    }));
+    setVariationDialogDrill(null);
+  };
+
+  const openWorkoutVariationPicker = (drillId: string) => {
+    const drill = allAvailableDrills.find((item) => item.id === drillId);
+    if (!drill?.drillVariations?.length) return;
+    setVariationDialogDrill(drill);
+    setSelectedVariationId(selectedVariationIds[drillId] ?? "");
   };
 
   const filterDrills = (drillList: Drill[] | undefined) => sortDrills(
@@ -1663,6 +1725,29 @@ export default function Drills() {
           </div>
         ) : (
           <div className="z-30 shrink-0 rounded-xl border border-zinc-700 bg-zinc-950/95 p-2.5 shadow-xl backdrop-blur" data-testid="drill-selection-tray">
+            {!cohortBuilderMode && Object.entries(selectedVariationIds).some(([drillId]) => selectedDrillIds.has(drillId)) && (
+              <div className="mb-2 flex max-w-full gap-1.5 overflow-x-auto pb-0.5" aria-label="Selected shot-count options" data-testid="selected-drill-variations">
+                {Object.entries(selectedVariationIds)
+                  .filter(([drillId]) => selectedDrillIds.has(drillId))
+                  .map(([drillId, variationId]) => {
+                    const drill = allAvailableDrills.find((item) => item.id === drillId);
+                    const variation = drill?.drillVariations?.find((item) => item.id === variationId);
+                    if (!drill || !variation) return null;
+                    return (
+                      <button
+                        key={drillId}
+                        type="button"
+                        onClick={() => openWorkoutVariationPicker(drillId)}
+                        className="shrink-0 rounded-full border border-orange-400/40 bg-orange-400/10 px-2.5 py-1 text-[10px] font-semibold text-orange-100 hover:border-orange-300"
+                        aria-label={`Change ${drill.title} shot-count option, currently ${variation.title}`}
+                        data-testid={`button-change-selected-variation-${drillId}`}
+                      >
+                        {drill.title}: {variation.title} · Change
+                      </button>
+                    );
+                  })}
+              </div>
+            )}
             <div className={saveTemplateMode
               ? "flex items-center justify-between gap-2"
               : "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"}
@@ -1816,7 +1901,6 @@ export default function Drills() {
             {(variationDialogDrill?.drillVariations ?? []).map((variation) => {
               const selected = selectedVariationId === variation.id;
               const details = [
-                variation.targetReps ? `${variation.targetReps} reps` : null,
                 variation.durationSeconds ? `${Math.ceil(variation.durationSeconds / 60)} min` : null,
                 variation.difficulty,
               ].filter(Boolean).join(" · ");
@@ -1842,7 +1926,13 @@ export default function Drills() {
             <Button type="button" variant="outline" onClick={() => setVariationDialogDrill(null)} className="border-white/15 text-zinc-300">
               Cancel
             </Button>
-            <Button type="button" onClick={saveCohortVariation} disabled={!selectedVariationId} className="bg-orange-500 font-bold text-black hover:bg-orange-400" data-testid="button-confirm-drill-variation">
+            <Button
+              type="button"
+              onClick={cohortBuilderMode ? saveCohortVariation : saveWorkoutVariation}
+              disabled={!selectedVariationId}
+              className="bg-orange-500 font-bold text-black hover:bg-orange-400"
+              data-testid="button-confirm-drill-variation"
+            >
               Use variation
             </Button>
           </div>

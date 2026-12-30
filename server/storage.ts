@@ -2771,6 +2771,7 @@ export class DatabaseStorage {
       const drillValues = drillIds.map((entry, index) => ({
         workoutId: newWorkout.id,
         drillId: typeof entry === "string" ? entry : entry.drillId,
+        variationId: typeof entry === "string" ? null : entry.variationId ?? null,
         sortOrder: typeof entry === "string" ? index : entry.sortOrder ?? index,
         defaultDuration: typeof entry === "string" ? null : entry.defaultDuration ?? null,
         defaultSets: typeof entry === "string" ? null : entry.defaultSets ?? null,

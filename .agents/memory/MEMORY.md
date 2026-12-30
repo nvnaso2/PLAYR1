@@ -20,7 +20,7 @@
 - [Shopify subscription access](shopify-subscription-access.md) — the generic Replit Shopify connector lacks contract scopes and cannot reliably sync Pro entitlements
 - [Training streak activity](training-streak-activity.md) — any saved workout advances the streak once per server day; daily challenge completion remains drill-specific
 - [Player notification timing](player-notification-timing.md) — schedule recaps, inactivity nudges, and Hub streak reminders by the player's saved IANA time zone
-- [Workout builder flow](workout-builder-flow.md) — Start and Create Workout both enter the Drill Library card selector before save or logging-mode choice
+- [Workout builder flow](workout-builder-flow.md) — choose saved shot-count variations per workout and preserve the shared drill defaults
 - [Free Shoot session lifecycle](free-shoot-session-lifecycle.md) — save-and-exit keeps a resumable draft in the shared workout dock; history waits for explicit final save
 - [Daily custom workout length](daily-custom-workout-duration.md) — use the player's saved session length, default to 30 minutes, and never generate a Hub custom workout shorter than 30 minutes
 - [Workout Library source and grouping](workout-library-sources.md) — hide demo/assigned rows; keep All plus focused skills, bookmark saves, and white text-only tab glow

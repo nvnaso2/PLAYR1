@@ -5815,6 +5815,10 @@ ${JSON.stringify(catalogForPrompt)}
       if (drillEntries.some((entry) => !availableDrillIds.has(entry.drillId))) {
         return res.status(400).json({ message: "Workout includes a drill that is not available to this player." });
       }
+      const availableDrillsById = new Map(availableDrills.map((drill) => [drill.id, drill]));
+      if (drillEntries.some((entry) => !isValidDrillVariation(availableDrillsById.get(entry.drillId), entry.variationId))) {
+        return res.status(400).json({ message: "Choose a shot-count option that belongs to the selected drill." });
+      }
       
       const limit = await hasProAccess(userId) ? null : FREE_SAVED_WORKOUT_LIMIT;
       const result = await storage.createUserWorkoutWithLimit(
@@ -5841,15 +5845,36 @@ ${JSON.stringify(catalogForPrompt)}
   // Create Handlz workout (admin only)
   app.post("/api/workouts/handlz", isAuthenticated, isAdmin, async (req: AuthenticatedRequest, res) => {
     try {
-      const { name, description, category, estimatedDuration, drillIds } = req.body;
-      
-      if (!name || !drillIds || !Array.isArray(drillIds) || drillIds.length < 1) {
-        return res.status(400).json({ message: "Workout must have a name and at least 1 drill" });
+      const parsed = z.object({
+        name: z.string().trim().min(1).max(120),
+        description: z.string().max(2000).optional().nullable(),
+        category: z.string().optional().nullable(),
+        estimatedDuration: z.number().int().min(1).max(240).optional().nullable(),
+        drillIds: z.array(z.string().min(1)).min(1).max(50).optional(),
+        drillEntries: z.array(z.object({
+          drillId: z.string().min(1),
+          variationId: z.string().nullable().optional(),
+          defaultDuration: z.number().int().min(1).max(240).nullable().optional(),
+          defaultReps: z.number().int().min(1).max(500).nullable().optional(),
+        })).min(1).max(50).optional(),
+      }).refine((data) => Boolean(data.drillEntries?.length || data.drillIds?.length), {
+        message: "Workout must include at least one drill.",
+      }).safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid workout data", errors: parsed.error.flatten() });
       }
-      
+      const { name, description, category, estimatedDuration } = parsed.data;
+      const drillEntries: WorkoutDrillInput[] = parsed.data.drillEntries
+        ?? (parsed.data.drillIds ?? []).map((drillId, sortOrder) => ({ drillId, sortOrder }));
+      const selectedDrills = await Promise.all(drillEntries.map((entry) => storage.getDrillById(entry.drillId)));
+      if (selectedDrills.some((drill, index) =>
+        !drill || !isValidDrillVariation(drill, drillEntries[index].variationId),
+      )) {
+        return res.status(400).json({ message: "Choose a valid drill and a shot-count option that belongs to it." });
+      }
       const workout = await storage.createWorkout(
         { name, description, category, estimatedDuration, userId: null },
-        drillIds
+        drillEntries,
       );
       res.status(201).json(workout);
     } catch (error) {

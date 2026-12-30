@@ -24,11 +24,15 @@ type WorkoutCoverProps = {
 function drillTargetLabel(entry: WorkoutCoverDrill) {
   const { defaultDuration, defaultSets, defaultReps, drill } = entry;
   const unit = drill.trackShots ? "shots" : "reps";
-  const target = defaultReps == null
-    ? null
-    : defaultSets && defaultSets > 1
-      ? `${defaultSets} sets · ${defaultReps} ${unit}`
-      : `${defaultReps} ${unit}`;
+  const variation = entry.variationId
+    ? drill.drillVariations?.find((item) => item.id === entry.variationId)
+    : undefined;
+  const target = variation?.title
+    ?? (defaultReps == null
+      ? null
+      : defaultSets && defaultSets > 1
+        ? `${defaultSets} sets · ${defaultReps} ${unit}`
+        : `${defaultReps} ${unit}`);
   const estimatedMinutes = drill.category === "ball-handling"
     ? 1
     : defaultDuration ?? getEstimatedDrillDurationMinutes(drill);

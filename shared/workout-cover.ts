@@ -12,7 +12,7 @@ export type WorkoutCoverDrillSource = Pick<
   | "diagramData"
   | "thumbnailUrl"
   | "duration"
-> & {
+> & Partial<Pick<Drill, "drillVariations">> & {
   presetRounds?: Drill["presetRounds"];
 };
 
@@ -20,6 +20,7 @@ export type WorkoutCoverDrill = Pick<
   WorkoutDrill,
   "defaultDuration" | "defaultSets" | "defaultReps"
 > & {
+  variationId?: WorkoutDrill["variationId"];
   drill: WorkoutCoverDrillSource;
   coachingNotes?: string | null;
 };
