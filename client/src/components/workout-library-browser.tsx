@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Bookmark, ListFilter, Plus, Search, User, X } from "lucide-react";
+import { Bookmark, ListFilter, LockKeyhole, Plus, Search, User, X } from "lucide-react";
 import {
   getWorkoutFormatTags,
   getWorkoutSkillTags,
@@ -38,6 +38,8 @@ export type WorkoutLibraryItem = {
   summary?: string | null;
   status?: string | null;
   savedCopyId?: string | null;
+  isLocked?: boolean;
+  drillCount?: number;
   drills: WorkoutLibraryDrill[];
 };
 
@@ -98,8 +100,11 @@ function workoutLibraryRowKey(workout: WorkoutLibraryItem): WorkoutBuilderSkillT
 }
 
 function workoutSkillTags(workout: WorkoutLibraryItem): WorkoutBuilderSkillTag[] {
-  return [...new Set(workout.drills.flatMap(({ drill }) => getWorkoutSkillTags(drill))
+  const tags = [...new Set(workout.drills.flatMap(({ drill }) => getWorkoutSkillTags(drill))
     .filter((tag): tag is WorkoutBuilderSkillTag => tag in SKILL_LABELS))];
+  if (tags.length || !workout.isLocked) return tags;
+  const category = workout.category?.toLowerCase();
+  return category && category in SKILL_LABELS ? [category as WorkoutBuilderSkillTag] : [];
 }
 
 function workoutFormatTags(workout: WorkoutLibraryItem): WorkoutBuilderFormatTag[] {
@@ -156,7 +161,7 @@ function sortWorkouts(workouts: WorkoutLibraryItem[], order: SortOrder): Workout
       return order === "type-asc" ? typeOrder : -typeOrder;
     }
     if (order === "drills-asc" || order === "drills-desc") {
-      const countOrder = a.drills.length - b.drills.length;
+      const countOrder = (a.drillCount ?? a.drills.length) - (b.drillCount ?? b.drills.length);
       return (order === "drills-asc" ? countOrder : -countOrder) || titleOrder;
     }
     if (order === "difficulty-asc" || order === "difficulty-desc") {
@@ -205,11 +210,27 @@ function WorkoutCard({
       status={workout.status}
       estimatedDuration={workout.estimatedDuration}
       drills={workout.drills}
+      drillCount={workout.drillCount}
       onStart={() => onSelect({ ...workout, number })}
-      startLabel={previewOnSelect ? "Preview" : "Start"}
-      startAriaLabel={`${previewOnSelect ? "Preview" : "Start"} ${workout.name}`}
+      startLabel={workout.isLocked ? "Unlock with Pro" : previewOnSelect ? "Preview" : "Start"}
+      startIcon={workout.isLocked ? <LockKeyhole className="h-3 w-3" aria-hidden="true" /> : undefined}
+      startAriaLabel={workout.isLocked ? `Unlock ${workout.name} with PLAYR1 Pro` : `${previewOnSelect ? "Preview" : "Start"} ${workout.name}`}
       articleTestId={`card-workout-${workout.id}`}
-      footerActions={onSave ? (
+      detailsLabel={workout.isLocked ? "PLAYR1 Pro · Locked workout" : undefined}
+      emptyMessage={workout.isLocked ? "PLAYR1 PRO WORKOUT" : undefined}
+      coverOverlay={workout.isLocked ? (
+        <div
+          className="hub-workout-lock-fade pointer-events-none absolute inset-x-0 bottom-0 top-[34%] flex items-center justify-center overflow-hidden"
+          data-testid={`overlay-locked-workout-${workout.id}`}
+          aria-hidden="true"
+        >
+          <span className="relative z-10 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/85 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-[0.12em] text-white shadow-lg">
+            <LockKeyhole className="h-2.5 w-2.5" />
+            PLAYR1 Pro
+          </span>
+        </div>
+      ) : undefined}
+      footerActions={onSave && !workout.isLocked ? (
         <Button
           type="button"
           variant="ghost"
@@ -240,6 +261,7 @@ export function WorkoutLibraryBrowser({
   sourceTabs,
   onCreateWorkout,
   onSaveWorkout,
+  onLockedWorkout,
   savingWorkoutId,
   emptyCollectionMessage,
   previewOnSelect = false,
@@ -255,6 +277,7 @@ export function WorkoutLibraryBrowser({
   sourceTabs?: WorkoutLibrarySourceTab[];
   onCreateWorkout?: () => void;
   onSaveWorkout?: (workout: WorkoutLibraryItem) => void;
+  onLockedWorkout?: (workout: WorkoutLibraryItem) => void;
   savingWorkoutId?: string | null;
   emptyCollectionMessage?: string;
   previewOnSelect?: boolean;
@@ -297,6 +320,10 @@ export function WorkoutLibraryBrowser({
     return rows;
   }, [filtered]);
   const handleWorkoutSelect = (workout: WorkoutLibraryItem & { number: string }) => {
+    if (workout.isLocked) {
+      onLockedWorkout?.(workout);
+      return;
+    }
     if (previewOnSelect) setSelectedWorkout(workout);
     else onStartWorkout(workout.id);
   };

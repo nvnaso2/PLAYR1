@@ -15,7 +15,11 @@ import {
   DAY_FIVE_GAME_LIKE_WORKOUT_ID,
   SHOOTING_BASELINE_WORKOUT_ID,
 } from "@shared/onboarding-workout-ids";
-import { FREE_SAVED_WORKOUT_LIMIT, isFreeWorkoutLibraryWorkout } from "@shared/workout-limits";
+import {
+  FREE_SAVED_WORKOUT_LIMIT,
+  isFreeWorkoutLibraryWorkout,
+  isWorkoutLibraryLocked,
+} from "@shared/workout-limits";
 import { getCoachPEditPrefix } from "@shared/coach-p-chat-controls";
 import { getLockedCourseDays } from "@shared/course-access";
 import { areCoursesAvailable, getCoursesUnavailableResponse } from "@shared/course-availability";
@@ -5641,13 +5645,27 @@ ${JSON.stringify(catalogForPrompt)}
       const visibleWorkouts = workouts.filter(({ workout }) => (
         !isAnalyticsDemoWorkoutId(workout.id)
         && (workout.userId === null || !assignedIds.has(workout.id))
-        && (hasPro || isAdminUser || workout.userId !== null || isFreeWorkoutLibraryWorkout(workout.id))
       ));
       const userWorkouts = visibleWorkouts.filter(({ workout }) => workout.userId === userId);
       const savedCopies = new Map(userWorkouts.map((entry) => [workoutCopySignature(entry), entry.workout.id]));
-      res.json(visibleWorkouts.map((entry) => entry.workout.userId === null
-        ? { ...entry, savedCopyId: savedCopies.get(workoutCopySignature(entry)) ?? null }
-        : entry));
+      res.json(visibleWorkouts.map((entry) => {
+        const isLocked = isWorkoutLibraryLocked(
+          entry.workout.id,
+          hasPro,
+          isAdminUser,
+          entry.workout.userId !== null,
+        );
+        return {
+          ...entry,
+          ...(isLocked ? { workout: { ...entry.workout, description: null } } : {}),
+          isLocked,
+          drillCount: entry.drills.length,
+          drills: isLocked ? [] : entry.drills,
+          ...(entry.workout.userId === null
+            ? { savedCopyId: savedCopies.get(workoutCopySignature(entry)) ?? null }
+            : {}),
+        };
+      }));
     } catch (error) {
       console.error("Error fetching workout library:", error);
       res.status(500).json({ message: "Failed to fetch workout library" });

@@ -21,6 +21,15 @@ export function isFreeWorkoutLibraryWorkout(workoutId: string): boolean {
   return FREE_WORKOUT_LIBRARY_IDS.has(workoutId);
 }
 
+export function isWorkoutLibraryLocked(
+  workoutId: string,
+  hasProAccess: boolean,
+  isAdmin: boolean,
+  isUserOwned: boolean,
+): boolean {
+  return !hasProAccess && !isAdmin && !isUserOwned && !isFreeWorkoutLibraryWorkout(workoutId);
+}
+
 export function getSavedWorkoutLimit(plan?: string | null): number | null {
   return isProPlan(plan) ? null : FREE_SAVED_WORKOUT_LIMIT;
 }

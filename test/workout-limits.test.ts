@@ -8,6 +8,7 @@ import {
   isAtSavedWorkoutLimit,
   isProPlan,
   isWorkoutBuilderDrillLocked,
+  isWorkoutLibraryLocked,
 } from "../shared/workout-limits";
 import {
   DAY_TWO_RANGE_WORKOUT_ID,
@@ -28,6 +29,14 @@ test("free users can access only the original four PLAYR1 library workouts", () 
 
   assert.equal(isFreeWorkoutLibraryWorkout("new-playr1-workout"), false);
   assert.equal(isFreeWorkoutLibraryWorkout("user-created-workout"), false);
+});
+
+test("free players see Pro workouts as locked while Pro, admins, and owners can access them", () => {
+  assert.equal(isWorkoutLibraryLocked("new-playr1-workout", false, false, false), true);
+  assert.equal(isWorkoutLibraryLocked(DAY_TWO_RANGE_WORKOUT_ID, false, false, false), false);
+  assert.equal(isWorkoutLibraryLocked("new-playr1-workout", true, false, false), false);
+  assert.equal(isWorkoutLibraryLocked("new-playr1-workout", false, true, false), false);
+  assert.equal(isWorkoutLibraryLocked("new-playr1-workout", false, false, true), false);
 });
 
 test("free accounts can save up to three workouts", () => {

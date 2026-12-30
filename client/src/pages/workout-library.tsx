@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { WorkoutLibraryBrowser, type WorkoutLibraryItem } from "@/components/workout-library-browser";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useProUpgrade } from "@/components/pro-upgrade-dialog";
 import { DAY_TWO_RANGE_WORKOUT_ID } from "@/lib/day-two-workout-art";
 import { DAY_THREE_VOLUME_WORKOUT_ID } from "@/lib/day-three-workout-art";
 import { DAY_FIVE_GAME_LIKE_WORKOUT_ID, SHOOTING_BASELINE_WORKOUT_ID } from "@shared/onboarding-workout-ids";
@@ -13,6 +14,8 @@ import { filterOutSavedCatalogCopies, isAnalyticsDemoWorkoutId } from "@shared/w
 type WorkoutLibraryResponse = Array<{
   workout: Workout;
   drills: Array<WorkoutDrill & { drill: Drill }>;
+  isLocked?: boolean;
+  drillCount?: number;
   savedCopyId?: string | null;
 }>;
 
@@ -50,6 +53,7 @@ function normalizeDrillTitle(title: string): string {
 export default function WorkoutLibraryPage() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  const { openProOffer } = useProUpgrade();
   const { data, isLoading, isError, refetch } = useQuery<WorkoutLibraryResponse>({
     queryKey: ["/api/workouts/library"],
     staleTime: 0,
@@ -84,15 +88,17 @@ export default function WorkoutLibraryPage() {
         }
       }
     }
-    const entries = (data ?? []).map(({ workout, drills, savedCopyId }) => ({
+    const entries = (data ?? []).map(({ workout, drills, isLocked, drillCount, savedCopyId }) => ({
       userId: workout.userId,
       item: {
         id: workout.id,
         name: workout.name,
-        description: workout.description,
+        description: isLocked ? "Unlock this workout with PLAYR1 Pro." : workout.description,
         estimatedDuration: workout.estimatedDuration,
         category: workout.category,
         savedCopyId: savedCopyId ?? null,
+        isLocked: Boolean(isLocked),
+        drillCount: drillCount ?? drills.length,
         drills: drills.map((workoutDrill) => {
           if (workoutDrill.drill.diagramData?.elements.length) return workoutDrill;
           const fallbackDiagram = diagramsByTitle.get(normalizeDrillTitle(workoutDrill.drill.title));
@@ -160,6 +166,7 @@ export default function WorkoutLibraryPage() {
         ]}
         onCreateWorkout={() => navigate("/drills?build=1&intent=save")}
         onStartWorkout={(workoutId) => navigate(`/log?workoutId=${encodeURIComponent(workoutId)}`)}
+        onLockedWorkout={() => openProOffer("Workout Library")}
         previewOnSelect
         onSaveWorkout={(workout) => saveWorkoutMutation.mutate(workout)}
         savingWorkoutId={saveWorkoutMutation.variables?.id ?? null}
