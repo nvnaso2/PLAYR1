@@ -111,7 +111,7 @@ import { db, pool } from "./db";
 import { eq, desc, asc, and, or, sql, gte, isNotNull, isNull, inArray, notExists } from "drizzle-orm";
 import { isAtSavedWorkoutLimit } from "@shared/workout-limits";
 import { orderWorkoutDrillEntries } from "@shared/workout-builder-taxonomy";
-import { DRILL_TAG_CATALOG_IDS } from "../shared/drill-tag-catalog";
+import { DRILL_TAG_CATALOG_IDS, LEGACY_ADMIN_CATALOG_IDS } from "../shared/drill-tag-catalog";
 import { generateAiDrill } from "./ai-drill-generator";
 import { getCohortWorkoutEditDisposition } from "./custom-workout";
 import { buildTrainingSessionDurationUpdates } from "@shared/training-session-edit";
@@ -973,17 +973,23 @@ export class DatabaseStorage {
   async getDrillLibrary(userId?: string): Promise<Drill[]> {
     const standardCatalog = and(
       isNull(drills.userId),
-      or(inArray(drills.id, [...DRILL_TAG_CATALOG_IDS]), eq(drills.isCatalog, true)),
+      or(
+        inArray(drills.id, [...DRILL_TAG_CATALOG_IDS, ...LEGACY_ADMIN_CATALOG_IDS]),
+        and(
+          eq(drills.isCatalog, true),
+          sql`${drills.tagReviewNeeds} <@ '["video"]'::jsonb`,
+        ),
+      ),
       or(eq(drills.isAiGenerated, false), isNull(drills.isAiGenerated)),
     );
     const libraryWhere = userId
       ? or(
           standardCatalog,
-          and(
-            eq(drills.userId, userId),
-            eq(drills.tagReviewStage, "complete"),
-            or(eq(drills.isAiGenerated, false), isNull(drills.isAiGenerated)),
-          ),
+        and(
+          eq(drills.userId, userId),
+          eq(drills.tagReviewStage, "complete"),
+          or(eq(drills.isAiGenerated, false), isNull(drills.isAiGenerated)),
+        ),
         )
       : standardCatalog;
     return await db.select().from(drills).where(libraryWhere).orderBy(drills.title);

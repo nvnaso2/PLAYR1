@@ -18,6 +18,10 @@ export function isDrillReviewComplete(drill: DrillReviewCandidate): boolean {
   return getDrillReviewNeeds(drill).length === 0;
 }
 
+export function isDrillLibraryReady(drill: DrillReviewCandidate): boolean {
+  return getDrillReviewNeeds(drill).every((need) => need === "video");
+}
+
 export function getDrillReviewStageForNeeds(needs: DrillTagReviewNeed[]): DrillReviewStage {
   if (needs.includes("diagram") || needs.includes("tags-time-difficulty")) return "diagram-tags";
   if (needs.includes("description")) return "description";

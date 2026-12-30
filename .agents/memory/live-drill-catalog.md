@@ -15,7 +15,7 @@ The saved `tagReviewNeeds` array is authoritative: an empty array means complete
 
 **Why:** The catalog already had the expected outcomes saved, but stale stages and inferred missing-content checks incorrectly reclassified drills.
 
-**How to apply:** Use saved needs for status display and completion. Keep the stage and legacy reviewed flag synchronized when creating or editing a catalog drill.
+**How to apply:** Use saved needs for status display and completion. A player-library drill is ready when its saved needs are empty or contain only `video`; keep the stage and legacy reviewed flag synchronized when creating or editing a catalog drill.
 
 Admin catalog create and edit actions should reuse the player-facing “Create Your Own Drill” form while saving catalog edits through admin endpoints, never as user-owned drills.
 
