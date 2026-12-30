@@ -21,6 +21,7 @@ import {
   Users,
   Lock,
   Bell,
+  X,
 } from "lucide-react";
 import type { Program, ProgramItem, ProgramEnrollment, ProgramItemCompletion, Drill } from "@shared/schema";
 import { DayPlanGrid, ProgramStatRibbon } from "@/components/program-day-plan";
@@ -160,20 +161,27 @@ export default function ProgramDetailPage() {
 
   if (isCourse && courseAvailability.data?.available !== true) {
     return (
-      <main className="mx-auto flex min-h-[70vh] max-w-3xl flex-col justify-center gap-5 px-4 py-12 sm:px-6" data-testid="page-course-coming-soon">
-        <Link href="/courses" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" /> All Courses
-        </Link>
-        <section className="space-y-4 rounded-xl border border-white/10 bg-white/[0.035] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:p-8">
+      <main className="mx-auto flex min-h-[70vh] max-w-3xl flex-col justify-center gap-3 px-4 py-12 sm:px-6" data-testid="page-course-coming-soon">
+        <div className="flex justify-end">
+          <Link
+            href="/courses"
+            aria-label="Close course details"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/[0.03] text-white/65 transition-colors hover:border-white/30 hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+            data-testid="button-close-course-detail"
+          >
+            <X className="h-5 w-5" />
+          </Link>
+        </div>
+        <section className="space-y-4 rounded-xl border border-white/10 bg-[#0b0b0b] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.28)] sm:p-8">
           <header className="text-center">
-            <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/55">Coming soon</p>
+            <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/65">Coming soon</p>
             <h1 className="font-heading text-3xl font-black uppercase tracking-wide text-white" data-testid="text-program-title">{program.title}</h1>
           </header>
 
           {program.description && (
             <section className="border-t border-white/10 pt-4 text-left sm:pt-5">
-              <h2 className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/45">Course overview</h2>
-              <p className="max-w-prose text-sm leading-relaxed text-white/75" data-testid="text-program-description">
+              <h2 className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/60">Course overview</h2>
+              <p className="max-w-prose text-base leading-relaxed text-white/85" data-testid="text-program-description">
                 {program.description}
               </p>
             </section>
@@ -181,13 +189,13 @@ export default function ProgramDetailPage() {
 
           <section className="flex flex-col gap-4 border-t border-white/10 pt-4 text-left sm:flex-row sm:items-center sm:justify-between sm:pt-5">
             <div className="min-w-0">
-              <h2 className="mb-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/45">While you wait</h2>
-              <p className="text-sm leading-relaxed text-white/70">
+              <h2 className="mb-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/60">While you wait</h2>
+              <p className="text-base leading-relaxed text-white/80">
                 Course videos and lessons are in production. Keep training with unlimited workouts, the full drill library, and Coach P.
               </p>
             </div>
             <Button
-              className="w-full shrink-0 bg-orange-400 font-bold text-zinc-950 hover:bg-orange-300 sm:w-auto"
+              className="w-full shrink-0 bg-orange-500 font-bold text-zinc-950 hover:bg-orange-400 sm:w-auto"
               onClick={() => interest.mutate()}
               disabled={Boolean(data.isInterested) || interest.isPending}
               data-testid="button-notify-course"

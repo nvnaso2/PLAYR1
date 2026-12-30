@@ -5720,6 +5720,8 @@ export default function TrainingLogPage() {
       {showFreeShotMode && (
         <FreeShotMode
           onClose={() => setShowFreeShotMode(false)}
+          drills={allDrills}
+          drillsLoading={handlzDrillsLoading || personalDrillsLoading || communityDrillsLoading}
         />
       )}
 

@@ -2,10 +2,19 @@ import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { X, ChevronLeft, Timer } from "lucide-react";
+import { X, Timer, ChevronLeft, ChevronDown, Check } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { fitFreeShootCourt } from "@/lib/free-shoot-layout";
+import {
+  applyFreeShootShotBatch,
+  buildFreeShootTrainingLogEntries,
+  isValidFreeShootDuration,
+  isValidFreeShootShotBatch,
+  summarizeFreeShootShots,
+  undoFreeShootShotBatch,
+  type FreeShootShotRecord,
+} from "@/lib/free-shoot-session";
 import playr1Logo from "@assets/Playr1_App_Logo_1774122925857.png";
 
 // ── Polygon court zones (same as shooting-heatmap.tsx) ───────────────────────
@@ -117,7 +126,7 @@ function zoneColor(pct: number): string {
   return "#0DC80D";
 }
 
-export type ShotRecord = { made: number; missed: number };
+export type ShotRecord = FreeShootShotRecord;
 
 // ── Interactive polygon court ─────────────────────────────────────────────────
 function InteractiveCourtSVG({
@@ -151,7 +160,7 @@ function InteractiveCourtSVG({
         <polygon
           key={`base-${name}`}
           points={toSvgPoints(zone.points)}
-          fill="#1a1a2e"
+          fill="#141414"
           opacity={0.85}
           stroke={zone.noStroke ? "none" : "white"}
           strokeWidth={zone.noStroke ? "0" : "0.8"}
@@ -162,7 +171,7 @@ function InteractiveCourtSVG({
       {/* Coloured fills for zones with shots */}
       {Object.entries(COURT_ZONES).map(([name, zone]) => {
         const data = shots[name];
-        const total = data ? data.made + data.missed : 0;
+        const total = data?.attempted ?? 0;
         if (total === 0) return null;
         const pct = Math.round((data.made / total) * 100);
         const color = zoneColor(pct);
@@ -217,7 +226,7 @@ function InteractiveCourtSVG({
       {/* Clickable zones + stats text */}
       {Object.entries(COURT_ZONES).map(([name, zone]) => {
         const data = shots[name];
-        const total = data ? data.made + data.missed : 0;
+        const total = data?.attempted ?? 0;
         const pct = total > 0 ? Math.round((data.made / total) * 100) : 0;
         const cx = zone.center.x;
         const cy = zone.center.y;
@@ -272,6 +281,8 @@ type FreeShotModeProps = {
   onClose: () => void;
   drillId?: string;
   drillTitle?: string;
+  drills?: Array<{ id: string; title: string }>;
+  drillsLoading?: boolean;
   initialShots?: Record<string, ShotRecord>;
   onSaveOverride?: (shots: Record<string, ShotRecord>, elapsedMs: number) => void;
   headerLabel?: string;
@@ -281,6 +292,8 @@ export function FreeShotMode({
   onClose,
   drillId,
   drillTitle,
+  drills = [],
+  drillsLoading = false,
   initialShots,
   onSaveOverride,
   headerLabel,
@@ -288,10 +301,13 @@ export function FreeShotMode({
   const [shots, setShots] = useState<Record<string, ShotRecord>>(initialShots || {});
   const [activeZone, setActiveZone] = useState<string | null>(null);
   const [draftMade, setDraftMade] = useState("0");
-  const [draftMissed, setDraftMissed] = useState("0");
+  const [draftAttempted, setDraftAttempted] = useState("0");
   const [startTime] = useState(Date.now());
   const [elapsed, setElapsed] = useState(0);
-  const [history, setHistory] = useState<Array<{ zone: string; made: number; missed: number }>>([]);
+  const [history, setHistory] = useState<Array<{ zone: string; made: number; attempted: number }>>([]);
+  const [step, setStep] = useState<"court" | "review">("court");
+  const [selectedDrillId, setSelectedDrillId] = useState(drillId ?? "");
+  const [durationInput, setDurationInput] = useState("1");
   const courtStageRef = useRef<HTMLDivElement>(null);
   const [courtSize, setCourtSize] = useState({ width: 0, height: 0 });
   const { toast } = useToast();
@@ -343,30 +359,21 @@ export function FreeShotMode({
   const selectZone = (zone: string) => {
     setActiveZone(zone);
     setDraftMade("0");
-    setDraftMissed("0");
+    setDraftAttempted("0");
   };
 
   const addZoneTotals = () => {
     if (!activeZone) return;
     const zone = activeZone;
     const made = Number(draftMade);
-    const missed = Number(draftMissed);
-    if (
-      !Number.isSafeInteger(made) ||
-      !Number.isSafeInteger(missed) ||
-      made < 0 ||
-      missed < 0 ||
-      made + missed === 0
-    ) return;
+    const attempted = Number(draftAttempted);
+    if (!isValidFreeShootShotBatch(made, attempted)) return;
 
     setShots(prev => ({
       ...prev,
-      [zone]: {
-        made: (prev[zone]?.made || 0) + made,
-        missed: (prev[zone]?.missed || 0) + missed,
-      },
+      [zone]: applyFreeShootShotBatch(prev[zone], { made, attempted }),
     }));
-    setHistory(prev => [...prev, { zone, made, missed }]);
+    setHistory(prev => [...prev, { zone, made, attempted }]);
     setActiveZone(null);
   };
 
@@ -377,52 +384,48 @@ export function FreeShotMode({
     setShots(prev => {
       const z = prev[last.zone];
       if (!z) return prev;
-      const newMade = z.made - last.made;
-      const newMissed = z.missed - last.missed;
-      if (newMade <= 0 && newMissed <= 0) {
+      const previous = undoFreeShootShotBatch(z, last);
+      if (!previous) {
         const next = { ...prev };
         delete next[last.zone];
         return next;
       }
-      return { ...prev, [last.zone]: { made: Math.max(0, newMade), missed: Math.max(0, newMissed) } };
+      return { ...prev, [last.zone]: previous };
     });
   };
 
-  const totalMade = Object.values(shots).reduce((s, z) => s + z.made, 0);
-  const totalAttempted = Object.values(shots).reduce((s, z) => s + z.made + z.missed, 0);
-  const totalPct = totalAttempted > 0 ? Math.round((totalMade / totalAttempted) * 100) : 0;
-  const pctColor = totalPct >= 50 ? "text-green-400" : totalPct >= 40 ? "text-orange-400" : "text-red-400";
+  const { made: totalMade, attempted: totalAttempted, percentage: totalPct } = summarizeFreeShootShots(shots);
+  const pctColor = totalPct >= 50 ? "text-green-400" : totalPct >= 40 ? "text-orange-300" : "text-red-400";
+  const durationMinutes = Number(durationInput);
+  const canSaveSession = Boolean(selectedDrillId) && isValidFreeShootDuration(durationMinutes) && totalAttempted > 0;
+
+  const openReview = () => {
+    setDurationInput(String(Math.min(300, Math.max(1, Math.round(elapsed / 60000)))));
+    setStep("review");
+  };
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      if (onSaveOverride) { onSaveOverride(shots, elapsed); return; }
+      if (onSaveOverride) {
+        onSaveOverride(shots, durationMinutes * 60000);
+        return;
+      }
       const sessionId = `fs-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      const zoneKeys = Object.keys(shots);
-      const entries = zoneKeys.map((location, idx) => {
-        const data = shots[location];
-        return {
-          drillId: drillId || null,
-          duration: idx === 0 ? Math.max(0, Math.round(elapsed / 60000)) : 0,
-          workoutSessionId: zoneKeys.length > 1 ? sessionId : undefined,
-          shotLocation: location,
-          shotsAttempted: data.made + data.missed,
-          shotsMade: data.made,
-          metrics: [],
-        };
-      });
+      const entries = buildFreeShootTrainingLogEntries(shots, selectedDrillId, durationMinutes, sessionId);
       const clientDate = new Date().toLocaleDateString("en-CA");
       await apiRequest("POST", "/api/training-logs/bulk", { entries, clientDate });
     },
     onSuccess: () => {
       if (!onSaveOverride) {
         queryClient.invalidateQueries({ queryKey: ["/api/training-logs"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/training-logs/recent"] });
         queryClient.invalidateQueries({ queryKey: ["/api/stats/overview"] });
         queryClient.invalidateQueries({ queryKey: ["/api/stats/weekly"] });
         queryClient.invalidateQueries({ queryKey: ["/api/stats/dashboard-training"] });
         queryClient.invalidateQueries({ queryKey: ["/api/stats/by-category"] });
         queryClient.invalidateQueries({ queryKey: ["/api/stats/shot-heatmap-baselines"] });
         queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
-        toast({ title: "Session saved!", description: `${totalMade}/${totalAttempted} (${totalPct}%)` });
+        toast({ title: "Session saved!", description: `${totalMade}/${totalAttempted} shots · ${durationMinutes} min` });
         onClose();
       }
     },
@@ -433,19 +436,14 @@ export function FreeShotMode({
 
   const activeZoneDef = activeZone ? COURT_ZONES[activeZone] : null;
   const currentZoneShots = activeZone ? shots[activeZone] : null;
-  const currentZoneTotal = currentZoneShots ? currentZoneShots.made + currentZoneShots.missed : 0;
+  const currentZoneTotal = currentZoneShots?.attempted ?? 0;
   const parsedDraftMade = Number(draftMade);
-  const parsedDraftMissed = Number(draftMissed);
-  const canAddZoneTotals =
-    Number.isSafeInteger(parsedDraftMade) &&
-    Number.isSafeInteger(parsedDraftMissed) &&
-    parsedDraftMade >= 0 &&
-    parsedDraftMissed >= 0 &&
-    parsedDraftMade + parsedDraftMissed > 0;
+  const parsedDraftAttempted = Number(draftAttempted);
+  const canAddZoneTotals = isValidFreeShootShotBatch(parsedDraftMade, parsedDraftAttempted);
 
   return createPortal((
     <div
-      className="fixed left-0 right-0 top-0 z-[100] flex w-screen flex-col overflow-hidden bg-black"
+      className="fixed left-0 right-0 top-0 z-[100] flex w-screen flex-col overflow-hidden bg-[#050505]"
       style={{
         height: "var(--playr1-viewport-height, 100dvh)",
         maxHeight: "var(--playr1-viewport-height, 100dvh)",
@@ -454,132 +452,260 @@ export function FreeShotMode({
         paddingBottom: "env(safe-area-inset-bottom, 0px)",
       }}
     >
-      {/* Header */}
-      <div className="flex shrink-0 items-center justify-between border-b border-zinc-800 bg-zinc-950 px-3 py-2 sm:px-4 sm:py-3">
-        <Button variant="ghost" size="icon" className="text-zinc-400 hover:text-white"
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-white/[0.025] px-3 py-2.5 backdrop-blur-xl sm:px-4 sm:py-3">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-9 w-9 shrink-0 rounded-full border border-white/10 bg-white/[0.025] text-white/65 hover:border-white/25 hover:bg-white/[0.08] hover:text-white"
           onClick={onClose} data-testid="button-close-free-shoot">
-          <ChevronLeft className="w-5 h-5" />
+          <X className="h-4 w-4" />
         </Button>
-        <div className="text-center">
-          <div className="text-[10px] text-zinc-500 uppercase tracking-widest font-medium mb-0.5">
-            {headerLabel || drillTitle || "Free Shoot"}
-          </div>
-          <div className="flex items-center gap-2 justify-center">
-            <span className="text-2xl font-bold text-white leading-none">{totalMade}/{totalAttempted}</span>
-            {totalAttempted > 0 && (
-              <span className={`text-lg font-bold leading-none ${pctColor}`}>{totalPct}%</span>
-            )}
+        <div className="min-w-0 flex-1 text-center">
+          <p className="truncate text-[10px] font-semibold uppercase tracking-[0.2em] text-white/55">
+            {step === "court" ? (headerLabel || drillTitle || "Free Shoot") : "Session review"}
+          </p>
+          <div className="mt-0.5 flex items-center justify-center gap-1.5 text-xs font-semibold text-white/75 sm:text-sm">
+            <span className="text-white">{totalMade} makes</span>
+            <span className="text-white/35">·</span>
+            <span>{totalAttempted} attempts</span>
+            {totalAttempted > 0 && <span className={`font-bold ${pctColor}`}>· {totalPct}%</span>}
           </div>
         </div>
-        <div className="flex items-center gap-1 text-zinc-500">
-          <Timer className="w-3.5 h-3.5" />
-          <span className="text-sm font-mono tabular-nums">{formatTime(elapsed)}</span>
+        <div className="flex shrink-0 items-center gap-1.5 text-white/55">
+          <Timer className="h-3.5 w-3.5" />
+          <span className="text-xs font-mono tabular-nums sm:text-sm">{formatTime(elapsed)}</span>
         </div>
-      </div>
+      </header>
 
-      {/* Court */}
-      <div ref={courtStageRef} className="flex min-h-0 flex-1 items-center justify-center px-3 py-1">
-        {courtSize.width > 0 && courtSize.height > 0 && (
-          <div
-            className="shrink-0"
-            style={{ width: courtSize.width, height: courtSize.height }}
-          >
-            <InteractiveCourtSVG shots={shots} onZoneClick={selectZone} activeZone={activeZone} />
-          </div>
-        )}
-      </div>
-
-      {/* Bottom panel */}
-      {activeZone && activeZoneDef ? (
-        <form
-          className="max-h-[48%] shrink-0 overflow-y-auto overscroll-contain border-t-2 border-orange-500/50 bg-zinc-900 px-4 pt-2 pb-2 sm:pt-3 sm:pb-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            addZoneTotals();
-          }}
-        >
-          <div className="flex items-center justify-between mb-2">
-            <div>
-              <span className="text-white font-bold text-base">{activeZoneDef.label}</span>
-              {currentZoneTotal > 0 && currentZoneShots && (
-                <span className="ml-2 text-sm text-zinc-400">
-                  {currentZoneShots.made}/{currentZoneTotal} here
-                </span>
-              )}
-            </div>
-            <Button variant="ghost" size="icon" className="h-7 w-7 text-zinc-500"
-              onClick={() => setActiveZone(null)}>
-              <X className="w-4 h-4" />
-            </Button>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="min-w-0 text-sm font-medium text-green-300">
-              Makes
-              <input
-                type="number"
-                min="0"
-                step="1"
-                inputMode="numeric"
-                value={draftMade}
-                onChange={(event) => setDraftMade(event.target.value)}
-                className="mt-1 h-11 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 text-lg font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-green-500"
-                aria-label="Makes"
-                data-testid="input-zone-makes"
-              />
-            </label>
-            <label className="min-w-0 text-sm font-medium text-red-300">
-              Misses
-              <input
-                type="number"
-                min="0"
-                step="1"
-                inputMode="numeric"
-                value={draftMissed}
-                onChange={(event) => setDraftMissed(event.target.value)}
-                className="mt-1 h-11 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 text-lg font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-red-500"
-                aria-label="Misses"
-                data-testid="input-zone-misses"
-              />
-            </label>
-          </div>
-          <div className="mt-3 flex gap-3">
-            {history.length > 0 && (
-              <Button
-                type="button"
-                variant="outline"
-                className="h-11 shrink-0 border-zinc-700 text-zinc-400 hover:text-white"
-                onClick={undo}
-                data-testid="button-undo-shot"
-              >Undo</Button>
-            )}
-            <Button
-              type="submit"
-              disabled={!canAddZoneTotals}
-              className="h-11 flex-1 rounded-xl bg-orange-500 text-base font-bold text-white hover:bg-orange-600 disabled:opacity-50"
-              data-testid="button-add-zone-totals"
-            >Add shots</Button>
-          </div>
-        </form>
-      ) : (
-        <div className="shrink-0 px-4 pb-3 pt-3 bg-zinc-950 border-t border-zinc-800">
-          {totalAttempted === 0 ? (
-            <p className="text-center text-zinc-500 text-sm py-1">Tap any zone on the court to log a shot</p>
-          ) : (
-            <div className="flex gap-3">
-              {history.length > 0 && (
-                <Button variant="outline" className="border-zinc-700 text-zinc-400 hover:text-white h-12 shrink-0"
-                  onClick={undo} data-testid="button-undo-shot">Undo</Button>
-              )}
-              <Button
-                className="flex-1 bg-orange-500 hover:bg-orange-600 text-white h-12 text-base font-bold rounded-xl"
-                onClick={() => saveMutation.mutate()}
-                disabled={saveMutation.isPending} data-testid="button-save-free-shoot"
+      {step === "court" ? (
+        <>
+          <div ref={courtStageRef} className="flex min-h-0 flex-1 items-center justify-center px-3 py-2">
+            {courtSize.width > 0 && courtSize.height > 0 && (
+              <div
+                className="box-border shrink-0 overflow-hidden rounded-xl border border-white/10 bg-white/[0.02] shadow-[0_16px_50px_rgba(0,0,0,0.25)]"
+                style={{ width: courtSize.width, height: courtSize.height }}
               >
-                {saveMutation.isPending ? "Saving…" : `Save · ${totalMade}/${totalAttempted} (${totalPct}%)`}
-              </Button>
-            </div>
+                <InteractiveCourtSVG shots={shots} onZoneClick={selectZone} activeZone={activeZone} />
+              </div>
+            )}
+          </div>
+
+          {activeZone && activeZoneDef ? (
+            <form
+              className="max-h-[42%] shrink-0 overflow-y-auto overscroll-contain border-t border-white/10 bg-white/[0.035] px-4 pb-3 pt-3 backdrop-blur-xl"
+              onSubmit={(event) => {
+                event.preventDefault();
+                addZoneTotals();
+              }}
+            >
+              <div className="mb-3 flex items-center justify-between">
+                <div className="min-w-0">
+                  <span className="font-heading text-base font-bold uppercase tracking-wide text-white">{activeZoneDef.label}</span>
+                  {currentZoneTotal > 0 && currentZoneShots && (
+                    <span className="ml-2 text-xs text-white/55">
+                      {currentZoneShots.made}/{currentZoneTotal} logged
+                    </span>
+                  )}
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 rounded-full text-white/55 hover:bg-white/[0.07] hover:text-white"
+                  onClick={() => setActiveZone(null)}
+                  aria-label="Close court zone entry"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="min-w-0 text-xs font-semibold uppercase tracking-[0.12em] text-white/70">
+                  Makes
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    inputMode="numeric"
+                    value={draftMade}
+                    onChange={(event) => setDraftMade(event.target.value)}
+                    className="mt-1.5 h-11 w-full rounded-lg border border-white/10 bg-black/45 px-3 text-lg font-bold text-white outline-none focus-visible:border-orange-400/60 focus-visible:ring-2 focus-visible:ring-orange-400/30"
+                    aria-label="Makes"
+                    data-testid="input-zone-makes"
+                  />
+                </label>
+                <label className="min-w-0 text-xs font-semibold uppercase tracking-[0.12em] text-white/70">
+                  Shot attempts
+                  <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    inputMode="numeric"
+                    value={draftAttempted}
+                    onChange={(event) => setDraftAttempted(event.target.value)}
+                    className="mt-1.5 h-11 w-full rounded-lg border border-white/10 bg-black/45 px-3 text-lg font-bold text-white outline-none focus-visible:border-orange-400/60 focus-visible:ring-2 focus-visible:ring-orange-400/30"
+                    aria-label="Shot attempts"
+                    data-testid="input-zone-attempts"
+                  />
+                </label>
+              </div>
+              {parsedDraftAttempted < parsedDraftMade && (
+                <p className="mt-2 text-xs text-orange-200" role="status">
+                  Shot attempts must be at least the number of makes.
+                </p>
+              )}
+              <div className="mt-3 flex gap-3">
+                {history.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-11 shrink-0 border-white/15 bg-white/[0.02] text-white/65 hover:bg-white/[0.07] hover:text-white"
+                    onClick={undo}
+                    data-testid="button-undo-shot"
+                  >Undo</Button>
+                )}
+                <Button
+                  type="submit"
+                  disabled={!canAddZoneTotals}
+                  className="h-11 flex-1 rounded-xl bg-orange-500 text-base font-bold text-zinc-950 hover:bg-orange-400 disabled:opacity-50"
+                  data-testid="button-add-zone-totals"
+                >Add zone results</Button>
+              </div>
+            </form>
+          ) : (
+            <footer className="shrink-0 border-t border-white/10 bg-white/[0.025] px-4 pb-3 pt-3 backdrop-blur-xl">
+              <p className="mb-3 text-center text-xs text-white/50">
+                {totalAttempted === 0
+                  ? "Tap a court zone to log makes and shot attempts."
+                  : `${Object.keys(shots).length} zones logged · tap a zone to add more results.`}
+              </p>
+              {totalAttempted > 0 && (
+                <div className="flex gap-3">
+                  {history.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-12 shrink-0 rounded-xl border-white/15 bg-white/[0.02] text-white/65 hover:bg-white/[0.07] hover:text-white"
+                      onClick={undo}
+                      data-testid="button-undo-shot"
+                    >Undo</Button>
+                  )}
+                  <Button
+                    className="h-12 flex-1 rounded-xl bg-orange-500 text-base font-bold text-zinc-950 hover:bg-orange-400"
+                    onClick={openReview}
+                    data-testid="button-save-free-shoot"
+                  >Review session · {totalMade}/{totalAttempted}</Button>
+                </div>
+              )}
+            </footer>
           )}
-        </div>
+        </>
+      ) : (
+        <>
+          <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-6" data-testid="free-shoot-session-review">
+            <div className="mx-auto max-w-xl space-y-4">
+              <section className="rounded-xl border border-white/10 bg-white/[0.035] p-4 backdrop-blur-xl">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/45">Session totals</p>
+                <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-lg border border-white/10 bg-black/25 px-2 py-3">
+                    <p className="text-xl font-bold text-white">{totalMade}</p>
+                    <p className="text-[10px] uppercase tracking-wider text-white/45">Makes</p>
+                  </div>
+                  <div className="rounded-lg border border-white/10 bg-black/25 px-2 py-3">
+                    <p className="text-xl font-bold text-white">{totalAttempted}</p>
+                    <p className="text-[10px] uppercase tracking-wider text-white/45">Attempts</p>
+                  </div>
+                  <div className="rounded-lg border border-white/10 bg-black/25 px-2 py-3">
+                    <p className={`text-xl font-bold ${pctColor}`}>{totalPct}%</p>
+                    <p className="text-[10px] uppercase tracking-wider text-white/45">FG</p>
+                  </div>
+                </div>
+                <div className="mt-3 max-h-40 space-y-1 overflow-y-auto border-t border-white/10 pt-3">
+                  {Object.entries(shots).map(([zone, values]) => (
+                    <div key={zone} className="flex items-center justify-between gap-3 py-1 text-xs">
+                      <span className="text-white/65">{COURT_ZONES[zone]?.label ?? zone}</span>
+                      <span className="font-semibold tabular-nums text-white">
+                        {values.made}/{values.attempted} · {Math.round((values.made / values.attempted) * 100)}%
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <section className="space-y-4 rounded-xl border border-white/10 bg-white/[0.025] p-4 backdrop-blur-xl">
+                <div>
+                  <label htmlFor="free-shoot-drill" className="mb-2 block text-xs font-semibold uppercase tracking-[0.15em] text-white/65">
+                    What drill was this session on?
+                  </label>
+                  <div className="relative">
+                    <select
+                      id="free-shoot-drill"
+                      value={selectedDrillId}
+                      onChange={(event) => setSelectedDrillId(event.target.value)}
+                      disabled={drillsLoading}
+                      className="h-12 w-full appearance-none rounded-lg border border-white/10 bg-black/45 px-3 pr-10 text-sm text-white outline-none focus-visible:border-orange-400/60 focus-visible:ring-2 focus-visible:ring-orange-400/30 disabled:opacity-60"
+                      data-testid="select-free-shoot-drill"
+                    >
+                      <option value="" className="bg-zinc-950 text-white">Choose a drill</option>
+                      {drills.map((drill) => (
+                        <option key={drill.id} value={drill.id} className="bg-zinc-950 text-white">{drill.title}</option>
+                      ))}
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45" />
+                  </div>
+                  {drillsLoading ? (
+                    <p className="mt-1.5 text-xs text-white/45">Loading drills…</p>
+                  ) : drills.length === 0 ? (
+                    <p className="mt-1.5 text-xs text-orange-200">No drills are available right now.</p>
+                  ) : null}
+                </div>
+                <div>
+                  <label htmlFor="free-shoot-duration" className="mb-2 block text-xs font-semibold uppercase tracking-[0.15em] text-white/65">
+                    Workout duration (minutes)
+                  </label>
+                  <input
+                    id="free-shoot-duration"
+                    type="number"
+                    inputMode="numeric"
+                    min="1"
+                    max="300"
+                    step="1"
+                    value={durationInput}
+                    onChange={(event) => setDurationInput(event.target.value)}
+                    className="h-12 w-full rounded-lg border border-white/10 bg-black/45 px-3 text-lg font-semibold tabular-nums text-white outline-none focus-visible:border-orange-400/60 focus-visible:ring-2 focus-visible:ring-orange-400/30"
+                    aria-describedby="free-shoot-duration-help"
+                    data-testid="input-free-shoot-duration"
+                  />
+                  <p id="free-shoot-duration-help" className="mt-1.5 text-xs text-white/45">Enter 1 to 300 minutes. The timer estimate is editable.</p>
+                  {durationInput !== "" && !isValidFreeShootDuration(durationMinutes) && (
+                    <p className="mt-1 text-xs text-orange-200" role="status">Enter a whole number from 1 to 300.</p>
+                  )}
+                </div>
+              </section>
+            </div>
+          </main>
+          <footer className="flex shrink-0 gap-3 border-t border-white/10 bg-white/[0.025] px-4 pb-3 pt-3 backdrop-blur-xl sm:justify-end sm:px-6">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-12 flex-1 rounded-xl border-white/15 bg-white/[0.02] text-white/70 hover:bg-white/[0.07] hover:text-white sm:flex-none"
+              onClick={() => setStep("court")}
+              data-testid="button-back-to-free-shoot-court"
+            >
+              <ChevronLeft className="mr-1.5 h-4 w-4" />
+              Back to court
+            </Button>
+            <Button
+              type="button"
+              className="h-12 flex-1 rounded-xl bg-orange-500 font-bold text-zinc-950 hover:bg-orange-400 disabled:opacity-50 sm:flex-none"
+              onClick={() => saveMutation.mutate()}
+              disabled={!canSaveSession || saveMutation.isPending}
+              data-testid="button-save-free-shoot"
+            >
+              <Check className="mr-1.5 h-4 w-4" />
+              {saveMutation.isPending ? "Saving…" : "Save session"}
+            </Button>
+          </footer>
+        </>
       )}
     </div>
   ), document.body);
