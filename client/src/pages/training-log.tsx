@@ -5416,7 +5416,7 @@ export default function TrainingLogPage() {
       <Dialog open={!!viewEditLogId} onOpenChange={(open) => { if (!open) closeViewEdit(); }}>
         <DialogContent
           overlayClassName={isHistoryOpen ? "z-[130] bg-black/65" : undefined}
-          className={`max-h-[90vh] max-w-2xl overflow-y-auto ${
+          className={`max-h-[90vh] max-w-2xl overflow-y-auto rounded-2xl sm:rounded-2xl ${
             isHistoryOpen
               ? "z-[140] border-[#e5e7eb] bg-white p-5 text-[#25231f] shadow-[0_24px_80px_rgba(0,0,0,.55)]"
               : ""

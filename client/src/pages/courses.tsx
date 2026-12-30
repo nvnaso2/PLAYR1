@@ -7,8 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProgramCard } from "@/components/program-card";
-import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Search } from "lucide-react";
+import { X, Search } from "lucide-react";
 import type { Program } from "@shared/schema";
 
 export default function CoursesPage() {
@@ -39,26 +38,34 @@ export default function CoursesPage() {
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 p-4 pb-12 sm:p-6" data-testid="page-courses">
-      <div className="space-y-4">
-        <Link href="/log" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
-          <ArrowLeft className="w-4 h-4" /> Back to Train
-        </Link>
-
-        <div className="flex items-center justify-between gap-3">
+      <header className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
           <h1 className="text-xl font-bold sm:text-2xl" data-testid="text-page-title">Courses</h1>
           <span className="shrink-0 text-xs text-muted-foreground">
             {isLoading ? "Loading courses…" : `${courses?.length ?? 0} ${(courses?.length ?? 0) === 1 ? "course" : "courses"}`}
           </span>
         </div>
-      </div>
+        <Link
+          href="/log"
+          aria-label="Close courses and return to Train"
+          title="Return to Train"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.035] text-white/70 backdrop-blur-md transition hover:border-white/25 hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+          data-testid="button-close-courses"
+        >
+          <X className="h-5 w-5" aria-hidden="true" />
+        </Link>
+      </header>
 
       {availability?.available !== true && (
-        <Card className="border-orange-400/25 bg-orange-400/[0.04]" data-testid="banner-courses-coming-soon">
-          <CardContent className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:gap-3">
-            <Badge className="w-fit border-orange-300/30 bg-orange-400/10 text-orange-200">Coming soon</Badge>
-            <p className="text-sm text-zinc-200">Course videos and lessons are being prepared. You can browse courses and join the interest list from any course page.</p>
-          </CardContent>
-        </Card>
+        <section
+          className="flex flex-col gap-2 rounded-xl border border-white/10 bg-white/[0.035] p-4 shadow-[0_16px_40px_rgba(0,0,0,0.2)] backdrop-blur-xl sm:flex-row sm:items-center sm:gap-4"
+          data-testid="banner-courses-coming-soon"
+        >
+          <p className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/55">Coming soon</p>
+          <p className="text-sm leading-relaxed text-white/75">
+            Course videos and lessons are in production. Browse the course previews and join the interest list on any course page for updates.
+          </p>
+        </section>
       )}
 
       {(courses?.length ?? 0) > 1 && (

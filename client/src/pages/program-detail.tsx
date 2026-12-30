@@ -160,21 +160,34 @@ export default function ProgramDetailPage() {
 
   if (isCourse && courseAvailability.data?.available !== true) {
     return (
-      <main className="mx-auto flex min-h-[70vh] max-w-3xl flex-col justify-center px-4 py-12 sm:px-6" data-testid="page-course-coming-soon">
-        <Link href="/courses" className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+      <main className="mx-auto flex min-h-[70vh] max-w-3xl flex-col justify-center gap-5 px-4 py-12 sm:px-6" data-testid="page-course-coming-soon">
+        <Link href="/courses" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> All Courses
         </Link>
-        <Card className="border-orange-400/25 bg-zinc-950">
-          <CardContent className="p-6 text-center sm:p-10">
-            <Badge className="mb-4 border-orange-300/30 bg-orange-400/10 text-orange-200">Coming soon</Badge>
+        <section className="space-y-4 rounded-xl border border-white/10 bg-white/[0.035] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:p-8">
+          <header className="text-center">
+            <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/55">Coming soon</p>
             <h1 className="font-heading text-3xl font-black uppercase tracking-wide text-white" data-testid="text-program-title">{program.title}</h1>
-            {program.tagline && <p className="mx-auto mt-3 max-w-xl text-muted-foreground">{program.tagline}</p>}
-            <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-zinc-300">
-              Course videos and lessons are being prepared. Keep training with unlimited workouts, the full drill library, and Coach P.
-            </p>
-            {program.description && <p className="mx-auto mt-3 max-w-xl text-xs leading-relaxed text-muted-foreground">{program.description}</p>}
+          </header>
+
+          {program.description && (
+            <section className="border-t border-white/10 pt-4 text-left sm:pt-5">
+              <h2 className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/45">Course overview</h2>
+              <p className="max-w-prose text-sm leading-relaxed text-white/75" data-testid="text-program-description">
+                {program.description}
+              </p>
+            </section>
+          )}
+
+          <section className="flex flex-col gap-4 border-t border-white/10 pt-4 text-left sm:flex-row sm:items-center sm:justify-between sm:pt-5">
+            <div className="min-w-0">
+              <h2 className="mb-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/45">While you wait</h2>
+              <p className="text-sm leading-relaxed text-white/70">
+                Course videos and lessons are in production. Keep training with unlimited workouts, the full drill library, and Coach P.
+              </p>
+            </div>
             <Button
-              className="mt-6 min-w-40 bg-orange-400 font-bold text-zinc-950 hover:bg-orange-300"
+              className="w-full shrink-0 bg-orange-400 font-bold text-zinc-950 hover:bg-orange-300 sm:w-auto"
               onClick={() => interest.mutate()}
               disabled={Boolean(data.isInterested) || interest.isPending}
               data-testid="button-notify-course"
@@ -182,8 +195,8 @@ export default function ProgramDetailPage() {
               <Bell className="mr-2 h-4 w-4" />
               {data.isInterested ? "You're on the list" : interest.isPending ? "Saving…" : "Notify me"}
             </Button>
-          </CardContent>
-        </Card>
+          </section>
+        </section>
       </main>
     );
   }
